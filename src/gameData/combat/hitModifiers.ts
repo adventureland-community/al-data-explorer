@@ -6,7 +6,10 @@ import { targetIsInvincible } from "./targetInvincible";
 export type HitTarget = Pick<
   CombatEntity,
   "armor" | "resistance" | "evasion" | "for" | "firesistance" | "avoidance" | "incdmgamp"
->;
+> & {
+  /** Remaining HP for lethal-hit condition guards (complete_attack). */
+  hp?: number;
+};
 
 /**
  * Physical hit chance after target evasion.
