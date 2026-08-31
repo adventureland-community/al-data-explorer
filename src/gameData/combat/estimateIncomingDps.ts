@@ -29,7 +29,7 @@ import {
   secondChanceBuffLine,
   secondChanceEffectiveHpMultiplier,
 } from "./secondChance";
-import { estimateSelfhealHpPerSecond } from "./selfhealSustain";
+import { estimatePartyhealHpPerSecond, estimateSelfhealHpPerSecond } from "./selfhealSustain";
 import type { CombatEntity, DpsBreakdown } from "./types";
 import { mergeMonsterAbilities } from "./serverCombatOverrides";
 import type { CustomGData } from "../../GDataContext";
@@ -322,11 +322,33 @@ export function estimateIncomingDps(
     }
   }
 
+  if (
+    options?.G &&
+    options.useSkillRotation &&
+    options.classKey === "priest" &&
+    options.G.skills?.partyheal
+  ) {
+    const partyheal = estimatePartyhealHpPerSecond(options.G, playerLevel, effectivePlayer, {
+      targetPoisoned: effectivePoisoned,
+      mpRegenPerSec,
+    });
+    if (partyheal) {
+      sustainLines.push({
+        key: "skill:partyheal",
+        label: options.G.skills.partyheal.name ?? "Party Heal",
+        perSecond: partyheal.perSecond,
+        detail: `${partyheal.detail} (skill rotation · solo/self)`,
+      });
+    }
+  }
+
   const hpRegen =
     sustainLines
       .filter(
         (l) =>
-          (l.key.startsWith("potion:") && l.label.includes("(HP)")) || l.key === "skill:selfheal",
+          (l.key.startsWith("potion:") && l.label.includes("(HP)")) ||
+          l.key === "skill:selfheal" ||
+          l.key === "skill:partyheal",
       )
       .reduce((sum, l) => sum + l.perSecond, 0) ?? 0;
   const netDps = Math.max(0, totalDps - hpRegen);

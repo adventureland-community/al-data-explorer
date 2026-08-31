@@ -3,6 +3,7 @@ import { join } from "path";
 
 import {
   estimateIncomingDps,
+  estimatePartyhealHpPerSecond,
   estimateSelfhealHpPerSecond,
   monsterToCombatEntity,
   resolveCombatStatsFromLoadout,
@@ -66,6 +67,56 @@ describe("paladin selfheal", () => {
 
     expect(withHeal.sustainLines?.some((l) => l.key === "skill:selfheal")).toBe(true);
     expect(without.sustainLines?.some((l) => l.key === "skill:selfheal")).toBeFalsy();
+    if (without.secondsToDeath != null && withHeal.secondsToDeath != null) {
+      expect(withHeal.secondsToDeath).toBeGreaterThan(without.secondsToDeath);
+    }
+  });
+});
+
+describe("priest partyheal", () => {
+  const data = loadG();
+  const G = data;
+
+  it("requires MP regen to sustain (400 MP / 0.2s cd)", () => {
+    const player = { armor: 0, apiercing: 0 };
+    expect(estimatePartyhealHpPerSecond(G, 80, player)).toBeNull();
+    const withMp = estimatePartyhealHpPerSecond(G, 80, player, { mpRegenPerSec: 200 });
+    expect(withMp).not.toBeNull();
+    // cd allows 5/s but 200 MP/s / 400 MP = 0.5 casts/s
+    expect(withMp!.castsPerSecond).toBeCloseTo(0.5, 5);
+  });
+
+  it("adds sustain and extends TTD with rotation + MP potions", () => {
+    const priest = { className: "priest", ...data.classes.priest };
+    const gear = { mainhand: matrixItemAtLevel("staff", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: priest,
+      level: 80,
+      gear,
+      G,
+    });
+    const goo = monsterToCombatEntity(data.monsters.goo);
+
+    const without = estimateIncomingDps(goo, stats, {
+      G,
+      classKey: "priest",
+      playerLevel: 80,
+      useSkillRotation: false,
+      playerStats: stats,
+      potionSim: { enabled: true, mpPotion: "mpot1", hpPotion: null },
+    });
+    const withHeal = estimateIncomingDps(goo, stats, {
+      G,
+      classKey: "priest",
+      playerLevel: 80,
+      useSkillRotation: true,
+      playerStats: stats,
+      playerMp: stats.mp,
+      potionSim: { enabled: true, mpPotion: "mpot1", hpPotion: null },
+    });
+
+    expect(withHeal.sustainLines?.some((l) => l.key === "skill:partyheal")).toBe(true);
+    expect(without.sustainLines?.some((l) => l.key === "skill:partyheal")).toBeFalsy();
     if (without.secondsToDeath != null && withHeal.secondsToDeath != null) {
       expect(withHeal.secondsToDeath).toBeGreaterThan(without.secondsToDeath);
     }

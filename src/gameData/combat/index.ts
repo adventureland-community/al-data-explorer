@@ -188,6 +188,9 @@ export {
 export {
   estimateSelfhealHpPerSecond,
   estimateSelfhealPerCast,
+  estimatePartyhealHpPerSecond,
+  estimateLevelTierHealHpPerSecond,
+  resolveLevelTierHealBase,
   resolveSelfhealBaseAttack,
 } from "./selfhealSustain";
 export {
