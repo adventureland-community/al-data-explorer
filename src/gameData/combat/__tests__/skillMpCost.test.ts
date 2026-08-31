@@ -2,6 +2,8 @@ import {
   calculateAttackMpCost,
   cleaveAoeTargetMultiplier,
   estimateTotalDps,
+  fearAttackMultiplier,
+  fearFromTargetPack,
   monsterToCombatEntity,
   resolveCombatStatsFromLoadout,
   resolveSimAttackMpCost,
@@ -190,6 +192,17 @@ describe("shadowstrike AoE scaling", () => {
     const soloLine = solo.abilityLines?.find((l) => l.key === "skill:shadowstrike")?.dps ?? 0;
     const mobLine = mob.abilityLines?.find((l) => l.key === "skill:shadowstrike")?.dps ?? 0;
     expect(soloLine).toBeGreaterThan(0);
-    expect(mobLine / soloLine).toBeCloseTo(cleaveAoeTargetMultiplier(3));
+    const damageType = ent.damage_type ?? "physical";
+    const fearSolo = fearAttackMultiplier(
+      fearFromTargetPack({ splashTargetCount: 0, targetDamageType: damageType, courage: stats.courage })
+        .fear,
+    );
+    const fearMob = fearAttackMultiplier(
+      fearFromTargetPack({ splashTargetCount: 3, targetDamageType: damageType, courage: stats.courage })
+        .fear,
+    );
+    expect(mobLine / soloLine).toBeCloseTo(
+      cleaveAoeTargetMultiplier(3) * (fearMob / fearSolo),
+    );
   });
 });
