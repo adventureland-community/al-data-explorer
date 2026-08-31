@@ -108,6 +108,8 @@ export {
   collectSkillUtilityDebuffSchedules,
   estimateTimedSkillsDps,
   expectedSkillDamageMultiplier,
+  isHostileConditionSkill,
+  isMerchantUseConditionSkill,
   rollSkillDamageMultiplier,
 } from "./timedSkillRotation";
 export {

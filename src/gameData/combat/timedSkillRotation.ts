@@ -401,6 +401,20 @@ export function isHostileConditionSkill(skill: SkillEntry): boolean {
   return true;
 }
 
+/**
+ * Classless merchant_use skills that hit monsters and apply a condition
+ * (e.g. snowball → frozen). Server treats these like hostile projectile skills.
+ */
+export function isMerchantUseConditionSkill(skill: SkillEntry): boolean {
+  if (!skill.condition || !skill.cooldown) return false;
+  if (!skill.merchant_use) return false;
+  if (skill.class && skill.class.length > 0) return false;
+  if (skill.monsters === false) return false;
+  if (skill.target === "player" && skill.monsters !== true) return false;
+  if (!((skill.damage ?? 0) > 0 || skill.damage_multiplier)) return false;
+  return true;
+}
+
 type HostileConditionSkillOptions = {
   classKey: string;
   playerLevel: number;
@@ -412,6 +426,50 @@ type HostileConditionSkillOptions = {
   inventory?: string[];
   skipConditions?: Set<string>;
 };
+
+function tryPushConditionSchedule(
+  G: CustomGData,
+  key: string,
+  skill: SkillEntry,
+  options: {
+    playerMp?: number;
+    playerAttackMpCost: number;
+    mpReduction: number;
+    assumeConsumables?: boolean;
+    inventory?: string[];
+    skipConditions?: Set<string>;
+    seen: Set<string>;
+    schedules: { key: string; cooldownMs: number; durationMs: number }[];
+  },
+): void {
+  if (
+    !skillConsumeRequirementsMet(skill, {
+      assumeConsumables: options.assumeConsumables,
+      inventory: options.inventory,
+    })
+  ) {
+    return;
+  }
+
+  const castMp = resolveSkillCastMpCost(
+    key,
+    skill,
+    options.playerAttackMpCost,
+    options.mpReduction,
+  );
+  if (castMp > 0 && options.playerMp != null && castMp > options.playerMp) return;
+
+  const condKey = skill.condition as string;
+  if (!condKey || options.seen.has(condKey) || options.skipConditions?.has(condKey)) return;
+  const cond = G.conditions?.[condKey];
+  if (cond?.buff) return;
+  options.seen.add(condKey);
+
+  const cooldownMs = skill.cooldown ?? 0;
+  const durationMs = skill.duration ?? cond?.duration ?? 0;
+  if (cooldownMs <= 0 || durationMs <= 0) return;
+  options.schedules.push({ key: condKey, cooldownMs, durationMs });
+}
 
 /** Cooldown/duration for hostile debuff skills in rotation (incdmgamp, incoming output, etc.). */
 export function collectHostileDebuffSchedules(
@@ -432,32 +490,28 @@ export function collectHostileDebuffSchedules(
   const classSkills = listClassSkills(G, classKey, playerLevel);
   const schedules: { key: string; cooldownMs: number; durationMs: number }[] = [];
   const seen = new Set<string>();
+  const pushCtx = {
+    playerMp,
+    playerAttackMpCost,
+    mpReduction,
+    assumeConsumables,
+    inventory,
+    skipConditions,
+    seen,
+    schedules,
+  };
 
   for (const [key, skill] of classSkills) {
     if (!isHostileConditionSkill(skill)) continue;
     if (skill.wtype && !skillWtypeMatches(skill.wtype, mainhandWtype)) continue;
-    if (
-      !skillConsumeRequirementsMet(skill, {
-        assumeConsumables,
-        inventory,
-      })
-    ) {
-      continue;
-    }
+    tryPushConditionSchedule(G, key, skill, pushCtx);
+  }
 
-    const castMp = resolveSkillCastMpCost(key, skill, playerAttackMpCost, mpReduction);
-    if (castMp > 0 && playerMp != null && castMp > playerMp) continue;
-
-    const condKey = skill.condition as string;
-    if (!condKey || seen.has(condKey) || skipConditions?.has(condKey)) continue;
-    const cond = G.conditions?.[condKey];
-    if (cond?.buff) continue;
-    seen.add(condKey);
-
-    const cooldownMs = skill.cooldown ?? 0;
-    const durationMs = skill.duration ?? cond?.duration ?? 0;
-    if (cooldownMs <= 0 || durationMs <= 0) continue;
-    schedules.push({ key: condKey, cooldownMs, durationMs });
+  // snowball etc. — no class list, but merchant_use + damage + condition
+  for (const [key, skill] of Object.entries(G.skills) as [string, SkillEntry][]) {
+    if (skill.type !== "skill") continue;
+    if (!isMerchantUseConditionSkill(skill)) continue;
+    tryPushConditionSchedule(G, key, skill, pushCtx);
   }
 
   return schedules;

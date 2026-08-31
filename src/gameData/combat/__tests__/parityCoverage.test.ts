@@ -1,7 +1,14 @@
 import { readFileSync } from "fs";
 import { join } from "path";
 
-import { estimateTotalDps, monsterToCombatEntity, resolveCombatStatsFromLoadout } from "../index";
+import {
+  collectHostileDebuffSchedules,
+  collectSkillUtilityDebuffSchedules,
+  estimateIncomingDps,
+  estimateTotalDps,
+  monsterToCombatEntity,
+  resolveCombatStatsFromLoadout,
+} from "../index";
 import { matrixItemAtLevel } from "../resolveCombatStats";
 import { collectTimedClassSkills, isUtilityOnlySkill } from "../timedSkillRotation";
 
@@ -112,6 +119,50 @@ describe("snowball freeze gear bonus", () => {
     expect(withFreeze.abilityLines?.some((l) => l.key === "skill:snowball")).toBe(true);
     const snowLine = withFreeze.abilityLines?.find((l) => l.key === "skill:snowball");
     expect(snowLine?.dps).toBeGreaterThan(0.01);
+  });
+
+  it("schedules frozen from snowball for incoming frequencym (merchant_use, not hostile)", () => {
+    expect(G.skills.snowball.hostile).toBeFalsy();
+    expect(G.skills.snowball.merchant_use).toBe(true);
+    expect(G.conditions.frozen.frequencym).toBe(0.3);
+
+    const schedules = collectHostileDebuffSchedules(G, {
+      classKey: "mage",
+      playerLevel: 80,
+      playerMp: 2000,
+      playerAttackMpCost: 10,
+      assumeConsumables: true,
+    });
+    expect(schedules.some((s) => s.key === "frozen")).toBe(true);
+
+    const utility = collectSkillUtilityDebuffSchedules(G, {
+      classKey: "mage",
+      playerLevel: 80,
+      playerMp: 2000,
+      playerAttackMpCost: 10,
+      assumeConsumables: true,
+    });
+    const frozen = utility.find((s) => s.key === "frozen");
+    expect(frozen).toBeDefined();
+
+    const monster = { attack: 500, frequency: 2, damage_type: "physical" as const };
+    const player = {
+      attack: 200,
+      frequency: 1,
+      damage_type: "magical" as const,
+      armor: 100,
+      hp: 5000,
+    };
+    const plain = estimateIncomingDps(monster, player);
+    const withSnow = estimateIncomingDps(monster, player, {
+      G,
+      useSkillRotation: true,
+      playerHitFrequency: 1,
+      skillUtilityDebuffs: utility,
+    });
+    // Near-100% frozen uptime (5s / 0.18s cd) → frequencym 0.3
+    expect(withSnow.totalDps).toBeLessThan(plain.totalDps * 0.4);
+    expect(withSnow.debuffLines?.some((l) => l.key === "frozen")).toBe(true);
   });
 });
 
