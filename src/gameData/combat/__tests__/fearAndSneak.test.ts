@@ -6,6 +6,7 @@ import {
   fearAttackMultiplier,
   fearFromTargetPack,
   outgoingDreturnRisk,
+  playerDreturnReturnDps,
 } from "../fearAndSneak";
 import { estimateTotalDps, monsterToCombatEntity, resolveCombatStatsFromLoadout } from "../index";
 import { matrixItemAtLevel } from "../resolveCombatStats";
@@ -49,11 +50,7 @@ describe("fearAndSneak helpers", () => {
 
   it("skips dreturn for ranged attackers", () => {
     expect(
-      outgoingDreturnRisk(
-        { damage_type: "physical", attack: 100, range: 120 },
-        { dreturn: 30 },
-        2,
-      ),
+      outgoingDreturnRisk({ damage_type: "physical", attack: 100, range: 120 }, { dreturn: 30 }, 2),
     ).toBeNull();
   });
 });
@@ -158,6 +155,60 @@ describe("fear and sneak in total DPS", () => {
     });
     expect(bd.riskLines?.some((l) => l.key === "dreturn")).toBe(true);
   });
+
+  it("playerDreturnReturnDps credits melee physical only", () => {
+    const melee = playerDreturnReturnDps(
+      { dreturn: 9 },
+      { attack: 1000, frequency: 2, damage_type: "physical", range: 32 },
+    );
+    expect(melee?.perHit).toBe(Math.ceil(1000 * 0.09));
+    expect(melee?.dps).toBeCloseTo(Math.ceil(1000 * 0.09) * 2, 5);
+    expect(
+      playerDreturnReturnDps(
+        { dreturn: 9 },
+        { attack: 1000, frequency: 2, damage_type: "magical", range: 32 },
+      ),
+    ).toBeNull();
+    expect(
+      playerDreturnReturnDps(
+        { dreturn: 9 },
+        { attack: 1000, frequency: 2, damage_type: "physical", range: 120 },
+      ),
+    ).toBeNull();
+  });
+
+  it("vring dreturn adds outgoing DPS vs bscorpion", () => {
+    const warrior = { className: "warrior", ...data.classes.warrior };
+    const baseGear = { mainhand: matrixItemAtLevel("blade", 0) };
+    const vringGear = {
+      ...baseGear,
+      ring1: matrixItemAtLevel("vring", 0),
+    };
+    const without = resolveCombatStatsFromLoadout({
+      characterClass: warrior,
+      level: 80,
+      gear: baseGear,
+      G,
+    });
+    const withRing = resolveCombatStatsFromLoadout({
+      characterClass: warrior,
+      level: 80,
+      gear: vringGear,
+      G,
+    });
+    expect((withRing.dreturn ?? 0) - (without.dreturn ?? 0)).toBe(9);
+
+    const scorp = monsterToCombatEntity(data.monsters.bscorpion);
+    expect(scorp.range).toBeLessThan(75);
+    const bd = estimateTotalDps(withRing, scorp, G, vringGear, { classKey: "warrior" });
+    const line = bd.abilityLines?.find((l) => l.key === "dreturn_return");
+    expect(line).toBeTruthy();
+    const expected = playerDreturnReturnDps({ dreturn: withRing.dreturn }, scorp);
+    expect(line?.dps).toBeCloseTo(expected?.dps ?? 0, 5);
+    expect(bd.totalDps).toBeGreaterThan(
+      estimateTotalDps(without, scorp, G, baseGear, { classKey: "warrior" }).totalDps,
+    );
+  });
 });
 
 describe("class courage from attributes", () => {
@@ -202,9 +253,7 @@ describe("class courage from attributes", () => {
       G,
     });
     const base = data.classes.paladin.pcourage ?? 0;
-    expect(stats.pcourage).toBe(
-      base + Math.round((stats.str ?? 0) / 30 + (stats.int ?? 0) / 30),
-    );
+    expect(stats.pcourage).toBe(base + Math.round((stats.str ?? 0) / 30 + (stats.int ?? 0) / 30));
   });
 
   it("higher courage reduces fear penalty vs large packs", () => {

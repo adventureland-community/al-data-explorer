@@ -60,6 +60,7 @@ import {
   fearAttackMultiplier,
   fearFromTargetPack,
   outgoingDreturnRisk,
+  playerDreturnReturnDps,
 } from "./fearAndSneak";
 import {
   estimateSlotGatedSkillDps,
@@ -281,7 +282,7 @@ function buildSplashBreakdown(
 /** Event-driven combat timeline with burn DoT ticks and sugarrush frequency buffs. */
 export function simulateCombatTimeline(
   source: CombatEntity,
-  target: HitDamageTarget & Pick<CombatEntity, "hp">,
+  target: CombatEntity,
   gear: { [slot in SlotType]?: ItemInfo },
   G: CustomGData,
   options?: TotalDpsOptions,
@@ -805,6 +806,8 @@ export function simulateCombatTimeline(
     target,
   );
   const eventReflectDps = eventReflectReturn?.dps ?? 0;
+  const eventDreturnReturn = playerDreturnReturnDps({ dreturn: source.dreturn }, target);
+  const eventDreturnDps = eventDreturnReturn?.dps ?? 0;
   const eventAbilityLines = [...abilityLines];
   if (eventReflectReturn) {
     eventAbilityLines.push({
@@ -814,19 +817,28 @@ export function simulateCombatTimeline(
       detail: eventReflectReturn.detail,
     });
   }
+  if (eventDreturnReturn) {
+    eventAbilityLines.push({
+      key: "dreturn_return",
+      label: "Damage return",
+      dps: eventDreturnDps,
+      detail: eventDreturnReturn.detail,
+    });
+  }
+  const eventReturnDps = eventReflectDps + eventDreturnDps;
 
   return {
     hitDamage: scaledBaseHit,
     mitigationMult,
     autoAttackDps: scaledEventAutoDps,
-    abilityDps: scaledEventAbilityDps + eventReflectDps,
+    abilityDps: scaledEventAbilityDps + eventReturnDps,
     abilityLines: eventAbilityLines.length > 0 ? eventAbilityLines : undefined,
     splashDps: scaledEventSplashDps > 0 ? scaledEventSplashDps : undefined,
     splashLines,
     debuffLines: debuffLines.length > 0 ? debuffLines : undefined,
     sustainLines: sustainLines.length > 0 ? sustainLines : undefined,
     riskLines: eventRiskLines,
-    totalDps: scaledEventAutoDps + scaledEventAbilityDps + scaledEventSplashDps + eventReflectDps,
+    totalDps: scaledEventAutoDps + scaledEventAbilityDps + scaledEventSplashDps + eventReturnDps,
     hitsToKill,
     unsimulatedEffects: eventUnsimulated.length ? eventUnsimulated : undefined,
     simDurationMs: durationMs,
@@ -1343,6 +1355,18 @@ export function estimateTotalDps(
     totalDps += reflectDps;
   }
 
+  const dreturnReturn = playerDreturnReturnDps({ dreturn: source.dreturn }, effectiveTarget);
+  const dreturnReturnDps = dreturnReturn?.dps ?? 0;
+  if (dreturnReturn) {
+    lines.push({
+      key: "dreturn_return",
+      label: "Damage return",
+      dps: dreturnReturnDps,
+      detail: dreturnReturn.detail,
+    });
+    totalDps += dreturnReturnDps;
+  }
+
   if (targetIsInvincible(effectiveTarget)) {
     const pureSkillDps = skillLines
       .filter((line) => {
@@ -1357,9 +1381,11 @@ export function estimateTotalDps(
     scaledAbilityDps = 0;
     scaledSkillDps = pureSkillDps;
     scaledSplashDps = 0;
-    // Reflection return cannot land on invincible targets.
-    const reflectIdx = lines.findIndex((l) => l.key === "reflection_return");
-    if (reflectIdx >= 0) lines.splice(reflectIdx, 1);
+    // Reflection / dreturn return lines do not apply when we collapse to pure skills only.
+    for (const key of ["reflection_return", "dreturn_return"]) {
+      const idx = lines.findIndex((l) => l.key === key);
+      if (idx >= 0) lines.splice(idx, 1);
+    }
   }
 
   let hitsToKill: number | null = null;
@@ -1426,7 +1452,8 @@ export function estimateTotalDps(
     abilityDps:
       scaledAbilityDps +
       scaledSkillDps +
-      (lines.some((l) => l.key === "reflection_return") ? reflectDps : 0),
+      (lines.some((l) => l.key === "reflection_return") ? reflectDps : 0) +
+      (lines.some((l) => l.key === "dreturn_return") ? dreturnReturnDps : 0),
     abilityLines: [...lines, ...abilityLinesExtra, ...skillLines],
     debuffLines: allDebuffs.length > 0 ? allDebuffs : undefined,
     sustainLines: finalSustain.length > 0 ? finalSustain : undefined,

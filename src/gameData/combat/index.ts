@@ -175,6 +175,7 @@ export {
   fearAttackMultiplier,
   fearFromTargetPack,
   outgoingDreturnRisk,
+  playerDreturnReturnDps,
   INVIS_SNEAK_MULTIPLIER,
   INVIS_REUSE_COOLDOWN_MS,
 } from "./fearAndSneak";

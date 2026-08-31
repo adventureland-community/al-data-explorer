@@ -96,3 +96,39 @@ export function outgoingDreturnRisk(
     detail: `${dreturn}% dreturn · ~${perHit} self-dmg/hit (range < ${DRETURN_MELEE_RANGE})`,
   };
 }
+
+/**
+ * Expected DPS dealt back to a melee physical monster when the player has dreturn.
+ * Server complete_attack: ceil(i_attack × dreturn/100) if attacker.range < 75
+ * (pre-mitigation i_attack; skips 1hp attackers).
+ */
+export function playerDreturnReturnDps(
+  player: { dreturn?: number },
+  monster: Pick<
+    CombatEntity,
+    "attack" | "frequency" | "damage_type" | "range" | "crit" | "critdamage"
+  > & { "1hp"?: boolean },
+): { dps: number; perHit: number; detail: string } | null {
+  if (monster.damage_type !== "physical") return null;
+  if ((monster.range ?? 0) >= DRETURN_MELEE_RANGE) return null;
+  if (monster["1hp"]) return null;
+  const dreturn = player.dreturn ?? 0;
+  const frequency = monster.frequency ?? 0;
+  let base = monster.attack ?? 0;
+  if (dreturn <= 0 || frequency <= 0 || base <= 0) return null;
+
+  if (monster.crit && monster.crit > 0) {
+    const critMult = 2 + (monster.critdamage ?? 0) / 100;
+    const p = monster.crit / 100;
+    base *= 1 + p * (critMult - 1);
+  }
+
+  const perHit = Math.ceil((base * dreturn) / 100);
+  const dps = perHit * frequency;
+  if (dps <= 0) return null;
+  return {
+    dps,
+    perHit,
+    detail: `${dreturn}% dreturn · ~${perHit} vs melee (${frequency}/s)`,
+  };
+}
