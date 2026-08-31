@@ -11,7 +11,12 @@ import { burnTotalDamageFromProc } from "./conditionModel";
 import { estimateHitDamage, type HitDamageTarget } from "./estimateHitDamage";
 import { onHitSustain } from "./hitModifiers";
 import type { PeriodicIncomingHit } from "./mshieldModel";
-import { serverSkillDef, serverConditionDef, SERVER_DEGEN_DAMAGE } from "./serverCombatOverrides";
+import {
+  serverSkillDef,
+  serverConditionDef,
+  SERVER_DEGEN_DAMAGE,
+  BEE_QUEEN_EXPECTED_HEALER_MINIONS,
+} from "./serverCombatOverrides";
 import type { CombatEntity, DamageType } from "./types";
 
 export type MonsterAbilityDef = {
@@ -156,6 +161,48 @@ export function monsterSelfHealPerSecond(
 }
 
 /**
+ * Ally heal HPS on bee_queen from spawn minions with bee_pheromones_heal
+ * (server conditions loop: heal_type + interval, no poison halving).
+ */
+export function monsterPheromoneAllyHealPerSecond(
+  monsterKey: string | undefined,
+  abilities: Record<string, MonsterAbilityDef> | undefined,
+  options?: { expectedHealerMinions?: number },
+): {
+  perSecond: number;
+  lines: { key: string; label: string; perSecond: number; detail: string }[];
+} {
+  if (monsterKey !== "bee_queen") return { perSecond: 0, lines: [] };
+  const signal = abilities?.bee_pheromones_queen_signal;
+  if (!signal?.assign_conditions?.includes("bee_pheromones_heal")) {
+    return { perSecond: 0, lines: [] };
+  }
+  const cond = serverConditionDef("bee_pheromones_heal");
+  const heal = cond?.heal ?? 0;
+  const intervalMs = cond?.interval ?? 0;
+  if (heal <= 0 || intervalMs <= 0) return { perSecond: 0, lines: [] };
+
+  const healers = options?.expectedHealerMinions ?? BEE_QUEEN_EXPECTED_HEALER_MINIONS;
+  if (healers <= 0) return { perSecond: 0, lines: [] };
+
+  const perHealer = heal / (intervalMs / 1000);
+  const perSecond = perHealer * healers;
+  return {
+    perSecond,
+    lines: [
+      {
+        key: "monster:bee_pheromones_heal",
+        label: cond?.name ?? "Pheromone heal",
+        perSecond,
+        detail: `${heal} heal / ${(intervalMs / 1000).toFixed(
+          1,
+        )}s × ${healers} healers (no poison halve)`,
+      },
+    ],
+  };
+}
+
+/**
  * Monster lifesteal HPS opposing outgoing TTK (server complete_attack on procs).
  * Heal = ceil(min(mitigated_hit, player.hp) * lifesteal / 100) × frequency.
  */
@@ -243,11 +290,11 @@ export function monsterDegenPerSecond(abilities: Record<string, MonsterAbilityDe
 export function estimateSecondsToKill(
   hp: number | undefined,
   totalDps: number,
-  monsterHealPerSecond = 0,
-  monsterDegenPerSecond = 0,
+  monsterHealHps = 0,
+  monsterDegenHps = 0,
 ): number | null {
   if (hp == null || hp <= 0 || totalDps <= 0) return null;
-  const net = totalDps - monsterHealPerSecond + monsterDegenPerSecond;
+  const net = totalDps - monsterHealHps + monsterDegenHps;
   if (net <= 0) return null;
   return hp / net;
 }
