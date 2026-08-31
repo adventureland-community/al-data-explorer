@@ -126,6 +126,7 @@ export {
   monsterToCombatEntity,
   resolveCombatStatsFromLoadout,
   resolveCombatStatsWithSwap,
+  resolvePlayerDamageType,
   type ResolvedCombatStats,
 } from "./resolveCombatStats";
 export {

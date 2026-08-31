@@ -70,6 +70,27 @@ function assembleWeaponAttack(args: {
   return Math.round(attack);
 }
 
+/**
+ * Server commence_attack: class damage_type, then mainhand item overrides.
+ * Non physical/magical/pure (merchant "none", cupid "heal") → physical in complete_attack.
+ */
+export function resolvePlayerDamageType(
+  G: CustomGData,
+  classDamageType: string | undefined,
+  gear: { [slot in SlotType]?: ItemInfo },
+): DamageType {
+  let damageType = classDamageType;
+  const main = gear.mainhand;
+  if (main) {
+    const itemType = G.items[main.name]?.damage_type;
+    if (itemType) damageType = itemType;
+  }
+  if (damageType === "magical" || damageType === "pure" || damageType === "physical") {
+    return damageType;
+  }
+  return "physical";
+}
+
 export type ResolvedCombatStats = CombatEntity &
   PlayerStatBucket & {
     heal?: number;
@@ -206,7 +227,7 @@ export function resolveCombatStatsFromLoadout(args: {
 
   const attack = assembleWeaponAttack({ itemAttack, characterClass, className, stats });
   const heal = className === "priest" ? attack : 0;
-  const damageType = (classDef.damage_type ?? "physical") as DamageType;
+  const damageType = resolvePlayerDamageType(G, classDef.damage_type, gear);
   const mp_cost = calculateAttackMpCost({
     level,
     baseMpCost: stats.mp_cost ?? 0,

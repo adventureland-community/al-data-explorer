@@ -1,9 +1,13 @@
+import { readFileSync } from "fs";
+import { join } from "path";
+
 import {
   averageMerchantPreCapAttack,
   merchantCappedAttack,
   merchantGoldCostPerHit,
   merchantHitWithGold,
 } from "../merchantCombat";
+import { matrixItemAtLevel, resolveCombatStatsFromLoadout } from "../resolveCombatStats";
 
 describe("merchant gold combat", () => {
   it("caps attack at gold / 2", () => {
@@ -28,5 +32,23 @@ describe("merchant gold combat", () => {
     );
     expect(goldSpentTotal).toBeGreaterThan(0);
     expect(avgPreCapAttack).toBeLessThanOrEqual(500);
+  });
+});
+
+describe("merchant damage_type from G mainhand", () => {
+  const G = JSON.parse(readFileSync(join(process.cwd(), "public/data.json"), "utf8"));
+
+  it("dartgun overrides class damage_type none → physical", () => {
+    expect(G.classes.merchant.damage_type).toBe("none");
+    expect(G.items.dartgun.damage_type).toBe("physical");
+    const merchant = { className: "merchant", ...G.classes.merchant };
+    const gear = { mainhand: matrixItemAtLevel("dartgun", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: merchant,
+      level: 80,
+      gear,
+      G,
+    });
+    expect(stats.damage_type).toBe("physical");
   });
 });
