@@ -4,6 +4,7 @@ import {
   conditionDebuffLine,
   conditionDurationMs,
   playerOutgoingDebuffFromSchedules,
+  type ConditionResistStats,
   type SkillUtilityDebuffSchedule,
 } from "./gConditions";
 import { burnTotalDamageFromProc } from "./conditionModel";
@@ -416,6 +417,7 @@ export function collectMonsterAbilityPlayerDebuffSchedules(
 export function monsterAbilityPlayerOutgoingImpact(
   G: CustomGData,
   abilities: Record<string, MonsterAbilityDef> | undefined,
+  targetResist?: ConditionResistStats,
 ): {
   frequencyMultiplier: number;
   attackMultiplier: number;
@@ -423,8 +425,13 @@ export function monsterAbilityPlayerOutgoingImpact(
   lines: { key: string; label: string; detail: string }[];
 } {
   const schedules = collectMonsterAbilityPlayerDebuffSchedules(G, abilities);
-  return playerOutgoingDebuffFromSchedules(G, schedules, (schedule, uptime) => {
-    const cdSec = (schedule.cooldownMs / 1000).toFixed(1);
-    return `monster ability · ~${(uptime * 100).toFixed(0)}% uptime · ${cdSec}s cd`;
-  });
+  return playerOutgoingDebuffFromSchedules(
+    G,
+    schedules,
+    (schedule, uptime) => {
+      const cdSec = (schedule.cooldownMs / 1000).toFixed(1);
+      return `monster ability · ~${(uptime * 100).toFixed(0)}% uptime · ${cdSec}s cd`;
+    },
+    targetResist,
+  );
 }

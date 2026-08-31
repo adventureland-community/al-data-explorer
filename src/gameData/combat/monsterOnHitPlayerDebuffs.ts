@@ -4,6 +4,7 @@ import {
   conditionDurationMs,
   conditionIncDmgAmp,
   playerOutgoingDebuffFromSchedules,
+  type ConditionResistStats,
   type SkillUtilityDebuffSchedule,
 } from "./gConditions";
 import type { MonsterAbilityDef } from "./monsterAbilityIncoming";
@@ -66,11 +67,15 @@ export function monsterOnHitPlayerOutgoingImpact(
   abilities: Record<string, MonsterAbilityDef> | undefined,
   playerHitFrequency: number,
   targetMonsterKey?: string,
+  targetResist?: ConditionResistStats,
 ): ReturnType<typeof playerOutgoingDebuffFromSchedules> {
   const keys = collectMonsterOnHitPlayerConditionKeys(abilities, targetMonsterKey);
   const schedules = hitProcDebuffSchedules(G, keys, playerHitFrequency);
-  return playerOutgoingDebuffFromSchedules(G, schedules, (_schedule, uptime) =>
-    `on hit from target · ~${(uptime * 100).toFixed(0)}% uptime`,
+  return playerOutgoingDebuffFromSchedules(
+    G,
+    schedules,
+    (_schedule, uptime) => `on hit from target · ~${(uptime * 100).toFixed(0)}% uptime`,
+    targetResist,
   );
 }
 

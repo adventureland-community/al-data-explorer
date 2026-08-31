@@ -20,7 +20,55 @@ export type GConditionEntry = {
   output?: number;
   incdmgamp?: number;
   debuff?: boolean;
+  /** Target stat that resists application (server add_condition). */
+  defense?: string;
 };
+
+/** Stats checked by G.conditions.*.defense and duration resists. */
+export type ConditionResistStats = {
+  firesistance?: number;
+  pnresistance?: number;
+  fzresistance?: number;
+  phresistance?: number;
+  stresistance?: number;
+};
+
+/**
+ * Chance a condition lands after the server defense resist roll
+ * (`Math.random() < target[def.defense]/100` → fail).
+ */
+export function conditionApplyChance(
+  G: CustomGData,
+  conditionKey: string,
+  target?: ConditionResistStats,
+): number {
+  if (!target) return 1;
+  const defense = gCondition(G, conditionKey)?.defense;
+  if (!defense) return 1;
+  const resist = (target as Record<string, number | undefined>)[defense] ?? 0;
+  if (!Number.isFinite(resist) || resist <= 0) return 1;
+  return Math.max(0, 1 - Math.min(100, resist) / 100);
+}
+
+/**
+ * Duration scale after land: poisoned ×(100−pnresistance)/100;
+ * any debuff ×(100−stresistance)/100 (server add_condition).
+ */
+export function conditionDurationResistScale(
+  G: CustomGData,
+  conditionKey: string,
+  target?: ConditionResistStats,
+): number {
+  if (!target) return 1;
+  let scale = 1;
+  if (conditionKey === "poisoned" && (target.pnresistance ?? 0) > 0) {
+    scale *= Math.max(0, (100 - Math.min(100, target.pnresistance ?? 0)) / 100);
+  }
+  if (gCondition(G, conditionKey)?.debuff && (target.stresistance ?? 0) > 0) {
+    scale *= Math.max(0, (100 - Math.min(100, target.stresistance ?? 0)) / 100);
+  }
+  return scale;
+}
 
 /** Server add_condition woven stacks use −3 speed per stack (G.speed is not per-stack). */
 export const WOVEN_SPEED_PER_STACK_SERVER = 3;
@@ -216,6 +264,8 @@ export type MonsterIncomingDebuffOptions = {
   skillUtilityDebuffs?: SkillUtilityDebuffSchedule[];
   /** G.monsters.*.immune — gear condition procs do not apply. */
   targetImmune?: boolean;
+  /** Target status resists (G.conditions.*.defense / pnresistance duration). */
+  targetResist?: ConditionResistStats;
 };
 
 function applyConditionUptimeToFactor(
@@ -284,6 +334,7 @@ export function monsterIncomingDebuffImpact(options: MonsterIncomingDebuffOption
     playerDamageType,
     skillUtilityDebuffs,
     targetImmune,
+    targetResist,
   } = options;
   const lines: { key: string; label: string; detail: string }[] = [];
   let factor = 1;
@@ -297,8 +348,13 @@ export function monsterIncomingDebuffImpact(options: MonsterIncomingDebuffOption
     const condKey = abilityProcConditionKey(ability.key);
     if (!condKey) continue;
 
-    const procRate = ability.key === "weave" ? 1 : gearAbilityProcRate(ability);
-    const durationMs = conditionDurationMs(G, condKey);
+    const applyChance = conditionApplyChance(G, condKey, targetResist);
+    if (applyChance <= 0) continue;
+
+    const rawProcRate = ability.key === "weave" ? 1 : gearAbilityProcRate(ability);
+    const procRate = rawProcRate * applyChance;
+    const durationMs =
+      conditionDurationMs(G, condKey) * conditionDurationResistScale(G, condKey, targetResist);
     const uptime = estimateConditionUptime(procRate, playerHitFrequency, durationMs);
     if (uptime <= 0) continue;
 
@@ -316,37 +372,49 @@ export function monsterIncomingDebuffImpact(options: MonsterIncomingDebuffOption
       continue;
     }
 
+    const resistNote =
+      applyChance < 1 ? ` · ${(applyChance * 100).toFixed(0)}% land (resist)` : "";
     factor = applyConditionUptimeToFactor(
       factor,
       G,
       condKey,
       uptime,
-      `${(procRate * 100).toFixed(0)}% proc · ~${(uptime * 100).toFixed(0)}% uptime on target`,
+      `${(rawProcRate * 100).toFixed(0)}% proc${resistNote} · ~${(uptime * 100).toFixed(0)}% uptime on target`,
       lines,
     );
   }
 
   if (playerStun && playerStun > 0 && playerDamageType === "physical" && playerHitFrequency > 0) {
-    const procRate = Math.min(1, playerStun / 100);
-    const uptime = estimateConditionUptime(
-      procRate,
-      playerHitFrequency,
-      STUN_PROC_DURATION_MS_SERVER,
-    );
-    factor = applyConditionUptimeToFactor(
-      factor,
-      G,
-      "stunned",
-      uptime,
-      `${playerStun}% proc · ~${(uptime * 100).toFixed(0)}% uptime on target`,
-      lines,
-    );
+    const applyChance = conditionApplyChance(G, "stunned", targetResist);
+    if (applyChance > 0) {
+      const rawProcRate = Math.min(1, playerStun / 100);
+      const procRate = rawProcRate * applyChance;
+      const durationMs =
+        STUN_PROC_DURATION_MS_SERVER * conditionDurationResistScale(G, "stunned", targetResist);
+      const uptime = estimateConditionUptime(procRate, playerHitFrequency, durationMs);
+      const resistNote =
+        applyChance < 1 ? ` · ${(applyChance * 100).toFixed(0)}% land (resist)` : "";
+      factor = applyConditionUptimeToFactor(
+        factor,
+        G,
+        "stunned",
+        uptime,
+        `${playerStun}% proc${resistNote} · ~${(uptime * 100).toFixed(0)}% uptime on target`,
+        lines,
+      );
+    }
   }
 
   for (const debuff of skillUtilityDebuffs ?? []) {
     if (debuff.cooldownMs <= 0 || debuff.durationMs <= 0) continue;
-    const uptime = Math.min(1, debuff.durationMs / debuff.cooldownMs);
-    const detail = `skill rotation · ~${(uptime * 100).toFixed(0)}% uptime`;
+    const applyChance = conditionApplyChance(G, debuff.key, targetResist);
+    if (applyChance <= 0) continue;
+    const durationMs =
+      debuff.durationMs * conditionDurationResistScale(G, debuff.key, targetResist);
+    const uptime = Math.min(1, (durationMs / debuff.cooldownMs) * applyChance);
+    const resistNote =
+      applyChance < 1 ? ` · ${(applyChance * 100).toFixed(0)}% land (resist)` : "";
+    const detail = `skill rotation · ~${(uptime * 100).toFixed(0)}% uptime${resistNote}`;
     factor = applyConditionUptimeToFactor(factor, G, debuff.key, uptime, detail, lines);
     outputFactor = applyConditionUptimeToOutputFactor(
       outputFactor,
@@ -365,6 +433,7 @@ function applyScheduledPlayerOutgoingDebuff(
   G: CustomGData,
   schedule: SkillUtilityDebuffSchedule,
   detailFor: (uptime: number) => string,
+  targetResist?: ConditionResistStats,
 ): {
   frequencyMultiplier: number;
   attackMultiplier: number;
@@ -372,7 +441,11 @@ function applyScheduledPlayerOutgoingDebuff(
   lines: { key: string; label: string; detail: string }[];
 } | null {
   if (schedule.cooldownMs <= 0 || schedule.durationMs <= 0) return null;
-  const uptime = Math.min(1, schedule.durationMs / schedule.cooldownMs);
+  const applyChance = conditionApplyChance(G, schedule.key, targetResist);
+  if (applyChance <= 0) return null;
+  const durationMs =
+    schedule.durationMs * conditionDurationResistScale(G, schedule.key, targetResist);
+  const uptime = Math.min(1, (durationMs / schedule.cooldownMs) * applyChance);
   if (uptime <= 0) return null;
 
   const lines: { key: string; label: string; detail: string }[] = [];
@@ -412,6 +485,7 @@ export function playerOutgoingDebuffFromSchedules(
   G: CustomGData,
   schedules: SkillUtilityDebuffSchedule[],
   detailFor: (schedule: SkillUtilityDebuffSchedule, uptime: number) => string,
+  targetResist?: ConditionResistStats,
 ): {
   frequencyMultiplier: number;
   attackMultiplier: number;
@@ -424,8 +498,11 @@ export function playerOutgoingDebuffFromSchedules(
   let skillBlockMultiplier = 1;
 
   for (const schedule of schedules) {
-    const applied = applyScheduledPlayerOutgoingDebuff(G, schedule, (uptime) =>
-      detailFor(schedule, uptime),
+    const applied = applyScheduledPlayerOutgoingDebuff(
+      G,
+      schedule,
+      (uptime) => detailFor(schedule, uptime),
+      targetResist,
     );
     if (!applied) continue;
     frequencyMultiplier *= applied.frequencyMultiplier;

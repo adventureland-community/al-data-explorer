@@ -206,6 +206,34 @@ describe("estimateIncomingDps", () => {
     expect(stunned.debuffLines?.some((l) => l.key === "stunned")).toBe(true);
   });
 
+  it("mrgreen phresistance 100 blocks stun reduction of incoming DPS", () => {
+    const data = loadG();
+    const G = data as never;
+    expect(data.monsters.mrgreen.phresistance).toBe(100);
+    const mrgreen = monsterToCombatEntity(data.monsters.mrgreen);
+    const player = {
+      attack: 100,
+      frequency: 2,
+      damage_type: "physical" as const,
+      armor: 200,
+      hp: 1000,
+      stun: 100,
+    };
+    const withoutStun = estimateIncomingDps(mrgreen, player, {
+      G,
+      playerHitFrequency: 2,
+      playerDamageType: "physical",
+    });
+    const withStun = estimateIncomingDps(mrgreen, player, {
+      G,
+      playerHitFrequency: 2,
+      playerStun: 100,
+      playerDamageType: "physical",
+    });
+    expect(withStun.totalDps).toBeCloseTo(withoutStun.totalDps, 5);
+    expect(withStun.debuffLines?.some((l) => l.key === "stunned")).toBeFalsy();
+  });
+
   it("warrior stomp skill rotation reduces incoming monster DPS", () => {
     const data = loadG();
     const G = data as never;

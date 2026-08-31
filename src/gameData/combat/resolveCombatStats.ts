@@ -279,6 +279,10 @@ export function monsterToCombatEntity(monster: {
   for?: number;
   evasion?: number;
   firesistance?: number;
+  pnresistance?: number;
+  fzresistance?: number;
+  phresistance?: number;
+  stresistance?: number;
   reflection?: number;
   dreturn?: number;
   apiercing?: number;
@@ -301,6 +305,10 @@ export function monsterToCombatEntity(monster: {
     for: monster.for,
     evasion: monster.evasion,
     firesistance: monster.firesistance,
+    pnresistance: monster.pnresistance,
+    fzresistance: monster.fzresistance,
+    phresistance: monster.phresistance,
+    stresistance: monster.stresistance,
     reflection: monster.reflection,
     dreturn: monster.dreturn,
     apiercing: monster.apiercing,

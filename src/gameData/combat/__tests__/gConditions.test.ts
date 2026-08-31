@@ -18,6 +18,7 @@ import {
   chargeBuffDurationMs,
   chargeBuffFrequencyFromG,
   conditionAffectsIncomingDps,
+  conditionApplyChance,
   conditionIncDmgAmp,
   abilityProcConditionKey,
   sugarrushDurationMs,
@@ -64,6 +65,29 @@ describe("gConditions", () => {
     expect(result.lines.some((l) => l.key === "stunned")).toBe(true);
     expect(STUN_PROC_DURATION_MS_SERVER).toBe(2000);
     expect(conditionBlocksAttacks(G, "stunned")).toBe(true);
+  });
+
+  it("phresistance resists stun application (G.conditions.stunned.defense)", () => {
+    expect(G.conditions.stunned.defense).toBe("phresistance");
+    expect(conditionApplyChance(G, "stunned", { phresistance: 100 })).toBe(0);
+    expect(conditionApplyChance(G, "stunned", { phresistance: 50 })).toBe(0.5);
+
+    const noResist = monsterIncomingDebuffImpact({
+      G,
+      playerHitFrequency: 2,
+      playerStun: 100,
+      playerDamageType: "physical",
+    });
+    const fullResist = monsterIncomingDebuffImpact({
+      G,
+      playerHitFrequency: 2,
+      playerStun: 100,
+      playerDamageType: "physical",
+      targetResist: { phresistance: 100 },
+    });
+    expect(noResist.factor).toBeLessThan(1);
+    expect(fullResist.factor).toBe(1);
+    expect(fullResist.lines.some((l) => l.key === "stunned")).toBeFalsy();
   });
 
   it("weave adds woven line without reducing stationary attack frequency", () => {

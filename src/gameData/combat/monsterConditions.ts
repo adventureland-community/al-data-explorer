@@ -15,6 +15,10 @@ export type MonsterSpawnDef = {
   for?: number;
   evasion?: number;
   firesistance?: number;
+  pnresistance?: number;
+  fzresistance?: number;
+  phresistance?: number;
+  stresistance?: number;
   reflection?: number;
   dreturn?: number;
   apiercing?: number;

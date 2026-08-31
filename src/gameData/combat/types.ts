@@ -15,6 +15,10 @@ export type CombatEntity = {
   evasion?: number;
   for?: number;
   firesistance?: number;
+  pnresistance?: number;
+  fzresistance?: number;
+  phresistance?: number;
+  stresistance?: number;
   lifesteal?: number;
   manasteal?: number;
   stun?: number;

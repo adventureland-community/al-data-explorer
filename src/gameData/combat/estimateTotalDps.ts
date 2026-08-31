@@ -121,7 +121,7 @@ function sourceWithMonsterPlayerDebuffs(
   }
   attackMultiplier *= aura.attackMultiplier;
 
-  const abilityDebuff = monsterAbilityPlayerOutgoingImpact(G, options.monsterAbilities);
+  const abilityDebuff = monsterAbilityPlayerOutgoingImpact(G, options.monsterAbilities, source);
   if (abilityDebuff.lines.length > 0) {
     lines.push(...abilityDebuff.lines);
   }
@@ -135,6 +135,7 @@ function sourceWithMonsterPlayerDebuffs(
     options.monsterAbilities,
     hitFreq,
     options.targetMonsterKey,
+    source,
   );
   if (onHitDebuff.lines.length > 0) {
     lines.push(...onHitDebuff.lines);

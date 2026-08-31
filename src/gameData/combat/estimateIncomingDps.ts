@@ -169,6 +169,7 @@ export function estimateIncomingDps(
       playerDamageType: options.playerDamageType,
       skillUtilityDebuffs: options.useSkillRotation ? options.skillUtilityDebuffs : undefined,
       targetImmune: monster.immune,
+      targetResist: monster,
     });
     if (debuff.factor < 1 || debuff.outputFactor < 1 || debuff.lines.length > 0) {
       freq *= debuff.factor;
