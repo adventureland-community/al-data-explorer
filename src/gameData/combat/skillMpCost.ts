@@ -63,7 +63,12 @@ export function resolveSkillCastMpCost(
   return Math.max(0, Math.floor(effectiveSkillMp(skillMp, mpReduction)));
 }
 
-/** Nearby mob count multiplier for cleave (hits all enemies in range). */
+/** Nearby mob count multiplier for cleave/shadowstrike (server hits all enemies in range). */
 export function cleaveAoeTargetMultiplier(splashTargetCount: number): number {
   return 1 + Math.max(0, splashTargetCount);
+}
+
+/** Server skill use: cleave and shadowstrike commence_attack every monster in range. */
+export function isRangeAoeSkill(skillKey: string): boolean {
+  return skillKey === "cleave" || skillKey === "shadowstrike";
 }

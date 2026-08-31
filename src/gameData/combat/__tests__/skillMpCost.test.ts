@@ -85,3 +85,46 @@ describe("cleave AoE scaling", () => {
     expect(mobCleave / soloCleave).toBeCloseTo(cleaveAoeTargetMultiplier(3));
   });
 });
+
+describe("shadowstrike AoE scaling", () => {
+  const { readFileSync } = require("fs");
+  const { join } = require("path");
+  const data = JSON.parse(readFileSync(join(process.cwd(), "public/data.json"), "utf8"));
+  const G = data;
+  const rogue = { className: "rogue", ...data.classes.rogue };
+  const ent = monsterToCombatEntity(data.monsters.ent);
+  const gear = { mainhand: matrixItemAtLevel("dagger", 0) };
+  const stats = resolveCombatStatsFromLoadout({
+    characterClass: rogue,
+    level: 80,
+    gear,
+    G,
+  });
+
+  it("shadowstrike DPS scales with nearby splash targets like cleave", () => {
+    const solo = estimateTotalDps(stats, ent, G, gear, {
+      classKey: "rogue",
+      useSkillRotation: true,
+      playerLevel: 80,
+      mainhandWtype: "dagger",
+      playerMp: stats.mp,
+      playerAttackMpCost: stats.mp_cost,
+      assumeConsumables: true,
+      splashTargetCount: 0,
+    });
+    const mob = estimateTotalDps(stats, ent, G, gear, {
+      classKey: "rogue",
+      useSkillRotation: true,
+      playerLevel: 80,
+      mainhandWtype: "dagger",
+      playerMp: stats.mp,
+      playerAttackMpCost: stats.mp_cost,
+      assumeConsumables: true,
+      splashTargetCount: 3,
+    });
+    const soloLine = solo.abilityLines?.find((l) => l.key === "skill:shadowstrike")?.dps ?? 0;
+    const mobLine = mob.abilityLines?.find((l) => l.key === "skill:shadowstrike")?.dps ?? 0;
+    expect(soloLine).toBeGreaterThan(0);
+    expect(mobLine / soloLine).toBeCloseTo(cleaveAoeTargetMultiplier(3));
+  });
+});

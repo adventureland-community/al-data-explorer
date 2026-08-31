@@ -11,7 +11,7 @@ import {
   cburstTargetCount,
   effectiveBurstChannelMp,
 } from "./mpPoolModel";
-import { cleaveAoeTargetMultiplier, resolveSkillCastMpCost } from "./skillMpCost";
+import { cleaveAoeTargetMultiplier, isRangeAoeSkill, resolveSkillCastMpCost } from "./skillMpCost";
 import { skillConsumeRequirementsMet, skillSlotRequirementsMet } from "./skillRequirements";
 import { hostileSkillBlockedByImmunity } from "./targetImmunity";
 import type { CombatEntity, CombatSimOptions, DamageType } from "./types";
@@ -180,7 +180,7 @@ function skillToTimed(
   if (key === "cburst" && playerMp != null && cburstChannelMp(playerMp) <= 0) return null;
   if (castMp > 0 && playerMp != null && castMp > playerMp) return null;
 
-  const aoeMult = key === "cleave" ? cleaveAoeTargetMultiplier(splashTargetCount) : 1;
+  const aoeMult = isRangeAoeSkill(key) ? cleaveAoeTargetMultiplier(splashTargetCount) : 1;
 
   if (skill.damage && skill.damage > 0) {
     const stripCount = key === "purify" ? ctx.simOptions?.targetStripConditionCount ?? 0 : 0;
@@ -575,7 +575,7 @@ export function estimateTimedSkillsDps(
   for (const skill of timed) {
     const entry = G.skills[skill.key];
     const mult = expectedSkillDamageMultiplier(skill.key, entry) ?? 1;
-    const aoeMult = skill.key === "cleave" ? cleaveAoeTargetMultiplier(splashTargetCount) : 1;
+    const aoeMult = isRangeAoeSkill(skill.key) ? cleaveAoeTargetMultiplier(splashTargetCount) : 1;
     let perHit = 0;
     if (entry?.damage && entry.damage > 0) {
       const stripCount =
@@ -684,7 +684,7 @@ export function estimateTimedSkillsDps(
     }
 
     if (dps <= 0) continue;
-    const aoeNote = aoeMult > 1 ? ` · ${aoeMult} targets (cleave AoE)` : "";
+    const aoeNote = aoeMult > 1 ? ` · ${aoeMult} targets (range AoE)` : "";
     const burstNote =
       skill.key === "burst" && options.manasteal
         ? ` · ${Math.round(

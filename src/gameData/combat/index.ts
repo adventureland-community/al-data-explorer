@@ -95,6 +95,7 @@ export { estimateSkillRotationDps } from "./skillRotationDps";
 export {
   calculateAttackMpCost,
   cleaveAoeTargetMultiplier,
+  isRangeAoeSkill,
   resolveSkillCastMpCost,
 } from "./skillMpCost";
 export {
