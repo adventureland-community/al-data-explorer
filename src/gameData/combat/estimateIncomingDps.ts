@@ -1,7 +1,7 @@
 import { estimateHitDamage } from "./estimateHitDamage";
 import { incomingReflectionFactor } from "./hitModifiers";
 import { estimateMonsterAbilityIncoming, type MonsterAbilityDef } from "./monsterAbilityIncoming";
-import { monsterOnHitPlayerIncomingImpact } from "./monsterOnHitPlayerDebuffs";
+import { monsterOnHitPlayerIncomingImpact, monsterPoisonousAttackIncomingImpact } from "./monsterOnHitPlayerDebuffs";
 import { monsterIncomingDebuffImpact, type SkillUtilityDebuffSchedule } from "./gConditions";
 import { mapProcMultipliers } from "./mapProcMultipliers";
 import {
@@ -89,6 +89,7 @@ export function estimateIncomingDps(
   let effectivePlayer = player;
   const incomingBuffLines: DpsBreakdown["debuffLines"] = [];
   let onHitPlayerDebuffs: ReturnType<typeof monsterOnHitPlayerIncomingImpact> | undefined;
+  let poisonousAttackDebuffs: ReturnType<typeof monsterPoisonousAttackIncomingImpact> | undefined;
 
   if (options?.G && options.useSkillRotation && options.playerStats) {
     const classBuffs = estimateIncomingClassBuffModifiers(options.G, {
@@ -134,6 +135,7 @@ export function estimateIncomingDps(
       abilities,
       options.playerHitFrequency,
       options.targetMonsterKey,
+      effectivePlayer,
     );
     if (onHitPlayerDebuffs.lines.length > 0) {
       incomingBuffLines.push(...onHitPlayerDebuffs.lines);
@@ -143,6 +145,18 @@ export function estimateIncomingDps(
         ...effectivePlayer,
         incdmgamp: (effectivePlayer.incdmgamp ?? 0) + onHitPlayerDebuffs.incdmgampBonus,
       };
+    }
+  }
+
+  if (options?.G && options.targetMonsterKey) {
+    poisonousAttackDebuffs = monsterPoisonousAttackIncomingImpact(
+      options.G,
+      options.targetMonsterKey,
+      monster.frequency ?? 0,
+      effectivePlayer,
+    );
+    if (poisonousAttackDebuffs.lines.length > 0) {
+      incomingBuffLines.push(...poisonousAttackDebuffs.lines);
     }
   }
 
@@ -234,7 +248,10 @@ export function estimateIncomingDps(
     potionSim: options?.potionSim,
     assumeMpPotions: options?.assumeMpPotions,
   });
-  const onHitPoisonedUptime = onHitPlayerDebuffs?.poisonedUptime ?? 0;
+  const onHitPoisonedUptime = Math.max(
+    onHitPlayerDebuffs?.poisonedUptime ?? 0,
+    poisonousAttackDebuffs?.poisonedUptime ?? 0,
+  );
   const effectivePoisoned = potionConfig.poisoned || onHitPoisonedUptime >= 0.5;
   const mpPotionDef =
     potionConfig.enabled && potionConfig.mpPotion && options?.G

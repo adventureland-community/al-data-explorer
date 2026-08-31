@@ -63,7 +63,7 @@ import {
   monsterSelfHealPerSecond,
   type MonsterAbilityDef,
 } from "./monsterAbilityIncoming";
-import { monsterOnHitPlayerOutgoingImpact } from "./monsterOnHitPlayerDebuffs";
+import { monsterOnHitPlayerOutgoingImpact, monsterPoisonousAttackOutgoingImpact } from "./monsterOnHitPlayerDebuffs";
 import { isHealAttackWeapon } from "./healAttack";
 import { mapProcMultipliers } from "./mapProcMultipliers";
 import type { CombatEntity, CombatSimOptions, DpsBreakdown } from "./types";
@@ -77,6 +77,8 @@ export type TotalDpsOptions = CombatSimOptions & {
   monsterAbilities?: Record<string, MonsterAbilityDef>;
   /** Monster type key for server overrides (putrid on gpurplepro, etc.). */
   targetMonsterKey?: string;
+  /** Monster auto-attack frequency — poisonous attack → player poisoned uptime. */
+  monsterAttackFrequency?: number;
   /** Precomputed aura debuff lines (event sim — attack already adjusted). */
   playerAuraDebuffLines?: DpsBreakdown["debuffLines"];
   /** Loadout context for G-driven aura stat debuffs (weakness str, cursed output). */
@@ -97,55 +99,61 @@ function sourceWithMonsterPlayerDebuffs(
   skillBlockMultiplier: number;
   monsterAbilityFrequencyMultiplier: number;
 } {
-  if (!options?.monsterAbilities) {
-    return {
-      source,
-      playerDebuffLines: undefined,
-      skillBlockMultiplier: 1,
-      monsterAbilityFrequencyMultiplier: 1,
-    };
-  }
-
   const lines: NonNullable<DpsBreakdown["debuffLines"]> = [];
   let attackMultiplier = 1;
   let monsterAbilityFrequencyMultiplier = 1;
   let skillBlockMultiplier = 1;
 
-  const baseOutput =
-    (G.classes?.[options.classKey ?? ""] as { output?: number } | undefined)?.output ?? 100;
-  const aura = monsterAuraPlayerOutgoingImpact(
-    G,
-    options.monsterAbilities,
-    baseOutput,
-    options.playerAuraResolveContext,
-  );
-  if (aura.lines.length > 0) {
-    lines.push(...aura.lines);
-  }
-  attackMultiplier *= aura.attackMultiplier;
+  if (options?.monsterAbilities) {
+    const baseOutput =
+      (G.classes?.[options.classKey ?? ""] as { output?: number } | undefined)?.output ?? 100;
+    const aura = monsterAuraPlayerOutgoingImpact(
+      G,
+      options.monsterAbilities,
+      baseOutput,
+      options.playerAuraResolveContext,
+    );
+    if (aura.lines.length > 0) {
+      lines.push(...aura.lines);
+    }
+    attackMultiplier *= aura.attackMultiplier;
 
-  const abilityDebuff = monsterAbilityPlayerOutgoingImpact(G, options.monsterAbilities, source);
-  if (abilityDebuff.lines.length > 0) {
-    lines.push(...abilityDebuff.lines);
-  }
-  monsterAbilityFrequencyMultiplier *= abilityDebuff.frequencyMultiplier;
-  attackMultiplier *= abilityDebuff.attackMultiplier;
-  skillBlockMultiplier *= abilityDebuff.skillBlockMultiplier;
+    const abilityDebuff = monsterAbilityPlayerOutgoingImpact(G, options.monsterAbilities, source);
+    if (abilityDebuff.lines.length > 0) {
+      lines.push(...abilityDebuff.lines);
+    }
+    monsterAbilityFrequencyMultiplier *= abilityDebuff.frequencyMultiplier;
+    attackMultiplier *= abilityDebuff.attackMultiplier;
+    skillBlockMultiplier *= abilityDebuff.skillBlockMultiplier;
 
-  const hitFreq = source.frequency ?? 0;
-  const onHitDebuff = monsterOnHitPlayerOutgoingImpact(
+    const hitFreq = source.frequency ?? 0;
+    const onHitDebuff = monsterOnHitPlayerOutgoingImpact(
+      G,
+      options.monsterAbilities,
+      hitFreq,
+      options.targetMonsterKey,
+      source,
+    );
+    if (onHitDebuff.lines.length > 0) {
+      lines.push(...onHitDebuff.lines);
+    }
+    monsterAbilityFrequencyMultiplier *= onHitDebuff.frequencyMultiplier;
+    attackMultiplier *= onHitDebuff.attackMultiplier;
+    skillBlockMultiplier *= onHitDebuff.skillBlockMultiplier;
+  }
+
+  const poisonousAttack = monsterPoisonousAttackOutgoingImpact(
     G,
-    options.monsterAbilities,
-    hitFreq,
-    options.targetMonsterKey,
+    options?.targetMonsterKey,
+    options?.monsterAttackFrequency ?? 0,
     source,
   );
-  if (onHitDebuff.lines.length > 0) {
-    lines.push(...onHitDebuff.lines);
+  if (poisonousAttack.lines.length > 0) {
+    lines.push(...poisonousAttack.lines);
   }
-  monsterAbilityFrequencyMultiplier *= onHitDebuff.frequencyMultiplier;
-  attackMultiplier *= onHitDebuff.attackMultiplier;
-  skillBlockMultiplier *= onHitDebuff.skillBlockMultiplier;
+  monsterAbilityFrequencyMultiplier *= poisonousAttack.frequencyMultiplier;
+  attackMultiplier *= poisonousAttack.attackMultiplier;
+  skillBlockMultiplier *= poisonousAttack.skillBlockMultiplier;
 
   if (
     attackMultiplier === 1 &&
@@ -770,7 +778,10 @@ export function estimateTotalDps(
     playerDebuffLines: auraPlayerDebuffLines,
     skillBlockMultiplier,
     monsterAbilityFrequencyMultiplier,
-  } = sourceWithMonsterPlayerDebuffs(source, G, options);
+  } = sourceWithMonsterPlayerDebuffs(source, G, {
+    ...options,
+    monsterAttackFrequency: options?.monsterAttackFrequency ?? target.frequency ?? 0,
+  });
 
   if (options?.mode === "event") {
     return simulateCombatTimeline(auraAdjustedSource, effectiveTarget, gear, G, {

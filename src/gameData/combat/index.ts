@@ -67,6 +67,9 @@ export {
 export {
   monsterOnHitPlayerIncomingImpact,
   monsterOnHitPlayerOutgoingImpact,
+  monsterPoisonousAttackIncomingImpact,
+  monsterPoisonousAttackOutgoingImpact,
+  monsterAppliesPoisonOnAttack,
   collectMonsterOnHitPlayerConditionKeys,
   type PutridAbilityDef,
 } from "./monsterOnHitPlayerDebuffs";

@@ -8,7 +8,10 @@ import {
   resolveCombatStatsFromLoadout,
 } from "../index";
 import { matrixItemAtLevel } from "../resolveCombatStats";
-import { collectMonsterOnHitPlayerConditionKeys } from "../monsterOnHitPlayerDebuffs";
+import {
+  collectMonsterOnHitPlayerConditionKeys,
+  monsterAppliesPoisonOnAttack,
+} from "../monsterOnHitPlayerDebuffs";
 
 describe("monster on-hit player debuffs (putrid)", () => {
   const G = JSON.parse(readFileSync(join(process.cwd(), "public/data.json"), "utf8"));
@@ -73,5 +76,57 @@ describe("monster on-hit player debuffs (putrid)", () => {
       putrid: { poison: true, curse: false },
     });
     expect(keys).toEqual(["poisoned"]);
+  });
+});
+
+describe("monster poisonous attack → player poisoned", () => {
+  const G = JSON.parse(readFileSync(join(process.cwd(), "public/data.json"), "utf8"));
+  const warrior = { className: "warrior", ...G.classes.warrior };
+  const gear = { mainhand: matrixItemAtLevel("axe", 0) };
+  const stats = resolveCombatStatsFromLoadout({
+    characterClass: warrior,
+    level: 80,
+    gear,
+    G,
+  });
+
+  it("reads G.monsters.*.poisonous for known keys", () => {
+    expect(monsterAppliesPoisonOnAttack(G, "pppompom")).toBe(true);
+    expect(monsterAppliesPoisonOnAttack(G, "bscorpion")).toBe(true);
+    expect(monsterAppliesPoisonOnAttack(G, "ent")).toBe(false);
+  });
+
+  it("reduces outgoing DPS vs pppompom (no abilities) from poisoned frequencym", () => {
+    const pomp = monsterToCombatEntityFromG(G, G.monsters.pppompom);
+    const plain = estimateTotalDps(stats, pomp, G, gear, {
+      classKey: "warrior",
+      playerLevel: 80,
+    });
+    const vsPomp = estimateTotalDps(stats, pomp, G, gear, {
+      classKey: "warrior",
+      playerLevel: 80,
+      targetMonsterKey: "pppompom",
+    });
+    expect(vsPomp.debuffLines?.some((l) => l.key === "poisoned")).toBe(true);
+    expect(
+      vsPomp.debuffLines?.find((l) => l.key === "poisoned")?.detail,
+    ).toMatch(/poisonous monster attacks/);
+    // Near-100% poisoned uptime → G.conditions.poisoned.frequencym 0.9
+    expect(vsPomp.totalDps).toBeLessThan(plain.totalDps * 0.95);
+    expect(vsPomp.totalDps).toBeGreaterThan(plain.totalDps * 0.85);
+  });
+
+  it("marks incoming sustain poisoned vs bscorpion from monster attack frequency", () => {
+    const scorpio = monsterToCombatEntityFromG(G, G.monsters.bscorpion);
+    const withPoison = estimateIncomingDps(scorpio, stats, {
+      G,
+      abilities: G.monsters.bscorpion.abilities,
+      targetMonsterKey: "bscorpion",
+      playerHitFrequency: 0,
+    });
+    expect(withPoison.debuffLines?.some((l) => l.key === "poisoned")).toBe(true);
+    expect(
+      withPoison.debuffLines?.find((l) => l.key === "poisoned")?.detail,
+    ).toMatch(/poisonous monster attacks/);
   });
 });
