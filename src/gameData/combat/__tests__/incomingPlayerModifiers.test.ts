@@ -324,6 +324,33 @@ describe("monster aura outgoing impact", () => {
     expect(vsXmage.totalDps / vsEnt.totalDps).toBeLessThan(0.05);
   });
 
+  it("xmagefz deepfreeze skips deepfreezed when cast would be lethal", () => {
+    const warrior = { className: "warrior", ...data.classes.warrior };
+    const gear = { mainhand: matrixItemAtLevel("axe", 0) };
+    const lowHpStats = resolveCombatStatsFromLoadout({
+      characterClass: warrior,
+      level: 80,
+      gear,
+      G,
+    });
+    lowHpStats.hp = 50;
+    const xmagefz = data.monsters.xmagefz;
+    const vsEnt = estimateTotalDps(lowHpStats, ent, G, gear, {
+      classKey: "warrior",
+      playerLevel: 80,
+      useSkillRotation: true,
+    });
+    const vsXmage = estimateTotalDps(lowHpStats, ent, G, gear, {
+      classKey: "warrior",
+      playerLevel: 80,
+      useSkillRotation: true,
+      monsterAbilities: xmagefz.abilities,
+      targetMonsterKey: "xmagefz",
+    });
+    expect(vsXmage.debuffLines?.some((l) => l.key === "deepfreezed")).toBe(false);
+    expect(vsXmage.totalDps / vsEnt.totalDps).toBeGreaterThan(0.5);
+  });
+
   it("oneeye stone reduces outgoing DPS via G.conditions.stoned blocked uptime", () => {
     const warrior = { className: "warrior", ...data.classes.warrior };
     const gear = { mainhand: matrixItemAtLevel("axe", 0) };

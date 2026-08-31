@@ -438,7 +438,8 @@ describe("estimateIncomingDps", () => {
       abilities?: Record<string, unknown>;
     };
     const monster = monsterToCombatEntity(xmage as never);
-    const incoming = estimateIncomingDps(monster, player, { G, abilities: xmage.abilities });
+    const tankyPlayer = { ...player, hp: 50_000 };
+    const incoming = estimateIncomingDps(monster, tankyPlayer, { G, abilities: xmage.abilities });
     expect(incoming.abilityLines?.some((l) => l.key === "mability:deepfreeze")).toBe(true);
     expect(incoming.abilityDps).toBeGreaterThan(0);
     expect(incoming.debuffLines?.some((l) => l.key === "deepfreezed")).toBe(true);
@@ -498,7 +499,8 @@ describe("estimateIncomingDps", () => {
       abilities?: Record<string, unknown>;
     };
     const monster = monsterToCombatEntity(icegolem as never);
-    const incoming = estimateIncomingDps(monster, player, { G, abilities: icegolem.abilities });
+    const tankyPlayer = { ...player, hp: 50_000 };
+    const incoming = estimateIncomingDps(monster, tankyPlayer, { G, abilities: icegolem.abilities });
     expect(incoming.debuffLines?.some((l) => l.key === "frozen")).toBe(true);
     expect(incoming.abilityLines?.some((l) => l.key === "mability:multi_freeze")).toBe(true);
   });

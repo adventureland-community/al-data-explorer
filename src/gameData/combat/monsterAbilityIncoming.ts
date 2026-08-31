@@ -7,7 +7,7 @@ import {
   type ConditionResistStats,
   type SkillUtilityDebuffSchedule,
 } from "./gConditions";
-import { burnTotalDamageFromProc } from "./conditionModel";
+import { burnTotalDamageFromProc, onHitConditionAppliesForKey } from "./conditionModel";
 import { estimateHitDamage, type HitDamageTarget } from "./estimateHitDamage";
 import { onHitSustain } from "./hitModifiers";
 import type { PeriodicIncomingHit } from "./mshieldModel";
@@ -277,6 +277,34 @@ function monsterAbilityDebuffLine(
   return conditionDebuffLine(G, condKey, `every ${cdSec}s`);
 }
 
+function monsterCastConditionApplies(
+  condKey: string,
+  mitigatedHit: number | undefined,
+  targetHp?: number,
+): boolean {
+  if (mitigatedHit == null || mitigatedHit <= 0) return true;
+  return onHitConditionAppliesForKey(condKey, mitigatedHit, targetHp);
+}
+
+function monsterAbilityMitigatedHit(
+  abilityKey: string,
+  def: MonsterAbilityDef,
+  G: CustomGData,
+  monster: CombatEntity,
+  player: HitDamageTarget,
+): number | undefined {
+  const hit = resolveAbilityHit(abilityKey, def, G, monster.damage_type ?? "physical");
+  if (!hit) return undefined;
+  const attacker: CombatEntity = {
+    attack: hit.rawDamage,
+    frequency: 0,
+    damage_type: hit.damageType,
+    crit: monster.crit,
+    critdamage: monster.critdamage,
+  };
+  return estimateHitDamage(attacker, player, { attackerIsPlayer: false }).damage;
+}
+
 function resolveAbilityHit(
   abilityKey: string,
   abilityDef: MonsterAbilityDef,
@@ -466,10 +494,13 @@ export function estimateMonsterAbilityIncoming(
       damage: mitigated,
       intervalMs: def.cooldown,
     });
-    const condLine = monsterAbilityDebuffLine(G, key, def, def.cooldown);
+    const condKey = resolveMonsterAbilityConditionKey(G, key, def);
+    const condLine =
+      condKey && monsterCastConditionApplies(condKey, mitigated, player.hp)
+        ? monsterAbilityDebuffLine(G, key, def, def.cooldown)
+        : null;
     if (condLine) debuffLines.push(condLine);
 
-    const condKey = resolveMonsterAbilityConditionKey(G, key, def);
     if (condKey === "burned" && mitigated > 0) {
       const burnTotal = burnTotalDamageFromProc(mitigated, { target: player, G });
       const burnDps = burnTotal * usesPerSec;
@@ -492,6 +523,10 @@ export function estimateMonsterAbilityIncoming(
 export function collectMonsterAbilityPlayerDebuffSchedules(
   G: CustomGData,
   abilities: Record<string, MonsterAbilityDef> | undefined,
+  context?: {
+    monster?: CombatEntity;
+    player?: HitDamageTarget & { hp?: number };
+  },
 ): SkillUtilityDebuffSchedule[] {
   const schedules: SkillUtilityDebuffSchedule[] = [];
   if (!abilities) return schedules;
@@ -508,6 +543,11 @@ export function collectMonsterAbilityPlayerDebuffSchedules(
     const condKey = resolveMonsterAbilityConditionKey(G, key, def);
     if (!condKey || !conditionAffectsIncomingDps(G, condKey)) continue;
 
+    if (context?.monster && context.player) {
+      const mitigated = monsterAbilityMitigatedHit(key, def, G, context.monster, context.player);
+      if (!monsterCastConditionApplies(condKey, mitigated, context.player.hp)) continue;
+    }
+
     const durationMs = monsterAbilityDebuffDurationMs(G, key, def, condKey);
     if (durationMs <= 0) continue;
 
@@ -521,14 +561,18 @@ export function collectMonsterAbilityPlayerDebuffSchedules(
 export function monsterAbilityPlayerOutgoingImpact(
   G: CustomGData,
   abilities: Record<string, MonsterAbilityDef> | undefined,
-  targetResist?: ConditionResistStats,
+  targetResist?: ConditionResistStats & { hp?: number; armor?: number; resistance?: number },
+  monster?: CombatEntity,
 ): {
   frequencyMultiplier: number;
   attackMultiplier: number;
   skillBlockMultiplier: number;
   lines: { key: string; label: string; detail: string }[];
 } {
-  const schedules = collectMonsterAbilityPlayerDebuffSchedules(G, abilities);
+  const schedules = collectMonsterAbilityPlayerDebuffSchedules(G, abilities, {
+    monster,
+    player: targetResist,
+  });
   return playerOutgoingDebuffFromSchedules(
     G,
     schedules,

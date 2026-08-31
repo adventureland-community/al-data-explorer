@@ -143,6 +143,7 @@ function resolveOutgoingPlayerReflection(
 
 function sourceWithMonsterPlayerDebuffs(
   source: CombatEntity,
+  monster: CombatEntity,
   G: CustomGData,
   options?: TotalDpsOptions,
 ): {
@@ -170,7 +171,12 @@ function sourceWithMonsterPlayerDebuffs(
     }
     attackMultiplier *= aura.attackMultiplier;
 
-    const abilityDebuff = monsterAbilityPlayerOutgoingImpact(G, options.monsterAbilities, source);
+    const abilityDebuff = monsterAbilityPlayerOutgoingImpact(
+      G,
+      options.monsterAbilities,
+      source,
+      monster,
+    );
     if (abilityDebuff.lines.length > 0) {
       lines.push(...abilityDebuff.lines);
     }
@@ -903,7 +909,7 @@ export function estimateTotalDps(
     playerDebuffLines: auraPlayerDebuffLines,
     skillBlockMultiplier,
     monsterAbilityFrequencyMultiplier,
-  } = sourceWithMonsterPlayerDebuffs(source, G, {
+  } = sourceWithMonsterPlayerDebuffs(source, target, G, {
     ...options,
     monsterAttackFrequency: options?.monsterAttackFrequency ?? target.frequency ?? 0,
   });
