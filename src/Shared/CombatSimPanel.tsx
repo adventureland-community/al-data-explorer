@@ -768,9 +768,21 @@ export function CombatSimPanel({
         <StatRow
           label="Time until defeat"
           value={`${incoming.secondsToDeath.toFixed(1)}s`}
-          hint="At current monster DPS"
+          hint={
+            incoming.riskLines?.length
+              ? "Monster DPS + reflect/dreturn self-damage"
+              : "At current monster DPS"
+          }
         />
       )}
+      {incoming.riskLines?.map((line) => (
+        <StatRow
+          key={line.key}
+          label={line.label}
+          value={`${line.perSecond.toFixed(1)}/s`}
+          hint={line.detail}
+        />
+      ))}
       {incoming.debuffLines?.map((line) => (
         <StatRow key={line.key} label={line.label} value="" hint={line.detail} />
       ))}
