@@ -7,7 +7,9 @@ import {
   chargeBuffAttackMpCostDelta as chargeBuffAttackMpCostDeltaFromG,
   chargeBuffFrequencyFromG,
   BURN_DURATION_MS_SERVER,
+  conditionApplyChance,
   conditionDebuffLine,
+  conditionDurationResistScale,
   estimateWovenAvgStacks,
   sugarrushAttackMpCostDelta,
   sugarrushDurationMs,
@@ -65,41 +67,61 @@ export function burnTicksInDuration(durationMs: number, tickMs = BURN_TICK_MS): 
   return Math.floor(durationMs / tickMs);
 }
 
-/** Total burn damage from one proc at given hit intensity. */
+/**
+ * Expected burn DoT from one proc (formulation).
+ * Server: firesistance resist roll may fail the apply; new-hit intensity is unscaled;
+ * FR only scales existing intensity on stack (see applyBurnProc).
+ */
 export function burnTotalDamageFromProc(
   hitDamage: number,
   options?: { durationMs?: number; unlimited?: boolean; target?: HitTarget; G?: CustomGData },
 ): number {
   if (hitDamage <= 0) return 0;
   const G = options?.G;
-  const durationMs = options?.durationMs ?? (G ? burnDurationMs(G) : BURN_DURATION_MS);
+  const landChance = G && options?.target ? conditionApplyChance(G, "burned", options.target) : 1;
+  if (landChance <= 0) return 0;
+
+  let durationMs = options?.durationMs ?? (G ? burnDurationMs(G) : BURN_DURATION_MS);
+  if (G && options?.target) {
+    durationMs *= conditionDurationResistScale(G, "burned", options.target);
+  }
   const tickMs = G ? burnTickIntervalMs(G) : BURN_TICK_MS;
-  const scale = options?.target ? burnResistanceScale(options.target) : 1;
-  const intensity = hitDamage * scale;
   const ticks = burnTicksInDuration(durationMs, tickMs);
-  let total = burnTickDamage(intensity) * ticks;
+  let total = burnTickDamage(hitDamage) * ticks;
   if (options?.unlimited) {
     total = Math.round(total * 1.15);
   }
-  return total;
+  return total * landChance;
 }
 
-/** Apply a burn proc; stacks intensity per server add_condition divider logic (simplified). */
+/**
+ * Apply a burn proc (server add_condition burned).
+ * Resist via G.conditions.burned.defense (firesistance). Intensity:
+ * `max(existing||1, trunc(scale*existing/divider + hit))` — new hit unscaled; scale only on existing.
+ */
 export function applyBurnProc(
   burns: ActiveBurn[],
   hitDamage: number,
   unlimited?: boolean,
   target?: HitTarget,
   G?: CustomGData,
+  rng: () => number = Math.random,
 ): ActiveBurn[] {
   if (hitDamage <= 0) return burns;
-  const scaledHit = hitDamage * (target ? burnResistanceScale(target) : 1);
+  if (G && target) {
+    const landChance = conditionApplyChance(G, "burned", target);
+    if (landChance <= 0 || rng() >= landChance) return burns;
+  }
+
+  const scale = target ? burnResistanceScale(target) : 1;
   const divider = unlimited ? 1.5 : 3;
-  const existing = burns[0];
-  const intensity = existing
-    ? Math.max(existing.intensity, Math.floor(existing.intensity / divider) + scaledHit)
-    : scaledHit;
-  const durationMs = G ? burnDurationMs(G) : BURN_DURATION_MS;
+  const existing = burns[0]?.intensity ?? 0;
+  const intensity = Math.max(existing || 1, Math.trunc((scale * existing) / divider + hitDamage));
+
+  let durationMs = G ? burnDurationMs(G) : BURN_DURATION_MS;
+  if (G && target) {
+    durationMs *= conditionDurationResistScale(G, "burned", target);
+  }
   const tickMs = G ? burnTickIntervalMs(G) : BURN_TICK_MS;
   return [{ intensity, msRemaining: durationMs, msUntilNextTick: tickMs, tickIntervalMs: tickMs }];
 }

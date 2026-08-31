@@ -639,7 +639,7 @@ export function simulateCombatTimeline(
         }
 
         if (burnAbility && burnAbility.attr0 > 0 && rng() < burnAbility.attr0 / 100) {
-          burns = applyBurnProc(burns, hit, burnAbility.unlimited, target, G);
+          burns = applyBurnProc(burns, hit, burnAbility.unlimited, target, G, rng);
         }
 
         const otherAbilities = { ...abilities };

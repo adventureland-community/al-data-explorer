@@ -32,7 +32,7 @@ export function targetFortitudeMult(target: HitTarget, attackerIsPlayer = true):
   return damageMultiplier(target.for * 5);
 }
 
-/** Burn intensity scale from target fire resistance. */
+/** Scale applied to *existing* burn intensity on stack refresh (server add_condition burned). New hit intensity is unscaled; resist land uses conditionApplyChance. */
 export function burnResistanceScale(target: HitTarget): number {
   const res = target.firesistance ?? 0;
   return Math.max(0, 1 - res / 100);
