@@ -205,7 +205,9 @@ function buildSplashBreakdown(
     key: row.key,
     label: row.label,
     dps: freq * splashTargetCount * row.damagePerTarget,
-    detail: `${splashTargetCount} nearby · ${row.damagePerTarget.toFixed(1)} dmg/hit/target`,
+    detail: `${splashTargetCount} nearby · radius ${row.radius.toFixed(1)} · ${row.damagePerTarget.toFixed(
+      1,
+    )} dmg/hit/target`,
   }));
 
   return { splashDps, splashLines, unsimulatedEffects: undefined };

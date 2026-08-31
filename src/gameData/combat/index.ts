@@ -16,6 +16,7 @@ export {
   applyBurnProc,
   collectSplashHitStats,
   rollAbilityProcsOnHit,
+  splashRadiusFromIntensity,
   tickBurnDoTs,
   totalSplashPerHit,
 } from "./abilityProc";

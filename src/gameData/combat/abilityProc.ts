@@ -92,8 +92,15 @@ export type SplashHitStats = {
   key: string;
   label: string;
   intensity: number;
+  /** Server complete_attack: radius = intensity / 3.6 */
+  radius: number;
   damagePerTarget: number;
 };
+
+/** Server splash AoE radius from blast/explosion intensity. */
+export function splashRadiusFromIntensity(intensity: number): number {
+  return intensity / 3.6;
+}
 
 /** Splash per nearby target — server: ceil(primaryHit × damage_multiplier(defense) × intensity / 100). */
 export function collectSplashHitStats(
@@ -109,6 +116,7 @@ export function collectSplashHitStats(
     key,
     label,
     intensity,
+    radius: splashRadiusFromIntensity(intensity),
     damagePerTarget: (primaryHitDamage * defenseMult * intensity) / 100,
   }));
 }

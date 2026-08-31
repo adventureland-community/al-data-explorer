@@ -1,5 +1,5 @@
 import { burnTickDamage, burnTicksInDuration, burnTotalDamageFromProc } from "../conditionModel";
-import { collectSplashHitStats } from "../abilityProc";
+import { collectSplashHitStats, splashRadiusFromIntensity } from "../abilityProc";
 import { damageMultiplier } from "../damageMultiplier";
 import { estimateHitDamage } from "../estimateHitDamage";
 
@@ -52,5 +52,14 @@ describe("splash mitigation", () => {
       { key: "blast", label: "Blast", intensity: 40 },
     ], 0);
     expect(stats[0].damagePerTarget).toBe(0);
+  });
+
+  it("splash radius matches server intensity / 3.6", () => {
+    expect(splashRadiusFromIntensity(36)).toBeCloseTo(10, 5);
+    expect(splashRadiusFromIntensity(72)).toBeCloseTo(20, 5);
+    const stats = collectSplashHitStats({ damage_type: "physical" }, { armor: 0 }, [
+      { key: "explosion", label: "Explosion", intensity: 36 },
+    ], 100);
+    expect(stats[0].radius).toBeCloseTo(10, 5);
   });
 });

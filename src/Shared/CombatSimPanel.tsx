@@ -32,12 +32,14 @@ import {
   DpsBreakdown,
   chargeBuffFrequencyBonus,
   collectGearAbilities,
+  collectSplashIntensities,
   estimateIncomingDps,
   estimateStatWeights,
   estimateTotalDps,
   mainhandWtypeFromGear,
   monsterSpawnConditionLines,
   monsterToCombatEntityFromG,
+  splashRadiusFromIntensity,
   paladinMshieldEligible,
   resolveCombatStatsFromLoadout,
 } from "../gameData/combat";
@@ -488,6 +490,19 @@ export function CombatSimPanel({
     });
   }, [characterClass, gear, G, level, assumeWithdrawal]);
 
+  const splashRadiusHint = useMemo(() => {
+    if (!characterClass || !combatStats) return null;
+    const intensities = collectSplashIntensities(
+      gear,
+      G,
+      characterClass.className,
+      combatStats.damage_type,
+    );
+    if (intensities.length === 0) return null;
+    const maxIntensity = Math.max(...intensities.map((row) => row.intensity));
+    return splashRadiusFromIntensity(maxIntensity);
+  }, [characterClass, combatStats, gear, G]);
+
   const formulationBreakdown = useMemo(() => {
     if (!characterClass || simMode !== "formulation") return null;
     const bd = computeBreakdown({
@@ -728,6 +743,9 @@ export function CombatSimPanel({
           <>
             <Typography variant="caption" color="text.secondary" gutterBottom display="block">
               Nearby splash targets: {splashTargetCount}
+              {splashRadiusHint != null
+                ? ` · gear AoE radius ~${splashRadiusHint.toFixed(1)} (intensity÷3.6)`
+                : ""}
             </Typography>
             <Slider
               size="small"
