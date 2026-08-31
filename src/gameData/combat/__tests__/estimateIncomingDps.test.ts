@@ -11,6 +11,7 @@ import {
 } from "../index";
 import { resolveCombatStatsFromLoadout, matrixItemAtLevel } from "../resolveCombatStats";
 import { collectSkillUtilityDebuffSchedules } from "../timedSkillRotation";
+import { tankyPlayer as withTankyHp } from "../testing/combatTestFixtures";
 
 function loadG() {
   return JSON.parse(readFileSync(join(process.cwd(), "public/data.json"), "utf8")) as {
@@ -186,7 +187,7 @@ describe("estimateIncomingDps", () => {
       abilities?: Record<string, unknown>;
     };
     const monster = monsterToCombatEntity(dragold as never);
-    const tankyPlayer = { ...player, hp: 50_000 };
+    const tankyPlayer = withTankyHp(player);
     const incoming = estimateIncomingDps(monster, tankyPlayer, { G, abilities: dragold.abilities });
     const hitLine = incoming.abilityLines?.find((l) => l.key === "mability:multi_burn");
     const burnLine = incoming.abilityLines?.find((l) => l.key === "mability:multi_burn:burn");
@@ -438,7 +439,7 @@ describe("estimateIncomingDps", () => {
       abilities?: Record<string, unknown>;
     };
     const monster = monsterToCombatEntity(xmage as never);
-    const tankyPlayer = { ...player, hp: 50_000 };
+    const tankyPlayer = withTankyHp(player);
     const incoming = estimateIncomingDps(monster, tankyPlayer, { G, abilities: xmage.abilities });
     expect(incoming.abilityLines?.some((l) => l.key === "mability:deepfreeze")).toBe(true);
     expect(incoming.abilityDps).toBeGreaterThan(0);
@@ -499,7 +500,7 @@ describe("estimateIncomingDps", () => {
       abilities?: Record<string, unknown>;
     };
     const monster = monsterToCombatEntity(icegolem as never);
-    const tankyPlayer = { ...player, hp: 50_000 };
+    const tankyPlayer = withTankyHp(player);
     const incoming = estimateIncomingDps(monster, tankyPlayer, { G, abilities: icegolem.abilities });
     expect(incoming.debuffLines?.some((l) => l.key === "frozen")).toBe(true);
     expect(incoming.abilityLines?.some((l) => l.key === "mability:multi_freeze")).toBe(true);

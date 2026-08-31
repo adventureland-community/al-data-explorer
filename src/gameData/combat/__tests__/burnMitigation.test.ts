@@ -3,6 +3,7 @@ import { join } from "path";
 
 import { estimateTotalDps, monsterToCombatEntity, resolveCombatStatsFromLoadout } from "../index";
 import { matrixItemAtLevel } from "../resolveCombatStats";
+import { tankyTarget } from "../testing/combatTestFixtures";
 
 describe("formulation burn uses mitigated hit", () => {
   const G = JSON.parse(readFileSync(join(process.cwd(), "public/data.json"), "utf8"));
@@ -16,7 +17,7 @@ describe("formulation burn uses mitigated hit", () => {
       gear,
       G,
     });
-    const vsGoo = estimateTotalDps(stats, { ...monsterToCombatEntity(G.monsters.goo), hp: 50_000 }, G, gear, {
+    const vsGoo = estimateTotalDps(stats, tankyTarget(monsterToCombatEntity(G.monsters.goo)), G, gear, {
       classKey: "mage",
     });
     const vsEnt = estimateTotalDps(stats, monsterToCombatEntity(G.monsters.ent), G, gear, {
@@ -40,7 +41,7 @@ describe("formulation burn uses mitigated hit", () => {
       gear,
       G,
     });
-    const vsGoo = estimateTotalDps(stats, { ...monsterToCombatEntity(G.monsters.goo), hp: 50_000 }, G, gear, {
+    const vsGoo = estimateTotalDps(stats, tankyTarget(monsterToCombatEntity(G.monsters.goo)), G, gear, {
       classKey: "warrior",
     });
     const vsWolfie = estimateTotalDps(stats, monsterToCombatEntity(G.monsters.wolfie), G, gear, {
