@@ -1,6 +1,3 @@
-import { readFileSync } from "fs";
-import { join } from "path";
-
 import {
   collectHostileDebuffSchedules,
   collectSkillUtilityDebuffSchedules,
@@ -11,6 +8,8 @@ import {
 } from "../index";
 import { matrixItemAtLevel } from "../resolveCombatStats";
 import { collectTimedClassSkills, isUtilityOnlySkill } from "../timedSkillRotation";
+import { combatTestClass, loadCombatTestG } from "../testing/combatTestFixtures";
+import type { CustomGData } from "../../../GDataContext";
 
 /** Hostile skills with no DPS value in single-target monster sim. */
 const NON_DPS_HOSTILE_SKILLS = new Set([
@@ -22,9 +21,8 @@ const NON_DPS_HOSTILE_SKILLS = new Set([
 ]);
 
 describe("hostile skill parity coverage", () => {
-  const data = JSON.parse(readFileSync(join(process.cwd(), "public/data.json"), "utf8"));
-  const G = data;
-  const ent = monsterToCombatEntity(data.monsters.ent);
+  const G = loadCombatTestG();
+  const ent = monsterToCombatEntity(G.monsters.ent);
 
   const classes = [
     "warrior",
@@ -37,7 +35,7 @@ describe("hostile skill parity coverage", () => {
   ] as const;
 
   it.each(classes)("class %s has no unexpected unsimulated hostile skills", (classKey) => {
-    const characterClass = { className: classKey, ...data.classes[classKey] };
+    const characterClass = combatTestClass(G, classKey);
     const mainWtype = Object.keys(characterClass.mainhand ?? {})[0] ?? "dagger";
     const gear = { mainhand: matrixItemAtLevel(mainWtype, 0) };
     const stats = resolveCombatStatsFromLoadout({
@@ -57,7 +55,7 @@ describe("hostile skill parity coverage", () => {
       throwItem: classKey === "merchant" ? "dagger" : undefined,
     });
 
-    const hostileKeys = Object.entries(G.skills)
+    const hostileKeys = Object.entries(G.skills as CustomGData["skills"])
       .filter(
         ([, skill]) =>
           skill.type === "skill" &&
@@ -68,7 +66,7 @@ describe("hostile skill parity coverage", () => {
       .map(([key]) => key);
 
     for (const key of hostileKeys) {
-      const skill = G.skills[key];
+      const skill = G.skills[key as keyof typeof G.skills];
       if (NON_DPS_HOSTILE_SKILLS.has(key)) continue;
       if (skill.share === "attack" || skill.share === "quickpunch") continue;
       if (isUtilityOnlySkill(key, skill)) continue;
@@ -81,12 +79,11 @@ describe("hostile skill parity coverage", () => {
 });
 
 describe("snowball freeze gear bonus", () => {
-  const data = JSON.parse(readFileSync(join(process.cwd(), "public/data.json"), "utf8"));
-  const G = data;
-  const ent = monsterToCombatEntity(data.monsters.ent);
+  const G = loadCombatTestG();
+  const ent = monsterToCombatEntity(G.monsters.ent);
 
   it("adds 10×attr0² bonus damage with freeze gear", () => {
-    const mage = { className: "mage", ...data.classes.mage };
+    const mage = combatTestClass(G, "mage");
     const gear = {
       mainhand: matrixItemAtLevel("froststaff", 0),
     };
@@ -167,12 +164,11 @@ describe("snowball freeze gear bonus", () => {
 });
 
 describe("mentalburst MP on kill", () => {
-  const data = JSON.parse(readFileSync(join(process.cwd(), "public/data.json"), "utf8"));
-  const G = data;
-  const goo = monsterToCombatEntity(data.monsters.goo);
+  const G = loadCombatTestG();
+  const goo = monsterToCombatEntity(G.monsters.goo);
 
   it("shows MP sustain when mentalburst one-shots target", () => {
-    const rogue = { className: "rogue", ...data.classes.rogue };
+    const rogue = combatTestClass(G, "rogue");
     const gear = { mainhand: matrixItemAtLevel("dagger", 0) };
     const stats = resolveCombatStatsFromLoadout({
       characterClass: rogue,

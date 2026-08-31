@@ -26,7 +26,7 @@ describe("playerConditions", () => {
       level: 80,
       gear,
       G,
-      playerConditions: resolvePlayerConditionKeys(G, gear, true),
+      playerConditions: resolvePlayerConditionKeys(G, {}, true),
     });
     expect(withdrawn.frequency).toBeLessThan(normal.frequency ?? 0);
   });
@@ -52,7 +52,7 @@ describe("playerConditions", () => {
       level: 80,
       gear,
       G,
-      playerConditions: resolvePlayerConditionKeys(G, gear, false, {
+      playerConditions: resolvePlayerConditionKeys(G, {}, false, {
         assumeMonsterRbuff: true,
         targetMonsterKey: "fvampire",
       }),
@@ -81,7 +81,7 @@ describe("playerConditions", () => {
       level: 80,
       gear,
       G,
-      playerConditions: resolvePlayerConditionKeys(G, gear, false, {
+      playerConditions: resolvePlayerConditionKeys(G, {}, false, {
         assumeMonsterRbuff: true,
         targetMonsterKey: "wabbit",
       }),

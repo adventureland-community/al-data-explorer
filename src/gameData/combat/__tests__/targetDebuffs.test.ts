@@ -1,13 +1,11 @@
-import { readFileSync } from "fs";
-import { join } from "path";
-
 import { estimateTotalDps, monsterToCombatEntity } from "../index";
 import { estimateHitDamage } from "../estimateHitDamage";
 import { matrixItemAtLevel, resolveCombatStatsFromLoadout } from "../resolveCombatStats";
 import { targetIncDmgAmpBonus, withAssumedTargetDebuffs } from "../targetDebuffs";
+import { combatTestClass, loadCombatTestG } from "../testing/combatTestFixtures";
 
 describe("targetIncDmgAmpBonus", () => {
-  const G = JSON.parse(readFileSync(join(process.cwd(), "public/data.json"), "utf8"));
+  const G = loadCombatTestG();
 
   it("weights marked amp by huntersmark uptime from G", () => {
     const amp = targetIncDmgAmpBonus(G, {
@@ -34,22 +32,28 @@ describe("targetIncDmgAmpBonus", () => {
   });
 
   it("applies weighted curse incdmgamp to hit damage", () => {
-    const target = withAssumedTargetDebuffs({ armor: 0 }, G, {
+    const target = withAssumedTargetDebuffs({ armor: 0, incdmgamp: 0 }, G, {
       useSkillRotation: true,
       classKey: "priest",
       playerLevel: 80,
       mainhandWtype: "wand",
     });
-    const plain = estimateHitDamage({ attack: 100, damage_type: "physical" }, { armor: 0 });
-    const cursed = estimateHitDamage({ attack: 100, damage_type: "physical" }, target);
+    const plain = estimateHitDamage(
+      { attack: 100, frequency: 1, damage_type: "physical" },
+      { armor: 0 },
+    );
+    const cursed = estimateHitDamage(
+      { attack: 100, frequency: 1, damage_type: "physical" },
+      target,
+    );
     expect(cursed.damage / plain.damage).toBeCloseTo(1.2, 2);
   });
 });
 
 describe("dual wield DPS", () => {
-  const G = JSON.parse(readFileSync(join(process.cwd(), "public/data.json"), "utf8"));
+  const G = loadCombatTestG();
   const ent = monsterToCombatEntity(G.monsters.ent);
-  const rogue = { className: "rogue", ...G.classes.rogue };
+  const rogue = combatTestClass(G, "rogue");
 
   it("rogue dual daggers increases total DPS over mainhand only", () => {
     const mainGear = { mainhand: matrixItemAtLevel("dagger", 0) };

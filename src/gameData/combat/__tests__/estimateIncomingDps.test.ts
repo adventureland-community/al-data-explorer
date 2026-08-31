@@ -1,24 +1,19 @@
-import { readFileSync } from "fs";
-import { join } from "path";
-
 import { estimateIncomingDps } from "../estimateIncomingDps";
 import {
   estimateTotalDps,
   incomingReflectionFactor,
-  monsterToCombatEntity,
   outgoingReflectionRisk,
   playerReflectionReturnDps,
 } from "../index";
 import { resolveCombatStatsFromLoadout, matrixItemAtLevel } from "../resolveCombatStats";
 import { collectSkillUtilityDebuffSchedules } from "../timedSkillRotation";
-import { tankyPlayer as withTankyHp } from "../testing/combatTestFixtures";
-
-function loadG() {
-  return JSON.parse(readFileSync(join(process.cwd(), "public/data.json"), "utf8")) as {
-    classes: Record<string, unknown>;
-    monsters: Record<string, unknown>;
-  };
-}
+import {
+  combatTestClass,
+  combatTestMonsterAbilities,
+  combatTestMonsterEntityPlain,
+  loadCombatTestG,
+  tankyPlayer as withTankyHp,
+} from "../testing/combatTestFixtures";
 
 describe("estimateIncomingDps", () => {
   const player = {
@@ -77,11 +72,9 @@ describe("estimateIncomingDps", () => {
   });
 
   it("folds armadillo dreturn into melee TTD but not ranged", () => {
-    const G = loadG() as never;
-    const armadillo = monsterToCombatEntity(
-      (loadG().monsters as Record<string, never>).armadillo,
-    );
-    const warrior = { className: "warrior", ...(loadG().classes as Record<string, never>).warrior };
+    const G = loadCombatTestG();
+    const armadillo = combatTestMonsterEntityPlain(G, "armadillo");
+    const warrior = combatTestClass(G, "warrior");
     const gear = { mainhand: matrixItemAtLevel("axe", 0) };
     const stats = resolveCombatStatsFromLoadout({
       characterClass: warrior,
@@ -104,11 +97,9 @@ describe("estimateIncomingDps", () => {
   });
 
   it("porcupine dreturn dominates TTD vs monster autos alone", () => {
-    const G = loadG() as never;
-    const porcupine = monsterToCombatEntity(
-      (loadG().monsters as Record<string, never>).porcupine,
-    );
-    const warrior = { className: "warrior", ...(loadG().classes as Record<string, never>).warrior };
+    const G = loadCombatTestG();
+    const porcupine = combatTestMonsterEntityPlain(G, "porcupine");
+    const warrior = combatTestClass(G, "warrior");
     const gear = { mainhand: matrixItemAtLevel("blade", 0) };
     const stats = resolveCombatStatsFromLoadout({
       characterClass: warrior,
@@ -154,41 +145,36 @@ describe("estimateIncomingDps", () => {
   });
 
   it("zapper zap ability adds incoming DPS beyond autos", () => {
-    const data = loadG();
-    const G = data as never;
-    const zapper = data.monsters.zapper0 as { abilities?: Record<string, unknown> };
-    const monster = monsterToCombatEntity(zapper as never);
-    const incoming = estimateIncomingDps(monster, player, { G, abilities: zapper.abilities });
+    const G = loadCombatTestG();
+    const monster = combatTestMonsterEntityPlain(G, "zapper0");
+    const incoming = estimateIncomingDps(monster, player, {
+      G,
+      abilities: combatTestMonsterAbilities(G, "zapper0"),
+    });
     expect(incoming.abilityDps).toBeGreaterThan(0);
     expect(incoming.abilityLines?.some((l) => l.key === "mability:zap")).toBe(true);
     expect(incoming.totalDps).toBeGreaterThan(incoming.autoAttackDps);
   });
 
   it("dragold multi_burn adds fireball ability DPS", () => {
-    const data = loadG();
-    const G = data as never;
-    const dragold = data.monsters.dragold as {
-      attack: number;
-      frequency: number;
-      abilities?: Record<string, unknown>;
-    };
-    const monster = monsterToCombatEntity(dragold as never);
-    const incoming = estimateIncomingDps(monster, player, { G, abilities: dragold.abilities });
+    const G = loadCombatTestG();
+    const monster = combatTestMonsterEntityPlain(G, "dragold");
+    const incoming = estimateIncomingDps(monster, player, {
+      G,
+      abilities: combatTestMonsterAbilities(G, "dragold"),
+    });
     expect(incoming.abilityLines?.some((l) => l.key === "mability:multi_burn")).toBe(true);
     expect(incoming.abilityDps).toBeGreaterThan(0);
   });
 
   it("dragold multi_burn adds burned DoT incoming from G.conditions.burned", () => {
-    const data = loadG();
-    const G = data as never;
-    const dragold = data.monsters.dragold as {
-      attack: number;
-      frequency: number;
-      abilities?: Record<string, unknown>;
-    };
-    const monster = monsterToCombatEntity(dragold as never);
+    const G = loadCombatTestG();
+    const monster = combatTestMonsterEntityPlain(G, "dragold");
     const tankyPlayer = withTankyHp(player);
-    const incoming = estimateIncomingDps(monster, tankyPlayer, { G, abilities: dragold.abilities });
+    const incoming = estimateIncomingDps(monster, tankyPlayer, {
+      G,
+      abilities: combatTestMonsterAbilities(G, "dragold"),
+    });
     const hitLine = incoming.abilityLines?.find((l) => l.key === "mability:multi_burn");
     const burnLine = incoming.abilityLines?.find((l) => l.key === "mability:multi_burn:burn");
     expect(incoming.debuffLines?.some((l) => l.key === "burned")).toBe(true);
@@ -197,18 +183,12 @@ describe("estimateIncomingDps", () => {
   });
 
   it("fireroamer on-hit burn ability adds burned DoT beyond autos", () => {
-    const data = loadG();
-    const G = data as never;
-    const fireroamer = data.monsters.fireroamer as {
-      attack: number;
-      frequency: number;
-      abilities?: Record<string, unknown>;
-    };
-    const monster = monsterToCombatEntity(fireroamer as never);
+    const G = loadCombatTestG();
+    const monster = combatTestMonsterEntityPlain(G, "fireroamer");
     const without = estimateIncomingDps(monster, player, { G, abilities: {} });
     const withBurn = estimateIncomingDps(monster, player, {
       G,
-      abilities: fireroamer.abilities,
+      abilities: combatTestMonsterAbilities(G, "fireroamer"),
     });
     expect(withBurn.abilityLines?.some((l) => l.key === "mability:burn")).toBe(true);
     expect(withBurn.debuffLines?.some((l) => l.key === "burned")).toBe(true);
@@ -217,41 +197,32 @@ describe("estimateIncomingDps", () => {
   });
 
   it("oneeye stone shows G.conditions.stoned on incoming debuffs", () => {
-    const data = loadG();
-    const G = data as never;
-    const oneeye = data.monsters.oneeye as {
-      attack: number;
-      frequency: number;
-      abilities?: Record<string, unknown>;
-    };
-    const monster = monsterToCombatEntity(oneeye as never);
-    const incoming = estimateIncomingDps(monster, player, { G, abilities: oneeye.abilities });
+    const G = loadCombatTestG();
+    const monster = combatTestMonsterEntityPlain(G, "oneeye");
+    const incoming = estimateIncomingDps(monster, player, {
+      G,
+      abilities: combatTestMonsterAbilities(G, "oneeye"),
+    });
     expect(incoming.debuffLines?.some((l) => l.key === "stoned")).toBe(true);
   });
 
   it("ent mtangle shows G.conditions.tangled on incoming debuffs", () => {
-    const data = loadG();
-    const G = data as never;
-    const ent = data.monsters.ent as {
-      attack: number;
-      frequency: number;
-      abilities?: Record<string, unknown>;
-    };
-    const monster = monsterToCombatEntity(ent as never);
-    const incoming = estimateIncomingDps(monster, player, { G, abilities: ent.abilities });
+    const G = loadCombatTestG();
+    const monster = combatTestMonsterEntityPlain(G, "ent");
+    const incoming = estimateIncomingDps(monster, player, {
+      G,
+      abilities: combatTestMonsterAbilities(G, "ent"),
+    });
     expect(incoming.debuffLines?.some((l) => l.key === "tangled")).toBe(true);
   });
 
   it("ggreenpro tangle shows G.conditions.tangled on incoming debuffs", () => {
-    const data = loadG();
-    const G = data as never;
-    const green = data.monsters.ggreenpro as {
-      attack: number;
-      frequency: number;
-      abilities?: Record<string, unknown>;
-    };
-    const monster = monsterToCombatEntity(green as never);
-    const incoming = estimateIncomingDps(monster, player, { G, abilities: green.abilities });
+    const G = loadCombatTestG();
+    const monster = combatTestMonsterEntityPlain(G, "ggreenpro");
+    const incoming = estimateIncomingDps(monster, player, {
+      G,
+      abilities: combatTestMonsterAbilities(G, "ggreenpro"),
+    });
     expect(incoming.debuffLines?.some((l) => l.key === "tangled")).toBe(true);
   });
 
@@ -269,8 +240,7 @@ describe("estimateIncomingDps", () => {
   });
 
   it("player poison gear reduces monster auto DPS via G frequencym", () => {
-    const data = loadG();
-    const G = data as never;
+    const G = loadCombatTestG();
     const monster = { attack: 500, frequency: 2, damage_type: "physical" as const };
     const plain = estimateIncomingDps(monster, player);
     const slowed = estimateIncomingDps(monster, player, {
@@ -283,8 +253,7 @@ describe("estimateIncomingDps", () => {
   });
 
   it("player stun stat reduces incoming monster DPS", () => {
-    const data = loadG();
-    const G = data as never;
+    const G = loadCombatTestG();
     const monster = { attack: 500, frequency: 2, damage_type: "physical" as const };
     const player = {
       attack: 100,
@@ -306,10 +275,9 @@ describe("estimateIncomingDps", () => {
   });
 
   it("mrgreen phresistance 100 blocks stun reduction of incoming DPS", () => {
-    const data = loadG();
-    const G = data as never;
-    expect(data.monsters.mrgreen.phresistance).toBe(100);
-    const mrgreen = monsterToCombatEntity(data.monsters.mrgreen);
+    const G = loadCombatTestG();
+    expect(combatTestMonsterEntityPlain(G, "mrgreen").phresistance).toBe(100);
+    const mrgreen = combatTestMonsterEntityPlain(G, "mrgreen");
     const player = {
       attack: 100,
       frequency: 2,
@@ -334,8 +302,7 @@ describe("estimateIncomingDps", () => {
   });
 
   it("warrior stomp skill rotation reduces incoming monster DPS", () => {
-    const data = loadG();
-    const G = data as never;
+    const G = loadCombatTestG();
     const monster = { attack: 500, frequency: 2, damage_type: "physical" as const };
     const player = {
       attack: 200,
@@ -356,8 +323,7 @@ describe("estimateIncomingDps", () => {
   });
 
   it("priest curse skill rotation reduces monster hit damage via G output", () => {
-    const data = loadG();
-    const G = data as never;
+    const G = loadCombatTestG();
     const monster = { attack: 500, frequency: 2, damage_type: "physical" as const };
     const plain = estimateIncomingDps(monster, player);
     const withCurse = estimateIncomingDps(monster, player, {
@@ -372,9 +338,8 @@ describe("estimateIncomingDps", () => {
   });
 
   it("priest curse schedule from G reduces incoming DPS in rotation path", () => {
-    const data = loadG();
-    const G = data as never;
-    const priest = { className: "priest", ...(data.classes.priest as object) };
+    const G = loadCombatTestG();
+    const priest = combatTestClass(G, "priest");
     const gear = { mainhand: matrixItemAtLevel("wand", 0) };
     const stats = resolveCombatStatsFromLoadout({
       characterClass: priest,
@@ -405,9 +370,8 @@ describe("estimateIncomingDps", () => {
   });
 
   it("paladin mana shield reduces incoming DPS when rotation is on", () => {
-    const data = loadG();
-    const G = data as never;
-    const paladin = { className: "paladin", ...(data.classes.paladin as object) };
+    const G = loadCombatTestG();
+    const paladin = combatTestClass(G, "paladin");
     const gear = { mainhand: matrixItemAtLevel("mace", 0) };
     const stats = resolveCombatStatsFromLoadout({
       characterClass: paladin,
@@ -431,25 +395,21 @@ describe("estimateIncomingDps", () => {
   });
 
   it("xmagefz deepfreeze adds ability incoming DPS from G.skills", () => {
-    const data = loadG();
-    const G = data as never;
-    const xmage = data.monsters.xmagefz as {
-      attack: number;
-      frequency: number;
-      abilities?: Record<string, unknown>;
-    };
-    const monster = monsterToCombatEntity(xmage as never);
+    const G = loadCombatTestG();
+    const monster = combatTestMonsterEntityPlain(G, "xmagefz");
     const tankyPlayer = withTankyHp(player);
-    const incoming = estimateIncomingDps(monster, tankyPlayer, { G, abilities: xmage.abilities });
+    const incoming = estimateIncomingDps(monster, tankyPlayer, {
+      G,
+      abilities: combatTestMonsterAbilities(G, "xmagefz"),
+    });
     expect(incoming.abilityLines?.some((l) => l.key === "mability:deepfreeze")).toBe(true);
     expect(incoming.abilityDps).toBeGreaterThan(0);
     expect(incoming.debuffLines?.some((l) => l.key === "deepfreezed")).toBe(true);
   });
 
   it("MP potions extend paladin mana shield sustain", () => {
-    const data = loadG();
-    const G = data as never;
-    const paladin = { className: "paladin", ...(data.classes.paladin as object) };
+    const G = loadCombatTestG();
+    const paladin = combatTestClass(G, "paladin");
     const gear = { mainhand: matrixItemAtLevel("mace", 0) };
     const stats = resolveCombatStatsFromLoadout({
       characterClass: paladin,
@@ -479,39 +439,32 @@ describe("estimateIncomingDps", () => {
   });
 
   it("monster weakness_aura shows G-driven debuff line", () => {
-    const data = loadG();
-    const G = data as never;
-    const bscorpion = data.monsters.bscorpion as {
-      attack: number;
-      frequency: number;
-      abilities?: Record<string, unknown>;
-    };
-    const monster = monsterToCombatEntity(bscorpion as never);
-    const incoming = estimateIncomingDps(monster, player, { G, abilities: bscorpion.abilities });
+    const G = loadCombatTestG();
+    const monster = combatTestMonsterEntityPlain(G, "bscorpion");
+    const incoming = estimateIncomingDps(monster, player, {
+      G,
+      abilities: combatTestMonsterAbilities(G, "bscorpion"),
+    });
     expect(incoming.debuffLines?.some((l) => l.key === "weakness")).toBe(true);
   });
 
   it("icegolem multi_freeze shows frozen debuff on incoming tab", () => {
-    const data = loadG();
-    const G = data as never;
-    const icegolem = data.monsters.icegolem as {
-      attack: number;
-      frequency: number;
-      abilities?: Record<string, unknown>;
-    };
-    const monster = monsterToCombatEntity(icegolem as never);
+    const G = loadCombatTestG();
+    const monster = combatTestMonsterEntityPlain(G, "icegolem");
     const tankyPlayer = withTankyHp(player);
-    const incoming = estimateIncomingDps(monster, tankyPlayer, { G, abilities: icegolem.abilities });
+    const incoming = estimateIncomingDps(monster, tankyPlayer, {
+      G,
+      abilities: combatTestMonsterAbilities(G, "icegolem"),
+    });
     expect(incoming.debuffLines?.some((l) => l.key === "frozen")).toBe(true);
     expect(incoming.abilityLines?.some((l) => l.key === "mability:multi_freeze")).toBe(true);
   });
 });
 
 describe("assumeMarked outgoing DPS", () => {
-  const data = loadG();
-  const G = data as never;
-  const ranger = { className: "ranger", ...(data.classes.ranger as object) } as never;
-  const ent = monsterToCombatEntity(data.monsters.ent as never);
+  const G = loadCombatTestG();
+  const ranger = combatTestClass(G, "ranger");
+  const ent = combatTestMonsterEntityPlain(G, "ent");
   const gear = { mainhand: matrixItemAtLevel("bow", 0) };
   const stats = resolveCombatStatsFromLoadout({
     characterClass: ranger,
@@ -542,9 +495,9 @@ describe("reflection helpers", () => {
   });
 
   it("magical autos vs tiger (100% reflection) deal zero expected damage", () => {
-    const G = loadG() as never;
-    const tiger = monsterToCombatEntity((loadG().monsters as Record<string, never>).tiger);
-    const mage = { className: "mage", ...(loadG().classes as Record<string, never>).mage };
+    const G = loadCombatTestG();
+    const tiger = combatTestMonsterEntityPlain(G, "tiger");
+    const mage = combatTestClass(G, "mage");
     const gear = { mainhand: matrixItemAtLevel("staff", 0) };
     const stats = resolveCombatStatsFromLoadout({
       characterClass: mage,
@@ -558,7 +511,7 @@ describe("reflection helpers", () => {
     const vsTiger = estimateTotalDps(stats, tiger, G, gear, { classKey: "mage" });
     const vsGoo = estimateTotalDps(
       stats,
-      monsterToCombatEntity((loadG().monsters as Record<string, never>).goo),
+      combatTestMonsterEntityPlain(G, "goo"),
       G,
       gear,
       { classKey: "mage" },
@@ -570,9 +523,9 @@ describe("reflection helpers", () => {
   });
 
   it("magical autos vs xmagen (30% reflection) keep 70% expected hit damage", () => {
-    const G = loadG() as never;
-    const xmagen = monsterToCombatEntity((loadG().monsters as Record<string, never>).xmagen);
-    const mage = { className: "mage", ...(loadG().classes as Record<string, never>).mage };
+    const G = loadCombatTestG();
+    const xmagen = combatTestMonsterEntityPlain(G, "xmagen");
+    const mage = combatTestClass(G, "mage");
     const gear = { mainhand: matrixItemAtLevel("staff", 0) };
     const stats = resolveCombatStatsFromLoadout({
       characterClass: mage,
@@ -607,9 +560,9 @@ describe("reflection helpers", () => {
   });
 
   it("caps reflection at 30 and adds return DPS vs franky-scale magical", () => {
-    const G = loadG() as never;
-    const franky = monsterToCombatEntity((loadG().monsters as Record<string, never>).franky);
-    const warrior = { className: "warrior", ...(loadG().classes as Record<string, never>).warrior };
+    const G = loadCombatTestG();
+    const franky = combatTestMonsterEntityPlain(G, "franky");
+    const warrior = combatTestClass(G, "warrior");
     const gear = { mainhand: matrixItemAtLevel("axe", 0) };
     const stats = resolveCombatStatsFromLoadout({
       characterClass: warrior,

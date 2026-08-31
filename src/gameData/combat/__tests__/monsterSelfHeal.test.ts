@@ -13,6 +13,7 @@ import {
   SERVER_DEGEN_DAMAGE,
 } from "../index";
 import { matrixItemAtLevel } from "../resolveCombatStats";
+import type { CombatEntity } from "../types";
 
 describe("monsterSelfHealPerSecond", () => {
   it("computes HPS from self_healing cooldown", () => {
@@ -187,9 +188,15 @@ describe("monster lifesteal TTK", () => {
     expect(heal.lines[0]?.key).toBe("monster:lifesteal");
 
     const withLs = estimateTotalDps(stats, prat, G, gear, { classKey: "warrior" });
-    const withoutLs = estimateTotalDps(stats, { ...prat, lifesteal: 0 }, G, gear, {
-      classKey: "warrior",
-    });
+    const withoutLs = estimateTotalDps(
+      stats,
+      { ...prat, lifesteal: undefined } as CombatEntity,
+      G,
+      gear,
+      {
+        classKey: "warrior",
+      },
+    );
     expect(withLs.monsterHealPerSecond).toBeCloseTo(heal.perSecond, 5);
     expect(withLs.sustainLines?.some((l) => l.key === "monster:lifesteal")).toBe(true);
     expect(withoutLs.monsterHealPerSecond ?? 0).toBe(0);
@@ -204,9 +211,6 @@ describe("monster lifesteal TTK", () => {
     const goo = monsterToCombatEntity(G.monsters.goo);
     expect(goo.lifesteal).toBeUndefined();
     const heal = monsterLifestealHealPerSecond(goo, {
-      attack: 100,
-      frequency: 1,
-      damage_type: "physical",
       armor: 0,
       hp: 1000,
     });

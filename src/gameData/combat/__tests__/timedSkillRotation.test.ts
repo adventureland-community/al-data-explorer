@@ -1,26 +1,18 @@
-import { readFileSync } from "fs";
-import { join } from "path";
-
 import {
   estimateTotalDps,
   expectedSkillDamageMultiplier,
   matrixItemAtLevel,
-  monsterToCombatEntity,
   resolveCombatStatsFromLoadout,
   rollSkillDamageMultiplier,
 } from "../index";
-
-function loadG() {
-  return JSON.parse(readFileSync(join(process.cwd(), "public/data.json"), "utf8")) as {
-    items: Record<string, unknown>;
-    classes: Record<string, unknown>;
-    monsters: Record<string, unknown>;
-  };
-}
+import {
+  combatTestClass,
+  combatTestMonsterEntityPlain,
+  loadCombatTestG,
+} from "../testing/combatTestFixtures";
 
 describe("timed skill damage multipliers", () => {
-  const data = loadG();
-  const G = data as never;
+  const G = loadCombatTestG();
 
   it("cleave uses server random range average 0.45", () => {
     const skill = G.skills.cleave;
@@ -48,12 +40,11 @@ describe("timed skill damage multipliers", () => {
 });
 
 describe("cleave and shadowstrike skill lines", () => {
-  const data = loadG();
-  const G = data as never;
-  const ent = monsterToCombatEntity(data.monsters.ent as never);
+  const G = loadCombatTestG();
+  const ent = combatTestMonsterEntityPlain(G, "ent");
 
   it("warrior axe cleave adds skill DPS when MP is sufficient", () => {
-    const warrior = { className: "warrior", ...data.classes.warrior };
+    const warrior = combatTestClass(G, "warrior");
     const gear = { mainhand: matrixItemAtLevel("axe", 0) };
     const stats = resolveCombatStatsFromLoadout({
       characterClass: warrior,
@@ -75,7 +66,7 @@ describe("cleave and shadowstrike skill lines", () => {
   });
 
   it("rogue shadowstrike adds skill DPS at level 80", () => {
-    const rogue = { className: "rogue", ...data.classes.rogue };
+    const rogue = combatTestClass(G, "rogue");
     const gear = { mainhand: matrixItemAtLevel("dagger", 0) };
     const stats = resolveCombatStatsFromLoadout({
       characterClass: rogue,
@@ -97,7 +88,7 @@ describe("cleave and shadowstrike skill lines", () => {
   });
 
   it("event sim rolls timed class skills", () => {
-    const rogue = { className: "rogue", ...data.classes.rogue };
+    const rogue = combatTestClass(G, "rogue");
     const gear = { mainhand: matrixItemAtLevel("dagger", 0) };
     const stats = resolveCombatStatsFromLoadout({
       characterClass: rogue,
@@ -122,15 +113,14 @@ describe("cleave and shadowstrike skill lines", () => {
 });
 
 describe("skill procs gate crit", () => {
-  const data = loadG();
-  const G = data as never;
-  const ent = monsterToCombatEntity(data.monsters.ent);
+  const G = loadCombatTestG();
+  const ent = combatTestMonsterEntityPlain(G, "ent");
 
   it("skills without G.skills.*.procs do not get expected crit uplift", () => {
     expect(G.skills.mentalburst.procs).toBeFalsy();
     expect(G.skills.smash.procs).toBe(true);
 
-    const rogue = { className: "rogue", ...data.classes.rogue };
+    const rogue = combatTestClass(G, "rogue");
     const gear = { mainhand: matrixItemAtLevel("dagger", 0) };
     const stats = resolveCombatStatsFromLoadout({
       characterClass: rogue,
@@ -147,7 +137,7 @@ describe("skill procs gate crit", () => {
       playerLevel: 80,
       mainhandWtype: "dagger",
       playerMp: withCrit.mp,
-      playerAttackMpCost: withCrit.mp_cost,
+      playerAttackMpCost: stats.mp_cost,
     });
     const burstWithout = estimateTotalDps(noCrit, ent, G, gear, {
       classKey: "rogue",
@@ -155,7 +145,7 @@ describe("skill procs gate crit", () => {
       playerLevel: 80,
       mainhandWtype: "dagger",
       playerMp: noCrit.mp,
-      playerAttackMpCost: noCrit.mp_cost,
+      playerAttackMpCost: stats.mp_cost,
     });
     const mentalWith = burstWith.abilityLines?.find((l) => l.key === "skill:mentalburst")?.dps ?? 0;
     const mentalWithout =
