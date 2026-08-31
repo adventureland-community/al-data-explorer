@@ -44,6 +44,91 @@ describe("estimateIncomingDps", () => {
     expect(incoming.secondsToDeath).toBeGreaterThan(0);
   });
 
+  it("folds reflection self-damage into time until defeat", () => {
+    const reflective = {
+      attack: 1,
+      frequency: 0.05,
+      damage_type: "physical" as const,
+      reflection: 100,
+      resistance: 0,
+      hp: 1000,
+    };
+    const magePlayer = {
+      ...player,
+      attack: 500,
+      damage_type: "magical" as const,
+      range: 100,
+      frequency: 2,
+    };
+    const withReflect = estimateIncomingDps(reflective, magePlayer, {
+      playerHitFrequency: 2,
+      playerDamageType: "magical",
+    });
+    const noReflect = estimateIncomingDps({ ...reflective, reflection: 0 }, magePlayer, {
+      playerHitFrequency: 2,
+      playerDamageType: "magical",
+    });
+    expect(withReflect.riskLines?.some((l) => l.key === "reflection")).toBe(true);
+    expect(withReflect.riskLines!.find((l) => l.key === "reflection")!.perSecond).toBeGreaterThan(
+      withReflect.totalDps,
+    );
+    expect(withReflect.secondsToDeath!).toBeLessThan(noReflect.secondsToDeath! * 0.2);
+  });
+
+  it("folds armadillo dreturn into melee TTD but not ranged", () => {
+    const G = loadG() as never;
+    const armadillo = monsterToCombatEntity(
+      (loadG().monsters as Record<string, never>).armadillo,
+    );
+    const warrior = { className: "warrior", ...(loadG().classes as Record<string, never>).warrior };
+    const gear = { mainhand: matrixItemAtLevel("axe", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: warrior,
+      level: 80,
+      gear,
+      G,
+    });
+    expect((stats.range ?? 0) < 75).toBe(true);
+    const melee = estimateIncomingDps(armadillo, stats, {
+      playerHitFrequency: stats.frequency,
+      playerDamageType: "physical",
+    });
+    const ranged = estimateIncomingDps(armadillo, { ...stats, range: 120 }, {
+      playerHitFrequency: stats.frequency,
+      playerDamageType: "physical",
+    });
+    expect(melee.riskLines?.some((l) => l.key === "dreturn")).toBe(true);
+    expect(ranged.riskLines?.some((l) => l.key === "dreturn")).toBeFalsy();
+    expect(melee.secondsToDeath!).toBeLessThan(ranged.secondsToDeath!);
+  });
+
+  it("porcupine dreturn dominates TTD vs monster autos alone", () => {
+    const G = loadG() as never;
+    const porcupine = monsterToCombatEntity(
+      (loadG().monsters as Record<string, never>).porcupine,
+    );
+    const warrior = { className: "warrior", ...(loadG().classes as Record<string, never>).warrior };
+    const gear = { mainhand: matrixItemAtLevel("blade", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: warrior,
+      level: 80,
+      gear,
+      G,
+    });
+    const withReturn = estimateIncomingDps(porcupine, stats, {
+      playerHitFrequency: stats.frequency,
+      playerDamageType: "physical",
+    });
+    const noHit = estimateIncomingDps(porcupine, stats, {
+      playerHitFrequency: 0,
+      playerDamageType: "physical",
+    });
+    expect(withReturn.riskLines?.find((l) => l.key === "dreturn")?.perSecond).toBeGreaterThan(
+      withReturn.totalDps,
+    );
+    expect(withReturn.secondsToDeath!).toBeLessThan(noHit.secondsToDeath! * 0.05);
+  });
+
   it("player reflection blocks magical monster DPS", () => {
     const monster = {
       attack: 400,

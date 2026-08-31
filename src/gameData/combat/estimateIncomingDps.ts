@@ -1,5 +1,18 @@
 import type { ItemInfo, SlotType } from "typed-adventureland";
+import type { CustomGData } from "../../GDataContext";
+import type { PlayerStatBucket } from "./applyItemStats";
+import type { GearAbility } from "./estimateAbilityDps";
+import { collectGearAbilities } from "./estimateAbilityDps";
 import { estimateHitDamage } from "./estimateHitDamage";
+import { outgoingDreturnRisk } from "./fearAndSneak";
+import { monsterIncomingDebuffImpact, type SkillUtilityDebuffSchedule } from "./gConditions";
+import { outgoingReflectionRisk } from "./hitModifiers";
+import {
+  estimateIncomingClassBuffModifiers,
+  monsterAuraPlayerDebuffModifiers,
+  playerForIncomingHits,
+} from "./incomingPlayerModifiers";
+import { mapProcMultipliers } from "./mapProcMultipliers";
 import {
   collectSkippedMonsterAbilityEffects,
   estimateMonsterAbilityIncoming,
@@ -9,21 +22,11 @@ import {
   monsterOnHitPlayerIncomingImpact,
   monsterPoisonousAttackIncomingImpact,
 } from "./monsterOnHitPlayerDebuffs";
-import { monsterIncomingDebuffImpact, type SkillUtilityDebuffSchedule } from "./gConditions";
-import { mapProcMultipliers } from "./mapProcMultipliers";
 import {
   mshieldBuffLine,
   paladinMshieldEligible,
   simulateMshieldIncomingTimeline,
 } from "./mshieldModel";
-import type { GearAbility } from "./estimateAbilityDps";
-import { collectGearAbilities } from "./estimateAbilityDps";
-import {
-  estimateIncomingClassBuffModifiers,
-  monsterAuraPlayerDebuffModifiers,
-  playerForIncomingHits,
-} from "./incomingPlayerModifiers";
-import type { PlayerStatBucket } from "./applyItemStats";
 import {
   potionSustainLines,
   potionDefByKey,
@@ -31,12 +34,11 @@ import {
   resolvePotionSimConfig,
   type PotionSimConfig,
 } from "./potionsAndElixirs";
+import { capPlayerReflectionDefault } from "./reflectionCap";
 import { secondChanceBuffLine, secondChanceEffectiveHpMultiplier } from "./secondChance";
 import { estimatePartyhealHpPerSecond, estimateSelfhealHpPerSecond } from "./selfhealSustain";
-import type { CombatEntity, DpsBreakdown } from "./types";
 import { mergeMonsterAbilities } from "./serverCombatOverrides";
-import { capPlayerReflectionDefault } from "./reflectionCap";
-import type { CustomGData } from "../../GDataContext";
+import type { CombatEntity, DpsBreakdown } from "./types";
 
 export type IncomingDpsBreakdown = DpsBreakdown & {
   evasionFactor: number;
@@ -54,6 +56,53 @@ function dedupeDebuffLines(
     seen.add(line.key);
     return true;
   });
+}
+
+/**
+ * Self-damage from hitting reflective / dreturn monsters (complete_attack).
+ * Uses the player's outgoing hit rate and attack stats.
+ */
+function collectOutgoingSelfDamageRisk(
+  player: CombatEntity,
+  monster: CombatEntity,
+  playerHitFrequency: number,
+  playerDamageType?: string,
+): NonNullable<DpsBreakdown["riskLines"]> {
+  if (playerHitFrequency <= 0) return [];
+  const attacker: CombatEntity = {
+    ...player,
+    damage_type: (playerDamageType as CombatEntity["damage_type"]) ?? player.damage_type,
+  };
+  if (!attacker.attack || attacker.attack <= 0) return [];
+
+  const lines: NonNullable<DpsBreakdown["riskLines"]> = [];
+  const { damageBeforeReflection } = estimateHitDamage(attacker, monster);
+  const reflection = outgoingReflectionRisk(
+    attacker,
+    monster,
+    damageBeforeReflection,
+    playerHitFrequency,
+  );
+  if (reflection) {
+    lines.push({
+      key: "reflection",
+      label: "Reflect risk",
+      perSecond: reflection.perSecond,
+      detail: reflection.detail,
+    });
+  }
+  const dreturn = outgoingDreturnRisk(attacker, monster, playerHitFrequency, {
+    attackBeforeMitigation: attacker.attack,
+  });
+  if (dreturn) {
+    lines.push({
+      key: "dreturn",
+      label: "Damage return",
+      perSecond: dreturn.perSecond,
+      detail: dreturn.detail,
+    });
+  }
+  return lines;
 }
 
 /** Monster auto-attack DPS against a player loadout (incoming damage). */
@@ -388,15 +437,31 @@ export function estimateIncomingDps(
           l.key === "skill:partyheal",
       )
       .reduce((sum, l) => sum + l.perSecond, 0) ?? 0;
-  const netDps = Math.max(0, totalDps - hpRegen);
-  if (secondsToDeath == null) {
+
+  const riskLines = collectOutgoingSelfDamageRisk(
+    effectivePlayer,
+    monster,
+    options?.playerHitFrequency ?? 0,
+    options?.playerDamageType,
+  );
+  const riskPerSecond = riskLines.reduce((sum, l) => sum + l.perSecond, 0);
+
+  if (mshieldActive && secondsToDeath != null && playerHp > 0) {
+    const monsterHpRate = playerHp / secondsToDeath;
+    const net = Math.max(0, monsterHpRate + riskPerSecond - hpRegen);
+    secondsToDeath = net > 0 ? playerHp / net : null;
+  } else if (mshieldActive && secondsToDeath == null) {
+    const net = Math.max(0, riskPerSecond - hpRegen);
+    secondsToDeath = net > 0 && playerHp > 0 ? playerHp / net : null;
+  } else if (secondsToDeath == null) {
+    const netDps = Math.max(0, totalDps + riskPerSecond - hpRegen);
     secondsToDeath =
       netDps > 0 && playerHp > 0
         ? playerHp / netDps
-        : totalDps > 0 && playerHp > 0 && hpRegen >= totalDps
+        : totalDps + riskPerSecond > 0 && playerHp > 0 && hpRegen >= totalDps + riskPerSecond
         ? null
-        : totalDps > 0 && playerHp > 0
-        ? playerHp / totalDps
+        : totalDps + riskPerSecond > 0 && playerHp > 0
+        ? playerHp / (totalDps + riskPerSecond)
         : null;
   }
 
@@ -440,6 +505,7 @@ export function estimateIncomingDps(
     debuffLines: mergedDebuffLines.length > 0 ? mergedDebuffLines : undefined,
     totalDps,
     sustainLines: sustainLines.length > 0 ? sustainLines : undefined,
+    riskLines: riskLines.length > 0 ? riskLines : undefined,
     unsimulatedEffects: skippedAbilities.length > 0 ? skippedAbilities : undefined,
     hitsToKill: hitDamage > 0 && playerHp > 0 ? Math.ceil(playerHp / hitDamage) : null,
     secondsToDeath,
