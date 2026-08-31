@@ -75,6 +75,7 @@ import {
   monsterAbilityPlayerOutgoingImpact,
   monsterDegenPerSecond,
   monsterSelfHealPerSecond,
+  collectEscapistTargetEffects,
   collectSkippedMonsterAbilityEffects,
   type MonsterAbilityDef,
 } from "./monsterAbilityIncoming";
@@ -730,7 +731,7 @@ export function simulateCombatTimeline(
     hitsToKill = Math.ceil(target.hp / scaledBaseHit);
   }
 
-  const unsimulated =
+  const onHitUnsimulated =
     splashTargetCount <= 0
       ? collectUnsimulatedOnHitEffects(
           gear,
@@ -742,6 +743,11 @@ export function simulateCombatTimeline(
           options?.useSkillRotation,
         )
       : undefined;
+  const eventUnsimulated = [
+    ...(onHitUnsimulated ?? []),
+    ...collectSkippedMonsterAbilityEffects(G, options?.monsterAbilities),
+    ...collectEscapistTargetEffects(G, options?.targetMonsterKey),
+  ];
 
   const eventRiskLines =
     goldSpentTotal > 0
@@ -774,7 +780,7 @@ export function simulateCombatTimeline(
     riskLines: eventRiskLines,
     totalDps: scaledEventAutoDps + scaledEventAbilityDps + scaledEventSplashDps,
     hitsToKill,
-    unsimulatedEffects: unsimulated?.length ? unsimulated : undefined,
+    unsimulatedEffects: eventUnsimulated.length ? eventUnsimulated : undefined,
     simDurationMs: durationMs,
     simIterations: hits,
   };
@@ -1331,6 +1337,7 @@ export function estimateTotalDps(
     ...(unsimulatedEffects ?? []),
     ...(skillUnsimulated ?? []),
     ...collectSkippedMonsterAbilityEffects(G, options?.monsterAbilities),
+    ...collectEscapistTargetEffects(G, options?.targetMonsterKey),
   ];
 
   return {

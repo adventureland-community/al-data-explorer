@@ -1,13 +1,14 @@
 import { readFileSync } from "fs";
 import { join } from "path";
 
-import { estimateMonsterAbilityIncoming, collectSkippedMonsterAbilityEffects } from "../monsterAbilityIncoming";
+import { estimateMonsterAbilityIncoming, collectSkippedMonsterAbilityEffects, collectEscapistTargetEffects } from "../monsterAbilityIncoming";
 import { mergeMonsterAbilities } from "../serverCombatOverrides";
 import {
   estimateIncomingDps,
   estimateTotalDps,
   monsterToCombatEntityFromG,
   resolveCombatStatsFromLoadout,
+  collectUnsimulatedOnHitEffects,
 } from "../index";
 import { matrixItemAtLevel } from "../resolveCombatStats";
 
@@ -103,5 +104,35 @@ describe("monster aura abilities", () => {
       targetMonsterKey: "harpy",
     });
     expect(incoming.unsimulatedEffects?.some((e) => e.key === "mability:warp_on_hit")).toBe(true);
+  });
+
+  it("flags escapist tinyp as unsimulated on outgoing DPS", () => {
+    expect(G.monsters.tinyp.escapist).toBe(true);
+    const effects = collectEscapistTargetEffects(G, "tinyp");
+    expect(effects).toHaveLength(1);
+    expect(effects[0]?.key).toBe("monster:tinyp:escapist");
+    expect(effects[0]?.reason).toMatch(/fieldgen|dampen/i);
+
+    const tinyp = monsterToCombatEntityFromG(G, G.monsters.tinyp);
+    const gear = { mainhand: matrixItemAtLevel("axe", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: warrior,
+      level: 80,
+      gear,
+      G,
+    });
+    const bd = estimateTotalDps(stats, tinyp, G, gear, {
+      classKey: "warrior",
+      targetMonsterKey: "tinyp",
+    });
+    expect(bd.unsimulatedEffects?.some((e) => e.key === "monster:tinyp:escapist")).toBe(true);
+    expect(collectEscapistTargetEffects(G, "goo")).toHaveLength(0);
+  });
+
+  it("orboftemporal temporalsurge is flagged as spawn hasten, not gear DPS", () => {
+    const gear = { orb: matrixItemAtLevel("orboftemporal", 0) };
+    const unsim = collectUnsimulatedOnHitEffects(gear, G, "mage", "magical");
+    const row = unsim.find((e) => e.key === "ability-temporalsurge" || e.key.includes("temporalsurge"));
+    expect(row?.reason).toMatch(/respawn|spawn/i);
   });
 });

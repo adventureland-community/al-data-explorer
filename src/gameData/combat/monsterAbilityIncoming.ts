@@ -93,6 +93,29 @@ export function collectSkippedMonsterAbilityEffects(
   return rows;
 }
 
+/**
+ * G.monsters.*.escapist — server teleports the monster on projectile hit unless
+ * dampened near fieldgen0. Sustained TTK/DPS assumes uninterrupted combat.
+ */
+export function collectEscapistTargetEffects(
+  G: CustomGData,
+  targetMonsterKey?: string,
+): { key: string; label: string; reason: string }[] {
+  if (!targetMonsterKey) return [];
+  const def = G.monsters?.[targetMonsterKey] as
+    | { escapist?: boolean; name?: string }
+    | undefined;
+  if (!def?.escapist) return [];
+  return [
+    {
+      key: `monster:${targetMonsterKey}:escapist`,
+      label: def.name ?? targetMonsterKey,
+      reason:
+        "Escapist — teleports on projectile hit unless dampened (fieldgen); combat uptime/TTK not modeled",
+    },
+  ];
+}
+
 const SELF_HEAL_ABILITY_KEYS = ["self_healing", "heal", "healing"] as const;
 
 /**

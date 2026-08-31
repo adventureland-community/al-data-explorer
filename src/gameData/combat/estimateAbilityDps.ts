@@ -223,7 +223,7 @@ const UNSIMULATED_ABILITY_REASONS: Record<string, string> = {
   secondchance: "Survival proc — modeled on incoming (extends time-to-death)",
   tangle: "Movement slow — not DPS",
   zapperzap: "Slot skill — modeled when Zapper ring is equipped and skill rotation is on",
-  temporalsurge: "Buff ability — not modeled",
+  temporalsurge: "Hastens nearby monster respawns — not gear DPS",
   charm: "Crowd control — not DPS",
   scare: "Crowd control — not DPS",
   shelter: "Defensive buff — modeled when Lantern Shield equipped and skill rotation is on",

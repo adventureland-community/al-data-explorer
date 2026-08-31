@@ -64,6 +64,7 @@ export {
   monsterDegenPerSecond,
   monsterSelfHealPerSecond,
   resolveMonsterAbilityConditionKey,
+  collectEscapistTargetEffects,
   collectSkippedMonsterAbilityEffects,
   type MonsterAbilityDef,
 } from "./monsterAbilityIncoming";
