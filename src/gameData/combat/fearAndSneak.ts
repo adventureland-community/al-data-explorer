@@ -1,0 +1,98 @@
+import type { CombatEntity, DamageType } from "./types";
+
+/** Server fear attack multipliers (calculate_player_stats). */
+export function fearAttackMultiplier(fear: number): number {
+  if (fear > 2) return 0.2;
+  if (fear > 1) return 0.4;
+  if (fear > 0) return 0.6;
+  return 1;
+}
+
+/**
+ * Fear stacks from targets beyond courage for the target's damage type.
+ * splashTargetCount models extra mobs of the same type as the primary.
+ */
+export function fearFromTargetPack(args: {
+  splashTargetCount: number;
+  targetDamageType: DamageType;
+  courage?: number;
+  mcourage?: number;
+  pcourage?: number;
+}): { fear: number; courageBudget: number; targetCount: number } {
+  const targetCount = 1 + Math.max(0, args.splashTargetCount);
+  let courageBudget = 0;
+  switch (args.targetDamageType) {
+    case "physical":
+      courageBudget = args.courage ?? 0;
+      break;
+    case "magical":
+      courageBudget = args.mcourage ?? 0;
+      break;
+    case "pure":
+      courageBudget = args.pcourage ?? 0;
+      break;
+    default: {
+      const _exhaustive: never = args.targetDamageType;
+      return _exhaustive;
+    }
+  }
+  return {
+    fear: Math.max(0, targetCount - courageBudget),
+    courageBudget,
+    targetCount,
+  };
+}
+
+/** Rogue invis: first hit after re-stealth deals 1.25× (reuse_cooldown starts on reveal). */
+export const INVIS_SNEAK_MULTIPLIER = 1.25;
+export const INVIS_REUSE_COOLDOWN_MS = 12_000;
+
+/**
+ * Sustained DPS from periodic sneak hits.
+ * Extra damage per cycle = (1.25 − 1) × hitDamage every reuse_cooldown.
+ */
+export function estimateInvisSneakDps(args: {
+  classKey?: string;
+  useSkillRotation?: boolean;
+  hitDamage: number;
+  reuseCooldownMs?: number;
+}): { dps: number; detail: string } | null {
+  if (!args.useSkillRotation || args.classKey !== "rogue") return null;
+  if (args.hitDamage <= 0) return null;
+  const cd = args.reuseCooldownMs ?? INVIS_REUSE_COOLDOWN_MS;
+  if (cd <= 0) return null;
+  const bonusPerHit = args.hitDamage * (INVIS_SNEAK_MULTIPLIER - 1);
+  const dps = (bonusPerHit * 1000) / cd;
+  if (dps <= 0) return null;
+  return {
+    dps,
+    detail: `${INVIS_SNEAK_MULTIPLIER}× sneak hit every ${(cd / 1000).toFixed(0)}s (invis reuse)`,
+  };
+}
+
+/** Melee range threshold for dreturn (server: attacker.range < 75). */
+export const DRETURN_MELEE_RANGE = 75;
+
+/**
+ * Damage return risk: ceil(pre-mitigation-ish hit × dreturn%) when physical melee.
+ * Server uses i_attack (pre-defense) × dreturn/100.
+ */
+export function outgoingDreturnRisk(
+  source: Pick<CombatEntity, "damage_type" | "attack" | "range">,
+  target: { dreturn?: number },
+  frequency: number,
+  options?: { attackBeforeMitigation?: number },
+): { perSecond: number; detail: string } | null {
+  if (source.damage_type !== "physical") return null;
+  if ((source.range ?? 0) >= DRETURN_MELEE_RANGE) return null;
+  const dreturn = target.dreturn ?? 0;
+  if (dreturn <= 0 || frequency <= 0) return null;
+  const base = options?.attackBeforeMitigation ?? source.attack;
+  if (base <= 0) return null;
+  const perHit = Math.ceil((base * dreturn) / 100);
+  const perSecond = perHit * frequency;
+  return {
+    perSecond,
+    detail: `${dreturn}% dreturn · ~${perHit} self-dmg/hit (range < ${DRETURN_MELEE_RANGE})`,
+  };
+}
