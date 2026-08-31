@@ -114,4 +114,11 @@ describe("combatSimUrl potion params", () => {
     expect(parsed.potionSim?.enabled).toBe(true);
     expect(parsed.potionSim?.mpPotion).toBe(SHORTCUT_MP_POTION_KEY);
   });
+
+  it("round-trips simMap for proc multipliers", () => {
+    const next = new URLSearchParams();
+    writeCombatSimParams(next, { mapKey: "winterland" });
+    expect(next.get("simMap")).toBe("winterland");
+    expect(parseCombatSimParams(next).mapKey).toBe("winterland");
+  });
 });

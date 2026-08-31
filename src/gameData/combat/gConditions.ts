@@ -1,8 +1,12 @@
 import type { CustomGData } from "../../GDataContext";
 import type { GearAbility } from "./estimateAbilityDps";
+import {
+  abilityProcRateOnMap,
+  type MapProcMultipliers,
+} from "./mapProcMultipliers";
 
-function gearAbilityProcRate(ability: GearAbility): number {
-  return Math.min(1, ability.attr0 / 100);
+function gearAbilityProcRate(ability: GearAbility, mapProc?: MapProcMultipliers): number {
+  return abilityProcRateOnMap(ability, mapProc);
 }
 /** Subset of G.conditions fields used by combat sim. */
 export type GConditionEntry = {
@@ -266,6 +270,8 @@ export type MonsterIncomingDebuffOptions = {
   targetImmune?: boolean;
   /** Target status resists (G.conditions.*.defense / pnresistance duration). */
   targetResist?: ConditionResistStats;
+  /** Map freeze/poison/burn proc multipliers. */
+  mapProc?: MapProcMultipliers;
 };
 
 function applyConditionUptimeToFactor(
@@ -335,6 +341,7 @@ export function monsterIncomingDebuffImpact(options: MonsterIncomingDebuffOption
     skillUtilityDebuffs,
     targetImmune,
     targetResist,
+    mapProc,
   } = options;
   const lines: { key: string; label: string; detail: string }[] = [];
   let factor = 1;
@@ -351,7 +358,8 @@ export function monsterIncomingDebuffImpact(options: MonsterIncomingDebuffOption
     const applyChance = conditionApplyChance(G, condKey, targetResist);
     if (applyChance <= 0) continue;
 
-    const rawProcRate = ability.key === "weave" ? 1 : gearAbilityProcRate(ability);
+    const rawProcRate =
+      ability.key === "weave" ? 1 : gearAbilityProcRate(ability, mapProc);
     const procRate = rawProcRate * applyChance;
     const durationMs =
       conditionDurationMs(G, condKey) * conditionDurationResistScale(G, condKey, targetResist);

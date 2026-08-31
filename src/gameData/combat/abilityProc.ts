@@ -8,11 +8,13 @@ import {
 } from "./conditionModel";
 import type { CombatEntity } from "./types";
 import type { GearAbility } from "./estimateAbilityDps";
+import { abilityProcRateOnMap, type MapProcMultipliers } from "./mapProcMultipliers";
 
 const PROC_ABILITIES = new Set(["burn", "poison", "freeze", "bash", "sugarrush", "weave"]);
 
+/** Base proc rate without map multipliers (attr0 / 100, capped). */
 export function abilityProcRate(ability: GearAbility): number {
-  return Math.min(1, ability.attr0 / 100);
+  return abilityProcRateOnMap(ability);
 }
 
 /** @deprecated Use burnTotalDamageFromProc from conditionModel. */
@@ -39,6 +41,7 @@ export type ProcRollOptions = {
   /** Rogue pcoat — guaranteed poison on proccing hits while poisonous buff is active. */
   forcePoison?: boolean;
   G?: import("../../GDataContext").CustomGData;
+  mapProc?: MapProcMultipliers;
 };
 
 export function rollAbilityProcsOnHit(
@@ -51,11 +54,12 @@ export function rollAbilityProcsOnHit(
   const debuffProcs: Record<string, number> = {};
   let total = 0;
   let sugarrushProcs = 0;
+  const mapProc = procOptions?.mapProc;
 
   for (const ability of Object.values(abilities)) {
     if (!PROC_ABILITIES.has(ability.key)) continue;
     if (ability.key !== "weave" && ability.attr0 <= 0) continue;
-    if (ability.key !== "weave" && rng() >= abilityProcRate(ability)) continue;
+    if (ability.key !== "weave" && rng() >= abilityProcRateOnMap(ability, mapProc)) continue;
 
     const outcome = classifyAbilityProc(ability, hitDamage, procOptions?.G);
     if (!outcome) continue;

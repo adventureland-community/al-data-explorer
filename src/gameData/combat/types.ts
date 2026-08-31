@@ -120,4 +120,6 @@ export type CombatSimOptions = {
   potionSim?: import("./potionsAndElixirs").PotionSimConfig;
   /** Model elixir withdrawal debuff on player stats (post-elixir crash). */
   assumeWithdrawal?: boolean;
+  /** G.maps key for freeze/poison/burn proc multipliers (winterland, desertland). */
+  mapKey?: string;
 };

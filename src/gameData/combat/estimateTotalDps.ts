@@ -63,6 +63,7 @@ import {
 } from "./monsterAbilityIncoming";
 import { monsterOnHitPlayerOutgoingImpact } from "./monsterOnHitPlayerDebuffs";
 import { isHealAttackWeapon } from "./healAttack";
+import { mapProcMultipliers } from "./mapProcMultipliers";
 import type { CombatEntity, CombatSimOptions, DpsBreakdown } from "./types";
 
 export type TotalDpsMode = "formulation" | "event";
@@ -358,6 +359,7 @@ export function simulateCombatTimeline(
     const { debuffLines } = estimateAbilityDps(source, target, abilities, {
       simDurationMs: durationMs,
       G,
+      mapProc: mapProcMultipliers(G, options?.mapKey),
     });
     return {
       hitDamage: scaledBaseHit,
@@ -463,7 +465,11 @@ export function simulateCombatTimeline(
         if (dmg > 0 && skill.procs) {
           const otherAbilities = { ...abilities };
           delete otherAbilities.burn;
-          const procs = rollAbilityProcsOnHit(dmg, otherAbilities, rng, { forcePoison, G });
+          const procs = rollAbilityProcsOnHit(dmg, otherAbilities, rng, {
+            forcePoison,
+            G,
+            mapProc: mapProcMultipliers(G, options?.mapKey),
+          });
           abilityDamage += procs.total;
           for (const [key, amount] of Object.entries(procs.byKey)) {
             abilityTotals[key] = (abilityTotals[key] ?? 0) + amount;
@@ -532,7 +538,11 @@ export function simulateCombatTimeline(
 
         const otherAbilities = { ...abilities };
         delete otherAbilities.burn;
-        const procs = rollAbilityProcsOnHit(hit, otherAbilities, rng, { forcePoison, G });
+        const procs = rollAbilityProcsOnHit(hit, otherAbilities, rng, {
+          forcePoison,
+          G,
+          mapProc: mapProcMultipliers(G, options?.mapKey),
+        });
         abilityDamage += procs.total;
         for (const [key, amount] of Object.entries(procs.byKey)) {
           abilityTotals[key] = (abilityTotals[key] ?? 0) + amount;
@@ -579,6 +589,7 @@ export function simulateCombatTimeline(
   const { debuffLines: staticDebuffs } = estimateAbilityDps(source, target, abilities, {
     simDurationMs: durationMs,
     G,
+    mapProc: mapProcMultipliers(G, options?.mapKey),
   });
   const skillLinesForDebuffs = Object.keys(abilityTotals)
     .filter((key) => key.startsWith("skill:"))
@@ -971,6 +982,7 @@ export function estimateTotalDps(
     {
       simDurationMs,
       G,
+      mapProc: mapProcMultipliers(G, options?.mapKey),
     },
   );
 

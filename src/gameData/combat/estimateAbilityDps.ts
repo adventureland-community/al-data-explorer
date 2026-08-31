@@ -13,6 +13,7 @@ import {
   SUGARRUSH_FREQUENCY_BONUS,
 } from "./conditionModel";
 import { sugarrushDurationMs, sugarrushFrequencyBonus } from "./gConditions";
+import { abilityProcRateOnMap, type MapProcMultipliers } from "./mapProcMultipliers";
 import { gearConditionProcsBlocked } from "./targetImmunity";
 import type { CombatEntity } from "./types";
 import type { HitDamageTarget } from "./estimateHitDamage";
@@ -67,7 +68,7 @@ export function estimateAbilityDps(
   source: CombatEntity,
   target: HitDamageTarget,
   abilities: Record<string, GearAbility>,
-  options?: { simDurationMs?: number; G?: CustomGData },
+  options?: { simDurationMs?: number; G?: CustomGData; mapProc?: MapProcMultipliers },
 ): {
   abilityDps: number;
   lines: { key: string; label: string; dps: number; detail?: string }[];
@@ -79,10 +80,11 @@ export function estimateAbilityDps(
     return { abilityDps: 0, lines: [], debuffLines: [] };
   }
 
-  const lines: { key: string; label: string; dps: number; detail?: string }[] = [];
+  const lines: { key: string; label: string; detail?: string; dps: number }[] = [];
   const debuffLines: { key: string; label: string; detail: string }[] = [];
   let abilityDps = 0;
   const procsBlocked = gearConditionProcsBlocked(target);
+  const mapProc = options?.mapProc;
 
   const hitDamage = source.attack;
 
@@ -90,7 +92,8 @@ export function estimateAbilityDps(
     if (ability.attr0 <= 0 && ability.key !== "weave") continue;
     if (!KNOWN_PROC_ABILITIES.has(ability.key)) continue;
 
-    const procRate = ability.key === "weave" ? 1 : abilityProcRate(ability);
+    const procRate =
+      ability.key === "weave" ? 1 : abilityProcRateOnMap(ability, mapProc ?? undefined);
     const outcome = classifyAbilityProc(ability, hitDamage, options?.G);
     if (!outcome) continue;
 

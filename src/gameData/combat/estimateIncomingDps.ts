@@ -3,6 +3,7 @@ import { incomingReflectionFactor } from "./hitModifiers";
 import { estimateMonsterAbilityIncoming, type MonsterAbilityDef } from "./monsterAbilityIncoming";
 import { monsterOnHitPlayerIncomingImpact } from "./monsterOnHitPlayerDebuffs";
 import { monsterIncomingDebuffImpact, type SkillUtilityDebuffSchedule } from "./gConditions";
+import { mapProcMultipliers } from "./mapProcMultipliers";
 import {
   mshieldBuffLine,
   paladinMshieldEligible,
@@ -78,6 +79,8 @@ export function estimateIncomingDps(
     gear?: { [slot in SlotType]?: ItemInfo };
     /** Monster type key for server overrides (putrid on gpurplepro, etc.). */
     targetMonsterKey?: string;
+    /** G.maps key for freeze/poison/burn proc multipliers. */
+    mapKey?: string;
   },
 ): IncomingDpsBreakdown {
   const abilities = mergeMonsterAbilities(options?.targetMonsterKey, options?.abilities);
@@ -170,6 +173,7 @@ export function estimateIncomingDps(
       skillUtilityDebuffs: options.useSkillRotation ? options.skillUtilityDebuffs : undefined,
       targetImmune: monster.immune,
       targetResist: monster,
+      mapProc: options.mapKey ? mapProcMultipliers(options.G, options.mapKey) : undefined,
     });
     if (debuff.factor < 1 || debuff.outputFactor < 1 || debuff.lines.length > 0) {
       freq *= debuff.factor;

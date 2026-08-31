@@ -21,6 +21,13 @@ export {
   totalSplashPerHit,
 } from "./abilityProc";
 export {
+  abilityProcRateOnMap,
+  mapMultiplierForAbility,
+  mapProcMultipliers,
+  mapsWithProcMultipliers,
+  type MapProcMultipliers,
+} from "./mapProcMultipliers";
+export {
   burnTickDamage,
   burnTotalDamageFromProc,
   chargeBuffFrequencyBonus,

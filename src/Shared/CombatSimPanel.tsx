@@ -37,6 +37,7 @@ import {
   estimateStatWeights,
   estimateTotalDps,
   mainhandWtypeFromGear,
+  mapsWithProcMultipliers,
   monsterSpawnConditionLines,
   monsterToCombatEntityFromG,
   splashRadiusFromIntensity,
@@ -96,6 +97,9 @@ export type CombatSimPanelProps = {
   /** undefined = auto (paladin + rotation); true/false = explicit override */
   assumeMshield?: boolean;
   onAssumeMshieldChange?: (value: boolean) => void;
+  /** G.maps key for freeze/poison/burn proc multipliers */
+  mapKey?: string;
+  onMapKeyChange?: (key: string | undefined) => void;
 };
 
 export type CombatSimPanelCompactProps = CombatSimPanelProps & {
@@ -312,6 +316,7 @@ function computeBreakdown(args: {
   playerGold: number;
   monsterAbilities?: Record<string, MonsterAbilityDef>;
   targetMonsterKey?: string;
+  mapKey?: string;
 }): DpsBreakdown {
   const {
     characterClass,
@@ -334,6 +339,7 @@ function computeBreakdown(args: {
     comboStacks,
     monsterAbilities,
     targetMonsterKey,
+    mapKey,
   } = args;
   const stats = resolveCombatStatsFromLoadout({
     characterClass,
@@ -372,6 +378,7 @@ function computeBreakdown(args: {
           ...skillOpts,
           monsterAbilities,
           targetMonsterKey,
+          mapKey,
           playerAuraResolveContext: { characterClass, level, gear },
         }
       : {
@@ -382,6 +389,7 @@ function computeBreakdown(args: {
           ...skillOpts,
           monsterAbilities,
           targetMonsterKey,
+          mapKey,
           playerAuraResolveContext: { characterClass, level, gear },
         };
   return estimateTotalDps(stats, targetEntity, G, gear, simOpts);
@@ -423,10 +431,16 @@ export function CombatSimPanel({
   onComboStacksChange,
   assumeMshield: mshieldProp,
   onAssumeMshieldChange,
+  mapKey: mapKeyProp,
+  onMapKeyChange,
 }: CombatSimPanelCompactProps) {
   const [internalTarget, setInternalTarget] = useState<MonsterKey>("ent");
   const targetMonster = targetMonsterProp ?? internalTarget;
   const setTargetMonster = onTargetMonsterChange ?? setInternalTarget;
+  const [internalMapKey, setInternalMapKey] = useState<string | undefined>(undefined);
+  const mapKey = mapKeyProp !== undefined ? mapKeyProp : internalMapKey;
+  const setMapKey = onMapKeyChange ?? setInternalMapKey;
+  const procMaps = useMemo(() => mapsWithProcMultipliers(G), [G]);
   const [internalSplash, setInternalSplash] = useState(0);
   const splashTargetCount = splashProp ?? internalSplash;
   const setSplashTargetCount = onSplashTargetCountChange ?? setInternalSplash;
@@ -526,6 +540,7 @@ export function CombatSimPanel({
       comboStacks,
       monsterAbilities: monster.abilities as Record<string, MonsterAbilityDef> | undefined,
       targetMonsterKey: targetMonster,
+      mapKey,
     });
     const spawnLines = monsterSpawnConditionLines(G, monster);
     if (!bd || spawnLines.length === 0) return bd;
@@ -550,6 +565,7 @@ export function CombatSimPanel({
     comboStacks,
     targetEntity,
     targetMonster,
+    mapKey,
   ]);
 
   const incoming = useMemo(() => {
@@ -592,6 +608,7 @@ export function CombatSimPanel({
       inventory: assumeConsumables ? undefined : skillInventory,
       gear,
       targetMonsterKey: targetMonster,
+      mapKey,
     });
   }, [
     combatStats,
@@ -607,6 +624,7 @@ export function CombatSimPanel({
     level,
     assumeMshield,
     targetMonster,
+    mapKey,
   ]);
 
   const statWeights = useMemo(() => {
@@ -646,6 +664,8 @@ export function CombatSimPanel({
         playerGold,
         comboStacks,
         monsterAbilities: monster.abilities as Record<string, MonsterAbilityDef> | undefined,
+        targetMonsterKey: targetMonster,
+        mapKey,
       }),
     );
   };
@@ -736,6 +756,31 @@ export function CombatSimPanel({
         </Box>
 
         <MonsterTargetPicker G={G} value={targetMonster} onChange={setTargetMonster} />
+
+        {!compact && procMaps.length > 0 && (
+          <FormControl size="small" fullWidth>
+            <InputLabel id="combat-sim-map-label">Map (proc rates)</InputLabel>
+            <Select
+              labelId="combat-sim-map-label"
+              label="Map (proc rates)"
+              value={mapKey ?? ""}
+              onChange={(e) => {
+                const v = e.target.value as string;
+                setMapKey(v || undefined);
+              }}
+            >
+              <MenuItem value="">
+                <em>Default (1× freeze/poison/burn)</em>
+              </MenuItem>
+              {procMaps.map((row) => (
+                <MenuItem key={row.key} value={row.key}>
+                  {row.name} · freeze {row.multipliers.freeze}× · burn {row.multipliers.burn}×
+                  {row.multipliers.poison !== 1 ? ` · poison ${row.multipliers.poison}×` : ""}
+                </MenuItem>
+              ))}
+            </Select>
+          </FormControl>
+        )}
 
         {combatStats && !compact && <CombatStatChips stats={combatStats} />}
 

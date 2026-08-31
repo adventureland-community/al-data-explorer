@@ -17,6 +17,8 @@ export type CombatSimUrlOptions = {
   /** @deprecated use potionSim */
   assumeMpPotions?: boolean;
   potionSim?: PotionSimConfig;
+  /** G.maps key for freeze/poison/burn proc multipliers */
+  mapKey?: string;
 };
 
 export const COMBAT_SIM_DEFAULTS = {
@@ -120,6 +122,8 @@ export function parseCombatSimParams(searchParams: URLSearchParams): CombatSimUr
     : undefined;
   const assumeMpPotions =
     potionSim?.enabled && potionSim.mpPotion === SHORTCUT_MP_POTION_KEY ? true : undefined;
+  const mapRaw = searchParams.get("simMap");
+  const mapKey = mapRaw && mapRaw.trim() ? mapRaw.trim() : undefined;
 
   return {
     splashTargetCount,
@@ -135,6 +139,7 @@ export function parseCombatSimParams(searchParams: URLSearchParams): CombatSimUr
     assumeMpPotions,
     potionSim,
     assumeMshield,
+    mapKey,
   };
 }
 
@@ -194,4 +199,7 @@ export function writeCombatSimParams(next: URLSearchParams, options: CombatSimUr
   if (options.assumeMshield === true) next.set("simMshield", "1");
   else if (options.assumeMshield === false) next.set("simMshield", "0");
   else next.delete("simMshield");
+
+  if (options.mapKey) next.set("simMap", options.mapKey);
+  else next.delete("simMap");
 }
