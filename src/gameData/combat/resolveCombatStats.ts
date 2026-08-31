@@ -11,6 +11,8 @@ import {
   modifyPlayerStatsByAttributes,
 } from "../loadoutStats";
 import { applyItemStats, PlayerStatBucket } from "./applyItemStats";
+import { applyPlayerConditionStats } from "./playerConditions";
+import { calculateAttackMpCost } from "./skillMpCost";
 import type { CombatEntity, DamageType } from "./types";
 
 const MAIN_STAT_TYPES: StatType[] = ["str", "int", "dex", "vit", "for"];
@@ -76,7 +78,7 @@ export type ResolvedCombatStats = CombatEntity &
 
 /**
  * Resolve combat-ready stats from a loadout, mirroring server calculate_player_stats
- * for attack / frequency / piercing (no conditions, party buffs, or elixirs).
+ * for attack / frequency / piercing (no conditions or party buffs; elixir slot included).
  */
 export function resolveCombatStatsFromLoadout(args: {
   characterClass: LoadoutClassDef;
@@ -85,8 +87,10 @@ export function resolveCombatStatsFromLoadout(args: {
   G: CustomGData;
   /** Hypothetical stat bumps for stat-weight estimation. */
   statOverrides?: Partial<PlayerStatBucket>;
+  /** Active debuffs/buffs from G.conditions (e.g. withdrawal). */
+  playerConditions?: string[];
 }): ResolvedCombatStats {
-  const { characterClass, level, gear, G, statOverrides } = args;
+  const { characterClass, level, gear, G, statOverrides, playerConditions } = args;
   const { className } = characterClass;
   const classDef = G.classes[className as ClassKey] as unknown as LoadoutClassDef &
     Record<string, number | string | undefined> & { damage_type?: DamageType };
@@ -101,6 +105,10 @@ export function resolveCombatStatsFromLoadout(args: {
   stats.crit = (classDef.crit as number | undefined) ?? 0;
   stats.critdamage = (classDef.critdamage as number | undefined) ?? 0;
   stats.range = (classDef.range as number | undefined) ?? 0;
+  stats.mp_cost = (classDef.mp_cost as number | undefined) ?? 0;
+  stats.courage = (classDef.courage as number | undefined) ?? 0;
+  stats.mcourage = (classDef.mcourage as number | undefined) ?? 0;
+  stats.pcourage = (classDef.pcourage as number | undefined) ?? 0;
 
   let itemAttack = 0;
   const slotOrder: SlotType[] = [
@@ -119,6 +127,7 @@ export function resolveCombatStatsFromLoadout(args: {
     "amulet",
     "orb",
     "cape",
+    "elixir",
   ];
 
   for (const slot of slotOrder) {
@@ -189,17 +198,34 @@ export function resolveCombatStatsFromLoadout(args: {
     }
   }
 
+  if (playerConditions?.length) {
+    applyPlayerConditionStats(stats, G, playerConditions);
+  }
+
   modifyPlayerStatsByAttributes(level, stats as { [T in StatType]?: number });
 
   const attack = assembleWeaponAttack({ itemAttack, characterClass, className, stats });
   const heal = className === "priest" ? attack : 0;
+  const damageType = (classDef.damage_type ?? "physical") as DamageType;
+  const mp_cost = calculateAttackMpCost({
+    level,
+    baseMpCost: stats.mp_cost ?? 0,
+    aMpCost: stats.a_mp_cost ?? 0,
+    crit: stats.crit,
+    lifesteal: stats.lifesteal,
+    manasteal: stats.manasteal,
+    apiercing: stats.apiercing,
+    rpiercing: stats.rpiercing,
+    damageType,
+  });
 
   return {
     ...(stats as PlayerStatBucket),
     attack,
     heal,
     frequency: stats.frequency ?? 0,
-    damage_type: (classDef.damage_type ?? "physical") as DamageType,
+    damage_type: damageType,
+    mp_cost,
   } as ResolvedCombatStats;
 }
 
@@ -254,13 +280,17 @@ export function monsterToCombatEntity(monster: {
   evasion?: number;
   firesistance?: number;
   reflection?: number;
+  dreturn?: number;
   apiercing?: number;
   rpiercing?: number;
   crit?: number;
   critdamage?: number;
   avoidance?: number;
   miss?: number;
-}): CombatEntity {
+  "1hp"?: boolean;
+  immune?: boolean;
+  invincible?: boolean;
+}): CombatEntity & { "1hp"?: boolean; immune?: boolean; invincible?: boolean } {
   return {
     attack: monster.attack ?? 0,
     frequency: monster.frequency ?? 0,
@@ -272,11 +302,16 @@ export function monsterToCombatEntity(monster: {
     evasion: monster.evasion,
     firesistance: monster.firesistance,
     reflection: monster.reflection,
+    dreturn: monster.dreturn,
     apiercing: monster.apiercing,
     rpiercing: monster.rpiercing,
     crit: monster.crit,
     critdamage: monster.critdamage,
     avoidance: monster.avoidance,
+    miss: monster.miss,
+    "1hp": monster["1hp"] ? true : undefined,
+    immune: monster.immune ? true : undefined,
+    invincible: monster.invincible ? true : undefined,
   };
 }
 
