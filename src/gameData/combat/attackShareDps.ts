@@ -41,6 +41,8 @@ function swingDamageForSkill(
   const { damage: baseHit } = estimateHitDamage(skillSource, target, {
     ...simOptions,
     extraPiercing: skill.apiercing ?? 0,
+    // Server only attaches crit when G.skills[atype].procs is set (fanofknives has no procs).
+    expectedCrit: Boolean(skill.procs) && simOptions?.expectedCrit !== false,
   });
   const targets = multiTargetCount(skillKey, skill, splashTargetCount);
   return baseHit * mult * targets;

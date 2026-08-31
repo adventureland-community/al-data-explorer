@@ -2,6 +2,7 @@ import { readFileSync } from "fs";
 import { join } from "path";
 
 import { estimateTotalDps, monsterToCombatEntity, resolveBestAutoSwing, collectUnsimulatedOnHitEffects } from "../index";
+import { estimateHitDamage } from "../estimateHitDamage";
 import { resolveCombatStatsFromLoadout, matrixItemAtLevel } from "../resolveCombatStats";
 
 function loadG() {
@@ -125,5 +126,24 @@ describe("fanofknives belt requirement", () => {
     const gear = { mainhand: dagger, belt: knifebelt };
     const unsim = collectUnsimulatedOnHitEffects(gear, G, "rogue", "physical", 0, false, true);
     expect(unsim.some((u) => u.key === "ability-fanofknives")).toBe(false);
+  });
+
+  it("does not apply expected crit when skill.procs is false", () => {
+    const gear = { mainhand: dagger, belt: knifebelt };
+    const critty = { ...stats, crit: 50, critdamage: 50 };
+    const noCrit = estimateHitDamage(critty, ent, { expectedCrit: false });
+    const withCrit = estimateHitDamage(critty, ent, { expectedCrit: true });
+    expect(withCrit.damage).toBeGreaterThan(noCrit.damage);
+    const swing = resolveBestAutoSwing(critty, ent, G, {
+      classKey: "rogue",
+      playerLevel: 80,
+      mainhandWtype: "dagger",
+      splashTargetCount: 4,
+      gear,
+    });
+    expect(swing.skillKey).toBe("fanofknives");
+    // max_targets 5 → 1 primary + 4 splash
+    expect(swing.perSwingDamage).toBeCloseTo(noCrit.damage * 0.85 * 5, 5);
+    expect(swing.perSwingDamage).toBeLessThan(withCrit.damage * 0.85 * 5);
   });
 });
