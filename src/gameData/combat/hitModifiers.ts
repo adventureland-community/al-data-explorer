@@ -92,7 +92,7 @@ export function stunDebuffLine(
 ): { key: string; label: string; detail: string } | null {
   if (!source.stun || source.stun <= 0 || source.damage_type !== "physical") return null;
   return {
-    key: "stun",
+    key: "stunned",
     label: "Stun",
     detail: `${source.stun}% proc · 2s stun on target`,
   };

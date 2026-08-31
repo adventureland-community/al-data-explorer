@@ -1,5 +1,8 @@
+import type { ItemInfo, SlotType } from "typed-adventureland";
 import { CustomGData } from "../../GDataContext";
 import { estimateHitDamage, type HitDamageTarget } from "./estimateHitDamage";
+import { skillSlotRequirementsMet } from "./skillRequirements";
+import { hostileSkillBlockedByImmunity } from "./targetImmunity";
 import type { CombatEntity, CombatSimOptions } from "./types";
 
 type SkillEntry = CustomGData["skills"][string];
@@ -34,13 +37,19 @@ function swingDamageForSkill(
   if (skill.damage_type) {
     skillSource.damage_type = skill.damage_type as CombatEntity["damage_type"];
   }
-  if (skill.apiercing) {
-    skillSource.apiercing = (source.apiercing ?? 0) + skill.apiercing;
-  }
 
-  const { damage: baseHit } = estimateHitDamage(skillSource, target, simOptions);
+  const { damage: baseHit } = estimateHitDamage(skillSource, target, {
+    ...simOptions,
+    extraPiercing: skill.apiercing ?? 0,
+  });
   const targets = multiTargetCount(skillKey, skill, splashTargetCount);
   return baseHit * mult * targets;
+}
+
+/** Attack-share skills (3shot, 5shot, fanofknives) model multi-target via splash slider. */
+export function isAttackShareMultiTargetSkill(skill: SkillEntry): boolean {
+  if (skill.share !== "attack") return false;
+  return Boolean(skill.multi || skill.max_targets);
 }
 
 export type ResolvedAutoSwing = {
@@ -64,10 +73,11 @@ export function resolveBestAutoSwing(
     playerLevel: number;
     mainhandWtype?: string;
     splashTargetCount?: number;
+    gear?: { [slot in SlotType]?: ItemInfo };
     simOptions?: CombatSimOptions;
   },
 ): ResolvedAutoSwing {
-  const { classKey, playerLevel, mainhandWtype, splashTargetCount = 0, simOptions } = options;
+  const { classKey, playerLevel, mainhandWtype, splashTargetCount = 0, gear, simOptions } = options;
   const plain = estimateHitDamage(source, target, simOptions);
 
   let best: ResolvedAutoSwing = {
@@ -81,6 +91,8 @@ export function resolveBestAutoSwing(
     if (!skill.class?.includes(classKey)) continue;
     if (skill.level != null && skill.level > playerLevel) continue;
     if (!skillWtypeMatches(skill.wtype, mainhandWtype)) continue;
+    if (!skillSlotRequirementsMet(skill, gear)) continue;
+    if (hostileSkillBlockedByImmunity(G, key, target)) continue;
     if (!skill.damage_multiplier && !skill.apiercing) continue;
 
     const swing = swingDamageForSkill(key, skill, source, target, splashTargetCount, simOptions);

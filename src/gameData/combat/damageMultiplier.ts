@@ -24,15 +24,22 @@ export function damageMultiplier(defense: number): number {
   );
 }
 
-/** Mitigation multiplier for one hit (source vs target). Piercing counts double vs armor/resistance. */
+/** Mitigation multiplier for one hit (source vs target).
+ * Server: damage_multiplier(defense - attacker.pierce - info.pierce).
+ * For normal attacks info.pierce copies attacker.pierce → defense − 2×pierce.
+ * Skill bonus pierce (e.g. piercingshot +500) is set on info first, then attacker
+ * pierce is added → defense − 2×attackerPierce − skillBonus.
+ */
 export function mitigationMultiplier(
   source: Pick<CombatEntity, "damage_type" | "apiercing" | "rpiercing">,
   target: Pick<CombatEntity, "armor" | "resistance">,
+  options?: { extraPiercing?: number },
 ): number {
   const dtype = source.damage_type;
   if (dtype === "pure") return 1;
 
   const piercing = dtype === "physical" ? source.apiercing ?? 0 : source.rpiercing ?? 0;
   const resistance = dtype === "physical" ? target.armor ?? 0 : target.resistance ?? 0;
-  return damageMultiplier(resistance - 2 * piercing);
+  const extra = options?.extraPiercing ?? 0;
+  return damageMultiplier(resistance - piercing - (piercing + extra));
 }
