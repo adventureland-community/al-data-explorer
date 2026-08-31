@@ -220,7 +220,7 @@ export function estimateIncomingDps(
       key: "reflection",
       label: "Reflection",
       perSecond: (rawHit - hitDamage) * freq,
-      detail: `${effectivePlayer.reflection}% magical hits reflected`,
+      detail: `${effectivePlayer.reflection}% magical hits reflected (returned to attacker)`,
     });
   }
 

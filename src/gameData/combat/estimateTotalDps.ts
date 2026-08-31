@@ -19,6 +19,7 @@ import { resolveSimAttackMpCost } from "./skillMpCost";
 import {
   buildSustainLines,
   outgoingReflectionRisk,
+  playerReflectionReturnDps,
   rogueStackBonusAtHit,
   stunDebuffLine,
   rogueStackDpsBoost,
@@ -68,6 +69,7 @@ import {
 import { collectTimedClassSkills } from "./timedSkillRotation";
 import {
   monsterAuraPlayerOutgoingImpact,
+  estimateIncomingClassBuffModifiers,
   type PlayerAuraResolveContext,
 } from "./incomingPlayerModifiers";
 import {
@@ -85,7 +87,9 @@ import {
 } from "./monsterOnHitPlayerDebuffs";
 import { isHealAttackWeapon } from "./healAttack";
 import { mapProcMultipliers } from "./mapProcMultipliers";
+import { capPlayerReflectionDefault, sustainedPlayerReflection } from "./reflectionCap";
 import type { CombatEntity, CombatSimOptions, DpsBreakdown } from "./types";
+import type { PlayerStatBucket } from "./applyItemStats";
 
 export type TotalDpsMode = "formulation" | "event";
 
@@ -107,6 +111,33 @@ export type TotalDpsOptions = CombatSimOptions & {
   /** Scales auto-attack DPS from monster ability frequencym/blocked debuffs (event sim). */
   playerMonsterAbilityFrequencyMultiplier?: number;
 };
+
+/** Player reflection after server caps / Reflective Shield uptime (for return DPS). */
+function resolveOutgoingPlayerReflection(
+  source: CombatEntity,
+  G: CustomGData,
+  gear: { [slot in SlotType]?: ItemInfo },
+  options?: TotalDpsOptions,
+): number {
+  const base = Math.max(0, source.reflection ?? 0);
+  if (options?.useSkillRotation && options.classKey) {
+    const mods = estimateIncomingClassBuffModifiers(G, {
+      classKey: options.classKey,
+      playerLevel: options.playerLevel ?? 80,
+      playerMp: options.playerMp,
+      playerAttackMpCost: options.playerAttackMpCost,
+      mpReduction: options.mpReduction ?? (source as { mp_reduction?: number }).mp_reduction,
+      assumeConsumables: options.assumeConsumables,
+      inventory: options.inventory,
+      gear,
+      playerStats: source as PlayerStatBucket,
+    });
+    if (mods.reflectionBuffUptime > 0) {
+      return sustainedPlayerReflection(base, mods.reflectionBuffUptime, G);
+    }
+  }
+  return capPlayerReflectionDefault(base);
+}
 
 function sourceWithMonsterPlayerDebuffs(
   source: CombatEntity,
@@ -767,18 +798,34 @@ export function simulateCombatTimeline(
   const scaledEventSplashDps = splashDps * eventSkillMult;
   const scaledEventAutoDps = autoAttackDps * eventFreqMult;
 
+  const eventReflectReflection = resolveOutgoingPlayerReflection(source, G, gear, options);
+  const eventReflectReturn = playerReflectionReturnDps(
+    { reflection: eventReflectReflection, rpiercing: source.rpiercing },
+    target,
+  );
+  const eventReflectDps = eventReflectReturn?.dps ?? 0;
+  const eventAbilityLines = [...abilityLines];
+  if (eventReflectReturn) {
+    eventAbilityLines.push({
+      key: "reflection_return",
+      label: "Reflection return",
+      dps: eventReflectDps,
+      detail: eventReflectReturn.detail,
+    });
+  }
+
   return {
     hitDamage: scaledBaseHit,
     mitigationMult,
     autoAttackDps: scaledEventAutoDps,
-    abilityDps: scaledEventAbilityDps,
-    abilityLines: abilityLines.length > 0 ? abilityLines : undefined,
+    abilityDps: scaledEventAbilityDps + eventReflectDps,
+    abilityLines: eventAbilityLines.length > 0 ? eventAbilityLines : undefined,
     splashDps: scaledEventSplashDps > 0 ? scaledEventSplashDps : undefined,
     splashLines,
     debuffLines: debuffLines.length > 0 ? debuffLines : undefined,
     sustainLines: sustainLines.length > 0 ? sustainLines : undefined,
     riskLines: eventRiskLines,
-    totalDps: scaledEventAutoDps + scaledEventAbilityDps + scaledEventSplashDps,
+    totalDps: scaledEventAutoDps + scaledEventAbilityDps + scaledEventSplashDps + eventReflectDps,
     hitsToKill,
     unsimulatedEffects: eventUnsimulated.length ? eventUnsimulated : undefined,
     simDurationMs: durationMs,
@@ -1279,6 +1326,22 @@ export function estimateTotalDps(
 
   let totalDps = scaledAutoAttackDps + scaledAbilityDps + scaledSkillDps + scaledSplashDps;
 
+  const reflectReflection = resolveOutgoingPlayerReflection(source, G, gear, options);
+  const reflectReturn = playerReflectionReturnDps(
+    { reflection: reflectReflection, rpiercing: source.rpiercing },
+    effectiveTarget,
+  );
+  const reflectDps = reflectReturn?.dps ?? 0;
+  if (reflectReturn) {
+    lines.push({
+      key: "reflection_return",
+      label: "Reflection return",
+      dps: reflectDps,
+      detail: reflectReturn.detail,
+    });
+    totalDps += reflectDps;
+  }
+
   if (targetIsInvincible(effectiveTarget)) {
     const pureSkillDps = skillLines
       .filter((line) => {
@@ -1293,6 +1356,9 @@ export function estimateTotalDps(
     scaledAbilityDps = 0;
     scaledSkillDps = pureSkillDps;
     scaledSplashDps = 0;
+    // Reflection return cannot land on invincible targets.
+    const reflectIdx = lines.findIndex((l) => l.key === "reflection_return");
+    if (reflectIdx >= 0) lines.splice(reflectIdx, 1);
   }
 
   let hitsToKill: number | null = null;
@@ -1344,7 +1410,10 @@ export function estimateTotalDps(
     hitDamage,
     mitigationMult,
     autoAttackDps: scaledAutoAttackDps,
-    abilityDps: scaledAbilityDps + scaledSkillDps,
+    abilityDps:
+      scaledAbilityDps +
+      scaledSkillDps +
+      (lines.some((l) => l.key === "reflection_return") ? reflectDps : 0),
     abilityLines: [...lines, ...abilityLinesExtra, ...skillLines],
     debuffLines: allDebuffs.length > 0 ? allDebuffs : undefined,
     sustainLines: finalSustain.length > 0 ? finalSustain : undefined,

@@ -44,6 +44,7 @@ export {
   onHitSustain,
   outgoingReflectionRisk,
   incomingReflectionFactor,
+  playerReflectionReturnDps,
   rogueStackDpsBoost,
   rogueStackMaxFromG,
   targetFortitudeMult,

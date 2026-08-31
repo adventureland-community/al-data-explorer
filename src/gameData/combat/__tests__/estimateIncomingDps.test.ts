@@ -7,6 +7,7 @@ import {
   incomingReflectionFactor,
   monsterToCombatEntity,
   outgoingReflectionRisk,
+  playerReflectionReturnDps,
 } from "../index";
 import { resolveCombatStatsFromLoadout, matrixItemAtLevel } from "../resolveCombatStats";
 import { collectSkillUtilityDebuffSchedules } from "../timedSkillRotation";
@@ -449,5 +450,44 @@ describe("reflection helpers", () => {
 
   it("incomingReflectionFactor is 1 for physical", () => {
     expect(incomingReflectionFactor({ damage_type: "physical" }, { reflection: 100 })).toBe(1);
+  });
+
+  it("playerReflectionReturnDps credits magical monsters only", () => {
+    const magical = playerReflectionReturnDps(
+      { reflection: 30 },
+      { attack: 1000, frequency: 2, damage_type: "magical" },
+    );
+    expect(magical?.dps).toBeCloseTo(0.3 * 1000 * 2, 5);
+    expect(
+      playerReflectionReturnDps(
+        { reflection: 30 },
+        { attack: 1000, frequency: 2, damage_type: "physical" },
+      ),
+    ).toBeNull();
+  });
+
+  it("caps reflection at 30 and adds return DPS vs franky-scale magical", () => {
+    const G = loadG() as never;
+    const franky = monsterToCombatEntity((loadG().monsters as Record<string, never>).franky);
+    const warrior = { className: "warrior", ...(loadG().classes as Record<string, never>).warrior };
+    const gear = { mainhand: matrixItemAtLevel("axe", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: warrior,
+      level: 80,
+      gear,
+      G,
+    });
+    const withReflect = estimateTotalDps({ ...stats, reflection: 80 }, franky, G, gear, {
+      classKey: "warrior",
+    });
+    const without = estimateTotalDps({ ...stats, reflection: 0 }, franky, G, gear, {
+      classKey: "warrior",
+    });
+    expect(withReflect.abilityLines?.some((l) => l.key === "reflection_return")).toBe(true);
+    expect(withReflect.totalDps).toBeGreaterThan(without.totalDps);
+    // Cap 30% × franky attack × freq (no resistance)
+    const expected = 0.3 * franky.attack * franky.frequency;
+    const line = withReflect.abilityLines?.find((l) => l.key === "reflection_return");
+    expect(line?.dps).toBeCloseTo(expected, 0);
   });
 });
