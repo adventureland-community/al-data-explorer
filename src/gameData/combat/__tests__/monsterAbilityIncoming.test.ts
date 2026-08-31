@@ -1,10 +1,11 @@
 import { readFileSync } from "fs";
 import { join } from "path";
 
-import { estimateMonsterAbilityIncoming } from "../monsterAbilityIncoming";
+import { estimateMonsterAbilityIncoming, collectSkippedMonsterAbilityEffects } from "../monsterAbilityIncoming";
 import { mergeMonsterAbilities } from "../serverCombatOverrides";
 import {
   estimateIncomingDps,
+  estimateTotalDps,
   monsterToCombatEntityFromG,
   resolveCombatStatsFromLoadout,
 } from "../index";
@@ -73,5 +74,34 @@ describe("monster aura abilities", () => {
     const result = estimateMonsterAbilityIncoming(abilities, G, queen, player);
     expect(result.debuffLines.some((l) => l.key === "bee_pheromones_attack")).toBe(true);
     expect(result.debuffLines.some((l) => l.key === "bee_pheromones_heal")).toBe(true);
+  });
+
+  it("flags warp_on_hit as unsimulated on outgoing and incoming vs harpy", () => {
+    const harpy = monsterToCombatEntityFromG(G, G.monsters.harpy);
+    const warrior = { className: "warrior", ...G.classes.warrior };
+    const gear = { mainhand: matrixItemAtLevel("axe", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: warrior,
+      level: 80,
+      gear,
+      G,
+    });
+    const skipped = collectSkippedMonsterAbilityEffects(G, G.monsters.harpy.abilities);
+    expect(skipped.some((e) => e.key === "mability:warp_on_hit")).toBe(true);
+    expect(skipped[0]?.reason).toMatch(/uptime|TTK/i);
+
+    const outgoing = estimateTotalDps(stats, harpy, G, gear, {
+      classKey: "warrior",
+      monsterAbilities: G.monsters.harpy.abilities,
+      targetMonsterKey: "harpy",
+    });
+    expect(outgoing.unsimulatedEffects?.some((e) => e.key === "mability:warp_on_hit")).toBe(true);
+
+    const incoming = estimateIncomingDps(harpy, stats, {
+      G,
+      abilities: G.monsters.harpy.abilities,
+      targetMonsterKey: "harpy",
+    });
+    expect(incoming.unsimulatedEffects?.some((e) => e.key === "mability:warp_on_hit")).toBe(true);
   });
 });

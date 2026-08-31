@@ -1,6 +1,10 @@
 import { estimateHitDamage } from "./estimateHitDamage";
 import { incomingReflectionFactor } from "./hitModifiers";
-import { estimateMonsterAbilityIncoming, type MonsterAbilityDef } from "./monsterAbilityIncoming";
+import {
+  collectSkippedMonsterAbilityEffects,
+  estimateMonsterAbilityIncoming,
+  type MonsterAbilityDef,
+} from "./monsterAbilityIncoming";
 import { monsterOnHitPlayerIncomingImpact, monsterPoisonousAttackIncomingImpact } from "./monsterOnHitPlayerDebuffs";
 import { monsterIncomingDebuffImpact, type SkillUtilityDebuffSchedule } from "./gConditions";
 import { mapProcMultipliers } from "./mapProcMultipliers";
@@ -405,6 +409,11 @@ export function estimateIncomingDps(
     ...(incomingBuffLines ?? []),
   ]);
 
+  const skippedAbilities =
+    options?.G && abilities
+      ? collectSkippedMonsterAbilityEffects(options.G, abilities)
+      : [];
+
   return {
     hitDamage,
     mitigationMult,
@@ -417,6 +426,7 @@ export function estimateIncomingDps(
     debuffLines: mergedDebuffLines.length > 0 ? mergedDebuffLines : undefined,
     totalDps,
     sustainLines: sustainLines.length > 0 ? sustainLines : undefined,
+    unsimulatedEffects: skippedAbilities.length > 0 ? skippedAbilities : undefined,
     hitsToKill: hitDamage > 0 && playerHp > 0 ? Math.ceil(playerHp / hitDamage) : null,
     secondsToDeath,
   };

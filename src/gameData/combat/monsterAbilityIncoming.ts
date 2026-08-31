@@ -67,6 +67,32 @@ const STUN_ABILITIES = new Set(["warpstomp"]);
 /** Non-DPS / non-TTK loop abilities (aggro, movement, reveal). */
 const SKIP_ABILITIES = new Set(["portal", "anger", "warp_on_hit", "mlight"]);
 
+const SKIP_ABILITY_REASONS: Record<string, string> = {
+  portal: "Teleport ability — not modeled in DPS/TTK",
+  anger: "Aggro redirect — not DPS",
+  warp_on_hit: "Random teleport on hit — combat uptime/TTK not modeled",
+  mlight: "Reveals invisibility — not DPS",
+};
+
+/** Abilities intentionally omitted from DPS/TTK (still shown in UI as unsimulated). */
+export function collectSkippedMonsterAbilityEffects(
+  G: CustomGData,
+  abilities: Record<string, MonsterAbilityDef> | undefined,
+): { key: string; label: string; reason: string }[] {
+  if (!abilities) return [];
+  const rows: { key: string; label: string; reason: string }[] = [];
+  for (const key of Object.keys(abilities)) {
+    if (!SKIP_ABILITIES.has(key)) continue;
+    const skill = G.skills[key];
+    rows.push({
+      key: `mability:${key}`,
+      label: skill?.name ?? key,
+      reason: SKIP_ABILITY_REASONS[key] ?? "Not modeled in DPS/TTK",
+    });
+  }
+  return rows;
+}
+
 const SELF_HEAL_ABILITY_KEYS = ["self_healing", "heal", "healing"] as const;
 
 /**

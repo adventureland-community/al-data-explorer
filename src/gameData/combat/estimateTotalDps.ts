@@ -61,6 +61,7 @@ import {
   monsterAbilityPlayerOutgoingImpact,
   monsterDegenPerSecond,
   monsterSelfHealPerSecond,
+  collectSkippedMonsterAbilityEffects,
   type MonsterAbilityDef,
 } from "./monsterAbilityIncoming";
 import { monsterOnHitPlayerOutgoingImpact, monsterPoisonousAttackOutgoingImpact } from "./monsterOnHitPlayerDebuffs";
@@ -1252,7 +1253,11 @@ export function estimateTotalDps(
     }
   }
 
-  const mergedUnsimulated = [...(unsimulatedEffects ?? []), ...(skillUnsimulated ?? [])];
+  const mergedUnsimulated = [
+    ...(unsimulatedEffects ?? []),
+    ...(skillUnsimulated ?? []),
+    ...collectSkippedMonsterAbilityEffects(G, options?.monsterAbilities),
+  ];
 
   return {
     hitDamage,

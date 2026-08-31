@@ -245,6 +245,9 @@ function DpsResults({
               hint={line.detail}
             />
           ))}
+          {breakdown.unsimulatedEffects?.map((fx) => (
+            <StatRow key={fx.key} label={`  ${fx.label}`} value="—" hint={fx.reason} />
+          ))}
           <Divider sx={{ my: 0.75 }} />
           <StatRow
             label="Hit damage"
@@ -736,6 +739,9 @@ export function CombatSimPanel({
       )}
       {incoming.debuffLines?.map((line) => (
         <StatRow key={line.key} label={line.label} value="" hint={line.detail} />
+      ))}
+      {incoming.unsimulatedEffects?.map((fx) => (
+        <StatRow key={fx.key} label={fx.label} value="—" hint={fx.reason} />
       ))}
     </Box>
   );
