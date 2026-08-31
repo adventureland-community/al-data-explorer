@@ -186,6 +186,12 @@ export {
   SERVER_HEAL_MULTIPLIER,
 } from "./healAttack";
 export {
+  expectedMpDeltaFromConsume,
+  restoreMpAutoUpliftPerSecond,
+  restoreMpProcChance,
+  restoreMpUpliftPerConsume,
+} from "./restoreMp";
+export {
   estimateSelfhealHpPerSecond,
   estimateSelfhealPerCast,
   estimatePartyhealHpPerSecond,

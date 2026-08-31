@@ -320,7 +320,8 @@ export function monsterToCombatEntity(monster: {
   "1hp"?: boolean;
   immune?: boolean;
   invincible?: boolean;
-}): CombatEntity & { "1hp"?: boolean; immune?: boolean; invincible?: boolean } {
+  humanoid?: boolean;
+}): CombatEntity & { "1hp"?: boolean; immune?: boolean; invincible?: boolean; humanoid?: boolean } {
   return {
     attack: monster.attack ?? 0,
     frequency: monster.frequency ?? 0,
@@ -346,6 +347,7 @@ export function monsterToCombatEntity(monster: {
     "1hp": monster["1hp"] ? true : undefined,
     immune: monster.immune ? true : undefined,
     invincible: monster.invincible ? true : undefined,
+    humanoid: monster.humanoid ? true : undefined,
   };
 }
 

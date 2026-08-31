@@ -42,6 +42,7 @@ import { invincibleTargetDebuffLine, targetIsInvincible } from "./targetInvincib
 import { estimateClassBuffUplift, poisonousBuffSchedule } from "./classBuffDps";
 import { estimateKillBuffUplift } from "./killBuffDps";
 import { averageMerchantPreCapAttack, merchantHitWithGold } from "./merchantCombat";
+import { restoreMpAutoUpliftPerSecond } from "./restoreMp";
 import {
   estimateInvisSneakDps,
   fearAttackMultiplier,
@@ -311,6 +312,7 @@ export function simulateCombatTimeline(
             inventory: options?.inventory,
             simOptions: options,
             gear,
+            restoreMpAttr0: collectGearAbilities(gear, G, options.classKey).restore_mp?.attr0,
           }),
           ...collectSlotGatedTimedSkills(G, gear, {
             playerMp: options.playerMp,
@@ -1009,6 +1011,7 @@ export function estimateTotalDps(
       assumeConsumables: options?.assumeConsumables,
       inventory: options?.inventory,
       gear,
+      restoreMpAttr0: abilities.restore_mp?.attr0,
     });
     skillDps = rotation.skillDps;
     skillLines = rotation.lines;
@@ -1085,6 +1088,24 @@ export function estimateTotalDps(
     simOptions: options,
   });
   const mergedSustain = [...sustainLines, ...potionLines, ...skillSustain];
+  const restoreMp = abilities.restore_mp;
+  if (restoreMp && (restoreMp.attr0 ?? 0) > 0) {
+    const attackMp = options?.playerAttackMpCost ?? source.mp_cost ?? 0;
+    const uplift = restoreMpAutoUpliftPerSecond({
+      attr0: restoreMp.attr0,
+      attackMpCost: attackMp,
+      frequency: freq,
+      mpReduction: options?.mpReduction ?? source.mp_reduction,
+    });
+    if (uplift) {
+      mergedSustain.push({
+        key: "ability-restore_mp",
+        label: "Restore MP",
+        perSecond: uplift.perSecond,
+        detail: uplift.detail,
+      });
+    }
+  }
   const reflectionRisk = outgoingReflectionRisk(source, effectiveTarget, hitDamage, freq);
   const dreturnRisk = outgoingDreturnRisk(source, effectiveTarget, freq, {
     attackBeforeMitigation: source.attack * comboMult * attackMultFromBuff * fearMult,

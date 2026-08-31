@@ -133,6 +133,7 @@ export type TimedSkillContext = {
   freezeAttr0?: number;
   assumeMpPotions?: boolean;
   G?: CustomGData;
+  restoreMpAttr0?: number;
 };
 
 function ratioChannelMp(key: string, skill: SkillEntry, ctx: TimedSkillContext): number {
@@ -149,6 +150,9 @@ function ratioChannelMp(key: string, skill: SkillEntry, ctx: TimedSkillContext):
       assumeMpPotions: ctx.assumeMpPotions ?? ctx.simOptions?.assumeMpPotions,
       potionSim: ctx.simOptions?.potionSim,
       G: ctx.G,
+      restoreMpAttr0: ctx.restoreMpAttr0,
+      attackMpCost: ctx.attackMpCost,
+      mpReduction: ctx.mpReduction,
     });
   }
   return pool;
@@ -287,6 +291,7 @@ export function collectTimedClassSkills(
     simOptions?: CombatSimOptions;
     gear?: { [slot in SlotType]?: ItemInfo };
     assumeMpPotions?: boolean;
+    restoreMpAttr0?: number;
   },
 ): TimedClassSkill[] {
   const {
@@ -307,6 +312,7 @@ export function collectTimedClassSkills(
     inventory,
     simOptions,
     gear,
+    restoreMpAttr0,
     assumeMpPotions,
   } = options;
   const freezeAttr0 = gear ? collectGearAbilities(gear, G, classKey).freeze?.attr0 ?? 0 : 0;
@@ -327,6 +333,7 @@ export function collectTimedClassSkills(
     freezeAttr0,
     assumeMpPotions: assumeMpPotions ?? simOptions?.assumeMpPotions,
     G,
+    restoreMpAttr0,
   };
   const classSkills = listClassSkills(G, classKey, playerLevel);
   const skills: TimedClassSkill[] = [];
@@ -556,6 +563,8 @@ export function estimateTimedSkillsDps(
     simDurationMs?: number;
     simOptions?: CombatSimOptions;
     gear?: { [slot in SlotType]?: ItemInfo };
+    assumeMpPotions?: boolean;
+    restoreMpAttr0?: number;
   },
 ): { skillDps: number; lines: { key: string; label: string; dps: number; detail?: string }[] } {
   const timed = collectTimedClassSkills(source, target, G, options);
@@ -603,6 +612,9 @@ export function estimateTimedSkillsDps(
         autoFrequency: options.autoFrequency,
         targetHp: options.targetHp,
         simDurationMs,
+        restoreMpAttr0: options.restoreMpAttr0,
+        G,
+        simOptions: options.simOptions,
       });
       perHit = estimateHitDamage(
         {
@@ -647,6 +659,9 @@ export function estimateTimedSkillsDps(
         assumeMpPotions: options.assumeMpPotions ?? options.simOptions?.assumeMpPotions,
         potionSim: options.simOptions?.potionSim,
         G,
+        restoreMpAttr0: options.restoreMpAttr0,
+        attackMpCost: options.playerAttackMpCost,
+        mpReduction: options.mpReduction,
       });
       dps = (perHit * casts) / (simDurationMs / 1000);
     } else if (skill.key === "cburst" && options.playerMp && options.playerMp > 80) {
@@ -661,6 +676,9 @@ export function estimateTimedSkillsDps(
         assumeMpPotions: options.assumeMpPotions ?? options.simOptions?.assumeMpPotions,
         potionSim: options.simOptions?.potionSim,
         G,
+        restoreMpAttr0: options.restoreMpAttr0,
+        attackMpCost: options.playerAttackMpCost,
+        mpReduction: options.mpReduction,
       });
       dps = (perHit * casts) / (simDurationMs / 1000);
     }

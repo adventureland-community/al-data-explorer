@@ -44,6 +44,7 @@ export function estimateSkillRotationDps(
     simDurationMs?: number;
     simOptions?: CombatSimOptions;
     gear?: { [slot in SlotType]?: ItemInfo };
+    restoreMpAttr0?: number;
   },
 ): {
   skillDps: number;

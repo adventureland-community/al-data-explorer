@@ -1,4 +1,5 @@
 import { onHitSustain } from "./hitModifiers";
+import { restoreMpUpliftPerConsume } from "./restoreMp";
 import {
   potionDefByKey,
   potionRestoreOverMs,
@@ -47,6 +48,10 @@ export function manastealMpDuringCooldown(args: {
   assumeMpPotions?: boolean;
   potionSim?: PotionSimConfig;
   G?: CustomGData;
+  /** G item ability restore_mp.attr0 */
+  restoreMpAttr0?: number;
+  attackMpCost?: number;
+  mpReduction?: number;
 }): number {
   const seconds = args.cooldownMs / 1000;
   const hits = args.frequency * seconds;
@@ -61,7 +66,16 @@ export function manastealMpDuringCooldown(args: {
     potionSim: args.potionSim,
     assumeMpPotions: args.assumeMpPotions,
   });
-  return manastealMp * hits + potions;
+  let restoreMp = 0;
+  if ((args.restoreMpAttr0 ?? 0) > 0 && (args.attackMpCost ?? 0) > 0) {
+    restoreMp =
+      restoreMpUpliftPerConsume({
+        rawMp: args.attackMpCost ?? 0,
+        attr0: args.restoreMpAttr0 ?? 0,
+        mpReduction: args.mpReduction,
+      }) * hits;
+  }
+  return manastealMp * hits + potions + restoreMp;
 }
 
 /**
@@ -78,6 +92,9 @@ export function effectiveBurstChannelMp(args: {
   assumeMpPotions?: boolean;
   potionSim?: PotionSimConfig;
   G?: CustomGData;
+  restoreMpAttr0?: number;
+  attackMpCost?: number;
+  mpReduction?: number;
 }): number {
   const recovered = manastealMpDuringCooldown(args);
   if (recovered > 1) return Math.min(args.maxMp, recovered);
@@ -96,6 +113,9 @@ export function burstCastsInDuration(args: {
   assumeMpPotions?: boolean;
   potionSim?: PotionSimConfig;
   G?: CustomGData;
+  restoreMpAttr0?: number;
+  attackMpCost?: number;
+  mpReduction?: number;
 }): number {
   const recovered = manastealMpDuringCooldown(args);
   if (recovered <= 1) return 1;
@@ -135,6 +155,9 @@ export function cburstCastsInDuration(args: {
   assumeMpPotions?: boolean;
   potionSim?: PotionSimConfig;
   G?: CustomGData;
+  restoreMpAttr0?: number;
+  attackMpCost?: number;
+  mpReduction?: number;
 }): number {
   const recovered = manastealMpDuringCooldown(args);
   let mp = args.maxMp;

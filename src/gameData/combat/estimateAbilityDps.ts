@@ -201,7 +201,7 @@ const UNSIMULATED_ABILITY_REASONS: Record<string, string> = {
   xpower: "Charge ability (+480 frequency 6s) — activate in combat, not passive DPS",
   warp: "Movement ability — not DPS",
   poke: "Utility ability — not DPS",
-  restore_mp: "Mana restore — not DPS",
+  restore_mp: "MP restore on consume_mp — modeled as sustain when equipped",
   secondchance: "Survival proc — modeled on incoming (extends time-to-death)",
   tangle: "Movement slow — not DPS",
   zapperzap: "Slot skill — modeled when Zapper ring is equipped and skill rotation is on",
@@ -235,6 +235,7 @@ export function collectUnsimulatedOnHitEffects(
 
     const key = gItem.ability;
     if (KNOWN_PROC_ABILITIES.has(key) || seen.has(key)) continue;
+    if (key === "restore_mp") continue;
     if (assumeChargeBuffs && (key === "power" || key === "xpower")) continue;
     const abilitySkill = G.skills[key];
     if (useSkillRotation && abilitySkill?.share === "attack") continue;

@@ -37,6 +37,8 @@ export type CombatEntity = {
   immune?: boolean;
   /** G.conditions.invincible / target.s.invincible — all damage to target is 0. */
   invincible?: boolean;
+  /** G.monsters.*.humanoid — restore_mp skill consume uses ×5 proc rate. */
+  humanoid?: boolean;
 };
 
 export type DpsBreakdown = {
