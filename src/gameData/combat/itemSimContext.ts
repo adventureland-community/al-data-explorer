@@ -10,9 +10,9 @@ import {
 } from "../loadoutStats";
 import { estimateTotalDps } from "./estimateTotalDps";
 import type { MonsterAbilityDef } from "./monsterAbilityIncoming";
+import { monsterToCombatEntityFromG } from "./monsterConditions";
 import {
   matrixItemAtLevel,
-  monsterToCombatEntityFromG,
   ResolvedCombatStats,
   resolveCombatStatsFromLoadout,
   resolveCombatStatsWithSwap,
