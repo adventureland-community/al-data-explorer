@@ -21,48 +21,16 @@ export type ServerConditionDef = {
  * Server skill defs when G export omits dungeon / event skills.
  * Source: adventureland_mongodb/design/skills.js
  */
-export const SERVER_SKILL_DEFS: Record<string, ServerSkillDef> = {
-  bee_sting: {
-    name: "Bee Sting",
-    damage: 150,
-    damage_type: "physical",
-    explanation:
-      "Honey bees sting when the hive is threatened. Applies Poison (server add_condition poisoned).",
-  },
-  bee_pheromones_queen_signal: {
-    name: "Queen Signal",
-    explanation:
-      "The queen produces pheromones that help maintain colony cohesion and regulate the behavior of other bees.",
-  },
-};
+export const SERVER_SKILL_DEFS: Record<string, ServerSkillDef> = {};
 
-/** Server-only G.conditions entries (bee hive, etc.). */
-export const SERVER_CONDITION_DEFS: Record<string, ServerConditionDef> = {
-  bee_pheromones_attack: {
-    name: "Pheromone: Attack",
-    buff: true,
-    explanation: "A spawned minion without a target will aggro you if you get too close",
-  },
-  bee_pheromones_heal: {
-    name: "Pheromone: Heal",
-    buff: true,
-    explanation: "Will aid & tend to the queen, healing the queen",
-  },
-};
+/** Server-only G.conditions entries when public export omits them (main branch only). */
+export const SERVER_CONDITION_DEFS: Record<string, ServerConditionDef> = {};
 
-/** Monster ability overrides when G export omits dungeon abilities. */
+/** Monster ability overrides when G export omits live-server abilities (main branch only). */
 export const SERVER_MONSTER_ABILITIES: Record<
   string,
   Record<string, MonsterAbilityDef & { assign_conditions?: string[] }>
-> = {
-  bee_queen: {
-    bee_pheromones_queen_signal: {
-      cooldown: 5000,
-      range: 40,
-      assign_conditions: ["bee_pheromones_attack", "bee_pheromones_heal"],
-    },
-  },
-};
+> = {};
 
 export function serverSkillDef(skillKey: string): ServerSkillDef | undefined {
   return SERVER_SKILL_DEFS[skillKey];
@@ -72,7 +40,7 @@ export function serverConditionDef(conditionKey: string): ServerConditionDef | u
   return SERVER_CONDITION_DEFS[conditionKey];
 }
 
-/** Merge G monster abilities with server-only overrides (bee_queen assign_conditions, etc.). */
+/** Merge G monster abilities with server-only overrides from main branch. */
 export function mergeMonsterAbilities(
   monsterKey: string | undefined,
   abilities: Record<string, MonsterAbilityDef> | undefined,

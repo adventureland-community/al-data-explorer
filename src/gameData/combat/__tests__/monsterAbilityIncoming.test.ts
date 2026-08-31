@@ -2,7 +2,6 @@ import { readFileSync } from "fs";
 import { join } from "path";
 
 import { estimateMonsterAbilityIncoming, collectSkippedMonsterAbilityEffects, collectEscapistTargetEffects } from "../monsterAbilityIncoming";
-import { mergeMonsterAbilities } from "../serverCombatOverrides";
 import {
   estimateIncomingDps,
   estimateTotalDps,
@@ -67,14 +66,6 @@ describe("monster aura abilities", () => {
     });
     expect(withAura.totalDps).toBeGreaterThan(withoutAura.totalDps);
     expect(withAura.debuffLines?.some((l) => l.key === "cursed")).toBe(true);
-  });
-
-  it("bee_queen assign_conditions shows pheromone debuff lines via server override", () => {
-    const queen = { attack: 100, frequency: 1, damage_type: "physical" as const, hp: 1000 };
-    const abilities = mergeMonsterAbilities("bee_queen", undefined);
-    const result = estimateMonsterAbilityIncoming(abilities, G, queen, player);
-    expect(result.debuffLines.some((l) => l.key === "bee_pheromones_attack")).toBe(true);
-    expect(result.debuffLines.some((l) => l.key === "bee_pheromones_heal")).toBe(true);
   });
 
   it("flags warp_on_hit as unsimulated on outgoing and incoming vs harpy", () => {
