@@ -123,3 +123,75 @@ describe("fear and sneak in total DPS", () => {
     expect(bd.riskLines?.some((l) => l.key === "dreturn")).toBe(true);
   });
 });
+
+describe("class courage from attributes", () => {
+  const data = JSON.parse(readFileSync(join(process.cwd(), "public/data.json"), "utf8"));
+  const G = data;
+
+  it("warrior courage includes round(str/30) from server calculate_player_stats", () => {
+    const warrior = { className: "warrior", ...data.classes.warrior };
+    const gear = { mainhand: matrixItemAtLevel("blade", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: warrior,
+      level: 80,
+      gear,
+      G,
+    });
+    const baseCourage = data.classes.warrior.courage ?? 0;
+    const fromStr = Math.round((stats.str ?? 0) / 30);
+    expect(stats.courage).toBe(baseCourage + fromStr);
+    expect(fromStr).toBeGreaterThan(0);
+  });
+
+  it("priest mcourage includes round(int/30)", () => {
+    const priest = { className: "priest", ...data.classes.priest };
+    const gear = { mainhand: matrixItemAtLevel("staff", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: priest,
+      level: 80,
+      gear,
+      G,
+    });
+    const base = data.classes.priest.mcourage ?? 0;
+    expect(stats.mcourage).toBe(base + Math.round((stats.int ?? 0) / 30));
+  });
+
+  it("paladin pcourage includes round(str/30 + int/30)", () => {
+    const paladin = { className: "paladin", ...data.classes.paladin };
+    const gear = { mainhand: matrixItemAtLevel("mace", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: paladin,
+      level: 80,
+      gear,
+      G,
+    });
+    const base = data.classes.paladin.pcourage ?? 0;
+    expect(stats.pcourage).toBe(
+      base + Math.round((stats.str ?? 0) / 30 + (stats.int ?? 0) / 30),
+    );
+  });
+
+  it("higher courage reduces fear penalty vs large packs", () => {
+    const warrior = { className: "warrior", ...data.classes.warrior };
+    const gear = { mainhand: matrixItemAtLevel("blade", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: warrior,
+      level: 80,
+      gear,
+      G,
+    });
+    const ent = monsterToCombatEntity(data.monsters.ent);
+    const withAttrCourage = estimateTotalDps(stats, ent, G, gear, {
+      classKey: "warrior",
+      splashTargetCount: 8,
+    });
+    const lowCourage = estimateTotalDps(
+      { ...stats, courage: data.classes.warrior.courage },
+      ent,
+      G,
+      gear,
+      { classKey: "warrior", splashTargetCount: 8 },
+    );
+    expect(withAttrCourage.totalDps).toBeGreaterThan(lowCourage.totalDps);
+  });
+});

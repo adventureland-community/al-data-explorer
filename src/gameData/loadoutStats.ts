@@ -237,6 +237,32 @@ export function modifyPlayerStatsByAttributes(
 }
 
 /**
+ * Server calculate_player_stats: class courage from attributes (not in G).
+ * warrior: courage += round(str/30); priest: mcourage += round(int/30);
+ * paladin: pcourage += round(str/30 + int/30).
+ */
+export function applyClassCourageFromAttributes(
+  className: string | undefined,
+  player: {
+    courage?: number;
+    mcourage?: number;
+    pcourage?: number;
+    str?: number;
+    int?: number;
+  },
+): void {
+  if (!className) return;
+  if (className === "warrior") {
+    player.courage = (player.courage ?? 0) + Math.round((player.str ?? 0) / 30);
+  } else if (className === "priest") {
+    player.mcourage = (player.mcourage ?? 0) + Math.round((player.int ?? 0) / 30);
+  } else if (className === "paladin") {
+    player.pcourage =
+      (player.pcourage ?? 0) + Math.round((player.str ?? 0) / 30 + (player.int ?? 0) / 30);
+  }
+}
+
+/**
  * Aggregate class base + gear + set bonuses + mainhand slot table mods.
  * Class is optional so unequipped / gear-only planning still shows title & scroll stats.
  */
@@ -291,6 +317,7 @@ export function computeLoadoutStats(args: {
   }
 
   modifyPlayerStatsByAttributes(level, stats);
+  applyClassCourageFromAttributes(characterClass?.className, stats);
   return stats;
 }
 

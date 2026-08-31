@@ -6,6 +6,7 @@ import { getItemClassList } from "../itemMeta";
 import { resolveItemInstanceStats } from "../itemProperties";
 import {
   addItemSetStats,
+  applyClassCourageFromAttributes,
   isDoublehandWeapon,
   LoadoutClassDef,
   modifyPlayerStatsByAttributes,
@@ -227,6 +228,7 @@ export function resolveCombatStatsFromLoadout(args: {
   }
 
   modifyPlayerStatsByAttributes(level, stats as { [T in StatType]?: number });
+  applyClassCourageFromAttributes(className, stats);
 
   const attack = assembleWeaponAttack({ itemAttack, characterClass, className, stats });
   const heal = className === "priest" ? attack : 0;
