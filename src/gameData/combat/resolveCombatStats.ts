@@ -110,8 +110,10 @@ export function resolveCombatStatsFromLoadout(args: {
   statOverrides?: Partial<PlayerStatBucket>;
   /** Active debuffs/buffs from G.conditions (e.g. withdrawal). */
   playerConditions?: string[];
+  /** G.maps key for map-only item extras (iceskates.winterland, etc.). */
+  mapKey?: string;
 }): ResolvedCombatStats {
-  const { characterClass, level, gear, G, statOverrides, playerConditions } = args;
+  const { characterClass, level, gear, G, statOverrides, playerConditions, mapKey } = args;
   const { className } = characterClass;
   const classDef = G.classes[className as ClassKey] as unknown as LoadoutClassDef &
     Record<string, number | string | undefined> & { damage_type?: DamageType };
@@ -162,6 +164,7 @@ export function resolveCombatStatsFromLoadout(args: {
       itemInfo,
       G,
       classKey: className,
+      map: mapKey,
     }) as Partial<Record<string, number>> & { class?: string[] };
 
     const classRestricted = getItemClassList(gItem);

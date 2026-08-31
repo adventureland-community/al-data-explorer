@@ -347,6 +347,7 @@ function computeBreakdown(args: {
     gear,
     G,
     playerConditions: resolvePlayerConditionKeys(G, gear, assumeWithdrawal),
+    mapKey,
   });
   const skillOpts = {
     useSkillRotation,
@@ -501,8 +502,9 @@ export function CombatSimPanel({
       gear,
       G,
       playerConditions: resolvePlayerConditionKeys(G, gear, assumeWithdrawal),
+      mapKey,
     });
-  }, [characterClass, gear, G, level, assumeWithdrawal]);
+  }, [characterClass, gear, G, level, assumeWithdrawal, mapKey]);
 
   const splashRadiusHint = useMemo(() => {
     if (!characterClass || !combatStats) return null;
