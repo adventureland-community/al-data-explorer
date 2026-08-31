@@ -9,6 +9,10 @@ export type ClassBuffUplift = {
   frequencyBonus: number;
   /** Sustained attack multiplier from output buffs (e.g. darkblessing). */
   attackMultiplier: number;
+  /** Sustained courage from buffs (e.g. merchant mcourage → less fear). */
+  courageBonus: number;
+  mcourageBonus: number;
+  pcourageBonus: number;
   lines: { key: string; label: string; dps: number; detail?: string }[];
 };
 
@@ -54,6 +58,9 @@ export function estimateClassBuffUplift(
 
   let frequencyBonus = 0;
   let attackMultiplier = 1;
+  let courageBonus = 0;
+  let mcourageBonus = 0;
+  let pcourageBonus = 0;
   const lines: ClassBuffUplift["lines"] = [];
 
   for (const [key, skill] of Object.entries(G.skills) as [string, SkillEntry][]) {
@@ -84,6 +91,13 @@ export function estimateClassBuffUplift(
 
     const freqAdd = typeof cond.frequency === "number" ? cond.frequency : 0;
     const outputAdd = typeof cond.output === "number" ? cond.output : 0;
+    const courageAdd = typeof cond.courage === "number" ? cond.courage : 0;
+    const mcourageAdd = typeof cond.mcourage === "number" ? cond.mcourage : 0;
+    const pcourageAdd = typeof cond.pcourage === "number" ? cond.pcourage : 0;
+
+    const uptimeDetail = `${(uptime * 100).toFixed(0)}% uptime (${(
+      durationMs / 1000
+    ).toFixed(0)}s / ${(skill.cooldown / 1000).toFixed(0)}s)`;
 
     if (freqAdd > 0) {
       const sustained = freqAdd * uptime;
@@ -94,9 +108,7 @@ export function estimateClassBuffUplift(
           key: `skill:${key}`,
           label: skill.name ?? key,
           dps,
-          detail: `+${freqAdd} frequency · ${(uptime * 100).toFixed(0)}% uptime (${(
-            durationMs / 1000
-          ).toFixed(0)}s / ${(skill.cooldown / 1000).toFixed(0)}s)`,
+          detail: `+${freqAdd} frequency · ${uptimeDetail}`,
         });
       }
     }
@@ -110,15 +122,36 @@ export function estimateClassBuffUplift(
           key: `skill:${key}`,
           label: skill.name ?? key,
           dps,
-          detail: `+${outputAdd} output · ${(uptime * 100).toFixed(0)}% uptime (${(
-            durationMs / 1000
-          ).toFixed(0)}s / ${(skill.cooldown / 1000).toFixed(0)}s)`,
+          detail: `+${outputAdd} output · ${uptimeDetail}`,
         });
       }
     }
+
+    if (courageAdd !== 0 || mcourageAdd !== 0 || pcourageAdd !== 0) {
+      courageBonus += courageAdd * uptime;
+      mcourageBonus += mcourageAdd * uptime;
+      pcourageBonus += pcourageAdd * uptime;
+      const parts: string[] = [];
+      if (courageAdd !== 0) parts.push(`+${courageAdd} courage`);
+      if (mcourageAdd !== 0) parts.push(`+${mcourageAdd} mcourage`);
+      if (pcourageAdd !== 0) parts.push(`+${pcourageAdd} pcourage`);
+      lines.push({
+        key: `skill:${key}`,
+        label: skill.name ?? key,
+        dps: 0,
+        detail: `${parts.join(" · ")} · ${uptimeDetail}`,
+      });
+    }
   }
 
-  return { frequencyBonus, attackMultiplier, lines };
+  return {
+    frequencyBonus,
+    attackMultiplier,
+    courageBonus,
+    mcourageBonus,
+    pcourageBonus,
+    lines,
+  };
 }
 
 export type PoisonousBuffOptions = {

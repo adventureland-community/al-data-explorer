@@ -241,6 +241,7 @@ export function simulateCombatTimeline(
   const abilities = collectGearAbilities(gear, G, options?.classKey);
   let attackFreq = baseFreq;
   let attackMultiplier = 1;
+  let classBuffCourage = { courage: 0, mcourage: 0, pcourage: 0 };
   if (options?.assumeChargeBuffs) {
     attackFreq += chargeBuffFrequencyBonus(abilities, G);
   }
@@ -259,6 +260,11 @@ export function simulateCombatTimeline(
     });
     attackFreq += classBuff.frequencyBonus;
     attackMultiplier = classBuff.attackMultiplier;
+    classBuffCourage = {
+      courage: classBuff.courageBonus,
+      mcourage: classBuff.mcourageBonus,
+      pcourage: classBuff.pcourageBonus,
+    };
   }
 
   const { damage: baseHit, mitigationMult } = estimateHitDamage(source, target, {
@@ -287,9 +293,9 @@ export function simulateCombatTimeline(
   const fearInfo = fearFromTargetPack({
     splashTargetCount: options?.splashTargetCount ?? 0,
     targetDamageType: target.damage_type ?? "physical",
-    courage: source.courage,
-    mcourage: source.mcourage,
-    pcourage: source.pcourage,
+    courage: (source.courage ?? 0) + classBuffCourage.courage,
+    mcourage: (source.mcourage ?? 0) + classBuffCourage.mcourage,
+    pcourage: (source.pcourage ?? 0) + classBuffCourage.pcourage,
   });
   const fearMult = (target as { "1hp"?: boolean })["1hp"] ? 1 : fearAttackMultiplier(fearInfo.fear);
   const scaledBaseHit = (target as { "1hp"?: boolean })["1hp"]
@@ -842,12 +848,31 @@ export function estimateTotalDps(
     });
   }
 
+  let classBuffForFear: ReturnType<typeof estimateClassBuffUplift> | undefined;
+  if (options?.useSkillRotation && options.classKey) {
+    const baseOutput =
+      (G.classes?.[options.classKey] as { output?: number } | undefined)?.output ?? 100;
+    // Courage bonuses must land before fear; freq/output applied after hit damage is finalized.
+    classBuffForFear = estimateClassBuffUplift(G, {
+      classKey: options.classKey,
+      playerLevel: options.playerLevel ?? 80,
+      playerMp: options.playerMp,
+      playerAttackMpCost: options.playerAttackMpCost,
+      mpReduction: options.mpReduction,
+      assumeConsumables: options.assumeConsumables,
+      inventory: options.inventory,
+      baseOutput,
+      autoAttackDps: 0,
+      hitDamage: 0,
+    });
+  }
+
   const fearInfo = fearFromTargetPack({
     splashTargetCount: options?.splashTargetCount ?? 0,
     targetDamageType: effectiveTarget.damage_type ?? "physical",
-    courage: source.courage,
-    mcourage: source.mcourage,
-    pcourage: source.pcourage,
+    courage: (source.courage ?? 0) + (classBuffForFear?.courageBonus ?? 0),
+    mcourage: (source.mcourage ?? 0) + (classBuffForFear?.mcourageBonus ?? 0),
+    pcourage: (source.pcourage ?? 0) + (classBuffForFear?.pcourageBonus ?? 0),
   });
   const fearMult = (effectiveTarget as { "1hp"?: boolean })["1hp"]
     ? 1

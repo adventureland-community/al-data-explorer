@@ -107,6 +107,42 @@ describe("fear and sneak in total DPS", () => {
     expect(pack.hitDamage).toBeLessThan(solo.hitDamage);
   });
 
+  it("merchant mcourage buff raises courage budget and reduces pack fear", () => {
+    const merchant = { className: "merchant", ...data.classes.merchant };
+    const gear = { mainhand: matrixItemAtLevel("dartgun", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: merchant,
+      level: 80,
+      gear,
+      G,
+    });
+    // G.skills.mcourage.mp is 2400 — needs enough pool to cast.
+    const without = estimateTotalDps(stats, ent, G, gear, {
+      classKey: "merchant",
+      useSkillRotation: true,
+      playerLevel: 80,
+      playerMp: 100,
+      playerAttackMpCost: stats.mp_cost,
+      splashTargetCount: 5,
+      playerGold: 50_000_000,
+    });
+    const withCourage = estimateTotalDps(stats, ent, G, gear, {
+      classKey: "merchant",
+      useSkillRotation: true,
+      playerLevel: 80,
+      playerMp: 3000,
+      playerAttackMpCost: stats.mp_cost,
+      splashTargetCount: 5,
+      playerGold: 50_000_000,
+    });
+    expect(G.conditions.mcourage.courage).toBe(5);
+    expect(withCourage.abilityLines?.some((l) => l.key === "skill:mcourage")).toBe(true);
+    expect(withCourage.totalDps).toBeGreaterThan(without.totalDps);
+    // Base merchant courage 1 +5 buff → covers 6 targets (1 primary + 5 nearby)
+    expect(withCourage.abilityLines?.some((l) => l.key === "fear")).toBeFalsy();
+    expect(without.abilityLines?.some((l) => l.key === "fear")).toBe(true);
+  });
+
   it("shows dreturn risk vs armadillo for melee", () => {
     const warrior = { className: "warrior", ...data.classes.warrior };
     const gear = { mainhand: matrixItemAtLevel("blade", 0) };

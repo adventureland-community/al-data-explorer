@@ -52,7 +52,14 @@ export function estimateKillBuffUplift(
     target: HitDamageTarget;
   },
 ): ClassBuffUplift {
-  const empty: ClassBuffUplift = { frequencyBonus: 0, attackMultiplier: 1, lines: [] };
+  const empty: ClassBuffUplift = {
+    frequencyBonus: 0,
+    attackMultiplier: 1,
+    courageBonus: 0,
+    mcourageBonus: 0,
+    pcourageBonus: 0,
+    lines: [],
+  };
   if (!options.useSkillRotation || options.classKey !== "paladin") return empty;
 
   const skill = G.skills.purify as SkillEntry | undefined;
@@ -118,5 +125,12 @@ export function estimateKillBuffUplift(
     }
   }
 
-  return { frequencyBonus, attackMultiplier, lines };
+  return {
+    frequencyBonus,
+    attackMultiplier,
+    courageBonus: 0,
+    mcourageBonus: 0,
+    pcourageBonus: 0,
+    lines,
+  };
 }
