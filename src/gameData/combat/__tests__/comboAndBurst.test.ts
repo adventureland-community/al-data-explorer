@@ -37,6 +37,30 @@ describe("combo in estimateTotalDps", () => {
     const mob = estimateTotalDps(stats, ent, G, gear, { classKey: "warrior", comboStacks: 5 });
     expect(mob.autoAttackDps).toBeGreaterThan(solo.autoAttackDps);
   });
+
+  it("combo mult skips skills without G.skills.*.procs (burst, purify)", () => {
+    const mage = { className: "mage", ...data.classes.mage };
+    const mageGear = { mainhand: matrixItemAtLevel("firestaff", 0) };
+    const mageStats = resolveCombatStatsFromLoadout({
+      characterClass: mage,
+      level: 80,
+      gear: mageGear,
+      G,
+    });
+    const opts = {
+      classKey: "mage",
+      useSkillRotation: true,
+      playerLevel: 80,
+      playerMp: mageStats.mp,
+      playerAttackMpCost: mageStats.mp_cost,
+    };
+    const solo = estimateTotalDps(mageStats, ent, G, mageGear, { ...opts, comboStacks: 1 });
+    const mob = estimateTotalDps(mageStats, ent, G, mageGear, { ...opts, comboStacks: 5 });
+    const burstSolo = solo.abilityLines?.find((l) => l.key === "skill:burst")?.dps ?? 0;
+    const burstMob = mob.abilityLines?.find((l) => l.key === "skill:burst")?.dps ?? 0;
+    expect(burstMob).toBeCloseTo(burstSolo, 5);
+    expect(mob.autoAttackDps).toBeGreaterThan(solo.autoAttackDps);
+  });
 });
 
 describe("burst skill rotation", () => {

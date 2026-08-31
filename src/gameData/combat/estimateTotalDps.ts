@@ -47,7 +47,7 @@ import {
   sugarrushFrequencyBonus,
 } from "./gConditions";
 import { resolveBestAutoSwing } from "./attackShareDps";
-import { comboDamageMultiplier } from "./comboMultiplier";
+import { applyComboMultiplierToSkillLines, comboDamageMultiplier } from "./comboMultiplier";
 import { collectRotationDebuffLines, withAssumedTargetDebuffs } from "./targetDebuffs";
 import { immuneTargetDebuffLine, targetIsImmune } from "./targetImmunity";
 import { invincibleTargetDebuffLine, targetIsInvincible } from "./targetInvincible";
@@ -1239,10 +1239,11 @@ export function estimateTotalDps(
     skillDps += throwSkills.skillDps;
     skillLines = [...skillLines, ...throwSkills.lines];
 
-    // complete_attack applies combo_m to skill attack after type-specific base (incl. fixed/ratio).
-    if (comboMult !== 1 && skillDps > 0) {
-      skillDps *= comboMult;
-      skillLines = skillLines.map((line) => ({ ...line, dps: line.dps * comboMult }));
+    // complete_attack: combo_m only when info.procs (G.skills[atype].procs).
+    if (comboMult !== 1 && skillLines.length > 0) {
+      const scaled = applyComboMultiplierToSkillLines(G, skillLines, comboMult);
+      skillLines = scaled.lines;
+      skillDps = scaled.skillDps;
     }
   }
 
