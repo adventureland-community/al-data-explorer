@@ -60,11 +60,38 @@ export function applyGearAuraConditionStats(
   }
 }
 
+/**
+ * Server issue_monster_award: `player.s[monster.rbuff] = { ms: G.conditions[rbuff].duration }`.
+ * Returns the condition key when G defines both the monster rbuff and the condition.
+ */
+export function resolveMonsterRbuffConditionKey(
+  G: CustomGData,
+  monsterKey?: string,
+): string | null {
+  if (!monsterKey) return null;
+  const rbuff = (G.monsters?.[monsterKey] as { rbuff?: string } | undefined)?.rbuff;
+  if (!rbuff || !G.conditions?.[rbuff]) return null;
+  return rbuff;
+}
+
 export function resolvePlayerConditionKeys(
   G: CustomGData,
   gear: { elixir?: ItemInfo },
   assumeWithdrawal?: boolean,
+  extras?: {
+    /** When true (default), include G.monsters[target].rbuff if present. */
+    assumeMonsterRbuff?: boolean;
+    targetMonsterKey?: string;
+  },
 ): string[] {
-  if (!assumeWithdrawal) return [];
-  return [elixirWithdrawalKey(G, gear.elixir?.name) ?? "withdrawal"];
+  const keys: string[] = [];
+  if (assumeWithdrawal) {
+    keys.push(elixirWithdrawalKey(G, gear.elixir?.name) ?? "withdrawal");
+  }
+  const assumeRbuff = extras?.assumeMonsterRbuff !== false;
+  if (assumeRbuff && extras?.targetMonsterKey) {
+    const rbuff = resolveMonsterRbuffConditionKey(G, extras.targetMonsterKey);
+    if (rbuff) keys.push(rbuff);
+  }
+  return keys;
 }

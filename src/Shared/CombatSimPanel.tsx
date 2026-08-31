@@ -59,7 +59,10 @@ import {
   resolvePotionSimConfig,
   SHORTCUT_MP_POTION_KEY,
 } from "../gameData/combat/potionsAndElixirs";
-import { resolvePlayerConditionKeys } from "../gameData/combat/playerConditions";
+import {
+  resolveMonsterRbuffConditionKey,
+  resolvePlayerConditionKeys,
+} from "../gameData/combat/playerConditions";
 
 export type CombatSimPanelProps = {
   G: CustomGData;
@@ -318,6 +321,7 @@ function computeBreakdown(args: {
   assumeConsumables: boolean;
   potionSim: PotionSimConfig;
   assumeWithdrawal: boolean;
+  assumeMonsterRbuff: boolean;
   skillInventory: string[];
   throwItem: string;
   targetStripConditionCount: number;
@@ -340,6 +344,7 @@ function computeBreakdown(args: {
     assumeConsumables,
     potionSim,
     assumeWithdrawal,
+    assumeMonsterRbuff,
     skillInventory,
     throwItem,
     targetStripConditionCount,
@@ -354,7 +359,10 @@ function computeBreakdown(args: {
     level,
     gear,
     G,
-    playerConditions: resolvePlayerConditionKeys(G, gear, assumeWithdrawal),
+    playerConditions: resolvePlayerConditionKeys(G, gear, assumeWithdrawal, {
+      assumeMonsterRbuff,
+      targetMonsterKey,
+    }),
     mapKey,
   });
   const skillOpts = {
@@ -484,6 +492,11 @@ export function CombatSimPanel({
   const [internalWithdrawal, setInternalWithdrawal] = useState(false);
   const assumeWithdrawal = withdrawalProp ?? internalWithdrawal;
   const setAssumeWithdrawal = onAssumeWithdrawalChange ?? setInternalWithdrawal;
+  const [assumeMonsterRbuff, setAssumeMonsterRbuff] = useState(true);
+  const targetRbuffKey = useMemo(
+    () => resolveMonsterRbuffConditionKey(G, targetMonster),
+    [G, targetMonster],
+  );
   const [internalInventory, setInternalInventory] = useState<string[]>([]);
   const skillInventory = inventoryProp ?? internalInventory;
   const setSkillInventory = onSkillInventoryChange ?? setInternalInventory;
@@ -527,10 +540,13 @@ export function CombatSimPanel({
       level,
       gear,
       G,
-      playerConditions: resolvePlayerConditionKeys(G, gear, assumeWithdrawal),
+      playerConditions: resolvePlayerConditionKeys(G, gear, assumeWithdrawal, {
+        assumeMonsterRbuff,
+        targetMonsterKey: targetMonster,
+      }),
       mapKey,
     });
-  }, [characterClass, gear, G, level, assumeWithdrawal, mapKey]);
+  }, [characterClass, gear, G, level, assumeWithdrawal, assumeMonsterRbuff, targetMonster, mapKey]);
 
   const splashRadiusHint = useMemo(() => {
     if (!characterClass || !combatStats) return null;
@@ -561,6 +577,7 @@ export function CombatSimPanel({
       assumeConsumables,
       potionSim,
       assumeWithdrawal,
+      assumeMonsterRbuff,
       skillInventory,
       throwItem,
       targetStripConditionCount,
@@ -586,6 +603,7 @@ export function CombatSimPanel({
     assumeConsumables,
     potionSim,
     assumeWithdrawal,
+    assumeMonsterRbuff,
     skillInventory,
     throwItem,
     targetStripConditionCount,
@@ -697,6 +715,7 @@ export function CombatSimPanel({
         assumeConsumables,
         potionSim,
         assumeWithdrawal,
+        assumeMonsterRbuff,
         skillInventory,
         throwItem,
         targetStripConditionCount,
@@ -958,6 +977,22 @@ export function CombatSimPanel({
                 </Typography>
               }
             />
+            {targetRbuffKey && (
+              <FormControlLabel
+                control={
+                  <Checkbox
+                    size="small"
+                    checked={assumeMonsterRbuff}
+                    onChange={(_, v) => setAssumeMonsterRbuff(v)}
+                  />
+                }
+                label={
+                  <Typography variant="caption" color="text.secondary">
+                    Assume kill buff ({G.conditions?.[targetRbuffKey]?.name ?? targetRbuffKey})
+                  </Typography>
+                }
+              />
+            )}
             {characterClass.className === "merchant" && (
               <TextField
                 size="small"

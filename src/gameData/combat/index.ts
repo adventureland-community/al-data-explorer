@@ -162,6 +162,7 @@ export {
 export {
   applyGearAuraConditionStats,
   applyPlayerConditionStats,
+  resolveMonsterRbuffConditionKey,
   resolvePlayerConditionKeys,
 } from "./playerConditions";
 export {
