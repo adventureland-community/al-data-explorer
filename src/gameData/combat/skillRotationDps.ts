@@ -1,5 +1,15 @@
+import type { ItemInfo, SlotType } from "typed-adventureland";
+
 import { CustomGData } from "../../GDataContext";
-import { estimateHitDamage, type HitDamageTarget } from "./estimateHitDamage";
+import { type HitDamageTarget } from "./estimateHitDamage";
+import {
+  estimateTimedSkillsDps,
+  isUtilityOnlySkill,
+  collectUtilitySkillDebuffs,
+} from "./timedSkillRotation";
+import { isAttackShareMultiTargetSkill } from "./attackShareDps";
+import { skillConsumeRequirementsMet } from "./skillRequirements";
+import { markedFromSkillRotation } from "./targetDebuffs";
 import type { CombatEntity, CombatSimOptions } from "./types";
 
 type SkillEntry = CustomGData["skills"][string];
@@ -14,89 +24,7 @@ function skillWtypeMatches(
   return skillWtype === weaponWtype;
 }
 
-function pickQuickFillerSkill(
-  skills: [string, SkillEntry][],
-  mainhandWtype: string | undefined,
-): [string, SkillEntry] | null {
-  const fillers = skills.filter(
-    ([, s]) => s.share === "quickpunch" && s.damage_multiplier && s.cooldown,
-  );
-  if (fillers.length === 0) return null;
-  const match = fillers.find(([, s]) => skillWtypeMatches(s.wtype, mainhandWtype));
-  return match ?? null;
-}
-
-function skillLineFromRatio(
-  key: string,
-  skill: SkillEntry,
-  target: HitDamageTarget,
-  playerMp: number,
-  simOptions?: CombatSimOptions,
-): { key: string; label: string; dps: number; detail?: string } | null {
-  const { ratio } = skill;
-  const cooldownMs = skill.cooldown;
-  if (!ratio || !cooldownMs || cooldownMs <= 0 || playerMp <= 0) return null;
-
-  const mpCost = skill.mp ?? 0;
-  if (mpCost > playerMp) return null;
-
-  const channelMp = key === "cburst" ? playerMp : playerMp;
-  const rawDamage = channelMp * ratio;
-  const attacker: CombatEntity = {
-    attack: rawDamage,
-    frequency: 0,
-    damage_type: (skill.damage_type ?? "pure") as CombatEntity["damage_type"],
-  };
-  const { damage: mitigated } = estimateHitDamage(attacker, target, simOptions);
-  const usesPerSec = 1000 / cooldownMs;
-  const dps = mitigated * usesPerSec;
-  if (dps <= 0) return null;
-
-  return {
-    key: `skill:${key}`,
-    label: skill.name ?? key,
-    dps,
-    detail: `${channelMp.toFixed(0)} MP × ${ratio} · ${(cooldownMs / 1000).toFixed(1)}s cd`,
-  };
-}
-
-function skillLineFromDef(
-  key: string,
-  skill: SkillEntry,
-  source: CombatEntity,
-  target: HitDamageTarget,
-  playerMp?: number,
-  simOptions?: CombatSimOptions,
-): { key: string; label: string; dps: number; detail?: string } | null {
-  const mpCost = skill.mp ?? 0;
-  if (mpCost > 0 && playerMp != null && mpCost > playerMp) return null;
-
-  const mult = skill.damage_multiplier;
-  const cooldownMs = skill.cooldown;
-  if (!mult || !cooldownMs || cooldownMs <= 0) return null;
-
-  const skillSource: CombatEntity = skill.damage_type
-    ? { ...source, damage_type: skill.damage_type as CombatEntity["damage_type"] }
-    : source;
-
-  const { damage: hitDamage } = estimateHitDamage(skillSource, target, simOptions);
-  const perHit = hitDamage * mult;
-  const usesPerSec = 1000 / cooldownMs;
-  const dps = perHit * usesPerSec;
-  if (dps <= 0) return null;
-
-  const procNote = skill.procs ? " · procs gear" : "";
-  return {
-    key: `skill:${key}`,
-    label: skill.name ?? key,
-    dps,
-    detail: `${mult}× · ${(cooldownMs / 1000).toFixed(2)}s cd · ~${usesPerSec.toFixed(
-      2,
-    )}/s${procNote}`,
-  };
-}
-
-/** Expected DPS from class skills (quickstab, smash, supershot, mentalburst, etc.). */
+/** Expected DPS from class skills (quickstab, cleave, shadowstrike, burst, etc.). */
 export function estimateSkillRotationDps(
   source: CombatEntity,
   target: HitDamageTarget,
@@ -106,16 +34,41 @@ export function estimateSkillRotationDps(
     playerLevel: number;
     mainhandWtype?: string;
     playerMp?: number;
+    playerAttackMpCost?: number;
+    mpReduction?: number;
+    splashTargetCount?: number;
+    manasteal?: number;
+    autoHitDamage?: number;
+    autoFrequency?: number;
+    targetHp?: number;
+    simDurationMs?: number;
     simOptions?: CombatSimOptions;
+    gear?: { [slot in SlotType]?: ItemInfo };
   },
 ): {
   skillDps: number;
   lines: { key: string; label: string; dps: number; detail?: string }[];
+  debuffLines: { key: string; label: string; detail: string }[];
   unsimulated: { key: string; label: string; reason: string }[];
 } {
-  const { classKey, playerLevel, mainhandWtype, playerMp, simOptions } = options;
-  const lines: { key: string; label: string; dps: number; detail?: string }[] = [];
+  const { classKey, playerLevel, mainhandWtype } = options;
+  const { skillDps, lines } = estimateTimedSkillsDps(source, target, G, options);
   const unsimulated: { key: string; label: string; reason: string }[] = [];
+  const skipConditions = new Set<string>();
+  if (markedFromSkillRotation({ useSkillRotation: true, classKey })) {
+    skipConditions.add("marked");
+  }
+  const debuffLines = collectUtilitySkillDebuffs(G, {
+    classKey,
+    playerLevel,
+    mainhandWtype,
+    playerMp: options.playerMp,
+    playerAttackMpCost: options.playerAttackMpCost,
+    mpReduction: options.mpReduction,
+    assumeConsumables: options.assumeConsumables ?? options.simOptions?.assumeConsumables,
+    inventory: options.inventory ?? options.simOptions?.inventory,
+    skipConditions,
+  });
 
   const classSkills = Object.entries(G.skills).filter(
     ([, skill]) =>
@@ -125,29 +78,21 @@ export function estimateSkillRotationDps(
       (skill.level == null || skill.level <= playerLevel),
   ) as [string, SkillEntry][];
 
-  const handledShareGroups = new Set<string>();
-
-  const quickFiller = pickQuickFillerSkill(classSkills, mainhandWtype);
-  if (quickFiller) {
-    handledShareGroups.add("quickpunch");
-    const [key, skill] = quickFiller;
-    const line = skillLineFromDef(key, skill, source, target, playerMp, simOptions);
-    if (line) lines.push(line);
-  }
-
   for (const [key, skill] of classSkills) {
-    if (skill.ratio && skill.cooldown) {
-      const ratioLine = skillLineFromRatio(key, skill, target, playerMp ?? 0, simOptions);
-      if (ratioLine) lines.push(ratioLine);
+    if (skill.share === "attack" || skill.share === "quickpunch") continue;
+    if (skill.ratio && skill.cooldown) continue;
+    if (isUtilityOnlySkill(key, skill)) continue;
+    if (
+      !skillConsumeRequirementsMet(skill, {
+        assumeConsumables: options.assumeConsumables ?? options.simOptions?.assumeConsumables,
+        inventory: options.inventory ?? options.simOptions?.inventory,
+      })
+    ) {
       continue;
     }
 
-    if (!skill.damage_multiplier) continue;
-    if (skill.share === "quickpunch") continue;
-    if (skill.share && handledShareGroups.has(skill.share)) continue;
-
     if (skill.multi || skill.max_targets) {
-      if (skill.share === "attack") continue;
+      if (isAttackShareMultiTargetSkill(skill)) continue;
       unsimulated.push({
         key: `skill:${key}`,
         label: skill.name ?? key,
@@ -156,27 +101,26 @@ export function estimateSkillRotationDps(
       continue;
     }
 
-    if (skill.share === "attack" || skill.apiercing) {
-      if (skill.share === "attack") continue;
+    if (skill.apiercing && skill.share !== "attack") {
       unsimulated.push({
         key: `skill:${key}`,
         label: skill.name ?? key,
-        reason: skill.apiercing
-          ? "Armor-piercing attack skill — use attack-share rotation (not modeled)"
-          : "Attack-share skill — may replace autos (not modeled)",
+        reason: "Armor-piercing attack skill — use attack-share rotation (not modeled)",
       });
       continue;
     }
 
-    if (!skillWtypeMatches(skill.wtype, mainhandWtype)) continue;
+    if (skill.wtype && !skillWtypeMatches(skill.wtype, mainhandWtype)) continue;
 
     const cooldownMs = skill.cooldown;
     if (!cooldownMs || cooldownMs <= 0) continue;
+    if (lines.some((line) => line.key === `skill:${key}`)) continue;
 
-    const line = skillLineFromDef(key, skill, source, target, playerMp, simOptions);
-    if (line) lines.push(line);
+    if (!skill.damage_multiplier && !skill.damage && key !== "cleave" && key !== "shadowstrike") {
+      // Non-damage hostile skills (taunt redirect, agitate, throw, etc.) — not gear DPS.
+      continue;
+    }
   }
 
-  const skillDps = lines.reduce((sum, row) => sum + row.dps, 0);
-  return { skillDps, lines, unsimulated };
+  return { skillDps, lines, debuffLines, unsimulated };
 }

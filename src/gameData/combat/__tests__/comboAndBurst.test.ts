@@ -60,9 +60,24 @@ describe("burst skill rotation", () => {
       useSkillRotation: true,
       playerLevel: 80,
       playerMp: stats.mp,
+      playerAttackMpCost: stats.mp_cost,
     });
     const without = estimateTotalDps(stats, ent, G, gear, { classKey: "mage" });
     expect(withBurst.abilityLines?.some((l) => l.key === "skill:burst")).toBe(true);
     expect(withBurst.totalDps).toBeGreaterThan(without.totalDps);
+  });
+
+  it("mage cburst adds skill DPS at level 80 with MP pool", () => {
+    const withCburst = estimateTotalDps(stats, ent, G, gear, {
+      classKey: "mage",
+      useSkillRotation: true,
+      playerLevel: 80,
+      playerMp: stats.mp,
+      playerAttackMpCost: stats.mp_cost,
+    });
+    const cburst = withCburst.abilityLines?.find((l) => l.key === "skill:cburst");
+    expect(cburst).toBeDefined();
+    expect(cburst?.dps).toBeGreaterThan(0);
+    expect(cburst?.detail).toContain("MP channeled");
   });
 });

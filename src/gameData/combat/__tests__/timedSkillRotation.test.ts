@@ -1,0 +1,122 @@
+import { readFileSync } from "fs";
+import { join } from "path";
+
+import {
+  estimateTotalDps,
+  expectedSkillDamageMultiplier,
+  matrixItemAtLevel,
+  monsterToCombatEntity,
+  resolveCombatStatsFromLoadout,
+  rollSkillDamageMultiplier,
+} from "../index";
+
+function loadG() {
+  return JSON.parse(readFileSync(join(process.cwd(), "public/data.json"), "utf8")) as {
+    items: Record<string, unknown>;
+    classes: Record<string, unknown>;
+    monsters: Record<string, unknown>;
+  };
+}
+
+describe("timed skill damage multipliers", () => {
+  const data = loadG();
+  const G = data as never;
+
+  it("cleave uses server random range average 0.45", () => {
+    const skill = G.skills.cleave;
+    expect(expectedSkillDamageMultiplier("cleave", skill)).toBeCloseTo(0.45);
+    expect(rollSkillDamageMultiplier("cleave", skill, () => 0)).toBeCloseTo(0.1);
+    expect(rollSkillDamageMultiplier("cleave", skill, () => 1)).toBeCloseTo(0.9);
+  });
+
+  it("shadowstrike uses server jackpot average", () => {
+    const skill = G.skills.shadowstrike;
+    expect(expectedSkillDamageMultiplier("shadowstrike", skill)).toBeCloseTo(1.24);
+    let calls = 0;
+    const noJackpot = () => {
+      calls += 1;
+      return calls === 1 ? 0 : 0.5;
+    };
+    expect(rollSkillDamageMultiplier("shadowstrike", skill, noJackpot)).toBeCloseTo(0.2);
+    calls = 0;
+    const jackpotRng = () => {
+      calls += 1;
+      return calls === 1 ? 5 / 6 : 0;
+    };
+    expect(rollSkillDamageMultiplier("shadowstrike", skill, jackpotRng)).toBeCloseTo(1.2 * 12);
+  });
+});
+
+describe("cleave and shadowstrike skill lines", () => {
+  const data = loadG();
+  const G = data as never;
+  const ent = monsterToCombatEntity(data.monsters.ent as never);
+
+  it("warrior axe cleave adds skill DPS when MP is sufficient", () => {
+    const warrior = { className: "warrior", ...data.classes.warrior };
+    const gear = { mainhand: matrixItemAtLevel("axe", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: warrior,
+      level: 80,
+      gear,
+      G,
+    });
+    const bd = estimateTotalDps(stats, ent, G, gear, {
+      classKey: "warrior",
+      useSkillRotation: true,
+      playerLevel: 80,
+      mainhandWtype: "axe",
+      playerMp: stats.mp,
+      playerAttackMpCost: stats.mp_cost,
+    });
+    const cleave = bd.abilityLines?.find((l) => l.key === "skill:cleave");
+    expect(cleave).toBeDefined();
+    expect(cleave?.dps).toBeGreaterThan(0);
+  });
+
+  it("rogue shadowstrike adds skill DPS at level 80", () => {
+    const rogue = { className: "rogue", ...data.classes.rogue };
+    const gear = { mainhand: matrixItemAtLevel("dagger", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: rogue,
+      level: 80,
+      gear,
+      G,
+    });
+    const bd = estimateTotalDps(stats, ent, G, gear, {
+      classKey: "rogue",
+      useSkillRotation: true,
+      playerLevel: 80,
+      mainhandWtype: "dagger",
+      playerMp: stats.mp,
+      playerAttackMpCost: stats.mp_cost,
+    });
+    const line = bd.abilityLines?.find((l) => l.key === "skill:shadowstrike");
+    expect(line).toBeDefined();
+    expect(line?.dps).toBeGreaterThan(0);
+  });
+
+  it("event sim rolls timed class skills", () => {
+    const rogue = { className: "rogue", ...data.classes.rogue };
+    const gear = { mainhand: matrixItemAtLevel("dagger", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: rogue,
+      level: 80,
+      gear,
+      G,
+    });
+    const bd = estimateTotalDps(stats, ent, G, gear, {
+      classKey: "rogue",
+      useSkillRotation: true,
+      playerLevel: 80,
+      mainhandWtype: "dagger",
+      playerMp: stats.mp,
+      playerAttackMpCost: stats.mp_cost,
+      mode: "event",
+      durationMs: 30_000,
+      rng: () => 0.25,
+    });
+    expect(bd.abilityLines?.some((l) => l.key === "skill:quickstab")).toBe(true);
+    expect(bd.abilityDps).toBeGreaterThan(0);
+  });
+});

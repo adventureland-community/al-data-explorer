@@ -1,0 +1,196 @@
+import { readFileSync } from "fs";
+import { join } from "path";
+
+import {
+  estimateSlotGatedSkillDps,
+  estimateThrowSkillDps,
+  estimateTotalDps,
+  monsterToCombatEntity,
+  resolveCombatStatsFromLoadout,
+} from "../index";
+import { matrixItemAtLevel } from "../resolveCombatStats";
+
+describe("zapperzap slot skill", () => {
+  const data = JSON.parse(readFileSync(join(process.cwd(), "public/data.json"), "utf8"));
+  const G = data;
+  const ent = monsterToCombatEntity(data.monsters.ent);
+
+  it("adds magical DPS when zapper ring is equipped", () => {
+    const mage = { className: "mage", ...data.classes.mage };
+    const gear = {
+      mainhand: matrixItemAtLevel("firestaff", 0),
+      ring1: matrixItemAtLevel("zapper", 0),
+    };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: mage,
+      level: 80,
+      gear,
+      G,
+    });
+    const withZap = estimateTotalDps(stats, ent, G, gear, {
+      classKey: "mage",
+      useSkillRotation: true,
+      playerLevel: 80,
+      playerMp: stats.mp,
+      playerAttackMpCost: stats.mp_cost,
+    });
+    const withoutRing = estimateTotalDps(
+      stats,
+      ent,
+      G,
+      { mainhand: matrixItemAtLevel("firestaff", 0) },
+      {
+        classKey: "mage",
+        useSkillRotation: true,
+        playerLevel: 80,
+        playerMp: stats.mp,
+        playerAttackMpCost: stats.mp_cost,
+      },
+    );
+    expect(withZap.abilityLines?.some((l) => l.key === "skill:zapperzap")).toBe(true);
+    expect(withZap.totalDps).toBeGreaterThan(withoutRing.totalDps);
+    expect(withZap.unsimulatedEffects?.some((e) => e.key.includes("zapperzap"))).toBeFalsy();
+  });
+
+  it("estimateSlotGatedSkillDps requires zapper in a ring slot", () => {
+    const withRing = estimateSlotGatedSkillDps(ent, G, { ring1: matrixItemAtLevel("zapper", 0) }, {
+      playerMp: 500,
+    });
+    const bare = estimateSlotGatedSkillDps(ent, G, {}, { playerMp: 500 });
+    expect(withRing.lines.some((l) => l.key === "skill:zapperzap")).toBe(true);
+    expect(bare.lines).toHaveLength(0);
+  });
+});
+
+describe("merchant throw", () => {
+  const data = JSON.parse(readFileSync(join(process.cwd(), "public/data.json"), "utf8"));
+  const G = data;
+
+  it("deals expected raw DPS from thrown item attack", () => {
+    const dagger = data.items.dagger;
+    expect(dagger.attack).toBeGreaterThan(0);
+    const result = estimateThrowSkillDps(G, {
+      classKey: "merchant",
+      playerLevel: 80,
+      playerMp: 500,
+      throwItem: "dagger",
+    });
+    const expected = (0.5 * dagger.attack * 15 * 1000) / 400;
+    expect(result.skillDps).toBeCloseTo(expected, 5);
+    expect(result.lines[0]?.detail).toContain("ignores mitigation");
+  });
+
+  it("includes throw in merchant total DPS when throwItem is set", () => {
+    const merchant = { className: "merchant", ...data.classes.merchant };
+    const gear = { mainhand: matrixItemAtLevel("dartgun", 0) };
+    const ent = monsterToCombatEntity(data.monsters.ent);
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: merchant,
+      level: 80,
+      gear,
+      G,
+    });
+    const withThrow = estimateTotalDps(stats, ent, G, gear, {
+      classKey: "merchant",
+      useSkillRotation: true,
+      playerLevel: 80,
+      playerMp: stats.mp,
+      playerAttackMpCost: stats.mp_cost,
+      throwItem: "dagger",
+    });
+    expect(withThrow.abilityLines?.some((l) => l.key === "skill:throw")).toBe(true);
+  });
+});
+
+describe("class buff coverage", () => {
+  const data = JSON.parse(readFileSync(join(process.cwd(), "public/data.json"), "utf8"));
+  const G = data;
+  const ent = monsterToCombatEntity(data.monsters.ent);
+
+  it("mage energize adds frequency buff line", () => {
+    const mage = { className: "mage", ...data.classes.mage };
+    const gear = { mainhand: matrixItemAtLevel("firestaff", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: mage,
+      level: 80,
+      gear,
+      G,
+    });
+    const bd = estimateTotalDps(stats, ent, G, gear, {
+      classKey: "mage",
+      useSkillRotation: true,
+      playerLevel: 80,
+      playerMp: stats.mp,
+      playerAttackMpCost: stats.mp_cost,
+    });
+    expect(bd.abilityLines?.some((l) => l.key === "skill:energize")).toBe(true);
+  });
+
+  it("rogue rspeed adds permanent frequency buff line", () => {
+    const rogue = { className: "rogue", ...data.classes.rogue };
+    const gear = { mainhand: matrixItemAtLevel("dagger", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: rogue,
+      level: 80,
+      gear,
+      G,
+    });
+    const bd = estimateTotalDps(stats, ent, G, gear, {
+      classKey: "rogue",
+      useSkillRotation: true,
+      playerLevel: 80,
+      playerMp: stats.mp,
+      playerAttackMpCost: stats.mp_cost,
+      mainhandWtype: "dagger",
+    });
+    expect(bd.abilityLines?.some((l) => l.key === "skill:rspeed")).toBe(true);
+  });
+
+  it("merchant mfrenzy adds frequency and output uplift", () => {
+    const merchant = { className: "merchant", ...data.classes.merchant };
+    const gear = { mainhand: matrixItemAtLevel("dartgun", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: merchant,
+      level: 85,
+      gear,
+      G,
+    });
+    const bd = estimateTotalDps(stats, ent, G, gear, {
+      classKey: "merchant",
+      useSkillRotation: true,
+      playerLevel: 85,
+      playerMp: stats.mp,
+      playerAttackMpCost: stats.mp_cost,
+    });
+    expect(bd.abilityLines?.some((l) => l.key === "skill:mfrenzy")).toBe(true);
+  });
+
+  it("merchant dartgun gold pool caps auto-attack DPS", () => {
+    const merchant = { className: "merchant", ...data.classes.merchant };
+    const gear = { mainhand: matrixItemAtLevel("dartgun", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: merchant,
+      level: 85,
+      gear,
+      G,
+    });
+    const rich = estimateTotalDps(stats, ent, G, gear, {
+      classKey: "merchant",
+      useSkillRotation: true,
+      playerLevel: 85,
+      playerMp: stats.mp,
+      playerAttackMpCost: stats.mp_cost,
+      playerGold: 50_000_000,
+    });
+    const poor = estimateTotalDps(stats, ent, G, gear, {
+      classKey: "merchant",
+      useSkillRotation: true,
+      playerLevel: 85,
+      playerMp: stats.mp,
+      playerAttackMpCost: stats.mp_cost,
+      playerGold: 50,
+    });
+    expect(poor.totalDps).toBeLessThan(rich.totalDps);
+    expect(poor.riskLines?.some((l) => l.key === "gold")).toBe(true);
+  });
+});

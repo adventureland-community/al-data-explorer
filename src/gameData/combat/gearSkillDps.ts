@@ -1,0 +1,188 @@
+import type { ItemInfo, SlotType } from "typed-adventureland";
+
+import { CustomGData } from "../../GDataContext";
+import { estimateHitDamage, type HitDamageTarget } from "./estimateHitDamage";
+import { resolveSkillCastMpCost } from "./skillMpCost";
+import { skillSlotRequirementsMet } from "./skillRequirements";
+import { hostileSkillBlockedByImmunity } from "./targetImmunity";
+import type { CombatEntity, CombatSimOptions, DamageType } from "./types";
+
+type SkillEntry = CustomGData["skills"][string];
+
+export type SlotTimedSkill = {
+  key: string;
+  label: string;
+  cooldownMs: number;
+  procs: boolean;
+  rollDamage: (
+    source: CombatEntity,
+    target: HitDamageTarget,
+    simOptions: CombatSimOptions | undefined,
+    rng: () => number,
+  ) => number;
+};
+
+/** Build timed skills for slot-gated casts (zapperzap). */
+export function collectSlotGatedTimedSkills(
+  G: CustomGData,
+  gear: { [slot in SlotType]?: ItemInfo },
+  options: {
+    playerMp?: number;
+    playerAttackMpCost?: number;
+    mpReduction?: number;
+  },
+  target?: HitDamageTarget,
+): SlotTimedSkill[] {
+  const skills: SlotTimedSkill[] = [];
+  for (const [key, skill] of Object.entries(G.skills) as [string, SkillEntry][]) {
+    if (skill.type !== "skill" || !skill.hostile) continue;
+    if (!skill.slot || (skill.slot as unknown[]).length === 0) continue;
+    if (skill.class && skill.class.length > 0) continue;
+    if (!skill.cooldown || skill.cooldown <= 0) continue;
+    if (!skill.damage || skill.damage <= 0) continue;
+    if (!skillSlotRequirementsMet(skill, gear)) continue;
+    if (target && hostileSkillBlockedByImmunity(G, key, target)) continue;
+
+    const castMp = resolveSkillCastMpCost(
+      key,
+      skill,
+      options.playerAttackMpCost ?? 1,
+      options.mpReduction ?? 0,
+    );
+    if (castMp > 0 && options.playerMp != null && castMp > options.playerMp) continue;
+
+    const fixedAttack = skill.damage;
+    const damageType = (skill.damage_type ?? "physical") as DamageType;
+    skills.push({
+      key,
+      label: skill.name ?? key,
+      cooldownMs: skill.cooldown,
+      procs: Boolean(skill.procs),
+      rollDamage: (_src, tgt, opts) =>
+        estimateHitDamage(
+          { attack: fixedAttack, frequency: 0, damage_type: damageType },
+          tgt,
+          { ...opts, expectedCrit: false, expectedEvasion: false },
+        ).damage,
+    });
+  }
+  return skills;
+}
+
+/**
+ * Slot-gated hostile skills usable by any class when the required gear is equipped
+ * (e.g. zapperzap with The Zapper ring).
+ */
+export function estimateSlotGatedSkillDps(
+  target: HitDamageTarget,
+  G: CustomGData,
+  gear: { [slot in SlotType]?: ItemInfo },
+  options: {
+    playerMp?: number;
+    playerAttackMpCost?: number;
+    mpReduction?: number;
+    simOptions?: CombatSimOptions;
+  },
+): { skillDps: number; lines: { key: string; label: string; dps: number; detail?: string }[] } {
+  const lines: { key: string; label: string; dps: number; detail?: string }[] = [];
+  let skillDps = 0;
+
+  for (const skill of collectSlotGatedTimedSkills(G, gear, options, target)) {
+    const entry = G.skills[skill.key];
+    const perHit = skill.rollDamage(
+      { attack: 0, frequency: 0, damage_type: "physical" },
+      target,
+      options.simOptions,
+      Math.random,
+    );
+    const dps = (perHit * 1000) / skill.cooldownMs;
+    if (dps <= 0) continue;
+    skillDps += dps;
+    lines.push({
+      key: `skill:${skill.key}`,
+      label: skill.label,
+      dps,
+      detail: `${entry?.damage ?? "?"} ${entry?.damage_type ?? "physical"} · ${(
+        skill.cooldownMs / 1000
+      ).toFixed(2)}s cd (slot skill)`,
+    });
+  }
+
+  return { skillDps, lines };
+}
+
+/**
+ * Merchant throw — server bypasses mitigation and deals
+ * round(random * attack * 15) or round(random * armor * 24) from the thrown item.
+ */
+export function estimateThrowSkillDps(
+  G: CustomGData,
+  options: {
+    classKey?: string;
+    playerLevel?: number;
+    playerMp?: number;
+    playerAttackMpCost?: number;
+    mpReduction?: number;
+    inventory?: string[];
+    assumeConsumables?: boolean;
+    /** Explicit item to throw; otherwise first inventory item with attack/armor. */
+    throwItem?: string;
+  },
+): { skillDps: number; lines: { key: string; label: string; dps: number; detail?: string }[] } {
+  if (options.classKey !== "merchant") return { skillDps: 0, lines: [] };
+  const skill = G.skills.throw;
+  if (!skill || (skill.level != null && (options.playerLevel ?? 80) < skill.level)) {
+    return { skillDps: 0, lines: [] };
+  }
+
+  const castMp = resolveSkillCastMpCost(
+    "throw",
+    skill,
+    options.playerAttackMpCost ?? 1,
+    options.mpReduction ?? 0,
+  );
+  if (castMp > 0 && options.playerMp != null && castMp > options.playerMp) {
+    return { skillDps: 0, lines: [] };
+  }
+
+  const itemKey =
+    options.throwItem ??
+    options.inventory?.find((name) => {
+      const item = G.items[name];
+      return item && ((item.attack ?? 0) > 0 || (item.armor ?? 0) > 0);
+    });
+
+  if (!itemKey) {
+    return { skillDps: 0, lines: [] };
+  }
+
+  const item = G.items[itemKey];
+  if (!item) return { skillDps: 0, lines: [] };
+
+  let expectedRaw = 0;
+  let detailStat = "";
+  if ((item.attack ?? 0) > 0) {
+    expectedRaw = 0.5 * (item.attack as number) * 15;
+    detailStat = `${item.attack} attack → ~${expectedRaw.toFixed(0)} raw`;
+  } else if ((item.armor ?? 0) > 0) {
+    expectedRaw = 0.5 * (item.armor as number) * 24;
+    detailStat = `${item.armor} armor → ~${expectedRaw.toFixed(0)} raw`;
+  }
+  if (expectedRaw <= 0) return { skillDps: 0, lines: [] };
+
+  const cooldownMs = skill.cooldown ?? 400;
+  const dps = (expectedRaw * 1000) / cooldownMs;
+  return {
+    skillDps: dps,
+    lines: [
+      {
+        key: "skill:throw",
+        label: skill.name ?? "throw",
+        dps,
+        detail: `Throw ${itemKey} · ${detailStat} · ignores mitigation · ${(cooldownMs / 1000).toFixed(
+          2,
+        )}s cd`,
+      },
+    ],
+  };
+}
