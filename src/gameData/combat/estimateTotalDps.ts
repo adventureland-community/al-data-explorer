@@ -336,6 +336,9 @@ export function simulateCombatTimeline(
   const scaledBaseHit = (target as { "1hp"?: boolean })["1hp"]
     ? 1
     : perSwingHit * comboMult * attackMultiplier * fearMult;
+  const skillAttackMult = attackMultiplier * fearMult;
+  const skillSource =
+    skillAttackMult !== 1 ? { ...source, attack: source.attack * skillAttackMult } : source;
 
   const mpState =
     options?.playerMp != null ? { current: options.playerMp, max: options.playerMp } : undefined;
@@ -343,7 +346,7 @@ export function simulateCombatTimeline(
   const timedSkills =
     options?.useSkillRotation && options.classKey
       ? [
-          ...collectTimedClassSkills(source, target, G, {
+          ...collectTimedClassSkills(skillSource, target, G, {
             classKey: options.classKey,
             playerLevel: options.playerLevel ?? 80,
             mainhandWtype: options.mainhandWtype,
@@ -518,7 +521,7 @@ export function simulateCombatTimeline(
 
     for (const skill of timedSkills) {
       if (t >= (nextSkillAt[skill.key] ?? 0)) {
-        const dmg = skill.rollDamage(source, target, options, rng);
+        const dmg = skill.rollDamage(skillSource, target, options, rng);
         abilityDamage += dmg;
         abilityTotals[`skill:${skill.key}`] = (abilityTotals[`skill:${skill.key}`] ?? 0) + dmg;
         nextSkillAt[skill.key] = t + skill.cooldownMs;
@@ -1073,8 +1076,11 @@ export function estimateTotalDps(
     });
   }
 
+  // Server calculate_player_stats: output buffs + fear scale attacker.attack before skills/procs.
+  const attackStatMult = attackMultFromBuff * fearMult;
+
   const { abilityDps, lines, debuffLines } = estimateAbilityDps(
-    source,
+    attackStatMult !== 1 ? { ...source, attack: source.attack * attackStatMult } : source,
     effectiveTarget,
     abilities,
     {
@@ -1088,7 +1094,10 @@ export function estimateTotalDps(
   let skillLines: DpsBreakdown["abilityLines"] = [];
   let skillUnsimulated: DpsBreakdown["unsimulatedEffects"];
   if (options?.useSkillRotation && options.classKey) {
-    const rotation = estimateSkillRotationDps(source, effectiveTarget, G, {
+    // Server calculate_player_stats bakes output + fear into attacker.attack before skills.
+    const skillSource =
+      attackStatMult !== 1 ? { ...source, attack: source.attack * attackStatMult } : source;
+    const rotation = estimateSkillRotationDps(skillSource, effectiveTarget, G, {
       classKey: options.classKey,
       playerLevel: options.playerLevel ?? 80,
       mainhandWtype: options.mainhandWtype,
@@ -1097,7 +1106,7 @@ export function estimateTotalDps(
       mpReduction: options.mpReduction,
       splashTargetCount: options.splashTargetCount ?? 0,
       manasteal: source.manasteal,
-      autoHitDamage: hitDamage,
+      autoHitDamage: hitDamage * attackMultFromBuff,
       autoFrequency: freq,
       targetHp: effectiveTarget.hp,
       simDurationMs,
@@ -1135,6 +1144,12 @@ export function estimateTotalDps(
     });
     skillDps += throwSkills.skillDps;
     skillLines = [...skillLines, ...throwSkills.lines];
+
+    // complete_attack applies combo_m to skill attack after type-specific base (incl. fixed/ratio).
+    if (comboMult !== 1 && skillDps > 0) {
+      skillDps *= comboMult;
+      skillLines = skillLines.map((line) => ({ ...line, dps: line.dps * comboMult }));
+    }
   }
 
   const allDebuffs = collectRotationDebuffLines(G, source, options, skillLines, stunDebuffLine);
