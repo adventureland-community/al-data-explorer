@@ -253,7 +253,8 @@ function skillToTimed(
     rollDamage: (src, tgt, opts, rng) => {
       const rolledMult = rollSkillDamageMultiplier(key, skill, rng) ?? mult;
       let hit = mitigatedSkillHit(rolledMult, src, tgt, skill, opts, false) * aoeMult;
-      if (src.crit && rng() < (src.crit ?? 0) / 100) {
+      // Server only copies crit onto info when G.skills[atype].procs is set.
+      if (skill.procs && src.crit && rng() < (src.crit ?? 0) / 100) {
         const critMult = 2 + (src.critdamage ?? 0) / 100;
         hit *= critMult;
       }
@@ -585,7 +586,11 @@ export function estimateTimedSkillsDps(
           damage_type: (entry.damage_type ?? "physical") as DamageType,
         },
         target,
-        options.simOptions,
+        {
+          ...options.simOptions,
+          expectedCrit: Boolean(entry.procs),
+          expectedEvasion: false,
+        },
       ).damage;
     } else if (entry?.ratio && options.playerMp) {
       const channelMp = ratioChannelMp(skill.key, entry, {
@@ -606,10 +611,22 @@ export function estimateTimedSkillsDps(
           damage_type: (entry.damage_type ?? "pure") as DamageType,
         },
         target,
-        options.simOptions,
+        {
+          ...options.simOptions,
+          expectedCrit: false,
+          expectedEvasion: false,
+        },
       ).damage;
     } else {
-      perHit = mitigatedSkillHit(mult, source, target, entry, options.simOptions, true) * aoeMult;
+      perHit =
+        mitigatedSkillHit(
+          mult,
+          source,
+          target,
+          entry,
+          options.simOptions,
+          Boolean(entry?.procs),
+        ) * aoeMult;
     }
 
     let dps = (perHit * 1000) / skill.cooldownMs;

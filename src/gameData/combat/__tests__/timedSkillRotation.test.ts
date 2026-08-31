@@ -120,3 +120,46 @@ describe("cleave and shadowstrike skill lines", () => {
     expect(bd.abilityDps).toBeGreaterThan(0);
   });
 });
+
+describe("skill procs gate crit", () => {
+  const data = loadG();
+  const G = data as never;
+  const ent = monsterToCombatEntity(data.monsters.ent);
+
+  it("skills without G.skills.*.procs do not get expected crit uplift", () => {
+    expect(G.skills.mentalburst.procs).toBeFalsy();
+    expect(G.skills.smash.procs).toBe(true);
+
+    const rogue = { className: "rogue", ...data.classes.rogue };
+    const gear = { mainhand: matrixItemAtLevel("dagger", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: rogue,
+      level: 80,
+      gear,
+      G,
+    });
+    const withCrit = { ...stats, crit: 100, critdamage: 100 };
+    const noCrit = { ...stats, crit: 0, critdamage: 0 };
+
+    const burstWith = estimateTotalDps(withCrit, ent, G, gear, {
+      classKey: "rogue",
+      useSkillRotation: true,
+      playerLevel: 80,
+      mainhandWtype: "dagger",
+      playerMp: withCrit.mp,
+      playerAttackMpCost: withCrit.mp_cost,
+    });
+    const burstWithout = estimateTotalDps(noCrit, ent, G, gear, {
+      classKey: "rogue",
+      useSkillRotation: true,
+      playerLevel: 80,
+      mainhandWtype: "dagger",
+      playerMp: noCrit.mp,
+      playerAttackMpCost: noCrit.mp_cost,
+    });
+    const mentalWith = burstWith.abilityLines?.find((l) => l.key === "skill:mentalburst")?.dps ?? 0;
+    const mentalWithout =
+      burstWithout.abilityLines?.find((l) => l.key === "skill:mentalburst")?.dps ?? 0;
+    expect(mentalWith).toBeCloseTo(mentalWithout, 5);
+  });
+});
