@@ -10,19 +10,22 @@ import { mitigationMultiplier } from "./damageMultiplier";
 import { targetIsInvincible } from "./targetInvincible";
 import type { CombatEntity, CombatSimOptions } from "./types";
 
-export type HitDamageTarget = Pick<
-  CombatEntity,
-  | "armor"
-  | "resistance"
-  | "evasion"
-  | "for"
-  | "firesistance"
-  | "avoidance"
-  | "incdmgamp"
-  | "damage_type"
-  | "dreturn"
-  | "reflection"
-  | "hp"
+/** Target stats for one hit (all combat fields optional — tests pass partial mocks). */
+export type HitDamageTarget = Partial<
+  Pick<
+    CombatEntity,
+    | "armor"
+    | "resistance"
+    | "evasion"
+    | "for"
+    | "firesistance"
+    | "avoidance"
+    | "incdmgamp"
+    | "damage_type"
+    | "dreturn"
+    | "reflection"
+    | "hp"
+  >
 > & {
   /** Server monster/player flag: damage collapses to 1 (2 on crit). */
   "1hp"?: boolean;

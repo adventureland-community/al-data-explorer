@@ -186,7 +186,8 @@ describe("estimateIncomingDps", () => {
       abilities?: Record<string, unknown>;
     };
     const monster = monsterToCombatEntity(dragold as never);
-    const incoming = estimateIncomingDps(monster, player, { G, abilities: dragold.abilities });
+    const tankyPlayer = { ...player, hp: 50_000 };
+    const incoming = estimateIncomingDps(monster, tankyPlayer, { G, abilities: dragold.abilities });
     const hitLine = incoming.abilityLines?.find((l) => l.key === "mability:multi_burn");
     const burnLine = incoming.abilityLines?.find((l) => l.key === "mability:multi_burn:burn");
     expect(incoming.debuffLines?.some((l) => l.key === "burned")).toBe(true);
