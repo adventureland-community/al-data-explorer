@@ -41,6 +41,8 @@ export const MONSTER_ABILITY_CONDITION: Record<string, string> = {
   multi_freeze: "frozen",
   multi_burn: "burned",
   mtangle: "tangled",
+  /** ggreenpro uses tangle; server mtangle path — same G.conditions.tangled. */
+  tangle: "tangled",
   warpstomp: "stunned",
   bee_sting: "poisoned",
 };
@@ -59,7 +61,7 @@ export function resolveMonsterAbilityConditionKey(
 }
 
 const HEAL_ABILITIES = new Set(["self_healing", "healing"]);
-const DEBUFF_ABILITIES = new Set(["mtangle", "stone"]);
+const DEBUFF_ABILITIES = new Set(["mtangle", "tangle", "stone"]);
 const STUN_ABILITIES = new Set(["warpstomp"]);
 /** Non-DPS / non-TTK loop abilities (aggro, movement, reveal). */
 const SKIP_ABILITIES = new Set(["portal", "anger", "warp_on_hit", "mlight"]);

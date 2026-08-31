@@ -143,6 +143,19 @@ describe("estimateIncomingDps", () => {
     expect(incoming.debuffLines?.some((l) => l.key === "tangled")).toBe(true);
   });
 
+  it("ggreenpro tangle shows G.conditions.tangled on incoming debuffs", () => {
+    const data = loadG();
+    const G = data as never;
+    const green = data.monsters.ggreenpro as {
+      attack: number;
+      frequency: number;
+      abilities?: Record<string, unknown>;
+    };
+    const monster = monsterToCombatEntity(green as never);
+    const incoming = estimateIncomingDps(monster, player, { G, abilities: green.abilities });
+    expect(incoming.debuffLines?.some((l) => l.key === "tangled")).toBe(true);
+  });
+
   it("monster crit increases expected incoming auto DPS", () => {
     const monster = {
       attack: 500,
