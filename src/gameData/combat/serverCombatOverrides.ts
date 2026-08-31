@@ -29,8 +29,11 @@ export const SERVER_CONDITION_DEFS: Record<string, ServerConditionDef> = {};
 /** Monster ability overrides when G export omits live-server abilities (main branch only). */
 export const SERVER_MONSTER_ABILITIES: Record<
   string,
-  Record<string, MonsterAbilityDef & { assign_conditions?: string[] }>
-> = {};
+  Record<string, MonsterAbilityDef & { assign_conditions?: string[]; curse?: boolean; poison?: boolean }>
+> = {
+  /** design/monsters.js comments putrid; live server still applies on proc hits. */
+  gpurplepro: { putrid: { curse: true, poison: true } },
+};
 
 export function serverSkillDef(skillKey: string): ServerSkillDef | undefined {
   return SERVER_SKILL_DEFS[skillKey];

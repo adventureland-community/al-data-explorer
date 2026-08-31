@@ -89,6 +89,7 @@ import {
 } from "./monsterOnHitPlayerDebuffs";
 import { isHealAttackWeapon } from "./healAttack";
 import { mapProcMultipliers } from "./mapProcMultipliers";
+import { mergeMonsterAbilities } from "./serverCombatOverrides";
 import { capPlayerReflectionDefault, sustainedPlayerReflection } from "./reflectionCap";
 import type { CombatEntity, CombatSimOptions, DpsBreakdown } from "./types";
 import type { PlayerStatBucket } from "./applyItemStats";
@@ -157,12 +158,17 @@ function sourceWithMonsterPlayerDebuffs(
   let monsterAbilityFrequencyMultiplier = 1;
   let skillBlockMultiplier = 1;
 
-  if (options?.monsterAbilities) {
+  const monsterAbilities = mergeMonsterAbilities(
+    options?.targetMonsterKey,
+    options?.monsterAbilities,
+  );
+
+  if (monsterAbilities) {
     const baseOutput =
       (G.classes?.[options.classKey ?? ""] as { output?: number } | undefined)?.output ?? 100;
     const aura = monsterAuraPlayerOutgoingImpact(
       G,
-      options.monsterAbilities,
+      monsterAbilities,
       baseOutput,
       options.playerAuraResolveContext,
     );
@@ -173,7 +179,7 @@ function sourceWithMonsterPlayerDebuffs(
 
     const abilityDebuff = monsterAbilityPlayerOutgoingImpact(
       G,
-      options.monsterAbilities,
+      monsterAbilities,
       source,
       monster,
     );
@@ -187,7 +193,7 @@ function sourceWithMonsterPlayerDebuffs(
     const hitFreq = source.frequency ?? 0;
     const onHitDebuff = monsterOnHitPlayerOutgoingImpact(
       G,
-      options.monsterAbilities,
+      monsterAbilities,
       hitFreq,
       options.targetMonsterKey,
       source,

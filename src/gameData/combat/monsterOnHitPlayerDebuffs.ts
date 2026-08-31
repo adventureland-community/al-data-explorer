@@ -10,6 +10,7 @@ import {
   type SkillUtilityDebuffSchedule,
 } from "./gConditions";
 import type { MonsterAbilityDef } from "./monsterAbilityIncoming";
+import { mergeMonsterAbilities } from "./serverCombatOverrides";
 
 /** G.monsters.abilities.putrid shape (server target.a.putrid). */
 export type PutridAbilityDef = {
@@ -21,27 +22,17 @@ export type PutridAbilityDef = {
  * Server monsters that apply putrid on proc hits when the G export omits the ability.
  * gpurplepro has putrid commented in design/data.json; live server still applies it on hit.
  */
-const SERVER_PUTRID_MONSTERS: Record<string, PutridAbilityDef> = {
-  gpurplepro: { curse: true, poison: true },
-};
-
 function resolvePutridDef(
   abilities?: Record<string, MonsterAbilityDef & PutridAbilityDef>,
-  targetMonsterKey?: string,
 ): PutridAbilityDef | undefined {
-  if (abilities?.putrid) return abilities.putrid;
-  if (targetMonsterKey && SERVER_PUTRID_MONSTERS[targetMonsterKey]) {
-    return SERVER_PUTRID_MONSTERS[targetMonsterKey];
-  }
-  return undefined;
+  return abilities?.putrid;
 }
 
 /** Condition keys applied to the player on each proc hit vs a putrid target. */
 export function collectMonsterOnHitPlayerConditionKeys(
   abilities?: Record<string, MonsterAbilityDef & PutridAbilityDef>,
-  targetMonsterKey?: string,
 ): string[] {
-  const putrid = resolvePutridDef(abilities, targetMonsterKey);
+  const putrid = resolvePutridDef(abilities);
   if (!putrid) return [];
   const keys: string[] = [];
   if (putrid.poison) keys.push("poisoned");
@@ -121,7 +112,8 @@ export function monsterOnHitPlayerOutgoingImpact(
   targetMonsterKey?: string,
   targetResist?: ConditionResistStats,
 ): ReturnType<typeof playerOutgoingDebuffFromSchedules> {
-  const keys = collectMonsterOnHitPlayerConditionKeys(abilities, targetMonsterKey);
+  const merged = mergeMonsterAbilities(targetMonsterKey, abilities);
+  const keys = collectMonsterOnHitPlayerConditionKeys(merged);
   const schedules = hitProcDebuffSchedules(G, keys, playerHitFrequency);
   return playerOutgoingDebuffFromSchedules(
     G,
@@ -143,7 +135,8 @@ export function monsterOnHitPlayerIncomingImpact(
   poisonedUptime: number;
   lines: { key: string; label: string; detail: string }[];
 } {
-  const keys = collectMonsterOnHitPlayerConditionKeys(abilities, targetMonsterKey);
+  const merged = mergeMonsterAbilities(targetMonsterKey, abilities);
+  const keys = collectMonsterOnHitPlayerConditionKeys(merged);
   const schedules = hitProcDebuffSchedules(G, keys, playerHitFrequency);
   return schedulesIncomingImpact(G, schedules, "on hit from target", targetResist);
 }

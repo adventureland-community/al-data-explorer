@@ -12,6 +12,7 @@ import {
   collectMonsterOnHitPlayerConditionKeys,
   monsterAppliesPoisonOnAttack,
 } from "../monsterOnHitPlayerDebuffs";
+import { mergeMonsterAbilities } from "../serverCombatOverrides";
 
 describe("monster on-hit player debuffs (putrid)", () => {
   const G = JSON.parse(readFileSync(join(process.cwd(), "public/data.json"), "utf8"));
@@ -26,8 +27,7 @@ describe("monster on-hit player debuffs (putrid)", () => {
 
   it("server override applies putrid conditions for gpurplepro", () => {
     const keys = collectMonsterOnHitPlayerConditionKeys(
-      G.monsters.gpurplepro.abilities,
-      "gpurplepro",
+      mergeMonsterAbilities("gpurplepro", G.monsters.gpurplepro.abilities),
     );
     expect(keys).toEqual(["poisoned", "cursed"]);
   });
