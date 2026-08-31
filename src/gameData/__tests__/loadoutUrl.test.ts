@@ -27,17 +27,30 @@ describe("loadoutUrl", () => {
       assumeChargeBuffs: true,
       useSkillRotation: false,
       assumeMarked: true,
+      assumeConsumables: false,
       comboStacks: 5,
     };
     const decoded = decodeLoadoutParam(encodeLoadoutParam(state));
     expect(decoded?.assumeChargeBuffs).toBe(true);
     expect(decoded?.useSkillRotation).toBe(false);
     expect(decoded?.assumeMarked).toBe(true);
+    expect(decoded?.assumeConsumables).toBe(false);
     expect(decoded?.comboStacks).toBe(5);
   });
 });
 
 describe("combatSimUrl", () => {
+    it("roundtrips simInventory query param", () => {
+    const params = new URLSearchParams();
+    writeCombatSimParams(params, {
+      assumeConsumables: false,
+      inventory: ["shadowstone", "poison"],
+    });
+    const parsed = parseCombatSimParams(params);
+    expect(parsed.assumeConsumables).toBe(false);
+    expect(parsed.inventory).toEqual(["shadowstone", "poison"]);
+  });
+
   it("writes and parses sim query params", () => {
     const params = new URLSearchParams();
     writeCombatSimParams(params, {
@@ -45,6 +58,7 @@ describe("combatSimUrl", () => {
       assumeChargeBuffs: true,
       useSkillRotation: false,
       assumeMarked: true,
+      assumeConsumables: false,
       comboStacks: 4,
     });
     const parsed = parseCombatSimParams(params);
@@ -52,6 +66,29 @@ describe("combatSimUrl", () => {
     expect(parsed.assumeChargeBuffs).toBe(true);
     expect(parsed.useSkillRotation).toBe(false);
     expect(parsed.assumeMarked).toBe(true);
+    expect(parsed.assumeConsumables).toBe(false);
     expect(parsed.comboStacks).toBe(4);
+    expect(params.get("simConsumables")).toBe("0");
+  });
+
+  it("writes and parses simMshield override", () => {
+    const on = new URLSearchParams();
+    writeCombatSimParams(on, { assumeMshield: true });
+    expect(parseCombatSimParams(on).assumeMshield).toBe(true);
+
+    const off = new URLSearchParams();
+    writeCombatSimParams(off, { assumeMshield: false });
+    expect(parseCombatSimParams(off).assumeMshield).toBe(false);
+  });
+
+  it("roundtrips simThrow and simStrip query params", () => {
+    const params = new URLSearchParams();
+    writeCombatSimParams(params, {
+      throwItem: "dagger",
+      targetStripConditionCount: 2,
+    });
+    const parsed = parseCombatSimParams(params);
+    expect(parsed.throwItem).toBe("dagger");
+    expect(parsed.targetStripConditionCount).toBe(2);
   });
 });

@@ -26,6 +26,7 @@ import { ShareLinkButton } from "./ShareLinkButton";
 import { StatsPanel } from "./StatsPanel";
 import { getFullItemName } from "../Shared/iteminfo-util";
 import { cloneLoadoutGear } from "../gameData/loadoutStats";
+import { DEFAULT_POTION_SIM, type PotionSimConfig } from "../gameData/combat/potionsAndElixirs";
 import { useGearPlannerUrlState } from "./useGearPlannerUrlState";
 import { CopyPageLinkButton } from "../Shared/CopyPageLinkButton";
 
@@ -67,7 +68,13 @@ export function GearPlanner() {
   const [assumeChargeBuffs, setAssumeChargeBuffs] = useState(false);
   const [useSkillRotation, setUseSkillRotation] = useState(true);
   const [assumeMarked, setAssumeMarked] = useState(false);
+  const [assumeConsumables, setAssumeConsumables] = useState(true);
+  const [skillInventory, setSkillInventory] = useState<string[]>([]);
+  const [throwItem, setThrowItem] = useState("");
+  const [targetStripConditionCount, setTargetStripConditionCount] = useState(0);
+  const [playerGold, setPlayerGold] = useState(0);
   const [comboStacks, setComboStacks] = useState(1);
+  const [potionSim, setPotionSim] = useState<PotionSimConfig>(DEFAULT_POTION_SIM);
 
   const classes = Object.entries(G?.classes ?? []).map(
     ([className, item]) => ({ className, ...item } as SelectedCharacterClass),
@@ -83,7 +90,13 @@ export function GearPlanner() {
     assumeChargeBuffs,
     useSkillRotation,
     assumeMarked,
+    assumeConsumables,
+    skillInventory,
+    throwItem,
+    targetStripConditionCount,
+    playerGold,
     comboStacks,
+    potionSim,
     setGear,
     setSelectedClass,
     setLevel,
@@ -92,7 +105,13 @@ export function GearPlanner() {
     setAssumeChargeBuffs,
     setUseSkillRotation,
     setAssumeMarked,
+    setAssumeConsumables,
+    setSkillInventory,
+    setThrowItem,
+    setTargetStripConditionCount,
+    setPlayerGold,
     setComboStacks,
+    setPotionSim,
   });
 
   if (!G) {
@@ -172,8 +191,20 @@ export function GearPlanner() {
             onUseSkillRotationChange={setUseSkillRotation}
             assumeMarked={assumeMarked}
             onAssumeMarkedChange={setAssumeMarked}
+            assumeConsumables={assumeConsumables}
+            onAssumeConsumablesChange={setAssumeConsumables}
+            skillInventory={skillInventory}
+            onSkillInventoryChange={setSkillInventory}
+            throwItem={throwItem}
+            onThrowItemChange={setThrowItem}
+            targetStripConditionCount={targetStripConditionCount}
+            onTargetStripConditionCountChange={setTargetStripConditionCount}
+            playerGold={playerGold}
+            onPlayerGoldChange={setPlayerGold}
             comboStacks={comboStacks}
             onComboStacksChange={setComboStacks}
+            potionSim={potionSim}
+            onPotionSimChange={setPotionSim}
           />
         </Grid>
         <Grid item xs={12}>

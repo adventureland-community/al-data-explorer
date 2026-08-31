@@ -22,6 +22,7 @@ import {
   Slider,
   FormControlLabel,
   Checkbox,
+  TextField,
 } from "@mui/material";
 import { ItemInfo, MonsterKey, SlotType } from "typed-adventureland";
 import { useMemo, useState } from "react";
@@ -29,17 +30,32 @@ import { useMemo, useState } from "react";
 import { CustomGData } from "../GDataContext";
 import {
   DpsBreakdown,
+  chargeBuffFrequencyBonus,
+  collectGearAbilities,
   estimateIncomingDps,
   estimateStatWeights,
   estimateTotalDps,
   mainhandWtypeFromGear,
-  monsterToCombatEntity,
+  monsterSpawnConditionLines,
+  monsterToCombatEntityFromG,
+  paladinMshieldEligible,
   resolveCombatStatsFromLoadout,
 } from "../gameData/combat";
+import { collectSkillUtilityDebuffSchedules } from "../gameData/combat/timedSkillRotation";
+import type { MonsterAbilityDef } from "../gameData/combat/monsterAbilityIncoming";
 import { formatCharacterStatValue } from "../gameData/prettyNumbers";
 import { LoadoutClassDef } from "../gameData/loadoutStats";
 import { SelectedCharacterClass } from "../GearPlanner/types";
 import { MonsterTargetPicker } from "./MonsterTargetPicker";
+import { PotionSimPicker } from "./PotionSimPicker";
+import { SkillConsumablePicker } from "./SkillConsumablePicker";
+import {
+  DEFAULT_POTION_SIM,
+  type PotionSimConfig,
+  resolvePotionSimConfig,
+  SHORTCUT_MP_POTION_KEY,
+} from "../gameData/combat/potionsAndElixirs";
+import { resolvePlayerConditionKeys } from "../gameData/combat/playerConditions";
 
 export type CombatSimPanelProps = {
   G: CustomGData;
@@ -57,8 +73,27 @@ export type CombatSimPanelProps = {
   onUseSkillRotationChange?: (value: boolean) => void;
   assumeMarked?: boolean;
   onAssumeMarkedChange?: (value: boolean) => void;
+  assumeConsumables?: boolean;
+  onAssumeConsumablesChange?: (value: boolean) => void;
+  assumeMpPotions?: boolean;
+  onAssumeMpPotionsChange?: (value: boolean) => void;
+  potionSim?: PotionSimConfig;
+  onPotionSimChange?: (value: PotionSimConfig) => void;
+  assumeWithdrawal?: boolean;
+  onAssumeWithdrawalChange?: (value: boolean) => void;
+  skillInventory?: string[];
+  onSkillInventoryChange?: (items: string[]) => void;
+  throwItem?: string;
+  onThrowItemChange?: (item: string) => void;
+  targetStripConditionCount?: number;
+  onTargetStripConditionCountChange?: (count: number) => void;
+  playerGold?: number;
+  onPlayerGoldChange?: (gold: number) => void;
   comboStacks?: number;
   onComboStacksChange?: (count: number) => void;
+  /** undefined = auto (paladin + rotation); true/false = explicit override */
+  assumeMshield?: boolean;
+  onAssumeMshieldChange?: (value: boolean) => void;
 };
 
 export type CombatSimPanelCompactProps = CombatSimPanelProps & {
@@ -237,13 +272,22 @@ function computeBreakdown(args: {
   level: number;
   gear: { [slot in SlotType]?: ItemInfo };
   G: CustomGData;
-  targetEntity: ReturnType<typeof monsterToCombatEntity>;
+  targetEntity: ReturnType<typeof monsterToCombatEntityFromG>;
   simMode: "formulation" | "event";
   splashTargetCount: number;
   assumeChargeBuffs: boolean;
   useSkillRotation: boolean;
   comboStacks: number;
   assumeMarked: boolean;
+  assumeConsumables: boolean;
+  potionSim: PotionSimConfig;
+  assumeWithdrawal: boolean;
+  skillInventory: string[];
+  throwItem: string;
+  targetStripConditionCount: number;
+  playerGold: number;
+  monsterAbilities?: Record<string, MonsterAbilityDef>;
+  targetMonsterKey?: string;
 }): DpsBreakdown {
   const {
     characterClass,
@@ -256,20 +300,42 @@ function computeBreakdown(args: {
     assumeChargeBuffs,
     useSkillRotation,
     assumeMarked,
+    assumeConsumables,
+    potionSim,
+    assumeWithdrawal,
+    skillInventory,
+    throwItem,
+    targetStripConditionCount,
+    playerGold,
     comboStacks,
+    monsterAbilities,
+    targetMonsterKey,
   } = args;
   const stats = resolveCombatStatsFromLoadout({
     characterClass,
     level,
     gear,
     G,
+    playerConditions: resolvePlayerConditionKeys(G, gear, assumeWithdrawal),
   });
   const skillOpts = {
     useSkillRotation,
     assumeMarked,
+    assumeConsumables,
+    potionSim,
+    inventory: assumeConsumables ? undefined : skillInventory,
+    assumeMpPotions:
+      potionSim.enabled && potionSim.mpPotion === SHORTCUT_MP_POTION_KEY ? true : undefined,
+    throwItem: throwItem || undefined,
+    targetStripConditionCount:
+      targetStripConditionCount > 0 ? targetStripConditionCount : undefined,
+    playerGold: playerGold > 0 ? playerGold : undefined,
     comboStacks,
     playerLevel: level,
     mainhandWtype: mainhandWtypeFromGear(gear, G),
+    playerMp: stats.mp,
+    playerAttackMpCost: stats.mp_cost,
+    mpReduction: stats.mp_reduction,
   };
   const simOpts =
     simMode === "event"
@@ -279,16 +345,20 @@ function computeBreakdown(args: {
           classKey: characterClass.className,
           splashTargetCount,
           assumeChargeBuffs,
-          playerMp: stats.mp,
           ...skillOpts,
+          monsterAbilities,
+          targetMonsterKey,
+          playerAuraResolveContext: { characterClass, level, gear },
         }
       : {
           mode: "formulation" as const,
           classKey: characterClass.className,
           splashTargetCount,
           assumeChargeBuffs,
-          playerMp: stats.mp,
           ...skillOpts,
+          monsterAbilities,
+          targetMonsterKey,
+          playerAuraResolveContext: { characterClass, level, gear },
         };
   return estimateTotalDps(stats, targetEntity, G, gear, simOpts);
 }
@@ -309,8 +379,26 @@ export function CombatSimPanel({
   onUseSkillRotationChange,
   assumeMarked: markedProp,
   onAssumeMarkedChange,
+  assumeConsumables: consumablesProp,
+  onAssumeConsumablesChange,
+  assumeMpPotions,
+  onAssumeMpPotionsChange,
+  potionSim: potionSimProp,
+  onPotionSimChange,
+  assumeWithdrawal: withdrawalProp,
+  onAssumeWithdrawalChange,
+  skillInventory: inventoryProp,
+  onSkillInventoryChange,
+  throwItem: throwItemProp,
+  onThrowItemChange,
+  targetStripConditionCount: stripProp,
+  onTargetStripConditionCountChange,
+  playerGold: goldProp,
+  onPlayerGoldChange,
   comboStacks: comboProp,
   onComboStacksChange,
+  assumeMshield: mshieldProp,
+  onAssumeMshieldChange,
 }: CombatSimPanelCompactProps) {
   const [internalTarget, setInternalTarget] = useState<MonsterKey>("ent");
   const targetMonster = targetMonsterProp ?? internalTarget;
@@ -327,25 +415,60 @@ export function CombatSimPanel({
   const [internalMarked, setInternalMarked] = useState(false);
   const assumeMarked = markedProp ?? internalMarked;
   const setAssumeMarked = onAssumeMarkedChange ?? setInternalMarked;
+  const [internalConsumables, setInternalConsumables] = useState(true);
+  const assumeConsumables = consumablesProp ?? internalConsumables;
+  const setAssumeConsumables = onAssumeConsumablesChange ?? setInternalConsumables;
+  const [internalPotionSim, setInternalPotionSim] = useState<PotionSimConfig>(DEFAULT_POTION_SIM);
+  const potionSim = resolvePotionSimConfig({
+    potionSim: potionSimProp ?? internalPotionSim,
+    assumeMpPotions: potionSimProp ? undefined : assumeMpPotions,
+  });
+  const setPotionSim = onPotionSimChange ?? onAssumeMpPotionsChange ?? setInternalPotionSim;
+  const [internalWithdrawal, setInternalWithdrawal] = useState(false);
+  const assumeWithdrawal = withdrawalProp ?? internalWithdrawal;
+  const setAssumeWithdrawal = onAssumeWithdrawalChange ?? setInternalWithdrawal;
+  const [internalInventory, setInternalInventory] = useState<string[]>([]);
+  const skillInventory = inventoryProp ?? internalInventory;
+  const setSkillInventory = onSkillInventoryChange ?? setInternalInventory;
+  const [internalThrowItem, setInternalThrowItem] = useState("");
+  const throwItem = throwItemProp ?? internalThrowItem;
+  const setThrowItem = onThrowItemChange ?? setInternalThrowItem;
+  const [internalStrip, setInternalStrip] = useState(0);
+  const targetStripConditionCount = stripProp ?? internalStrip;
+  const setTargetStripConditionCount = onTargetStripConditionCountChange ?? setInternalStrip;
+  const [internalGold, setInternalGold] = useState(0);
+  const playerGold = goldProp ?? internalGold;
+  const setPlayerGold = onPlayerGoldChange ?? setInternalGold;
   const [internalCombo, setInternalCombo] = useState(1);
   const comboStacks = comboProp ?? internalCombo;
   const setComboStacks = onComboStacksChange ?? setInternalCombo;
+  const [internalMshieldOverride, setInternalMshieldOverride] = useState<boolean | undefined>(
+    undefined,
+  );
+  const assumeMshield = mshieldProp ?? internalMshieldOverride;
+  const setAssumeMshield = onAssumeMshieldChange ?? setInternalMshieldOverride;
 
   const [simMode, setSimMode] = useState<"formulation" | "event">("formulation");
   const [eventBreakdown, setEventBreakdown] = useState<DpsBreakdown | null>(null);
   const [tab, setTab] = useState<"outgoing" | "incoming">("outgoing");
 
   const monster = G.monsters[targetMonster];
-  const targetEntity = useMemo(() => monsterToCombatEntity(monster), [monster]);
+  const targetEntity = useMemo(() => monsterToCombatEntityFromG(G, monster), [G, monster]);
 
   const combatStats = useMemo(() => {
     if (!characterClass) return null;
-    return resolveCombatStatsFromLoadout({ characterClass, level, gear, G });
-  }, [characterClass, gear, G, level]);
+    return resolveCombatStatsFromLoadout({
+      characterClass,
+      level,
+      gear,
+      G,
+      playerConditions: resolvePlayerConditionKeys(G, gear, assumeWithdrawal),
+    });
+  }, [characterClass, gear, G, level, assumeWithdrawal]);
 
   const formulationBreakdown = useMemo(() => {
     if (!characterClass || simMode !== "formulation") return null;
-    return computeBreakdown({
+    const bd = computeBreakdown({
       characterClass,
       level,
       gear,
@@ -356,8 +479,20 @@ export function CombatSimPanel({
       assumeChargeBuffs,
       useSkillRotation,
       assumeMarked,
+      assumeConsumables,
+      potionSim,
+      assumeWithdrawal,
+      skillInventory,
+      throwItem,
+      targetStripConditionCount,
+      playerGold,
       comboStacks,
+      monsterAbilities: monster.abilities as Record<string, MonsterAbilityDef> | undefined,
+      targetMonsterKey: targetMonster,
     });
+    const spawnLines = monsterSpawnConditionLines(G, monster);
+    if (!bd || spawnLines.length === 0) return bd;
+    return { ...bd, debuffLines: [...(bd.debuffLines ?? []), ...spawnLines] };
   }, [
     characterClass,
     gear,
@@ -368,22 +503,74 @@ export function CombatSimPanel({
     assumeChargeBuffs,
     useSkillRotation,
     assumeMarked,
+    assumeConsumables,
+    potionSim,
+    assumeWithdrawal,
+    skillInventory,
+    throwItem,
+    targetStripConditionCount,
+    playerGold,
     comboStacks,
     targetEntity,
+    targetMonster,
   ]);
 
   const incoming = useMemo(() => {
-    if (!combatStats) return null;
-    return estimateIncomingDps(monsterToCombatEntity(monster), combatStats, {
+    if (!combatStats || !characterClass) return null;
+    let playerHitFrequency = combatStats.frequency ?? 0;
+    const playerAbilities = collectGearAbilities(gear, G, characterClass.className);
+    if (assumeChargeBuffs) {
+      playerHitFrequency += chargeBuffFrequencyBonus(playerAbilities, G);
+    }
+    return estimateIncomingDps(monsterToCombatEntityFromG(G, monster), combatStats, {
       G,
+      potionSim,
+      assumeMshield,
       abilities: monster.abilities as
         | Record<
             string,
             { cooldown?: number; heal?: number; damage?: number; amount?: number; pure?: boolean }
           >
         | undefined,
+      playerAbilities,
+      playerHitFrequency,
+      playerStun: combatStats.stun,
+      playerDamageType: combatStats.damage_type,
+      useSkillRotation,
+      skillUtilityDebuffs: collectSkillUtilityDebuffSchedules(G, {
+        classKey: characterClass.className,
+        playerLevel: level,
+        mainhandWtype: mainhandWtypeFromGear(gear, G),
+        playerMp: combatStats.mp,
+        playerAttackMpCost: combatStats.mp_cost,
+        mpReduction: combatStats.mp_reduction,
+        assumeConsumables,
+        inventory: assumeConsumables ? undefined : skillInventory,
+      }),
+      classKey: characterClass.className,
+      playerLevel: level,
+      playerMp: combatStats.mp,
+      playerStats: combatStats,
+      assumeConsumables,
+      inventory: assumeConsumables ? undefined : skillInventory,
+      gear,
+      targetMonsterKey: targetMonster,
     });
-  }, [combatStats, monster, G]);
+  }, [
+    combatStats,
+    monster,
+    G,
+    potionSim,
+    characterClass,
+    gear,
+    assumeChargeBuffs,
+    useSkillRotation,
+    assumeConsumables,
+    skillInventory,
+    level,
+    assumeMshield,
+    targetMonster,
+  ]);
 
   const statWeights = useMemo(() => {
     if (!characterClass || compact) return [];
@@ -413,7 +600,15 @@ export function CombatSimPanel({
         assumeChargeBuffs,
         useSkillRotation,
         assumeMarked,
+        assumeConsumables,
+        potionSim,
+        assumeWithdrawal,
+        skillInventory,
+        throwItem,
+        targetStripConditionCount,
+        playerGold,
         comboStacks,
+        monsterAbilities: monster.abilities as Record<string, MonsterAbilityDef> | undefined,
       }),
     );
   };
@@ -430,6 +625,29 @@ export function CombatSimPanel({
 
   const incomingPanel = incoming && combatStats && (
     <Box>
+      <FormControlLabel
+        sx={{ mb: 0.5, display: "flex" }}
+        control={
+          <Checkbox
+            size="small"
+            checked={
+              assumeMshield ??
+              Boolean(useSkillRotation && paladinMshieldEligible(G, characterClass.className))
+            }
+            onChange={(_, v) => setAssumeMshield(v)}
+          />
+        }
+        label={
+          <Typography variant="caption" color="text.secondary">
+            Mana shield
+            {assumeMshield == null &&
+            useSkillRotation &&
+            paladinMshieldEligible(G, characterClass.className)
+              ? " (auto)"
+              : ""}
+          </Typography>
+        }
+      />
       <StatRow label="Monster DPS" value={incoming.totalDps.toFixed(1)} />
       <StatRow label="Hit damage" value={incoming.hitDamage.toFixed(1)} />
       {incoming.evasionFactor < 1 && (
@@ -457,6 +675,9 @@ export function CombatSimPanel({
           hint="At current monster DPS"
         />
       )}
+      {incoming.debuffLines?.map((line) => (
+        <StatRow key={line.key} label={line.label} value="" hint={line.detail} />
+      ))}
     </Box>
   );
 
@@ -535,6 +756,80 @@ export function CombatSimPanel({
                 </Typography>
               }
             />
+            <FormControlLabel
+              control={
+                <Checkbox
+                  size="small"
+                  checked={assumeConsumables}
+                  onChange={(_, v) => setAssumeConsumables(v)}
+                />
+              }
+              label={
+                <Typography variant="caption" color="text.secondary">
+                  Assume skill consumables (shadowstone, poison…)
+                </Typography>
+              }
+            />
+            {!assumeConsumables && (
+              <SkillConsumablePicker
+                inventory={skillInventory}
+                onChange={setSkillInventory}
+                compact={compact}
+              />
+            )}
+            <PotionSimPicker G={G} value={potionSim} onChange={setPotionSim} compact={compact} />
+            <FormControlLabel
+              control={
+                <Checkbox
+                  size="small"
+                  checked={assumeWithdrawal}
+                  onChange={(_, v) => setAssumeWithdrawal(v)}
+                />
+              }
+              label={
+                <Typography variant="caption" color="text.secondary">
+                  Assume elixir withdrawal debuff on stats
+                </Typography>
+              }
+            />
+            {characterClass.className === "merchant" && (
+              <TextField
+                size="small"
+                fullWidth
+                type="number"
+                label="Gold pool"
+                placeholder="Unlimited if empty"
+                value={playerGold > 0 ? playerGold : ""}
+                onChange={(e) => setPlayerGold(Math.max(0, Number(e.target.value) || 0))}
+                helperText="Dartgun: attack capped at gold÷2, costs 2× attack per hit"
+              />
+            )}
+            {characterClass.className === "paladin" && (
+              <TextField
+                size="small"
+                fullWidth
+                type="number"
+                label="Purify strip count"
+                value={targetStripConditionCount > 0 ? targetStripConditionCount : ""}
+                onChange={(e) =>
+                  setTargetStripConditionCount(
+                    Math.min(20, Math.max(0, Number(e.target.value) || 0)),
+                  )
+                }
+                helperText="+400 pure per buff/debuff stripped"
+              />
+            )}
+            {characterClass.className === "merchant" && (
+              <TextField
+                size="small"
+                fullWidth
+                label="Throw item"
+                placeholder="e.g. dagger (needs attack or armor)"
+                value={throwItem}
+                onChange={(e) => setThrowItem(e.target.value.trim())}
+                helperText="Merchant throw: inventory item with attack/armor (raw HP damage)"
+              />
+            )}
             <FormControlLabel
               control={
                 <Checkbox

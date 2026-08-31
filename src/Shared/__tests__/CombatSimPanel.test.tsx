@@ -1,0 +1,233 @@
+import { readFileSync } from "fs";
+import { join } from "path";
+import { fireEvent, render, screen } from "@testing-library/react";
+
+import { GDataContext } from "../../GDataContext";
+import { CombatSimPanel } from "../CombatSimPanel";
+import { DEFAULT_POTION_SIM } from "../../gameData/combat/potionsAndElixirs";
+import { matrixItemAtLevel } from "../../gameData/combat/resolveCombatStats";
+
+const G = JSON.parse(readFileSync(join(process.cwd(), "public/data.json"), "utf8"));
+const mage = { className: "mage", ...G.classes.mage };
+
+function renderPanel(potionSim = DEFAULT_POTION_SIM, onPotionSimChange = jest.fn()) {
+  return render(
+    <GDataContext.Provider value={G}>
+      <CombatSimPanel
+        G={G}
+        characterClass={mage}
+        level={80}
+        gear={{}}
+        potionSim={potionSim}
+        onPotionSimChange={onPotionSimChange}
+      />
+    </GDataContext.Provider>,
+  );
+}
+
+describe("CombatSimPanel potion UX", () => {
+  it("shows potion picker with MP and HP dropdowns", () => {
+    renderPanel();
+    expect(screen.getByLabelText(/MP potion/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/HP potion/i)).toBeInTheDocument();
+    expect(screen.getByText(/Chuck potions during combat/i)).toBeInTheDocument();
+  });
+
+  it("calls onChange when chuck toggle is clicked", () => {
+    const onChange = jest.fn();
+    renderPanel({ enabled: false, mpPotion: null, hpPotion: null }, onChange);
+
+    fireEvent.click(screen.getByText(/Chuck potions during combat/i));
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ enabled: true }));
+  });
+
+  it("renders DPS with MP potions enabled", () => {
+    renderPanel({
+      enabled: true,
+      mpPotion: "mp",
+      hpPotion: null,
+    });
+    expect(screen.getByText(/TOTAL DPS/i)).toBeInTheDocument();
+  });
+});
+
+describe("CombatSimPanel incoming debuffs", () => {
+  const priest = { className: "priest", ...G.classes.priest };
+
+  it("shows cursed debuff on incoming tab when priest rotation is on", () => {
+    const gear = { mainhand: matrixItemAtLevel("wand", 0) };
+
+    render(
+      <GDataContext.Provider value={G}>
+        <CombatSimPanel
+          G={G}
+          characterClass={priest}
+          level={80}
+          gear={gear}
+          useSkillRotation
+        />
+      </GDataContext.Provider>,
+    );
+
+    fireEvent.click(screen.getByRole("tab", { name: /incoming/i }));
+    expect(screen.getByText(/Cursed/i)).toBeInTheDocument();
+  });
+
+  it("shows mana shield line on incoming tab for paladin with rotation", () => {
+    const paladin = { className: "paladin", ...G.classes.paladin };
+    const gear = { mainhand: matrixItemAtLevel("mace", 0) };
+
+    render(
+      <GDataContext.Provider value={G}>
+        <CombatSimPanel
+          G={G}
+          characterClass={paladin}
+          level={80}
+          gear={gear}
+          useSkillRotation
+        />
+      </GDataContext.Provider>,
+    );
+
+    fireEvent.click(screen.getByRole("tab", { name: /incoming/i }));
+    expect(screen.getByRole("checkbox", { name: /mana shield/i })).toBeChecked();
+  });
+
+  it("mana shield checkbox can disable paladin auto shield", () => {
+    const paladin = { className: "paladin", ...G.classes.paladin };
+    const gear = { mainhand: matrixItemAtLevel("mace", 0) };
+
+    render(
+      <GDataContext.Provider value={G}>
+        <CombatSimPanel
+          G={G}
+          characterClass={paladin}
+          level={80}
+          gear={gear}
+          useSkillRotation
+          assumeMshield={false}
+        />
+      </GDataContext.Provider>,
+    );
+
+    fireEvent.click(screen.getByRole("tab", { name: /incoming/i }));
+    expect(screen.queryByText(/HP\/s absorbed/i)).not.toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: /mana shield/i })).not.toBeChecked();
+  });
+});
+
+describe("CombatSimPanel monster ability debuffs", () => {
+  const warrior = { className: "warrior", ...G.classes.warrior };
+
+  it("shows deepfreezed on outgoing when target is xmagefz", () => {
+    const gear = { mainhand: matrixItemAtLevel("axe", 0) };
+
+    render(
+      <GDataContext.Provider value={G}>
+        <CombatSimPanel
+          G={G}
+          characterClass={warrior}
+          level={80}
+          gear={gear}
+          targetMonster="xmagefz"
+        />
+      </GDataContext.Provider>,
+    );
+
+    expect(screen.getByText(/Deepfreezed/i)).toBeInTheDocument();
+  });
+
+  it("shows full guard spawn condition on outgoing when target is dragold", () => {
+    const gear = { mainhand: matrixItemAtLevel("axe", 0) };
+
+    render(
+      <GDataContext.Provider value={G}>
+        <CombatSimPanel
+          G={G}
+          characterClass={warrior}
+          level={80}
+          gear={gear}
+          targetMonster="dragold"
+        />
+      </GDataContext.Provider>,
+    );
+
+    expect(screen.getByText(/Full Guard/i)).toBeInTheDocument();
+  });
+
+  it("shows poisoned and cursed on outgoing when target is gpurplepro", () => {
+    const gear = { mainhand: matrixItemAtLevel("axe", 0) };
+
+    render(
+      <GDataContext.Provider value={G}>
+        <CombatSimPanel
+          G={G}
+          characterClass={warrior}
+          level={80}
+          gear={gear}
+          targetMonster="gpurplepro"
+        />
+      </GDataContext.Provider>,
+    );
+
+    expect(screen.getAllByTitle(/on hit from target/i).length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText(/Poison/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText(/Cursed/i)).toBeInTheDocument();
+  });
+
+  it("shows stunned debuff on outgoing when target is gpurplepro", () => {
+    const gear = { mainhand: matrixItemAtLevel("axe", 0) };
+
+    render(
+      <GDataContext.Provider value={G}>
+        <CombatSimPanel
+          G={G}
+          characterClass={warrior}
+          level={80}
+          gear={gear}
+          targetMonster="gpurplepro"
+        />
+      </GDataContext.Provider>,
+    );
+
+    expect(screen.getAllByText(/Stunned/i).length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("shows dampened debuff on incoming when target is a7 (Lucinda)", () => {
+    const gear = { mainhand: matrixItemAtLevel("axe", 0) };
+
+    render(
+      <GDataContext.Provider value={G}>
+        <CombatSimPanel
+          G={G}
+          characterClass={warrior}
+          level={80}
+          gear={gear}
+          targetMonster="a7"
+        />
+      </GDataContext.Provider>,
+    );
+
+    fireEvent.click(screen.getByRole("tab", { name: /incoming/i }));
+    expect(screen.getByText(/Dampened/i)).toBeInTheDocument();
+  });
+
+  it("shows burned debuff on incoming when target is dragold", () => {
+    const gear = { mainhand: matrixItemAtLevel("axe", 0) };
+
+    render(
+      <GDataContext.Provider value={G}>
+        <CombatSimPanel
+          G={G}
+          characterClass={warrior}
+          level={80}
+          gear={gear}
+          targetMonster="dragold"
+        />
+      </GDataContext.Provider>,
+    );
+
+    fireEvent.click(screen.getByRole("tab", { name: /incoming/i }));
+    expect(screen.getByText(/Burned/i)).toBeInTheDocument();
+  });
+});

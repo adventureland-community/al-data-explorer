@@ -42,6 +42,7 @@ import {
 import { getItemEffects } from "../../gameData/itemEffects";
 import { getItemClassList } from "../../gameData/itemMeta";
 import { sortItemKeysByTier } from "../../gameData/itemFilters";
+import { DEFAULT_POTION_SIM } from "../../gameData/combat/potionsAndElixirs";
 import { STAT_DISPLAY_LABELS } from "../../gameData/statLabels";
 import { GDataContext, GItems } from "../../GDataContext";
 import { SelectedCharacterClass } from "../../GearPlanner/types";
@@ -370,7 +371,13 @@ export function ItemBalanceMatrix({
     assumeChargeBuffs: combatParams.assumeChargeBuffs ?? false,
     useSkillRotation: combatParams.useSkillRotation ?? true,
     assumeMarked: combatParams.assumeMarked ?? false,
+    assumeConsumables: combatParams.assumeConsumables ?? true,
+    skillInventory: combatParams.skillInventory ?? [],
     comboStacks: combatParams.comboStacks ?? 1,
+    throwItem: combatParams.throwItem ?? "",
+    targetStripConditionCount: combatParams.targetStripConditionCount ?? 0,
+    playerGold: combatParams.playerGold ?? 0,
+    potionSim: combatParams.potionSim ?? DEFAULT_POTION_SIM,
   };
 
   const selectedItemKeys = selectedKeys as ItemKey[];
@@ -458,7 +465,13 @@ export function ItemBalanceMatrix({
         assumeChargeBuffs: combatContext.assumeChargeBuffs,
         useSkillRotation: combatContext.useSkillRotation,
         assumeMarked: combatContext.assumeMarked,
+        assumeConsumables: combatContext.assumeConsumables,
+        skillInventory: combatContext.skillInventory,
         comboStacks: combatContext.comboStacks,
+        throwItem: combatContext.throwItem || undefined,
+        targetStripConditionCount: combatContext.targetStripConditionCount || undefined,
+        playerGold: combatContext.playerGold || undefined,
+        potionSim: combatContext.potionSim,
       });
     },
     [
@@ -472,7 +485,13 @@ export function ItemBalanceMatrix({
       combatContext.assumeChargeBuffs,
       combatContext.useSkillRotation,
       combatContext.assumeMarked,
+      combatContext.assumeConsumables,
+      combatContext.skillInventory,
       combatContext.comboStacks,
+      combatContext.throwItem,
+      combatContext.targetStripConditionCount,
+      combatContext.playerGold,
+      combatContext.potionSim,
       targetEntity,
     ],
   );
@@ -587,7 +606,13 @@ export function ItemBalanceMatrix({
               assumeChargeBuffs: next.assumeChargeBuffs,
               useSkillRotation: next.useSkillRotation,
               assumeMarked: next.assumeMarked,
+              assumeConsumables: next.assumeConsumables,
+              skillInventory: next.skillInventory,
               comboStacks: next.comboStacks,
+              throwItem: next.throwItem || undefined,
+              targetStripConditionCount: next.targetStripConditionCount || undefined,
+              playerGold: next.playerGold || undefined,
+              potionSim: next.potionSim,
             })
           }
           compact

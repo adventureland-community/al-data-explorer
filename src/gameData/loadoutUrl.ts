@@ -31,7 +31,13 @@ export function encodeLoadoutParam(state: LoadoutUrlState): string {
     assumeChargeBuffs: state.assumeChargeBuffs,
     useSkillRotation: state.useSkillRotation,
     assumeMarked: state.assumeMarked,
+    assumeConsumables: state.assumeConsumables,
     comboStacks: state.comboStacks,
+    inventory: state.inventory,
+    throwItem: state.throwItem,
+    targetStripConditionCount: state.targetStripConditionCount,
+    playerGold: state.playerGold,
+    potionSim: state.potionSim,
   });
   return LZString.compressToEncodedURIComponent(payload);
 }
@@ -51,7 +57,13 @@ export function decodeLoadoutParam(raw: string | null): LoadoutUrlState | null {
       assumeChargeBuffs?: boolean;
       useSkillRotation?: boolean;
       assumeMarked?: boolean;
+      assumeConsumables?: boolean;
       comboStacks?: number;
+      inventory?: string[];
+      throwItem?: string;
+      targetStripConditionCount?: number;
+      playerGold?: number;
+      potionSim?: import("./combat/potionsAndElixirs").PotionSimConfig;
     };
     if (!parsed || typeof parsed !== "object") return null;
     return {
@@ -69,10 +81,24 @@ export function decodeLoadoutParam(raw: string | null): LoadoutUrlState | null {
       assumeChargeBuffs: parsed.assumeChargeBuffs,
       useSkillRotation: parsed.useSkillRotation,
       assumeMarked: parsed.assumeMarked,
+      assumeConsumables: parsed.assumeConsumables,
       comboStacks:
         typeof parsed.comboStacks === "number"
           ? Math.min(12, Math.max(1, Math.round(parsed.comboStacks)))
           : undefined,
+      inventory: Array.isArray(parsed.inventory)
+        ? parsed.inventory.filter((item): item is string => typeof item === "string")
+        : undefined,
+      throwItem: typeof parsed.throwItem === "string" ? parsed.throwItem : undefined,
+      targetStripConditionCount:
+        typeof parsed.targetStripConditionCount === "number"
+          ? Math.min(20, Math.max(0, Math.round(parsed.targetStripConditionCount)))
+          : undefined,
+      playerGold:
+        typeof parsed.playerGold === "number" && parsed.playerGold >= 0
+          ? Math.round(parsed.playerGold)
+          : undefined,
+      potionSim: parsed.potionSim,
     };
   } catch {
     return null;
@@ -100,7 +126,14 @@ export function parseGearPlannerSearchParams(
       assumeChargeBuffs: fromGear.assumeChargeBuffs ?? simFromUrl.assumeChargeBuffs,
       useSkillRotation: fromGear.useSkillRotation ?? simFromUrl.useSkillRotation,
       assumeMarked: fromGear.assumeMarked ?? simFromUrl.assumeMarked,
+      assumeConsumables: fromGear.assumeConsumables ?? simFromUrl.assumeConsumables,
       comboStacks: fromGear.comboStacks ?? simFromUrl.comboStacks,
+      inventory: fromGear.inventory ?? simFromUrl.inventory,
+      throwItem: fromGear.throwItem ?? simFromUrl.throwItem,
+      targetStripConditionCount:
+        fromGear.targetStripConditionCount ?? simFromUrl.targetStripConditionCount,
+      playerGold: fromGear.playerGold ?? simFromUrl.playerGold,
+      potionSim: fromGear.potionSim ?? simFromUrl.potionSim,
     };
   }
 
@@ -112,7 +145,13 @@ export function parseGearPlannerSearchParams(
     simFromUrl.assumeChargeBuffs != null ||
     simFromUrl.useSkillRotation != null ||
     simFromUrl.assumeMarked != null ||
-    simFromUrl.comboStacks != null;
+    simFromUrl.assumeConsumables != null ||
+    simFromUrl.comboStacks != null ||
+    simFromUrl.inventory != null ||
+    simFromUrl.throwItem != null ||
+    simFromUrl.targetStripConditionCount != null ||
+    simFromUrl.playerGold != null ||
+    simFromUrl.potionSim != null;
   if (!classKey && !levelRaw && !target && !hasSim) return null;
 
   return {

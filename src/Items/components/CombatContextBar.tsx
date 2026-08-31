@@ -2,6 +2,7 @@ import {
   Alert,
   Box,
   Button,
+  Checkbox,
   FormControl,
   FormControlLabel,
   Grid,
@@ -27,6 +28,9 @@ import { CopyPageLinkButton } from "../../Shared/CopyPageLinkButton";
 import { MonsterTargetPicker } from "../../Shared/MonsterTargetPicker";
 import { SelectedCharacterClass } from "../../GearPlanner/types";
 import { MatrixCombatParams } from "../useItemsUrlParams";
+import { SkillConsumablePicker } from "../../Shared/SkillConsumablePicker";
+import { PotionSimPicker } from "../../Shared/PotionSimPicker";
+import { DEFAULT_POTION_SIM, type PotionSimConfig } from "../../gameData/combat/potionsAndElixirs";
 
 export type CombatContextValue = {
   classKey: string | null;
@@ -38,7 +42,13 @@ export type CombatContextValue = {
   assumeChargeBuffs: boolean;
   useSkillRotation: boolean;
   assumeMarked: boolean;
+  assumeConsumables: boolean;
+  skillInventory: string[];
   comboStacks: number;
+  throwItem: string;
+  targetStripConditionCount: number;
+  playerGold: number;
+  potionSim: PotionSimConfig;
 };
 
 export function CombatContextBar({
@@ -169,6 +179,139 @@ export function CombatContextBar({
           <Typography variant="caption" color="text.secondary" display="block">
             Explosion/blast hits extra nearby mobs per auto-attack.
           </Typography>
+        </Grid>
+        <Grid item xs={12} sm={6}>
+          <Typography variant="caption" color="text.secondary" gutterBottom display="block">
+            Mobbing combo stacks: {value.comboStacks}
+          </Typography>
+          <Slider
+            size="small"
+            value={value.comboStacks}
+            min={1}
+            max={12}
+            step={1}
+            onChange={(_, v) => onChange({ ...value, comboStacks: v as number })}
+            valueLabelDisplay="auto"
+          />
+        </Grid>
+        <Grid item xs={12}>
+          <Stack direction={{ xs: "column", sm: "row" }} spacing={1} flexWrap="wrap">
+            <FormControlLabel
+              control={
+                <Checkbox
+                  size="small"
+                  checked={value.useSkillRotation}
+                  onChange={(_, checked) => onChange({ ...value, useSkillRotation: checked })}
+                />
+              }
+              label={
+                <Typography variant="body2">
+                  Class skill rotation (quickstab, cleave, burst…)
+                </Typography>
+              }
+            />
+            <FormControlLabel
+              control={
+                <Checkbox
+                  size="small"
+                  checked={value.assumeMarked}
+                  onChange={(_, checked) => onChange({ ...value, assumeMarked: checked })}
+                />
+              }
+              label={
+                <Typography variant="body2">Hunter&apos;s mark on target (+10% damage)</Typography>
+              }
+            />
+            <FormControlLabel
+              control={
+                <Checkbox
+                  size="small"
+                  checked={value.assumeConsumables}
+                  onChange={(_, checked) => onChange({ ...value, assumeConsumables: checked })}
+                />
+              }
+              label={
+                <Typography variant="body2">
+                  Assume skill consumables (shadowstone, poison…)
+                </Typography>
+              }
+            />
+            {!value.assumeConsumables && (
+              <Box sx={{ width: "100%" }}>
+                <SkillConsumablePicker
+                  inventory={value.skillInventory}
+                  onChange={(items) => onChange({ ...value, skillInventory: items })}
+                  compact
+                />
+              </Box>
+            )}
+            {G && (
+              <Box sx={{ width: "100%" }}>
+                <PotionSimPicker
+                  G={G}
+                  value={value.potionSim}
+                  onChange={(potionSim) => onChange({ ...value, potionSim })}
+                  compact
+                />
+              </Box>
+            )}
+            {value.classKey === "merchant" && (
+              <TextField
+                size="small"
+                fullWidth
+                label="Throw item"
+                placeholder="e.g. dagger"
+                value={value.throwItem}
+                onChange={(e) => onChange({ ...value, throwItem: e.target.value.trim() })}
+              />
+            )}
+            {value.classKey === "merchant" && (
+              <TextField
+                size="small"
+                fullWidth
+                type="number"
+                label="Gold pool"
+                placeholder="Unlimited if empty"
+                value={value.playerGold > 0 ? value.playerGold : ""}
+                onChange={(e) =>
+                  onChange({
+                    ...value,
+                    playerGold: Math.max(0, Number(e.target.value) || 0),
+                  })
+                }
+                helperText="Dartgun attacks cost 2× attack in gold (capped at gold÷2)"
+              />
+            )}
+            {value.classKey === "paladin" && (
+              <TextField
+                size="small"
+                fullWidth
+                type="number"
+                label="Purify strip count"
+                value={value.targetStripConditionCount > 0 ? value.targetStripConditionCount : ""}
+                onChange={(e) =>
+                  onChange({
+                    ...value,
+                    targetStripConditionCount: Math.min(
+                      20,
+                      Math.max(0, Number(e.target.value) || 0),
+                    ),
+                  })
+                }
+                helperText="+400 pure damage per buff/debuff stripped"
+              />
+            )}
+            <FormControlLabel
+              control={
+                <Checkbox
+                  size="small"
+                  checked={value.assumeChargeBuffs}
+                  onChange={(_, checked) => onChange({ ...value, assumeChargeBuffs: checked })}
+                />
+              }
+              label={<Typography variant="body2">Power glove buff active</Typography>}
+            />
+          </Stack>
         </Grid>
         <Grid item xs={12}>
           <FormControlLabel

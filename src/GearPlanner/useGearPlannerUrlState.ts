@@ -4,6 +4,10 @@ import { MonsterKey, SlotType, ItemInfo, ClassKey } from "typed-adventureland";
 
 import { COMBAT_SIM_DEFAULTS } from "../gameData/combatSimUrl";
 import {
+  DEFAULT_POTION_SIM,
+  type PotionSimConfig,
+} from "../gameData/combat/potionsAndElixirs";
+import {
   LoadoutUrlState,
   parseGearPlannerSearchParams,
   writeGearPlannerSearchParams,
@@ -20,7 +24,13 @@ export function useGearPlannerUrlState(args: {
   assumeChargeBuffs: boolean;
   useSkillRotation: boolean;
   assumeMarked: boolean;
+  assumeConsumables: boolean;
+  skillInventory: string[];
+  throwItem: string;
+  targetStripConditionCount: number;
+  playerGold: number;
   comboStacks: number;
+  potionSim: PotionSimConfig;
   setGear: (gear: { [slot in SlotType]?: ItemInfo }) => void;
   setSelectedClass: (c: SelectedCharacterClass | undefined) => void;
   setLevel: (level: number) => void;
@@ -29,7 +39,13 @@ export function useGearPlannerUrlState(args: {
   setAssumeChargeBuffs: (value: boolean) => void;
   setUseSkillRotation: (value: boolean) => void;
   setAssumeMarked: (value: boolean) => void;
+  setAssumeConsumables: (value: boolean) => void;
+  setSkillInventory: (items: string[]) => void;
+  setThrowItem: (item: string) => void;
+  setTargetStripConditionCount: (count: number) => void;
+  setPlayerGold: (gold: number) => void;
   setComboStacks: (count: number) => void;
+  setPotionSim: (value: PotionSimConfig) => void;
 }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const hydrated = useRef(false);
@@ -53,7 +69,15 @@ export function useGearPlannerUrlState(args: {
       if (parsed.assumeChargeBuffs != null) args.setAssumeChargeBuffs(parsed.assumeChargeBuffs);
       if (parsed.useSkillRotation != null) args.setUseSkillRotation(parsed.useSkillRotation);
       if (parsed.assumeMarked != null) args.setAssumeMarked(parsed.assumeMarked);
+      if (parsed.assumeConsumables != null) args.setAssumeConsumables(parsed.assumeConsumables);
+      if (parsed.inventory != null) args.setSkillInventory(parsed.inventory);
+      if (parsed.throwItem != null) args.setThrowItem(parsed.throwItem);
+      if (parsed.targetStripConditionCount != null) {
+        args.setTargetStripConditionCount(parsed.targetStripConditionCount);
+      }
+      if (parsed.playerGold != null) args.setPlayerGold(parsed.playerGold);
       if (parsed.comboStacks != null) args.setComboStacks(parsed.comboStacks);
+      if (parsed.potionSim != null) args.setPotionSim(parsed.potionSim);
     }
     hydrated.current = true;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- hydrate once from URL on mount
@@ -75,7 +99,13 @@ export function useGearPlannerUrlState(args: {
       assumeChargeBuffs: args.assumeChargeBuffs,
       useSkillRotation: args.useSkillRotation,
       assumeMarked: args.assumeMarked,
+      assumeConsumables: args.assumeConsumables,
+      inventory: args.skillInventory,
+      throwItem: args.throwItem || undefined,
+      targetStripConditionCount: args.targetStripConditionCount || undefined,
+      playerGold: args.playerGold || undefined,
       comboStacks: args.comboStacks,
+      potionSim: args.potionSim,
     };
     const next = writeGearPlannerSearchParams(searchParams, state);
     if (next.toString() !== searchParams.toString()) {
@@ -90,7 +120,13 @@ export function useGearPlannerUrlState(args: {
     args.assumeChargeBuffs,
     args.useSkillRotation,
     args.assumeMarked,
+    args.assumeConsumables,
+    args.skillInventory,
+    args.throwItem,
+    args.targetStripConditionCount,
+    args.playerGold,
     args.comboStacks,
+    args.potionSim,
     searchParams,
     setSearchParams,
   ]);

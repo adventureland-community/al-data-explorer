@@ -17,6 +17,7 @@ import { resolveCombatStatsFromLoadout } from "../gameData/combat";
 import { getItemEffects } from "../gameData/itemEffects";
 import { formatCharacterStatValue } from "../gameData/prettyNumbers";
 import { CombatSimPanel } from "../Shared/CombatSimPanel";
+import type { PotionSimConfig } from "../gameData/combat/potionsAndElixirs";
 import { SelectedCharacterClass } from "./types";
 
 const STAT_TABLE_SX = {
@@ -115,8 +116,20 @@ export function StatsPanel({
   onUseSkillRotationChange,
   assumeMarked,
   onAssumeMarkedChange,
+  assumeConsumables,
+  onAssumeConsumablesChange,
+  skillInventory,
+  onSkillInventoryChange,
+  throwItem,
+  onThrowItemChange,
+  targetStripConditionCount,
+  onTargetStripConditionCountChange,
+  playerGold,
+  onPlayerGoldChange,
   comboStacks,
   onComboStacksChange,
+  potionSim,
+  onPotionSimChange,
 }: {
   selectedCharacterClass?: SelectedCharacterClass;
   level: number;
@@ -131,8 +144,20 @@ export function StatsPanel({
   onUseSkillRotationChange?: (value: boolean) => void;
   assumeMarked?: boolean;
   onAssumeMarkedChange?: (value: boolean) => void;
+  assumeConsumables?: boolean;
+  onAssumeConsumablesChange?: (value: boolean) => void;
+  skillInventory?: string[];
+  onSkillInventoryChange?: (items: string[]) => void;
+  throwItem?: string;
+  onThrowItemChange?: (item: string) => void;
+  targetStripConditionCount?: number;
+  onTargetStripConditionCountChange?: (count: number) => void;
+  playerGold?: number;
+  onPlayerGoldChange?: (gold: number) => void;
   comboStacks?: number;
   onComboStacksChange?: (count: number) => void;
+  potionSim?: PotionSimConfig;
+  onPotionSimChange?: (value: PotionSimConfig) => void;
 }) {
   const G = useContext(GDataContext);
 
@@ -218,8 +243,20 @@ export function StatsPanel({
           onUseSkillRotationChange={onUseSkillRotationChange}
           assumeMarked={assumeMarked}
           onAssumeMarkedChange={onAssumeMarkedChange}
+          assumeConsumables={assumeConsumables}
+          onAssumeConsumablesChange={onAssumeConsumablesChange}
+          skillInventory={skillInventory}
+          onSkillInventoryChange={onSkillInventoryChange}
+          throwItem={throwItem}
+          onThrowItemChange={onThrowItemChange}
+          targetStripConditionCount={targetStripConditionCount}
+          onTargetStripConditionCountChange={onTargetStripConditionCountChange}
+          playerGold={playerGold}
+          onPlayerGoldChange={onPlayerGoldChange}
           comboStacks={comboStacks}
           onComboStacksChange={onComboStacksChange}
+          potionSim={potionSim}
+          onPotionSimChange={onPotionSimChange}
         />
       </Grid>
       <Grid item xs={12} lg={9}>

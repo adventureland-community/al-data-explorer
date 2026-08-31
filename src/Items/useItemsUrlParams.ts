@@ -165,6 +165,7 @@ export type MatrixCombatParams = {
   simTarget: MonsterKey;
   simScope: MatrixSimScope;
   simGear: { [slot in SlotType]?: ItemInfo };
+  skillInventory: string[];
 } & CombatSimUrlOptions;
 
 const MATRIX_VIEW_DEFAULT: MatrixViewMode = "stats";
@@ -207,7 +208,13 @@ export function useMatrixCombatParams(
       assumeChargeBuffs: simOpts.assumeChargeBuffs ?? COMBAT_SIM_DEFAULTS.assumeChargeBuffs,
       useSkillRotation: simOpts.useSkillRotation ?? COMBAT_SIM_DEFAULTS.useSkillRotation,
       assumeMarked: simOpts.assumeMarked ?? COMBAT_SIM_DEFAULTS.assumeMarked,
+      assumeConsumables: simOpts.assumeConsumables ?? COMBAT_SIM_DEFAULTS.assumeConsumables,
+      skillInventory: simOpts.inventory ?? [],
       comboStacks: simOpts.comboStacks ?? COMBAT_SIM_DEFAULTS.comboStacks,
+      throwItem: simOpts.throwItem,
+      targetStripConditionCount: simOpts.targetStripConditionCount,
+      playerGold: simOpts.playerGold,
+      potionSim: simOpts.potionSim ?? COMBAT_SIM_DEFAULTS.potionSim,
     };
   }, [searchParams, validClass, validTarget]);
 
@@ -243,7 +250,13 @@ export function useMatrixCombatParams(
         | "assumeChargeBuffs"
         | "useSkillRotation"
         | "assumeMarked"
+        | "assumeConsumables"
+        | "skillInventory"
         | "comboStacks"
+        | "throwItem"
+        | "targetStripConditionCount"
+        | "playerGold"
+        | "potionSim"
       >,
     ) => {
       patch((draft) => {
@@ -263,7 +276,19 @@ export function useMatrixCombatParams(
         } else {
           draft.delete("simGear");
         }
-        writeCombatSimParams(draft, next);
+        writeCombatSimParams(draft, {
+          splashTargetCount: next.splashTargetCount,
+          assumeChargeBuffs: next.assumeChargeBuffs,
+          useSkillRotation: next.useSkillRotation,
+          assumeMarked: next.assumeMarked,
+          assumeConsumables: next.assumeConsumables,
+          comboStacks: next.comboStacks,
+          inventory: next.skillInventory,
+          throwItem: next.throwItem,
+          targetStripConditionCount: next.targetStripConditionCount,
+          playerGold: next.playerGold,
+          potionSim: next.potionSim,
+        });
       });
     },
     [patch, validClass],
