@@ -1,7 +1,7 @@
 export type { CombatEntity, CombatSimOptions, DamageType, DpsBreakdown } from "./types";
 export { applyItemStats, type PlayerStatBucket } from "./applyItemStats";
 export { damageMultiplier, mitigationMultiplier } from "./damageMultiplier";
-export { estimateHitDamage } from "./estimateHitDamage";
+export { estimateHitDamage, pureFirstAttackDamage } from "./estimateHitDamage";
 export { estimateAutoAttackDps, theoDps } from "./estimateAutoAttackDps";
 export { estimateIncomingDps, type IncomingDpsBreakdown } from "./estimateIncomingDps";
 export {
@@ -38,10 +38,75 @@ export {
   targetFortitudeMult,
 } from "./hitModifiers";
 export { comboDamageMultiplier } from "./comboMultiplier";
-export { resolveBestAutoSwing } from "./attackShareDps";
-export { estimateMonsterAbilityIncoming, type MonsterAbilityDef } from "./monsterAbilityIncoming";
+export { resolveBestAutoSwing, isAttackShareMultiTargetSkill } from "./attackShareDps";
+export {
+  collectMonsterSpawnConditionKeys,
+  monsterSpawnConditionLines,
+  monsterToCombatEntityFromG,
+  type MonsterSpawnDef,
+} from "./monsterConditions";
+export {
+  estimateMonsterAbilityIncoming,
+  monsterAbilityPlayerOutgoingImpact,
+  monsterAbilityDebuffDurationMs,
+  resolveMonsterAbilityConditionKey,
+  type MonsterAbilityDef,
+} from "./monsterAbilityIncoming";
+export {
+  monsterOnHitPlayerIncomingImpact,
+  monsterOnHitPlayerOutgoingImpact,
+  collectMonsterOnHitPlayerConditionKeys,
+  type PutridAbilityDef,
+} from "./monsterOnHitPlayerDebuffs";
+export {
+  hostileSkillBlockedByImmunity,
+  gearConditionProcsBlocked,
+  immuneTargetDebuffLine,
+  targetIsImmune,
+} from "./targetImmunity";
+export {
+  invincibleTargetDebuffLine,
+  targetIsInvincible,
+} from "./targetInvincible";
+export {
+  mergeMonsterAbilities,
+  serverConditionDef,
+  serverSkillDef,
+  SERVER_CONDITION_DEFS,
+  SERVER_MONSTER_ABILITIES,
+  SERVER_SKILL_DEFS,
+  type ServerConditionDef,
+  type ServerSkillDef,
+} from "./serverCombatOverrides";
 export { estimateSkillRotationDps } from "./skillRotationDps";
-export { withAssumedTargetDebuffs } from "./targetDebuffs";
+export {
+  calculateAttackMpCost,
+  cleaveAoeTargetMultiplier,
+  resolveSkillCastMpCost,
+} from "./skillMpCost";
+export {
+  collectTimedClassSkills,
+  collectHostileDebuffSchedules,
+  collectSkillUtilityDebuffSchedules,
+  estimateTimedSkillsDps,
+  expectedSkillDamageMultiplier,
+  rollSkillDamageMultiplier,
+} from "./timedSkillRotation";
+export {
+  burstCastsInDuration,
+  cburstCastsInDuration,
+  cburstChannelMp,
+  effectiveBurstChannelMp,
+  manastealMpDuringCooldown,
+} from "./mpPoolModel";
+export { skillConsumeRequirementsMet, skillSlotRequirementsMet } from "./skillRequirements";
+export { estimateClassBuffUplift } from "./classBuffDps";
+export {
+  collectSlotGatedTimedSkills,
+  estimateSlotGatedSkillDps,
+  estimateThrowSkillDps,
+} from "./gearSkillDps";
+export { markedFromSkillRotation, withAssumedTargetDebuffs } from "./targetDebuffs";
 export {
   estimateTotalDps,
   simulateAutoAttackTimeline,
@@ -66,4 +131,65 @@ export {
   type MatrixItemSimResult,
   type MatrixSimScope,
 } from "./itemSimContext";
+export {
+  estimateInvisSneakDps,
+  fearAttackMultiplier,
+  fearFromTargetPack,
+  outgoingDreturnRisk,
+  INVIS_SNEAK_MULTIPLIER,
+  INVIS_REUSE_COOLDOWN_MS,
+} from "./fearAndSneak";
+export {
+  listCombatPotions,
+  listCombatElixirs,
+  potionDefByKey,
+  potionRestoreOverMs,
+  potionRestorePerSecond,
+  potionSustainLines,
+  resolvePotionSimConfig,
+  DEFAULT_POTION_SIM,
+  SHORTCUT_HP_POTION_KEY,
+  SHORTCUT_MP_POTION_KEY,
+  type PotionSimConfig,
+  type PotionDef,
+} from "./potionsAndElixirs";
 export { estimateStatWeights, type StatWeightLine } from "./estimateStatWeights";
+export {
+  mshieldAbsorbHit,
+  mshieldDamagePerMp,
+  MSHIELD_MP_RESERVE_SERVER,
+  paladinMshieldEligible,
+  simulateMshieldIncomingTimeline,
+} from "./mshieldModel";
+export {
+  conditionDebuffLine,
+  conditionDurationMs,
+  conditionFrequencyMultiplier,
+  conditionLabel,
+  estimateConditionUptime,
+  estimateWovenAvgStacks,
+  gCondition,
+  burnDurationMs,
+  burnTickIntervalMs,
+  BURN_DURATION_MS_SERVER,
+  chargeBuffDurationMs,
+  chargeBuffFrequencyFromG,
+  conditionActiveFrequencyFactor,
+  conditionAffectsIncomingDps,
+  conditionBlocksAttacks,
+  conditionIncDmgAmp,
+  conditionOutputFactor,
+  monsterIncomingDebuffImpact,
+  playerOutgoingDebuffFromSchedules,
+  monsterFrequencyFactorFromPlayerDebuffs,
+  poisonedPotionMultiplier,
+  playerPoisonedFrequencyMultiplier,
+  stackedFrequencyMultiplier,
+  STUN_PROC_DURATION_MS_SERVER,
+  wovenSpeedPenalty,
+  WOVEN_MAX_STACKS_MONSTER,
+  WOVEN_MAX_STACKS_PLAYER,
+  WOVEN_SPEED_PER_STACK_SERVER,
+  type GConditionEntry,
+  type SkillUtilityDebuffSchedule,
+} from "./gConditions";

@@ -9,9 +9,10 @@ import {
   withDoublehandEquipInvariant,
 } from "../loadoutStats";
 import { estimateTotalDps } from "./estimateTotalDps";
+import type { MonsterAbilityDef } from "./monsterAbilityIncoming";
 import {
   matrixItemAtLevel,
-  monsterToCombatEntity,
+  monsterToCombatEntityFromG,
   ResolvedCombatStats,
   resolveCombatStatsFromLoadout,
   resolveCombatStatsWithSwap,
@@ -122,7 +123,13 @@ export function computeMatrixItemSim(args: {
   assumeChargeBuffs?: boolean;
   useSkillRotation?: boolean;
   assumeMarked?: boolean;
+  assumeConsumables?: boolean;
+  skillInventory?: string[];
   comboStacks?: number;
+  throwItem?: string;
+  targetStripConditionCount?: number;
+  playerGold?: number;
+  potionSim?: import("./potionsAndElixirs").PotionSimConfig;
 }): MatrixItemSimResult | null {
   const {
     itemKey,
@@ -136,7 +143,13 @@ export function computeMatrixItemSim(args: {
     assumeChargeBuffs = false,
     useSkillRotation = true,
     assumeMarked = false,
+    assumeConsumables = true,
+    skillInventory = [],
     comboStacks = 1,
+    throwItem,
+    targetStripConditionCount,
+    playerGold,
+    potionSim,
   } = args;
   const gItem = G.items[itemKey];
   if (!gItem) return null;
@@ -171,17 +184,28 @@ export function computeMatrixItemSim(args: {
           itemInfo,
         });
 
-  const targetEntity = monsterToCombatEntity(G.monsters[args.targetMonsterKey as never]);
+  const targetEntity = monsterToCombatEntityFromG(G, G.monsters[args.targetMonsterKey as never]);
+  const monsterDef = G.monsters[args.targetMonsterKey as never];
   const breakdown = estimateTotalDps(combatStats, targetEntity, G, gear, {
     classKey: className,
     splashTargetCount,
     useSkillRotation,
     assumeChargeBuffs,
     assumeMarked,
+    assumeConsumables,
+    inventory: assumeConsumables ? undefined : skillInventory,
     comboStacks,
+    throwItem,
+    targetStripConditionCount,
+    playerGold,
+    potionSim,
     playerLevel,
     mainhandWtype: gItem.wtype,
     playerMp: combatStats.mp,
+    playerAttackMpCost: combatStats.mp_cost,
+    mpReduction: combatStats.mp_reduction,
+    monsterAbilities: monsterDef?.abilities as Record<string, MonsterAbilityDef> | undefined,
+    targetMonsterKey: args.targetMonsterKey,
   });
 
   const equipNotes = getItemSimEquipNotes({

@@ -1,12 +1,200 @@
+import type { CustomGData } from "../../GDataContext";
+import { conditionIncDmgAmp } from "./gConditions";
+import { estimatePoisonousBuffUptime } from "./classBuffDps";
+import { collectHostileDebuffSchedules, collectUtilitySkillDebuffs } from "./timedSkillRotation";
 import type { CombatSimOptions } from "./types";
 
 type TargetWithAmp = { incdmgamp?: number };
 
+type TargetDebuffOptions = Pick<
+  CombatSimOptions,
+  | "assumeMarked"
+  | "useSkillRotation"
+  | "assumeConsumables"
+  | "inventory"
+  | "playerMp"
+  | "playerAttackMpCost"
+  | "mpReduction"
+  | "playerLevel"
+  | "mainhandWtype"
+  | "playerAttackMpCost"
+  | "mpReduction"
+> & { classKey?: string };
+
+/** Debuff line when rogue pcoat poisonous buff is active in rotation. */
+export function poisonousDebuffLine(
+  G: CustomGData,
+  options?: TargetDebuffOptions,
+): { key: string; label: string; detail: string } | null {
+  const uptime = estimatePoisonousBuffUptime(G, {
+    classKey: options?.classKey,
+    playerLevel: options?.playerLevel,
+    playerMp: options?.playerMp,
+    playerAttackMpCost: options?.playerAttackMpCost,
+    mpReduction: options?.mpReduction,
+    assumeConsumables: options?.assumeConsumables,
+    inventory: options?.inventory,
+    useSkillRotation: options?.useSkillRotation,
+  });
+  if (uptime <= 0) return null;
+  const cond = G.conditions?.poisonous;
+  const skill = G.skills.pcoat;
+  const durationMs = cond?.duration ?? skill?.duration ?? 5000;
+  const cooldownMs = skill?.cooldown ?? 50000;
+  return {
+    key: "poisonous",
+    label: cond?.name ?? "Poisonous",
+    detail: `Attacks apply poison · ${(uptime * 100).toFixed(0)}% uptime (${(
+      durationMs / 1000
+    ).toFixed(0)}s / ${(cooldownMs / 1000).toFixed(0)}s, pcoat)`,
+  };
+}
+
+/** Debuff lines for conditions applied by skills in the active rotation. */
+export function collectSkillConditionDebuffs(
+  G: CustomGData,
+  skillLines: { key: string; label?: string }[] | undefined,
+): { key: string; label: string; detail: string }[] {
+  if (!skillLines?.length) return [];
+  const out: { key: string; label: string; detail: string }[] = [];
+  const seen = new Set<string>();
+  for (const line of skillLines) {
+    if (!line.key.startsWith("skill:")) continue;
+    const skillKey = line.key.slice("skill:".length);
+    const skill = G.skills[skillKey];
+    const condKey = skill?.condition;
+    if (!condKey || seen.has(condKey)) continue;
+    seen.add(condKey);
+    const cond = G.conditions?.[condKey];
+    const label = cond?.name ?? condKey;
+    const explanation = cond?.explanation ?? `Applied by ${skill?.name ?? skillKey}`;
+    out.push({ key: condKey, label, detail: `${explanation} (skill rotation)` });
+  }
+  return out;
+}
+
 /** Apply assumed target debuffs (hunter's mark, etc.) for outgoing DPS. */
+export function markedFromSkillRotation(
+  options?: Pick<CombatSimOptions, "useSkillRotation"> & { classKey?: string },
+): boolean {
+  return Boolean(options?.useSkillRotation && options.classKey === "ranger");
+}
+
+/** +% damage taken from marked, curse, and other debuff conditions in rotation (uptime-weighted). */
+export function targetIncDmgAmpBonus(G: CustomGData, options?: TargetDebuffOptions): number {
+  let amp = 0;
+  const markedAmp = conditionIncDmgAmp(G, "marked") || 10;
+
+  if (options?.assumeMarked) {
+    amp += markedAmp;
+  }
+
+  if (!options?.useSkillRotation || !options?.classKey) return amp;
+
+  const skipConditions = new Set<string>();
+  if (options?.assumeMarked) skipConditions.add("marked");
+
+  const schedules = collectHostileDebuffSchedules(G, {
+    classKey: options.classKey,
+    playerLevel: options.playerLevel ?? 80,
+    mainhandWtype: options.mainhandWtype,
+    playerMp: options.playerMp,
+    playerAttackMpCost: options.playerAttackMpCost,
+    mpReduction: options.mpReduction,
+    assumeConsumables: options.assumeConsumables,
+    inventory: options.inventory,
+    skipConditions,
+  });
+
+  const seen = new Set<string>();
+  for (const sched of schedules) {
+    if (seen.has(sched.key)) continue;
+    seen.add(sched.key);
+    const incdmg = conditionIncDmgAmp(G, sched.key);
+    if (incdmg <= 0) continue;
+    const uptime = Math.min(1, sched.durationMs / sched.cooldownMs);
+    amp += incdmg * uptime;
+  }
+
+  return amp;
+}
+
+/** Apply assumed target debuffs (hunter's mark, curse, etc.) for outgoing DPS. */
 export function withAssumedTargetDebuffs<T extends TargetWithAmp>(
   target: T,
-  options?: Pick<CombatSimOptions, "assumeMarked">,
+  G: CustomGData,
+  options?: TargetDebuffOptions,
 ): T {
-  if (!options?.assumeMarked) return target;
-  return { ...target, incdmgamp: (target.incdmgamp ?? 0) + 10 };
+  const amp = targetIncDmgAmpBonus(G, options);
+  if (amp <= 0) return target;
+  return { ...target, incdmgamp: (target.incdmgamp ?? 0) + amp };
+}
+
+export function collectRotationDebuffLines(
+  G: CustomGData,
+  source: { stun?: number },
+  options: TargetDebuffOptions | undefined,
+  skillLines: { key: string }[] | undefined,
+  stunDebuffLine: (source: { stun?: number }) => { key: string; label: string; detail: string } | null,
+): { key: string; label: string; detail: string }[] {
+  const stunLine = stunDebuffLine(source);
+  const markedAmp = conditionIncDmgAmp(G, "marked") || 10;
+  const markedFromRotation = markedFromSkillRotation(options) && !options?.assumeMarked;
+  const huntersmarkUptime =
+    markedFromRotation && options?.useSkillRotation && options.classKey
+      ? collectHostileDebuffSchedules(G, {
+          classKey: options.classKey,
+          playerLevel: options.playerLevel ?? 80,
+          mainhandWtype: options.mainhandWtype,
+          playerMp: options.playerMp,
+          playerAttackMpCost: options.playerAttackMpCost,
+          mpReduction: options.mpReduction,
+          assumeConsumables: options.assumeConsumables,
+          inventory: options.inventory,
+        }).find((s) => s.key === "marked")
+      : undefined;
+  const markedUptimePct = huntersmarkUptime
+    ? Math.round(Math.min(1, huntersmarkUptime.durationMs / huntersmarkUptime.cooldownMs) * 100)
+    : 100;
+  const markedLine = options?.assumeMarked
+    ? {
+        key: "marked",
+        label: "Marked",
+        detail: `+${markedAmp}% damage taken (hunter's mark assumed)`,
+      }
+    : markedFromRotation
+    ? {
+        key: "marked",
+        label: "Hunter's Mark",
+        detail: `+${markedAmp}% damage taken · ~${markedUptimePct}% uptime (skill rotation)`,
+      }
+    : null;
+
+  const skipConditions = new Set<string>();
+  if (markedFromSkillRotation(options)) skipConditions.add("marked");
+
+  const utilityDebuffs =
+    options?.useSkillRotation && options.classKey
+      ? collectUtilitySkillDebuffs(G, {
+          classKey: options.classKey,
+          playerLevel: options.playerLevel ?? 80,
+          mainhandWtype: options.mainhandWtype,
+          playerMp: options.playerMp,
+          playerAttackMpCost: options.playerAttackMpCost,
+          mpReduction: options.mpReduction,
+          assumeConsumables: options.assumeConsumables,
+          inventory: options.inventory,
+          skipConditions,
+        })
+      : [];
+
+  const poisonousLine = poisonousDebuffLine(G, options);
+
+  return [
+    ...(stunLine ? [stunLine] : []),
+    ...(markedLine ? [markedLine] : []),
+    ...utilityDebuffs,
+    ...collectSkillConditionDebuffs(G, skillLines),
+    ...(poisonousLine ? [poisonousLine] : []),
+  ];
 }

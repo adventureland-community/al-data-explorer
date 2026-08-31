@@ -8,7 +8,7 @@ import {
   totalSplashPerHit,
   type ActiveBurn,
 } from "./abilityProc";
-import { SUGARRUSH_DURATION_MS, chargeBuffFrequencyBonus, tickBurnDoTs } from "./conditionModel";
+import { chargeBuffFrequencyBonus, tickBurnDoTs } from "./conditionModel";
 import { estimateHitDamage, type HitDamageTarget } from "./estimateHitDamage";
 import {
   buildSustainLines,
@@ -25,9 +25,40 @@ import {
   estimateAbilityDps,
 } from "./estimateAbilityDps";
 import { estimateSkillRotationDps } from "./skillRotationDps";
+import { estimateSkillSustainLines } from "./skillSustain";
+import {
+  potionDefByKey,
+  potionSustainLines,
+  resolvePotionSimConfig,
+  effectivePotionRestore,
+} from "./potionsAndElixirs";
+import { conditionDebuffLine, playerPoisonedFrequencyMultiplier, sugarrushDurationMs, sugarrushFrequencyBonus } from "./gConditions";
 import { resolveBestAutoSwing } from "./attackShareDps";
 import { comboDamageMultiplier } from "./comboMultiplier";
-import { withAssumedTargetDebuffs } from "./targetDebuffs";
+import { collectRotationDebuffLines, withAssumedTargetDebuffs } from "./targetDebuffs";
+import { immuneTargetDebuffLine, targetIsImmune } from "./targetImmunity";
+import { invincibleTargetDebuffLine, targetIsInvincible } from "./targetInvincible";
+import { estimateClassBuffUplift, poisonousBuffSchedule } from "./classBuffDps";
+import { estimateKillBuffUplift } from "./killBuffDps";
+import { averageMerchantPreCapAttack, merchantHitWithGold } from "./merchantCombat";
+import {
+  estimateInvisSneakDps,
+  fearAttackMultiplier,
+  fearFromTargetPack,
+  outgoingDreturnRisk,
+} from "./fearAndSneak";
+import {
+  estimateSlotGatedSkillDps,
+  estimateThrowSkillDps,
+  collectSlotGatedTimedSkills,
+} from "./gearSkillDps";
+import { collectTimedClassSkills } from "./timedSkillRotation";
+import { monsterAuraPlayerOutgoingImpact, type PlayerAuraResolveContext } from "./incomingPlayerModifiers";
+import {
+  monsterAbilityPlayerOutgoingImpact,
+  type MonsterAbilityDef,
+} from "./monsterAbilityIncoming";
+import { monsterOnHitPlayerOutgoingImpact } from "./monsterOnHitPlayerDebuffs";
 import type { CombatEntity, CombatSimOptions, DpsBreakdown } from "./types";
 
 export type TotalDpsMode = "formulation" | "event";
@@ -35,7 +66,103 @@ export type TotalDpsMode = "formulation" | "event";
 export type TotalDpsOptions = CombatSimOptions & {
   mode?: TotalDpsMode;
   classKey?: string;
+  /** Monster abilities that apply aura debuffs on the player (curse_aura, weakness_aura). */
+  monsterAbilities?: Record<string, MonsterAbilityDef>;
+  /** Monster type key for server overrides (putrid on gpurplepro, etc.). */
+  targetMonsterKey?: string;
+  /** Precomputed aura debuff lines (event sim — attack already adjusted). */
+  playerAuraDebuffLines?: DpsBreakdown["debuffLines"];
+  /** Loadout context for G-driven aura stat debuffs (weakness str, cursed output). */
+  playerAuraResolveContext?: PlayerAuraResolveContext;
+  /** Scales skill/ability DPS when monster applies blocked debuffs (event sim). */
+  playerMonsterAbilitySkillMultiplier?: number;
+  /** Scales auto-attack DPS from monster ability frequencym/blocked debuffs (event sim). */
+  playerMonsterAbilityFrequencyMultiplier?: number;
 };
+
+function sourceWithMonsterPlayerDebuffs(
+  source: CombatEntity,
+  G: CustomGData,
+  options?: TotalDpsOptions,
+): {
+  source: CombatEntity;
+  playerDebuffLines: DpsBreakdown["debuffLines"];
+  skillBlockMultiplier: number;
+  monsterAbilityFrequencyMultiplier: number;
+} {
+  if (!options?.monsterAbilities) {
+    return {
+      source,
+      playerDebuffLines: undefined,
+      skillBlockMultiplier: 1,
+      monsterAbilityFrequencyMultiplier: 1,
+    };
+  }
+
+  const lines: NonNullable<DpsBreakdown["debuffLines"]> = [];
+  let attackMultiplier = 1;
+  let monsterAbilityFrequencyMultiplier = 1;
+  let skillBlockMultiplier = 1;
+
+  const baseOutput =
+    (G.classes?.[options.classKey ?? ""] as { output?: number } | undefined)?.output ?? 100;
+  const aura = monsterAuraPlayerOutgoingImpact(
+    G,
+    options.monsterAbilities,
+    baseOutput,
+    options.playerAuraResolveContext,
+  );
+  if (aura.lines.length > 0) {
+    lines.push(...aura.lines);
+  }
+  attackMultiplier *= aura.attackMultiplier;
+
+  const abilityDebuff = monsterAbilityPlayerOutgoingImpact(G, options.monsterAbilities);
+  if (abilityDebuff.lines.length > 0) {
+    lines.push(...abilityDebuff.lines);
+  }
+  monsterAbilityFrequencyMultiplier *= abilityDebuff.frequencyMultiplier;
+  attackMultiplier *= abilityDebuff.attackMultiplier;
+  skillBlockMultiplier *= abilityDebuff.skillBlockMultiplier;
+
+  const hitFreq = source.frequency ?? 0;
+  const onHitDebuff = monsterOnHitPlayerOutgoingImpact(
+    G,
+    options.monsterAbilities,
+    hitFreq,
+    options.targetMonsterKey,
+  );
+  if (onHitDebuff.lines.length > 0) {
+    lines.push(...onHitDebuff.lines);
+  }
+  monsterAbilityFrequencyMultiplier *= onHitDebuff.frequencyMultiplier;
+  attackMultiplier *= onHitDebuff.attackMultiplier;
+  skillBlockMultiplier *= onHitDebuff.skillBlockMultiplier;
+
+  if (
+    attackMultiplier === 1 &&
+    monsterAbilityFrequencyMultiplier === 1 &&
+    skillBlockMultiplier === 1 &&
+    lines.length === 0
+  ) {
+    return {
+      source,
+      playerDebuffLines: undefined,
+      skillBlockMultiplier: 1,
+      monsterAbilityFrequencyMultiplier: 1,
+    };
+  }
+
+  return {
+    source:
+      attackMultiplier !== 1
+        ? { ...source, attack: Math.round(source.attack * attackMultiplier) }
+        : source,
+    playerDebuffLines: lines.length > 0 ? lines : undefined,
+    skillBlockMultiplier,
+    monsterAbilityFrequencyMultiplier,
+  };
+}
 
 function buildSplashBreakdown(
   source: CombatEntity,
@@ -44,6 +171,7 @@ function buildSplashBreakdown(
   G: CustomGData,
   options: TotalDpsOptions | undefined,
   freq: number,
+  primaryHitDamage: number,
 ): {
   splashDps: number;
   splashLines: DpsBreakdown["splashLines"];
@@ -51,7 +179,7 @@ function buildSplashBreakdown(
 } {
   const splashTargetCount = options?.splashTargetCount ?? 0;
   const intensities = collectSplashIntensities(gear, G, options?.classKey, source.damage_type);
-  const splashStats = collectSplashHitStats(source, target, intensities);
+  const splashStats = collectSplashHitStats(source, target, intensities, primaryHitDamage);
   const perHit = totalSplashPerHit(splashStats);
 
   if (splashTargetCount <= 0 || perHit <= 0 || freq <= 0) {
@@ -64,6 +192,8 @@ function buildSplashBreakdown(
         options?.classKey,
         source.damage_type,
         0,
+        options?.assumeChargeBuffs,
+        options?.useSkillRotation,
       ),
     };
   }
@@ -90,6 +220,29 @@ export function simulateCombatTimeline(
   const durationMs = options?.durationMs ?? 30_000;
   const baseFreq = source.frequency ?? 0;
   const rng = options?.rng ?? Math.random;
+  const abilities = collectGearAbilities(gear, G, options?.classKey);
+  let attackFreq = baseFreq;
+  let attackMultiplier = 1;
+  if (options?.assumeChargeBuffs) {
+    attackFreq += chargeBuffFrequencyBonus(abilities, G);
+  }
+  if (options?.useSkillRotation && options.classKey) {
+    const classBuff = estimateClassBuffUplift(G, {
+      classKey: options.classKey,
+      playerLevel: options.playerLevel ?? 80,
+      playerMp: options.playerMp,
+      playerAttackMpCost: options.playerAttackMpCost,
+      mpReduction: options.mpReduction,
+      assumeConsumables: options.assumeConsumables,
+      inventory: options.inventory,
+      baseOutput: (G.classes?.[options.classKey] as { output?: number } | undefined)?.output ?? 100,
+      autoAttackDps: 0,
+      hitDamage: 0,
+    });
+    attackFreq += classBuff.frequencyBonus;
+    attackMultiplier = classBuff.attackMultiplier;
+  }
+
   const { damage: baseHit, mitigationMult } = estimateHitDamage(source, target, {
     ...options,
     expectedCrit: false,
@@ -100,22 +253,104 @@ export function simulateCombatTimeline(
   const missChance = source.miss ?? 0;
   const avoidChance = target.avoidance ?? 0;
   const comboMult = comboDamageMultiplier(options?.comboStacks ?? 1, source.attack);
-  const scaledBaseHit = baseHit * comboMult;
 
-  const abilities = collectGearAbilities(gear, G, options?.classKey);
+  let perSwingHit = baseHit;
+  if (options?.useSkillRotation && options.classKey) {
+    const swing = resolveBestAutoSwing(source, target, G, {
+      classKey: options.classKey,
+      playerLevel: options.playerLevel ?? 80,
+      mainhandWtype: options.mainhandWtype,
+      splashTargetCount: options.splashTargetCount ?? 0,
+      gear,
+      simOptions: options,
+    });
+    perSwingHit = swing.perSwingDamage;
+  }
+  const fearInfo = fearFromTargetPack({
+    splashTargetCount: options?.splashTargetCount ?? 0,
+    targetDamageType: target.damage_type ?? "physical",
+    courage: source.courage,
+    mcourage: source.mcourage,
+    pcourage: source.pcourage,
+  });
+  const fearMult = (target as { "1hp"?: boolean })["1hp"] ? 1 : fearAttackMultiplier(fearInfo.fear);
+  const scaledBaseHit = (target as { "1hp"?: boolean })["1hp"]
+    ? 1
+    : perSwingHit * comboMult * attackMultiplier * fearMult;
+
+  const mpState =
+    options?.playerMp != null ? { current: options.playerMp, max: options.playerMp } : undefined;
+
+  const timedSkills =
+    options?.useSkillRotation && options.classKey
+      ? [
+          ...collectTimedClassSkills(source, target, G, {
+            classKey: options.classKey,
+            playerLevel: options.playerLevel ?? 80,
+            mainhandWtype: options.mainhandWtype,
+            playerMp: options.playerMp,
+            playerAttackMpCost: options.playerAttackMpCost,
+            mpReduction: options.mpReduction,
+            splashTargetCount: options.splashTargetCount ?? 0,
+            mpState,
+            manasteal: source.manasteal,
+            autoHitDamage: scaledBaseHit,
+            autoFrequency: attackFreq,
+            targetHp: target.hp,
+            simDurationMs: durationMs,
+            assumeConsumables: options?.assumeConsumables,
+            inventory: options?.inventory,
+            simOptions: options,
+            gear,
+          }),
+          ...collectSlotGatedTimedSkills(G, gear, {
+            playerMp: options.playerMp,
+            playerAttackMpCost: options.playerAttackMpCost,
+            mpReduction: options.mpReduction,
+          }, target),
+        ]
+      : [];
+  const nextSkillAt: Record<string, number> = {};
+  for (const skill of timedSkills) {
+    nextSkillAt[skill.key] = 0;
+  }
+
+  const poisonousSchedule =
+    options?.useSkillRotation && options.classKey
+      ? poisonousBuffSchedule(G, {
+          classKey: options.classKey,
+          playerLevel: options.playerLevel,
+          playerMp: options.playerMp,
+          playerAttackMpCost: options.playerAttackMpCost,
+          mpReduction: options.mpReduction,
+          assumeConsumables: options.assumeConsumables,
+          inventory: options.inventory,
+          useSkillRotation: true,
+        })
+      : null;
+  let poisonousUntil = 0;
+  let nextPcoatAt = 0;
+
   const burnAbility = abilities.burn;
+  const splashIntensities = collectSplashIntensities(gear, G, options?.classKey, source.damage_type);
   const splashTargetCount = options?.splashTargetCount ?? 0;
-  const splashStats = collectSplashHitStats(
-    source,
-    target,
-    collectSplashIntensities(gear, G, options?.classKey, source.damage_type),
+  const splashFactorPerPrimaryHit = totalSplashPerHit(
+    collectSplashHitStats(source, target, splashIntensities, 1),
   );
-  const splashPerTargetPerHit = totalSplashPerHit(splashStats);
 
   if (baseFreq <= 0 || baseHit <= 0 || durationMs <= 0) {
-    const splash = buildSplashBreakdown(source, target, gear, G, options, baseFreq);
+    const splash = buildSplashBreakdown(
+      source,
+      target,
+      gear,
+      G,
+      options,
+      attackFreq,
+      scaledBaseHit,
+    );
     const { debuffLines } = estimateAbilityDps(source, target, abilities, {
       simDurationMs: durationMs,
+      G,
     });
     return {
       hitDamage: scaledBaseHit,
@@ -138,16 +373,48 @@ export function simulateCombatTimeline(
   let splashDamage = 0;
   let sustainHp = 0;
   let sustainMp = 0;
+  let potionHpTotal = 0;
+  let potionMpTotal = 0;
   let hits = 0;
   let rogueHitIndex = 0;
   let t = 0;
   let nextAttackAt = 0;
   let burns: ActiveBurn[] = [];
   let sugarrushUntil = 0;
+  const sugarrushDuration = sugarrushDurationMs(G);
+  const sugarrushFreqBonus = sugarrushFrequencyBonus(G);
   const abilityTotals: Record<string, number> = {};
   const debuffProcCounts: Record<string, number> = {};
+  let goldRemaining = options?.playerGold;
+  const merchantPreCapAttack =
+    options?.classKey === "merchant" && goldRemaining != null
+      ? source.attack * comboMult * attackMultiplier * fearMult
+      : null;
+  let goldSpentTotal = 0;
+  const sneakCooldownMs =
+    options?.useSkillRotation && options.classKey === "rogue"
+      ? G.skills.invis?.reuse_cooldown ?? 12_000
+      : 0;
+  let nextSneakAt = 0;
+  const sneakMult = 1.25;
+  let nextPotionAt = 0;
+  const potionConfig = resolvePotionSimConfig({
+    potionSim: options?.potionSim,
+    assumeMpPotions: options?.assumeMpPotions,
+  });
+  const mpPotionDef =
+    potionConfig.enabled && potionConfig.mpPotion ? potionDefByKey(G, potionConfig.mpPotion) : null;
+  const hpPotionDef =
+    potionConfig.enabled && potionConfig.hpPotion ? potionDefByKey(G, potionConfig.hpPotion) : null;
+  let nextHpPotionAt = 0;
 
-  const currentFreq = () => (t < sugarrushUntil ? baseFreq + SUGARRUSH_FREQUENCY_BONUS : baseFreq);
+  const poisonFreqMult = playerPoisonedFrequencyMultiplier(G, potionConfig.poisoned);
+  if (poisonFreqMult < 1) {
+    attackFreq *= poisonFreqMult;
+  }
+
+  const currentFreq = () =>
+    t < sugarrushUntil ? attackFreq + sugarrushFreqBonus : attackFreq;
 
   while (t < durationMs) {
     const stepMs = Math.min(50, durationMs - t, nextAttackAt > t ? nextAttackAt - t : 50);
@@ -156,6 +423,52 @@ export function simulateCombatTimeline(
     abilityDamage += burnTick.damage;
     if (burnTick.damage > 0) {
       abilityTotals.burn = (abilityTotals.burn ?? 0) + burnTick.damage;
+    }
+
+    if (poisonousSchedule && t >= nextPcoatAt) {
+      poisonousUntil = t + poisonousSchedule.durationMs;
+      nextPcoatAt = t + poisonousSchedule.cooldownMs;
+    }
+
+    if (mpPotionDef && mpState && t >= nextPotionAt) {
+      const restored = effectivePotionRestore(mpPotionDef, G, potionConfig.poisoned);
+      mpState.current = Math.min(mpState.max, mpState.current + restored);
+      nextPotionAt = t + mpPotionDef.cooldownMs;
+      sustainMp += restored;
+      potionMpTotal += restored;
+    }
+    if (hpPotionDef && t >= nextHpPotionAt) {
+      nextHpPotionAt = t + hpPotionDef.cooldownMs;
+      const restored = effectivePotionRestore(hpPotionDef, G, potionConfig.poisoned);
+      sustainHp += restored;
+      potionHpTotal += restored;
+    }
+
+    const forcePoison = poisonousSchedule != null && t < poisonousUntil;
+
+    for (const skill of timedSkills) {
+      if (t >= (nextSkillAt[skill.key] ?? 0)) {
+        const dmg = skill.rollDamage(source, target, options, rng);
+        abilityDamage += dmg;
+        abilityTotals[`skill:${skill.key}`] = (abilityTotals[`skill:${skill.key}`] ?? 0) + dmg;
+        nextSkillAt[skill.key] = t + skill.cooldownMs;
+
+        if (dmg > 0 && skill.procs) {
+          const otherAbilities = { ...abilities };
+          delete otherAbilities.burn;
+          const procs = rollAbilityProcsOnHit(dmg, otherAbilities, rng, { forcePoison, G });
+          abilityDamage += procs.total;
+          for (const [key, amount] of Object.entries(procs.byKey)) {
+            abilityTotals[key] = (abilityTotals[key] ?? 0) + amount;
+          }
+          if (procs.sugarrushProcs > 0) {
+            sugarrushUntil = Math.max(sugarrushUntil, t + sugarrushDuration);
+          }
+          for (const [key, count] of Object.entries(procs.debuffProcs)) {
+            debuffProcCounts[key] = (debuffProcCounts[key] ?? 0) + count;
+          }
+        }
+      }
     }
 
     if (t >= nextAttackAt) {
@@ -167,14 +480,31 @@ export function simulateCombatTimeline(
 
       if (!evaded && !missed) {
         const variance = 0.9 + rng() * 0.2;
-        let hit = scaledBaseHit * variance;
+        let hitScale = 1;
+        if (merchantPreCapAttack != null && goldRemaining != null) {
+          const merchantHit = merchantHitWithGold(merchantPreCapAttack, goldRemaining);
+          hitScale = merchantPreCapAttack > 0 ? merchantHit.damage / merchantPreCapAttack : 1;
+          goldSpentTotal += merchantHit.goldSpent;
+          goldRemaining = merchantHit.goldRemaining;
+        }
+        let hit = scaledBaseHit * variance * hitScale;
+
+        if (sneakCooldownMs > 0 && t >= nextSneakAt) {
+          hit *= sneakMult;
+          nextSneakAt = t + sneakCooldownMs;
+        }
 
         if (source.crit && rng() < source.crit / 100) {
           const critMult = 2 + (source.critdamage ?? 0) / 100;
           hit *= critMult;
+          if ((target as { "1hp"?: boolean })["1hp"]) {
+            hit = 2;
+          }
+        } else if ((target as { "1hp"?: boolean })["1hp"]) {
+          hit = 1;
         }
 
-        if (options?.classKey === "rogue") {
+        if (options?.classKey === "rogue" && !(target as { "1hp"?: boolean })["1hp"]) {
           rogueHitIndex += 1;
           hit += rogueStackBonusAtHit(rogueHitIndex) * hitMult;
         }
@@ -185,27 +515,30 @@ export function simulateCombatTimeline(
         const sustain = onHitSustain(source, hit, target.hp);
         sustainHp += sustain.lifestealHp;
         sustainMp += sustain.manastealMp;
+        if (mpState && sustain.manastealMp > 0) {
+          mpState.current = Math.min(mpState.max, mpState.current + sustain.manastealMp);
+        }
 
         if (burnAbility && burnAbility.attr0 > 0 && rng() < burnAbility.attr0 / 100) {
-          burns = applyBurnProc(burns, hit, burnAbility.unlimited, target);
+          burns = applyBurnProc(burns, hit, burnAbility.unlimited, target, G);
         }
 
         const otherAbilities = { ...abilities };
         delete otherAbilities.burn;
-        const procs = rollAbilityProcsOnHit(hit, otherAbilities, rng);
+        const procs = rollAbilityProcsOnHit(hit, otherAbilities, rng, { forcePoison, G });
         abilityDamage += procs.total;
         for (const [key, amount] of Object.entries(procs.byKey)) {
           abilityTotals[key] = (abilityTotals[key] ?? 0) + amount;
         }
         if (procs.sugarrushProcs > 0) {
-          sugarrushUntil = Math.max(sugarrushUntil, t + SUGARRUSH_DURATION_MS);
+          sugarrushUntil = Math.max(sugarrushUntil, t + sugarrushDuration);
         }
         for (const [key, count] of Object.entries(procs.debuffProcs)) {
           debuffProcCounts[key] = (debuffProcCounts[key] ?? 0) + count;
         }
 
-        if (splashTargetCount > 0 && splashPerTargetPerHit > 0) {
-          splashDamage += splashPerTargetPerHit * splashTargetCount;
+        if (splashTargetCount > 0 && splashFactorPerPrimaryHit > 0) {
+          splashDamage += hit * splashFactorPerPrimaryHit * splashTargetCount;
         }
       }
 
@@ -220,19 +553,38 @@ export function simulateCombatTimeline(
   const abilityDps = abilityDamage / seconds;
   const splashDps = splashDamage / seconds;
 
-  const abilityLines = Object.entries(abilityTotals).map(([key, total]) => ({
-    key,
-    label: key,
-    dps: total / seconds,
-    detail: key === "burn" ? "Event sim DoT ticks" : "Event sim proc rolls",
-  }));
+  const abilityLines = Object.entries(abilityTotals).map(([key, total]) => {
+    const skillKey = key.startsWith("skill:") ? key.slice("skill:".length) : null;
+    const skillName = skillKey ? G.skills[skillKey]?.name ?? skillKey : key;
+    return {
+      key,
+      label: skillName,
+      dps: total / seconds,
+      detail:
+        key === "burn"
+          ? "Event sim DoT ticks"
+          : skillKey
+          ? "Event sim skill cast"
+          : "Event sim proc rolls",
+    };
+  });
 
   const { debuffLines: staticDebuffs } = estimateAbilityDps(source, target, abilities, {
     simDurationMs: durationMs,
+    G,
   });
-  const stunLine = stunDebuffLine(source);
+  const skillLinesForDebuffs = Object.keys(abilityTotals)
+    .filter((key) => key.startsWith("skill:"))
+    .map((key) => ({ key }));
+  const rotationDebuffs = collectRotationDebuffLines(
+    G,
+    source,
+    options,
+    skillLinesForDebuffs,
+    stunDebuffLine,
+  );
   const debuffLines = [
-    ...(stunLine ? [stunLine] : []),
+    ...rotationDebuffs,
     ...staticDebuffs.map((line) => ({
       ...line,
       detail:
@@ -241,28 +593,54 @@ export function simulateCombatTimeline(
           : line.detail,
     })),
   ];
+  if (potionConfig.poisoned) {
+    debuffLines.push(
+      conditionDebuffLine(
+        G,
+        "poisoned",
+        `player debuff · ${(playerPoisonedFrequencyMultiplier(G, true) * 100).toFixed(
+          0,
+        )}% attack speed`,
+      ),
+    );
+  }
+  if (options?.playerAuraDebuffLines?.length) {
+    debuffLines.push(...options.playerAuraDebuffLines);
+  }
 
   const sustainLines: DpsBreakdown["sustainLines"] = [];
-  if (sustainHp > 0) {
+  const lifestealHp = sustainHp - potionHpTotal;
+  const manastealMp = sustainMp - potionMpTotal;
+  if (lifestealHp > 0) {
     sustainLines.push({
       key: "lifesteal",
       label: "Lifesteal",
-      perSecond: sustainHp / seconds,
+      perSecond: lifestealHp / seconds,
       detail: `${source.lifesteal ?? 0}% · event sim`,
     });
   }
-  if (sustainMp > 0) {
+  if (manastealMp > 0) {
     sustainLines.push({
       key: "manasteal",
       label: "Manasteal",
-      perSecond: sustainMp / seconds,
+      perSecond: manastealMp / seconds,
       detail: `${source.manasteal ?? 0}% · event sim`,
     });
   }
+  for (const line of potionSustainLines(G, potionConfig)) {
+    sustainLines.push(line);
+  }
 
+  const avgPrimaryHit = hits > 0 ? autoDamage / hits : scaledBaseHit;
+  const eventSplashStats = collectSplashHitStats(
+    source,
+    target,
+    splashIntensities,
+    avgPrimaryHit,
+  );
   const splashLines =
     splashDps > 0
-      ? splashStats.map((row) => ({
+      ? eventSplashStats.map((row) => ({
           key: row.key,
           label: row.label,
           dps: (row.damagePerTarget * splashTargetCount * hits) / seconds,
@@ -277,20 +655,47 @@ export function simulateCombatTimeline(
 
   const unsimulated =
     splashTargetCount <= 0
-      ? collectUnsimulatedOnHitEffects(gear, G, options?.classKey, source.damage_type, 0)
+      ? collectUnsimulatedOnHitEffects(
+          gear,
+          G,
+          options?.classKey,
+          source.damage_type,
+          0,
+          options?.assumeChargeBuffs,
+          options?.useSkillRotation,
+        )
       : undefined;
+
+  const eventRiskLines =
+    goldSpentTotal > 0
+      ? [
+          {
+            key: "gold",
+            label: "Gold cost",
+            perSecond: goldSpentTotal / seconds,
+            detail: `~${goldSpentTotal.toFixed(0)} gold / ${seconds.toFixed(0)}s (event sim)`,
+          },
+        ]
+      : undefined;
+
+  const eventSkillMult = options?.playerMonsterAbilitySkillMultiplier ?? 1;
+  const eventFreqMult = options?.playerMonsterAbilityFrequencyMultiplier ?? 1;
+  const scaledEventAbilityDps = abilityDps * eventSkillMult;
+  const scaledEventSplashDps = splashDps * eventSkillMult;
+  const scaledEventAutoDps = autoAttackDps * eventFreqMult;
 
   return {
     hitDamage: scaledBaseHit,
     mitigationMult,
-    autoAttackDps,
-    abilityDps,
+    autoAttackDps: scaledEventAutoDps,
+    abilityDps: scaledEventAbilityDps,
     abilityLines: abilityLines.length > 0 ? abilityLines : undefined,
-    splashDps: splashDps > 0 ? splashDps : undefined,
+    splashDps: scaledEventSplashDps > 0 ? scaledEventSplashDps : undefined,
     splashLines,
     debuffLines: debuffLines.length > 0 ? debuffLines : undefined,
     sustainLines: sustainLines.length > 0 ? sustainLines : undefined,
-    totalDps: autoAttackDps + abilityDps + splashDps,
+    riskLines: eventRiskLines,
+    totalDps: scaledEventAutoDps + scaledEventAbilityDps + scaledEventSplashDps,
     hitsToKill,
     unsimulatedEffects: unsimulated?.length ? unsimulated : undefined,
     simDurationMs: durationMs,
@@ -315,17 +720,30 @@ export function estimateTotalDps(
   gear: { [slot in SlotType]?: ItemInfo },
   options?: TotalDpsOptions,
 ): DpsBreakdown {
-  const effectiveTarget = withAssumedTargetDebuffs(target, options);
+  const effectiveTarget = withAssumedTargetDebuffs(target, G, options);
+  const {
+    source: auraAdjustedSource,
+    playerDebuffLines: auraPlayerDebuffLines,
+    skillBlockMultiplier,
+    monsterAbilityFrequencyMultiplier,
+  } = sourceWithMonsterPlayerDebuffs(source, G, options);
 
   if (options?.mode === "event") {
-    return simulateCombatTimeline(source, effectiveTarget, gear, G, options);
+    return simulateCombatTimeline(auraAdjustedSource, effectiveTarget, gear, G, {
+      ...options,
+      playerAuraDebuffLines: auraPlayerDebuffLines,
+      playerMonsterAbilitySkillMultiplier: skillBlockMultiplier,
+      playerMonsterAbilityFrequencyMultiplier: monsterAbilityFrequencyMultiplier,
+    });
   }
+
+  source = auraAdjustedSource;
 
   const simDurationMs = options?.durationMs ?? 30_000;
   const abilities = collectGearAbilities(gear, G, options?.classKey);
   let freq = source.frequency ?? 0;
   if (options?.assumeChargeBuffs) {
-    freq += chargeBuffFrequencyBonus(abilities);
+    freq += chargeBuffFrequencyBonus(abilities, G);
   }
 
   const { damage: plainHitDamage, mitigationMult: plainMitigation } = estimateHitDamage(
@@ -343,6 +761,7 @@ export function estimateTotalDps(
       playerLevel: options.playerLevel ?? 80,
       mainhandWtype: options.mainhandWtype,
       splashTargetCount: options.splashTargetCount ?? 0,
+      gear,
       simOptions: options,
     });
     hitDamage = swing.perSwingDamage;
@@ -368,7 +787,119 @@ export function estimateTotalDps(
     });
   }
 
+  const fearInfo = fearFromTargetPack({
+    splashTargetCount: options?.splashTargetCount ?? 0,
+    targetDamageType: effectiveTarget.damage_type ?? "physical",
+    courage: source.courage,
+    mcourage: source.mcourage,
+    pcourage: source.pcourage,
+  });
+  const fearMult = (effectiveTarget as { "1hp"?: boolean })["1hp"]
+    ? 1
+    : fearAttackMultiplier(fearInfo.fear);
+  if (fearMult < 1) {
+    hitDamage *= fearMult;
+    abilityLinesExtra.push({
+      key: "fear",
+      label: "Fear",
+      dps: 0,
+      detail: `${fearInfo.targetCount} targets − ${fearInfo.courageBudget} courage → fear ${fearInfo.fear} · ${fearMult}× attack`,
+    });
+  }
+
+  if (targetIsInvincible(effectiveTarget)) {
+    hitDamage = 0;
+  }
+
   let autoAttackDps = hitDamage * freq;
+  let attackMultFromBuff = 1;
+
+  if (options?.useSkillRotation && options.classKey) {
+    const baseOutput =
+      (G.classes?.[options.classKey] as { output?: number } | undefined)?.output ?? 100;
+    const classBuff = estimateClassBuffUplift(G, {
+      classKey: options.classKey,
+      playerLevel: options.playerLevel ?? 80,
+      playerMp: options.playerMp,
+      playerAttackMpCost: options.playerAttackMpCost,
+      mpReduction: options.mpReduction,
+      assumeConsumables: options.assumeConsumables,
+      inventory: options.inventory,
+      baseOutput,
+      autoAttackDps,
+      hitDamage,
+    });
+    if (classBuff.frequencyBonus > 0) {
+      freq += classBuff.frequencyBonus;
+      autoAttackDps = hitDamage * freq;
+    }
+    if (classBuff.attackMultiplier > 1) {
+      attackMultFromBuff = classBuff.attackMultiplier;
+      autoAttackDps *= classBuff.attackMultiplier;
+    }
+    for (const line of classBuff.lines) {
+      abilityLinesExtra.push(line);
+    }
+
+    const killBuff = estimateKillBuffUplift(G, {
+      classKey: options.classKey,
+      playerLevel: options.playerLevel ?? 80,
+      playerMp: options.playerMp,
+      playerAttackMpCost: options.playerAttackMpCost,
+      mpReduction: options.mpReduction,
+      useSkillRotation: options.useSkillRotation,
+      targetHp: effectiveTarget.hp,
+      baseOutput,
+      autoAttackDps,
+      hitDamage,
+      simOptions: options,
+      target: effectiveTarget,
+    });
+    if (killBuff.frequencyBonus > 0) {
+      freq += killBuff.frequencyBonus;
+      autoAttackDps = hitDamage * freq * attackMultFromBuff;
+    }
+    if (killBuff.attackMultiplier > 1) {
+      attackMultFromBuff *= killBuff.attackMultiplier;
+      autoAttackDps = hitDamage * freq * attackMultFromBuff;
+    }
+    for (const line of killBuff.lines) {
+      abilityLinesExtra.push(line);
+    }
+  }
+
+  const potionConfig = resolvePotionSimConfig(options);
+  const poisonFreqMult = playerPoisonedFrequencyMultiplier(G, potionConfig.poisoned);
+  if (poisonFreqMult < 1) {
+    freq *= poisonFreqMult;
+    autoAttackDps = hitDamage * freq * attackMultFromBuff;
+  }
+
+  let merchantGoldRisk: { perSecond: number; detail: string } | undefined;
+  if (
+    options?.classKey === "merchant" &&
+    options.playerGold != null &&
+    freq > 0 &&
+    source.attack > 0
+  ) {
+    const preCapAttack = source.attack * comboMult * attackMultFromBuff * fearMult;
+    const { avgPreCapAttack, goldSpentTotal } = averageMerchantPreCapAttack(
+      preCapAttack,
+      freq,
+      options.playerGold,
+      simDurationMs,
+    );
+    if (preCapAttack > 0 && avgPreCapAttack < preCapAttack) {
+      hitDamage *= avgPreCapAttack / preCapAttack;
+      autoAttackDps = hitDamage * freq;
+    }
+    merchantGoldRisk = {
+      perSecond: goldSpentTotal / (simDurationMs / 1000),
+      detail: `~${goldSpentTotal.toFixed(0)} gold / ${(simDurationMs / 1000).toFixed(
+        0,
+      )}s (${options.playerGold.toLocaleString()} pool)`,
+    };
+  }
 
   const rogueBoost = rogueStackDpsBoost({
     classKey: options?.classKey,
@@ -387,9 +918,31 @@ export function estimateTotalDps(
     });
   }
 
-  const { abilityDps, lines, debuffLines } = estimateAbilityDps(source, effectiveTarget, abilities, {
-    simDurationMs,
+  const sneak = estimateInvisSneakDps({
+    classKey: options?.classKey,
+    useSkillRotation: options?.useSkillRotation,
+    hitDamage: (effectiveTarget as { "1hp"?: boolean })["1hp"] ? 0 : hitDamage,
+    reuseCooldownMs: G.skills.invis?.reuse_cooldown,
   });
+  if (sneak) {
+    autoAttackDps += sneak.dps;
+    abilityLinesExtra.push({
+      key: "skill:invis",
+      label: G.skills.invis?.name ?? "Assassin's Smoke",
+      dps: sneak.dps,
+      detail: sneak.detail,
+    });
+  }
+
+  const { abilityDps, lines, debuffLines } = estimateAbilityDps(
+    source,
+    effectiveTarget,
+    abilities,
+    {
+      simDurationMs,
+      G,
+    },
+  );
 
   let skillDps = 0;
   let skillLines: DpsBreakdown["abilityLines"] = [];
@@ -400,20 +953,68 @@ export function estimateTotalDps(
       playerLevel: options.playerLevel ?? 80,
       mainhandWtype: options.mainhandWtype,
       playerMp: options.playerMp,
+      playerAttackMpCost: options.playerAttackMpCost,
+      mpReduction: options.mpReduction,
+      splashTargetCount: options.splashTargetCount ?? 0,
+      manasteal: source.manasteal,
+      autoHitDamage: hitDamage,
+      autoFrequency: freq,
+      targetHp: effectiveTarget.hp,
+      simDurationMs,
       simOptions: options,
+      assumeConsumables: options?.assumeConsumables,
+      inventory: options?.inventory,
+      gear,
     });
     skillDps = rotation.skillDps;
     skillLines = rotation.lines;
     if (rotation.unsimulated.length > 0) {
       skillUnsimulated = rotation.unsimulated;
     }
+
+    const slotSkills = estimateSlotGatedSkillDps(effectiveTarget, G, gear, {
+      playerMp: options.playerMp,
+      playerAttackMpCost: options.playerAttackMpCost,
+      mpReduction: options.mpReduction,
+      simOptions: options,
+    });
+    skillDps += slotSkills.skillDps;
+    skillLines = [...skillLines, ...slotSkills.lines];
+
+    const throwSkills = estimateThrowSkillDps(G, {
+      classKey: options.classKey,
+      playerLevel: options.playerLevel ?? 80,
+      playerMp: options.playerMp,
+      playerAttackMpCost: options.playerAttackMpCost,
+      mpReduction: options.mpReduction,
+      inventory: options.inventory,
+      assumeConsumables: options.assumeConsumables,
+      throwItem: options.throwItem,
+    });
+    skillDps += throwSkills.skillDps;
+    skillLines = [...skillLines, ...throwSkills.lines];
   }
 
-  const stunLine = stunDebuffLine(source);
-  const markedLine = options?.assumeMarked
-    ? { key: "marked", label: "Marked", detail: "+10% damage taken (hunter's mark assumed)" }
-    : null;
-  const allDebuffs = [...(stunLine ? [stunLine] : []), ...(markedLine ? [markedLine] : []), ...debuffLines];
+  const allDebuffs = collectRotationDebuffLines(G, source, options, skillLines, stunDebuffLine);
+  allDebuffs.push(...debuffLines);
+  if (auraPlayerDebuffLines?.length) {
+    allDebuffs.push(...auraPlayerDebuffLines);
+  }
+  if (targetIsImmune(effectiveTarget) && options?.useSkillRotation) {
+    allDebuffs.push(immuneTargetDebuffLine());
+  }
+  if (targetIsInvincible(effectiveTarget)) {
+    allDebuffs.push(invincibleTargetDebuffLine(G));
+  }
+  if (potionConfig.poisoned) {
+    allDebuffs.push(
+      conditionDebuffLine(
+        G,
+        "poisoned",
+        `player debuff · ${(poisonFreqMult * 100).toFixed(0)}% attack speed`,
+      ),
+    );
+  }
 
   const { splashDps, splashLines, unsimulatedEffects } = buildSplashBreakdown(
     source,
@@ -422,22 +1023,63 @@ export function estimateTotalDps(
     G,
     options,
     freq,
+    hitDamage,
   );
   const sustainLines = buildSustainLines(source, hitDamage, freq, effectiveTarget.hp);
+  const potionLines = potionSustainLines(G, resolvePotionSimConfig(options));
+  const skillSustain = estimateSkillSustainLines(source, effectiveTarget, G, {
+    classKey: options?.classKey,
+    playerLevel: options?.playerLevel,
+    playerMp: options?.playerMp,
+    playerAttackMpCost: options?.playerAttackMpCost,
+    mpReduction: options?.mpReduction,
+    useSkillRotation: options?.useSkillRotation,
+    assumeConsumables: options?.assumeConsumables,
+    inventory: options?.inventory,
+    mainhandWtype: options?.mainhandWtype,
+    simOptions: options,
+  });
+  const mergedSustain = [...sustainLines, ...potionLines, ...skillSustain];
   const reflectionRisk = outgoingReflectionRisk(source, effectiveTarget, hitDamage, freq);
-  const riskLines = reflectionRisk
-    ? [
-        {
-          key: "reflection",
-          label: "Reflect risk",
-          perSecond: reflectionRisk.perSecond,
-          detail: reflectionRisk.detail,
-        },
-      ]
-    : undefined;
+  const dreturnRisk = outgoingDreturnRisk(source, effectiveTarget, freq, {
+    attackBeforeMitigation: source.attack * comboMult * attackMultFromBuff * fearMult,
+  });
+  const riskLines = [
+    ...(reflectionRisk
+      ? [
+          {
+            key: "reflection",
+            label: "Reflect risk",
+            perSecond: reflectionRisk.perSecond,
+            detail: reflectionRisk.detail,
+          },
+        ]
+      : []),
+    ...(dreturnRisk
+      ? [
+          {
+            key: "dreturn",
+            label: "Damage return",
+            perSecond: dreturnRisk.perSecond,
+            detail: dreturnRisk.detail,
+          },
+        ]
+      : []),
+    ...(merchantGoldRisk
+      ? [
+          {
+            key: "gold",
+            label: "Gold cost",
+            perSecond: merchantGoldRisk.perSecond,
+            detail: merchantGoldRisk.detail,
+          },
+        ]
+      : []),
+  ];
+  const riskLinesOut = riskLines.length > 0 ? riskLines : undefined;
 
-  if (options?.assumeChargeBuffs && chargeBuffFrequencyBonus(abilities) > 0) {
-    const buffFreq = chargeBuffFrequencyBonus(abilities);
+  if (options?.assumeChargeBuffs && chargeBuffFrequencyBonus(abilities, G) > 0) {
+    const buffFreq = chargeBuffFrequencyBonus(abilities, G);
     const buffKey = abilities.xpower ? "xpower" : "power";
     lines.unshift({
       key: buffKey,
@@ -447,7 +1089,28 @@ export function estimateTotalDps(
     });
   }
 
-  const totalDps = autoAttackDps + abilityDps + skillDps + splashDps;
+  let scaledAutoAttackDps = autoAttackDps * monsterAbilityFrequencyMultiplier;
+  let scaledAbilityDps = abilityDps * skillBlockMultiplier;
+  let scaledSkillDps = skillDps * skillBlockMultiplier;
+  let scaledSplashDps = splashDps * skillBlockMultiplier;
+
+  let totalDps = scaledAutoAttackDps + scaledAbilityDps + scaledSkillDps + scaledSplashDps;
+
+  if (targetIsInvincible(effectiveTarget)) {
+    const pureSkillDps = skillLines
+      .filter((line) => {
+        if (!line.key.startsWith("skill:")) return false;
+        const skillKey = line.key.slice("skill:".length);
+        return G.skills[skillKey]?.damage_type === "pure";
+      })
+      .reduce((sum, line) => sum + line.dps, 0);
+    hitDamage = 0;
+    totalDps = pureSkillDps;
+    scaledAutoAttackDps = 0;
+    scaledAbilityDps = 0;
+    scaledSkillDps = pureSkillDps;
+    scaledSplashDps = 0;
+  }
 
   let hitsToKill: number | null = null;
   if (effectiveTarget.hp != null && effectiveTarget.hp > 0 && hitDamage > 0) {
@@ -459,13 +1122,13 @@ export function estimateTotalDps(
   return {
     hitDamage,
     mitigationMult,
-    autoAttackDps,
-    abilityDps: abilityDps + skillDps,
+    autoAttackDps: scaledAutoAttackDps,
+    abilityDps: scaledAbilityDps + scaledSkillDps,
     abilityLines: [...lines, ...abilityLinesExtra, ...skillLines],
     debuffLines: allDebuffs.length > 0 ? allDebuffs : undefined,
-    sustainLines: sustainLines.length > 0 ? sustainLines : undefined,
-    riskLines,
-    splashDps: splashDps > 0 ? splashDps : undefined,
+    sustainLines: mergedSustain.length > 0 ? mergedSustain : undefined,
+    riskLines: riskLinesOut,
+    splashDps: scaledSplashDps > 0 ? scaledSplashDps : undefined,
     splashLines,
     unsimulatedEffects: mergedUnsimulated.length > 0 ? mergedUnsimulated : undefined,
     totalDps,
