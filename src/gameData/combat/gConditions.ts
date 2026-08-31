@@ -21,6 +21,10 @@ export type GConditionEntry = {
   output?: number;
   /** Attack mp_cost delta while buff is active (server → a_mp_cost). */
   mp_cost?: number;
+  /** Reflection chance while Reflective Shield is up. */
+  reflection?: number;
+  /** Server reflection cap while this condition is active (player.s.reflection). */
+  cap_reflection?: number;
   incdmgamp?: number;
   debuff?: boolean;
   /** Target stat that resists application (server add_condition). */

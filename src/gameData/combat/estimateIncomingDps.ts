@@ -5,7 +5,10 @@ import {
   estimateMonsterAbilityIncoming,
   type MonsterAbilityDef,
 } from "./monsterAbilityIncoming";
-import { monsterOnHitPlayerIncomingImpact, monsterPoisonousAttackIncomingImpact } from "./monsterOnHitPlayerDebuffs";
+import {
+  monsterOnHitPlayerIncomingImpact,
+  monsterPoisonousAttackIncomingImpact,
+} from "./monsterOnHitPlayerDebuffs";
 import { monsterIncomingDebuffImpact, type SkillUtilityDebuffSchedule } from "./gConditions";
 import { mapProcMultipliers } from "./mapProcMultipliers";
 import {
@@ -29,13 +32,11 @@ import {
   resolvePotionSimConfig,
   type PotionSimConfig,
 } from "./potionsAndElixirs";
-import {
-  secondChanceBuffLine,
-  secondChanceEffectiveHpMultiplier,
-} from "./secondChance";
+import { secondChanceBuffLine, secondChanceEffectiveHpMultiplier } from "./secondChance";
 import { estimatePartyhealHpPerSecond, estimateSelfhealHpPerSecond } from "./selfhealSustain";
 import type { CombatEntity, DpsBreakdown } from "./types";
 import { mergeMonsterAbilities } from "./serverCombatOverrides";
+import { capPlayerReflectionDefault } from "./reflectionCap";
 import type { CustomGData } from "../../GDataContext";
 
 export type IncomingDpsBreakdown = DpsBreakdown & {
@@ -90,7 +91,11 @@ export function estimateIncomingDps(
   },
 ): IncomingDpsBreakdown {
   const abilities = mergeMonsterAbilities(options?.targetMonsterKey, options?.abilities);
-  let effectivePlayer = player;
+  const gearReflection = Math.max(0, player.reflection ?? 0);
+  let effectivePlayer: CombatEntity = {
+    ...player,
+    reflection: capPlayerReflectionDefault(gearReflection),
+  };
   const incomingBuffLines: DpsBreakdown["debuffLines"] = [];
   let onHitPlayerDebuffs: ReturnType<typeof monsterOnHitPlayerIncomingImpact> | undefined;
   let poisonousAttackDebuffs: ReturnType<typeof monsterPoisonousAttackIncomingImpact> | undefined;
@@ -110,9 +115,16 @@ export function estimateIncomingDps(
       incomingBuffLines.push(...classBuffs.lines);
     }
     effectivePlayer = playerForIncomingHits(
-      { ...player, ...options.playerStats },
+      { ...player, ...options.playerStats, reflection: gearReflection },
       classBuffs,
+      options.G,
     );
+    if (!(classBuffs.reflectionBuffUptime > 0)) {
+      effectivePlayer = {
+        ...effectivePlayer,
+        reflection: capPlayerReflectionDefault(effectivePlayer.reflection),
+      };
+    }
   }
 
   if (options?.G && abilities && options.playerStats) {
@@ -289,7 +301,7 @@ export function estimateIncomingDps(
     totalDps = timeline.avgHpDps;
     autoAttackDps =
       freq > 0
-        ? timeline.avgHpDps * (hitDamage * freq) / Math.max(abilityDps + hitDamage * freq, 1)
+        ? (timeline.avgHpDps * (hitDamage * freq)) / Math.max(abilityDps + hitDamage * freq, 1)
         : 0;
     if (hitDamage > 0) {
       hitDamage = timeline.firstAutoHpDamage ?? hitDamage;
@@ -297,7 +309,8 @@ export function estimateIncomingDps(
     secondsToDeath = timeline.secondsToDeath;
 
     if (timeline.hpAbsorbedPerSec > 0 || timeline.mpDrainPerSec > 0) {
-      const dpm = timeline.mpDrainPerSec > 0 ? timeline.hpAbsorbedPerSec / timeline.mpDrainPerSec : 0;
+      const dpm =
+        timeline.mpDrainPerSec > 0 ? timeline.hpAbsorbedPerSec / timeline.mpDrainPerSec : 0;
       playerBuffLines = [
         mshieldBuffLine(
           options.G,
@@ -410,9 +423,7 @@ export function estimateIncomingDps(
   ]);
 
   const skippedAbilities =
-    options?.G && abilities
-      ? collectSkippedMonsterAbilityEffects(options.G, abilities)
-      : [];
+    options?.G && abilities ? collectSkippedMonsterAbilityEffects(options.G, abilities) : [];
 
   return {
     hitDamage,

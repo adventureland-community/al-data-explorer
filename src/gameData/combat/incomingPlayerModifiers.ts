@@ -9,6 +9,7 @@ import type { MonsterAbilityDef } from "./monsterAbilityIncoming";
 import { conditionDebuffLine, conditionIncDmgAmp, conditionOutputFactor } from "./gConditions";
 import { resolveCombatStatsFromLoadout } from "./resolveCombatStats";
 import type { CombatEntity } from "./types";
+import { sustainedPlayerReflection } from "./reflectionCap";
 
 type SkillEntry = CustomGData["skills"][string];
 
@@ -24,8 +25,7 @@ function preDerivedFromResolved(stats: PlayerStatBucket): PlayerStatBucket {
   return {
     ...stats,
     armor: (stats.armor ?? 0) - Math.min(str, 160) - Math.max(0, str - 160) * 0.25,
-    resistance:
-      (stats.resistance ?? 0) - Math.min(int, 180) - Math.max(0, int - 180) * 0.25,
+    resistance: (stats.resistance ?? 0) - Math.min(int, 180) - Math.max(0, int - 180) * 0.25,
   };
 }
 
@@ -44,6 +44,8 @@ export type IncomingClassBuffModifiers = {
   resistanceBonus: number;
   /** Uptime-weighted reflection from buffs (e.g. mage Reflective Shield). */
   reflectionBonus: number;
+  /** Reflective Shield uptime fraction (for server reflection cap blend). */
+  reflectionBuffUptime: number;
   lines: { key: string; label: string; detail: string }[];
 };
 
@@ -106,12 +108,7 @@ function applyDefensiveBuffSkill(
   const evasionDelta = buffEvasion - ctx.baseEvasion;
   const reflectionDelta = cond.reflection ?? 0;
 
-  if (
-    armorDelta === 0 &&
-    resistanceDelta === 0 &&
-    evasionDelta === 0 &&
-    reflectionDelta === 0
-  ) {
+  if (armorDelta === 0 && resistanceDelta === 0 && evasionDelta === 0 && reflectionDelta === 0) {
     return null;
   }
 
@@ -161,6 +158,7 @@ export function estimateIncomingClassBuffModifiers(
   let evasionBonus = 0;
   let resistanceBonus = 0;
   let reflectionBonus = 0;
+  let reflectionBuffUptime = 0;
   const lines: IncomingClassBuffModifiers["lines"] = [];
   const seen = new Set<string>();
 
@@ -192,6 +190,14 @@ export function estimateIncomingClassBuffModifiers(
     resistanceBonus += applied.resistanceBonus;
     evasionBonus += applied.evasionBonus;
     reflectionBonus += applied.reflectionBonus;
+    if (applied.reflectionBonus > 0 && skill.condition === "reflection") {
+      const cond = G.conditions?.[skill.condition];
+      const durationMs = skill.duration ?? cond?.duration ?? 0;
+      reflectionBuffUptime = Math.max(
+        reflectionBuffUptime,
+        buffUptime(durationMs, skill.cooldown ?? 0),
+      );
+    }
     if (applied.line) lines.push(applied.line);
   };
 
@@ -209,7 +215,14 @@ export function estimateIncomingClassBuffModifiers(
     trySkill(key, skill);
   }
 
-  return { armorBonus, evasionBonus, resistanceBonus, reflectionBonus, lines };
+  return {
+    armorBonus,
+    evasionBonus,
+    resistanceBonus,
+    reflectionBonus,
+    reflectionBuffUptime,
+    lines,
+  };
 }
 
 export type MonsterAuraDebuffModifiers = {
@@ -260,9 +273,7 @@ export function monsterAuraPlayerDebuffModifiers(
     incDmgAmpBonus += conditionIncDmgAmp(G, auraCond);
 
     const radius = def.radius ?? G.skills[key]?.range;
-    lines.push(
-      conditionDebuffLine(G, auraCond, radius != null ? `${radius} range aura` : "aura"),
-    );
+    lines.push(conditionDebuffLine(G, auraCond, radius != null ? `${radius} range aura` : "aura"));
   }
 
   return { armorBonus, evasionBonus, resistanceBonus, incDmgAmpBonus, lines };
@@ -366,18 +377,26 @@ export function playerForIncomingHits(
     evasionBonus?: number;
     resistanceBonus?: number;
     reflectionBonus?: number;
+    reflectionBuffUptime?: number;
     incDmgAmpBonus?: number;
   },
+  G?: CustomGData,
 ): CombatEntity {
   const evasion = Math.min(50, Math.max(0, (player.evasion ?? 0) + (modifiers.evasionBonus ?? 0)));
-  const reflection = Math.max(0, (player.reflection ?? 0) + (modifiers.reflectionBonus ?? 0));
+  const buffUptime = modifiers.reflectionBuffUptime ?? 0;
+  // Only recompute reflection when Reflective Shield uptime is known; otherwise leave as-is
+  // (caller applies the default server cap of 30).
+  const reflection =
+    buffUptime > 0
+      ? sustainedPlayerReflection(Math.max(0, player.reflection ?? 0), buffUptime, G)
+      : player.reflection;
   const incDmgAmp = (player.incdmgamp ?? 0) + (modifiers.incDmgAmpBonus ?? 0);
   return {
     ...player,
     armor: Math.max(0, (player.armor ?? 0) + (modifiers.armorBonus ?? 0)),
     resistance: Math.max(0, (player.resistance ?? 0) + (modifiers.resistanceBonus ?? 0)),
     evasion,
-    reflection: reflection > 0 ? reflection : player.reflection,
+    reflection: reflection != null && reflection > 0 ? reflection : player.reflection,
     incdmgamp: incDmgAmp > 0 ? incDmgAmp : player.incdmgamp,
   };
 }

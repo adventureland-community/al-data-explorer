@@ -90,10 +90,17 @@ export {
   SERVER_CONDITION_DEFS,
   SERVER_DEGEN_DAMAGE,
   SERVER_MONSTER_ABILITIES,
+  SERVER_REFLECTION_CAP_DEFAULT,
   SERVER_SKILL_DEFS,
   type ServerConditionDef,
   type ServerSkillDef,
 } from "./serverCombatOverrides";
+export {
+  capPlayerReflectionDefault,
+  reflectionBuffAdd,
+  reflectionBuffCap,
+  sustainedPlayerReflection,
+} from "./reflectionCap";
 export { estimateSkillRotationDps } from "./skillRotationDps";
 export {
   calculateAttackMpCost,

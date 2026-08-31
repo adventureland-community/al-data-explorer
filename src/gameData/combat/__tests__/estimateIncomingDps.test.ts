@@ -27,7 +27,7 @@ describe("estimateIncomingDps", () => {
     resistance: 100,
     evasion: 40,
     hp: 1000,
-    reflection: 50,
+    reflection: 30,
   };
 
   it("monster physical DPS is reduced by player armor and evasion", () => {
@@ -52,7 +52,18 @@ describe("estimateIncomingDps", () => {
     const withReflect = estimateIncomingDps(monster, player);
     const noReflect = estimateIncomingDps(monster, { ...player, reflection: 0 });
     expect(withReflect.totalDps).toBeLessThan(noReflect.totalDps);
-    expect(withReflect.reflectionFactor).toBe(0.5);
+    expect(withReflect.reflectionFactor).toBe(0.7);
+  });
+
+  it("caps player reflection at server default 30 without Reflective Shield", () => {
+    const monster = {
+      attack: 400,
+      frequency: 1,
+      damage_type: "magical" as const,
+    };
+    const capped = estimateIncomingDps(monster, { ...player, reflection: 80 });
+    expect(capped.reflectionFactor).toBe(0.7);
+    expect(capped.sustainLines?.some((l) => l.key === "reflection")).toBe(true);
   });
 
   it("zapper zap ability adds incoming DPS beyond autos", () => {
@@ -298,7 +309,7 @@ describe("estimateIncomingDps", () => {
       G,
       playerHitFrequency: stats.frequency,
       useSkillRotation: true,
-      skillUtilityDebuffs: schedules,
+      skillUtilityDebuffs: schedules.filter((s) => s.key === "cursed"),
     });
     expect(withCurse.totalDps).toBeLessThan(plain.totalDps);
     expect(withCurse.debuffLines?.some((l) => l.key === "cursed")).toBe(true);
@@ -372,7 +383,10 @@ describe("estimateIncomingDps", () => {
       potionSim: { enabled: true, mpPotion: "mp", hpPotion: null },
     });
     expect(withMpPot.totalDps).toBeLessThanOrEqual(noPot.totalDps);
-    expect(withMpPot.secondsToDeath == null || (withMpPot.secondsToDeath ?? 0) >= (noPot.secondsToDeath ?? 0)).toBe(true);
+    expect(
+      withMpPot.secondsToDeath == null ||
+        (withMpPot.secondsToDeath ?? 0) >= (noPot.secondsToDeath ?? 0),
+    ).toBe(true);
   });
 
   it("monster weakness_aura shows G-driven debuff line", () => {

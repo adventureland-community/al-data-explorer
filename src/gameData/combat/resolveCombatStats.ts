@@ -14,6 +14,7 @@ import {
 import { applyItemStats, PlayerStatBucket } from "./applyItemStats";
 import { applyPlayerConditionStats } from "./playerConditions";
 import { calculateAttackMpCost } from "./skillMpCost";
+import { SERVER_REFLECTION_CAP_DEFAULT } from "./serverCombatOverrides";
 import type { CombatEntity, DamageType } from "./types";
 
 const MAIN_STAT_TYPES: StatType[] = ["str", "int", "dex", "vit", "for"];
@@ -244,6 +245,11 @@ export function resolveCombatStatsFromLoadout(args: {
     rpiercing: stats.rpiercing,
     damageType,
   });
+
+  // Server calculate_player_stats: min(30, reflection) without Reflective Shield.
+  if (typeof stats.reflection === "number") {
+    stats.reflection = Math.min(SERVER_REFLECTION_CAP_DEFAULT, Math.max(0, stats.reflection));
+  }
 
   return {
     ...(stats as PlayerStatBucket),

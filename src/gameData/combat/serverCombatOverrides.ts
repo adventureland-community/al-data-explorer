@@ -94,3 +94,10 @@ export const SERVER_DEGEN_DAMAGE = 60;
  * G has no heal_multiplier field; cupid is also hardcoded by item name on the server.
  */
 export const SERVER_HEAL_MULTIPLIER = 0.6;
+
+/**
+ * Server calculate_player_stats reflection cap when Reflective Shield is not active:
+ * `min(30, player.reflection)`. With `player.s.reflection`, cap is
+ * G.conditions.reflection.cap_reflection (50).
+ */
+export const SERVER_REFLECTION_CAP_DEFAULT = 30;
