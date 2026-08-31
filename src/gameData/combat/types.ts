@@ -59,6 +59,13 @@ export type DpsBreakdown = {
   riskLines?: { key: string; label: string; perSecond: number; detail: string }[];
   totalDps: number;
   hitsToKill: number | null;
+  /**
+   * Time to kill after monster self-heal HPS (null if heal ≥ DPS or no HP).
+   * Hits-to-kill ignores regen; prefer this when self_healing is present.
+   */
+  secondsToKill?: number | null;
+  /** Monster self_healing HPS opposing outgoing DPS (for UI). */
+  monsterHealPerSecond?: number;
   /** Set when breakdown comes from event simulation. */
   simDurationMs?: number;
   simIterations?: number;

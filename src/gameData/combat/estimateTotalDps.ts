@@ -55,7 +55,9 @@ import {
 import { collectTimedClassSkills } from "./timedSkillRotation";
 import { monsterAuraPlayerOutgoingImpact, type PlayerAuraResolveContext } from "./incomingPlayerModifiers";
 import {
+  estimateSecondsToKill,
   monsterAbilityPlayerOutgoingImpact,
+  monsterSelfHealPerSecond,
   type MonsterAbilityDef,
 } from "./monsterAbilityIncoming";
 import { monsterOnHitPlayerOutgoingImpact } from "./monsterOnHitPlayerDebuffs";
@@ -1117,6 +1119,27 @@ export function estimateTotalDps(
     hitsToKill = Math.ceil(effectiveTarget.hp / hitDamage);
   }
 
+  const targetPoisoned =
+    Boolean(abilities.poison) ||
+    allDebuffs.some((l) => l.key === "poisoned" || l.key === "poisonous");
+  const selfHeal = monsterSelfHealPerSecond(options?.monsterAbilities, { targetPoisoned });
+  const secondsToKill = estimateSecondsToKill(
+    effectiveTarget.hp,
+    totalDps,
+    selfHeal.perSecond,
+  );
+  const finalSustain = [...mergedSustain];
+  if (selfHeal.lines.length > 0) {
+    for (const line of selfHeal.lines) {
+      finalSustain.push({
+        key: line.key,
+        label: line.label,
+        perSecond: -line.perSecond,
+        detail: line.detail,
+      });
+    }
+  }
+
   const mergedUnsimulated = [...(unsimulatedEffects ?? []), ...(skillUnsimulated ?? [])];
 
   return {
@@ -1126,12 +1149,14 @@ export function estimateTotalDps(
     abilityDps: scaledAbilityDps + scaledSkillDps,
     abilityLines: [...lines, ...abilityLinesExtra, ...skillLines],
     debuffLines: allDebuffs.length > 0 ? allDebuffs : undefined,
-    sustainLines: mergedSustain.length > 0 ? mergedSustain : undefined,
+    sustainLines: finalSustain.length > 0 ? finalSustain : undefined,
     riskLines: riskLinesOut,
     splashDps: scaledSplashDps > 0 ? scaledSplashDps : undefined,
     splashLines,
     unsimulatedEffects: mergedUnsimulated.length > 0 ? mergedUnsimulated : undefined,
     totalDps,
     hitsToKill,
+    secondsToKill,
+    monsterHealPerSecond: selfHeal.perSecond > 0 ? selfHeal.perSecond : undefined,
   };
 }

@@ -61,6 +61,51 @@ const DEBUFF_ABILITIES = new Set(["mtangle", "stone"]);
 const STUN_ABILITIES = new Set(["warpstomp"]);
 const SKIP_ABILITIES = new Set(["portal", "anger", "degen", "warp_on_hit"]);
 
+/**
+ * Monster self_healing HPS for outgoing TTK.
+ * Server halves heal while target.s.poisoned (conditions loop).
+ */
+export function monsterSelfHealPerSecond(
+  abilities: Record<string, MonsterAbilityDef> | undefined,
+  options?: { targetPoisoned?: boolean },
+): {
+  perSecond: number;
+  lines: { key: string; label: string; perSecond: number; detail: string }[];
+} {
+  const lines: { key: string; label: string; perSecond: number; detail: string }[] = [];
+  if (!abilities) return { perSecond: 0, lines };
+
+  let perSecond = 0;
+  const selfHeal = abilities.self_healing;
+  if (selfHeal?.heal && selfHeal.cooldown && selfHeal.cooldown > 0) {
+    let heal = selfHeal.heal;
+    if (options?.targetPoisoned) heal /= 2;
+    const hps = heal / (selfHeal.cooldown / 1000);
+    perSecond += hps;
+    lines.push({
+      key: "monster:self_healing",
+      label: "Self-healing",
+      perSecond: hps,
+      detail: options?.targetPoisoned
+        ? `${selfHeal.heal} heal / ${(selfHeal.cooldown / 1000).toFixed(1)}s cd · halved (poisoned)`
+        : `${selfHeal.heal} heal / ${(selfHeal.cooldown / 1000).toFixed(1)}s cd`,
+    });
+  }
+  return { perSecond, lines };
+}
+
+/** Seconds to kill after subtracting monster self-heal; null if heal ≥ DPS. */
+export function estimateSecondsToKill(
+  hp: number | undefined,
+  totalDps: number,
+  monsterHealPerSecond = 0,
+): number | null {
+  if (hp == null || hp <= 0 || totalDps <= 0) return null;
+  const net = totalDps - monsterHealPerSecond;
+  if (net <= 0) return null;
+  return hp / net;
+}
+
 /** Debuff duration for monster cooldown abilities (prefers ability.stun over G.conditions). */
 export function monsterAbilityDebuffDurationMs(
   G: CustomGData,

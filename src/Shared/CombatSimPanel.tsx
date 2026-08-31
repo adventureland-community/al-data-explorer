@@ -253,6 +253,28 @@ function DpsResults({
           {breakdown.hitsToKill != null && (
             <StatRow label="Hits to kill" value={String(breakdown.hitsToKill)} />
           )}
+          {breakdown.secondsToKill != null && (
+            <StatRow
+              label="Time to kill"
+              value={`${breakdown.secondsToKill.toFixed(1)}s`}
+              hint={
+                breakdown.monsterHealPerSecond
+                  ? `Net of ${breakdown.monsterHealPerSecond.toFixed(0)} monster heal/s`
+                  : "HP ÷ total DPS"
+              }
+            />
+          )}
+          {breakdown.secondsToKill == null &&
+            breakdown.monsterHealPerSecond != null &&
+            breakdown.monsterHealPerSecond > 0 && (
+              <StatRow
+                label="Time to kill"
+                value="—"
+                hint={`Monster heals ${breakdown.monsterHealPerSecond.toFixed(
+                  0,
+                )}/s ≥ your DPS`}
+              />
+            )}
           {breakdown.simDurationMs != null && (
             <StatRow
               label="Sim"

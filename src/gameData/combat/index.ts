@@ -47,8 +47,10 @@ export {
 } from "./monsterConditions";
 export {
   estimateMonsterAbilityIncoming,
+  estimateSecondsToKill,
   monsterAbilityPlayerOutgoingImpact,
   monsterAbilityDebuffDurationMs,
+  monsterSelfHealPerSecond,
   resolveMonsterAbilityConditionKey,
   type MonsterAbilityDef,
 } from "./monsterAbilityIncoming";
