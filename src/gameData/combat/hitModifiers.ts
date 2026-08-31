@@ -1,21 +1,27 @@
 import { damageMultiplier } from "./damageMultiplier";
 import type { CombatEntity } from "./types";
+import { SERVER_EVASION_CAP } from "./serverCombatOverrides";
 
 export type HitTarget = Pick<
   CombatEntity,
   "armor" | "resistance" | "evasion" | "for" | "firesistance" | "avoidance" | "incdmgamp"
 >;
 
-/** Server caps player evasion at 50; monsters use raw value. */
+/**
+ * Physical hit chance after target evasion.
+ * Server caps *player* evasion at 50 in calculate_player_stats; monster evasion is uncapped.
+ * `attackerIsPlayer`: true when the attacker is a player (target may be a monster — no cap).
+ */
 export function evasionHitFactor(
   source: Pick<CombatEntity, "damage_type">,
   target: HitTarget,
-  sourceIsPlayer = true,
+  attackerIsPlayer = true,
 ): number {
   if (source.damage_type !== "physical") return 1;
   const evasion = target.evasion ?? 0;
   if (evasion <= 0) return 1;
-  const capped = sourceIsPlayer ? Math.min(50, evasion) : evasion;
+  // Cap only when the defender is a player (monster → player).
+  const capped = attackerIsPlayer ? evasion : Math.min(SERVER_EVASION_CAP, evasion);
   return 1 - capped / 100;
 }
 
@@ -63,7 +69,10 @@ export function rogueStackBonusAtHit(hitIndex: number, stackMax = ROGUE_STACK_MA
 }
 
 /** Average rogue stack bonus over n consecutive hits. */
-export function averageRogueStackBonus(hitCount: number, stackMax = ROGUE_STACK_MAX_DEFAULT): number {
+export function averageRogueStackBonus(
+  hitCount: number,
+  stackMax = ROGUE_STACK_MAX_DEFAULT,
+): number {
   if (hitCount <= 0) return 0;
   const n = Math.min(stackMax, hitCount);
   return (n + 1) / 2;
@@ -171,6 +180,8 @@ export function rogueStackDpsBoost(args: {
   if (dps <= 0) return null;
   return {
     dps,
-    detail: `~${avgBonus.toFixed(0)} bonus dmg/hit avg over ${Math.floor(hits)} hits (cap ${stackMax})`,
+    detail: `~${avgBonus.toFixed(0)} bonus dmg/hit avg over ${Math.floor(
+      hits,
+    )} hits (cap ${stackMax})`,
   };
 }

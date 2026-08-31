@@ -1,11 +1,13 @@
 import {
   avoidanceHitFactor,
   averageRogueStackBonus,
+  evasionHitFactor,
   incDmgAmpMult,
   missHitFactor,
   rogueStackMaxFromG,
 } from "../hitModifiers";
 import { estimateHitDamage } from "../estimateHitDamage";
+import { monsterToCombatEntity } from "../resolveCombatStats";
 import type { CombatEntity } from "../types";
 import { readFileSync } from "fs";
 import { join } from "path";
@@ -30,6 +32,28 @@ describe("miss and avoidance", () => {
     const target = { armor: 0, avoidance: 10 };
     const { damage } = estimateHitDamage(source, target);
     expect(damage).toBeCloseTo(100 * 0.8 * 0.9);
+  });
+});
+
+describe("evasion caps", () => {
+  it("does not cap monster evasion when the attacker is a player", () => {
+    expect(evasionHitFactor({ damage_type: "physical" }, { evasion: 99 }, true)).toBeCloseTo(0.01);
+    expect(evasionHitFactor({ damage_type: "physical" }, { evasion: 80 }, true)).toBeCloseTo(0.2);
+  });
+
+  it("caps player evasion at 50 when the attacker is a monster", () => {
+    expect(evasionHitFactor({ damage_type: "physical" }, { evasion: 90 }, false)).toBeCloseTo(0.5);
+    expect(evasionHitFactor({ damage_type: "physical" }, { evasion: 40 }, false)).toBeCloseTo(0.6);
+  });
+
+  it("player DPS vs high-evasion frog uses uncapped monster evasion", () => {
+    const G = JSON.parse(readFileSync(join(process.cwd(), "public/data.json"), "utf8"));
+    const frog = monsterToCombatEntity(G.monsters.frog);
+    expect(frog.evasion).toBeGreaterThan(50);
+    const source: CombatEntity = { attack: 1000, frequency: 1, damage_type: "physical" };
+    const { evasionFactor } = estimateHitDamage(source, frog);
+    expect(evasionFactor).toBeCloseTo(1 - (frog.evasion ?? 0) / 100, 5);
+    expect(evasionFactor).toBeLessThan(0.5);
   });
 });
 

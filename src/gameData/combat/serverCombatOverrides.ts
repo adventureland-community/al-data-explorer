@@ -101,3 +101,6 @@ export const SERVER_HEAL_MULTIPLIER = 0.6;
  * G.conditions.reflection.cap_reflection (50).
  */
 export const SERVER_REFLECTION_CAP_DEFAULT = 30;
+
+/** Server calculate_player_stats: `player.evasion = min(50, player.evasion)`. */
+export const SERVER_EVASION_CAP = 50;

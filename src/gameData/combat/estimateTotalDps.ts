@@ -308,7 +308,7 @@ export function simulateCombatTimeline(
     expectedEvasion: false,
   });
   const hitMult = baseHit / Math.max(1, source.attack);
-  const evasionChance = source.damage_type === "physical" ? Math.min(50, target.evasion ?? 0) : 0;
+  const evasionChance = source.damage_type === "physical" ? target.evasion ?? 0 : 0;
   const missChance = source.miss ?? 0;
   const avoidChance = target.avoidance ?? 0;
   const comboMult = comboDamageMultiplier(options?.comboStacks ?? 1, source.attack);

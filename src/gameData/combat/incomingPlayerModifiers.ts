@@ -10,6 +10,7 @@ import { conditionDebuffLine, conditionIncDmgAmp, conditionOutputFactor } from "
 import { resolveCombatStatsFromLoadout } from "./resolveCombatStats";
 import type { CombatEntity } from "./types";
 import { sustainedPlayerReflection } from "./reflectionCap";
+import { SERVER_EVASION_CAP } from "./serverCombatOverrides";
 
 type SkillEntry = CustomGData["skills"][string];
 
@@ -104,7 +105,10 @@ function applyDefensiveBuffSkill(
 
   const armorDelta = buffDerived.armor - ctx.baseArmor;
   const resistanceDelta = buffDerived.resistance - ctx.baseResistance;
-  const buffEvasion = Math.min(50, (ctx.playerStats.evasion ?? 0) + (cond.evasion ?? 0));
+  const buffEvasion = Math.min(
+    SERVER_EVASION_CAP,
+    (ctx.playerStats.evasion ?? 0) + (cond.evasion ?? 0),
+  );
   const evasionDelta = buffEvasion - ctx.baseEvasion;
   const reflectionDelta = cond.reflection ?? 0;
 
@@ -150,9 +154,9 @@ export function estimateIncomingClassBuffModifiers(
   const level = playerLevel;
   const flatStats = preDerivedFromResolved(playerStats);
   const baseDerived = derivedArmorResistance(level, flatStats);
+  const baseEvasion = Math.min(SERVER_EVASION_CAP, playerStats.evasion ?? 0);
   const baseArmor = baseDerived.armor;
   const baseResistance = baseDerived.resistance;
-  const baseEvasion = Math.min(50, playerStats.evasion ?? 0);
 
   let armorBonus = 0;
   let evasionBonus = 0;
@@ -249,7 +253,7 @@ export function monsterAuraPlayerDebuffModifiers(
   const baseDerived = derivedArmorResistance(playerLevel, flatStats);
   const baseArmor = baseDerived.armor;
   const baseResistance = baseDerived.resistance;
-  const baseEvasion = Math.min(50, playerStats.evasion ?? 0);
+  const baseEvasion = Math.min(SERVER_EVASION_CAP, playerStats.evasion ?? 0);
 
   let armorBonus = 0;
   let evasionBonus = 0;
@@ -268,7 +272,10 @@ export function monsterAuraPlayerDebuffModifiers(
 
     armorBonus += debuffDerived.armor - baseArmor;
     resistanceBonus += debuffDerived.resistance - baseResistance;
-    const debuffEvasion = Math.min(50, (playerStats.evasion ?? 0) + (cond.evasion ?? 0));
+    const debuffEvasion = Math.min(
+      SERVER_EVASION_CAP,
+      (playerStats.evasion ?? 0) + (cond.evasion ?? 0),
+    );
     evasionBonus += debuffEvasion - baseEvasion;
     incDmgAmpBonus += conditionIncDmgAmp(G, auraCond);
 
@@ -382,7 +389,10 @@ export function playerForIncomingHits(
   },
   G?: CustomGData,
 ): CombatEntity {
-  const evasion = Math.min(50, Math.max(0, (player.evasion ?? 0) + (modifiers.evasionBonus ?? 0)));
+  const evasion = Math.min(
+    SERVER_EVASION_CAP,
+    Math.max(0, (player.evasion ?? 0) + (modifiers.evasionBonus ?? 0)),
+  );
   const buffUptime = modifiers.reflectionBuffUptime ?? 0;
   // Only recompute reflection when Reflective Shield uptime is known; otherwise leave as-is
   // (caller applies the default server cap of 30).
