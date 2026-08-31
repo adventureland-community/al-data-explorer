@@ -167,6 +167,11 @@ export {
   simulateMshieldIncomingTimeline,
 } from "./mshieldModel";
 export {
+  secondChanceBuffLine,
+  secondChanceEffectiveHpMultiplier,
+  secondChanceProcRate,
+} from "./secondChance";
+export {
   conditionDebuffLine,
   conditionDurationMs,
   conditionFrequencyMultiplier,

@@ -9,6 +9,7 @@ import {
   simulateMshieldIncomingTimeline,
 } from "./mshieldModel";
 import type { GearAbility } from "./estimateAbilityDps";
+import { collectGearAbilities } from "./estimateAbilityDps";
 import {
   estimateIncomingClassBuffModifiers,
   monsterAuraPlayerDebuffModifiers,
@@ -23,6 +24,10 @@ import {
   resolvePotionSimConfig,
   type PotionSimConfig,
 } from "./potionsAndElixirs";
+import {
+  secondChanceBuffLine,
+  secondChanceEffectiveHpMultiplier,
+} from "./secondChance";
 import type { CombatEntity, DpsBreakdown } from "./types";
 import { mergeMonsterAbilities } from "./serverCombatOverrides";
 
@@ -305,6 +310,24 @@ export function estimateIncomingDps(
         : totalDps > 0 && playerHp > 0
         ? playerHp / totalDps
         : null;
+  }
+
+  const secondChanceAttr0 =
+    options?.playerAbilities?.secondchance?.attr0 ??
+    (options?.gear && options?.G
+      ? collectGearAbilities(options.gear, options.G, options.classKey).secondchance?.attr0
+      : undefined) ??
+    0;
+  if (secondChanceAttr0 > 0 && secondsToDeath != null && secondsToDeath > 0) {
+    const hpMult = secondChanceEffectiveHpMultiplier(secondChanceAttr0);
+    if (hpMult === Number.POSITIVE_INFINITY) {
+      secondsToDeath = null;
+    } else {
+      secondsToDeath *= hpMult;
+    }
+    const line = secondChanceBuffLine(secondChanceAttr0);
+    if (!playerBuffLines) playerBuffLines = [];
+    playerBuffLines.push(line);
   }
 
   const mergedDebuffLines = dedupeDebuffLines([

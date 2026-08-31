@@ -199,7 +199,7 @@ const UNSIMULATED_ABILITY_REASONS: Record<string, string> = {
   warp: "Movement ability — not DPS",
   poke: "Utility ability — not DPS",
   restore_mp: "Mana restore — not DPS",
-  secondchance: "Survival proc on incoming damage — not outgoing DPS",
+  secondchance: "Survival proc — modeled on incoming (extends time-to-death)",
   tangle: "Movement slow — not DPS",
   zapperzap: "Slot skill — modeled when Zapper ring is equipped and skill rotation is on",
   temporalsurge: "Buff ability — not modeled",
