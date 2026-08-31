@@ -2,6 +2,7 @@ import {
   avoidanceHitFactor,
   evasionHitFactor,
   incDmgAmpMult,
+  incomingReflectionFactor,
   missHitFactor,
   targetFortitudeMult,
 } from "./hitModifiers";
@@ -48,6 +49,17 @@ export function pureFirstAttackDamage(
   return damage;
 }
 
+export type HitDamageEstimate = {
+  damage: number;
+  /** Hit damage before monster/player reflection (for reflect self-damage risk). */
+  damageBeforeReflection: number;
+  mitigationMult: number;
+  evasionFactor: number;
+  forMult: number;
+  /** Fraction of magical hits that land (1 − reflection%). */
+  reflectionFactor: number;
+};
+
 /** Expected damage for one auto-attack (formulation; optional expected crit uplift). */
 export function estimateHitDamage(
   source: CombatEntity,
@@ -57,10 +69,17 @@ export function estimateHitDamage(
     /** Skill bonus pierce subtracted once (piercingshot +500), not doubled. */
     extraPiercing?: number;
   },
-): { damage: number; mitigationMult: number; evasionFactor: number; forMult: number } {
+): HitDamageEstimate {
   if (source.damage_type === "pure") {
     const damage = pureFirstAttackDamage(source.attack, target, source, options);
-    return { damage, mitigationMult: 1, evasionFactor: 1, forMult: 1 };
+    return {
+      damage,
+      damageBeforeReflection: damage,
+      mitigationMult: 1,
+      evasionFactor: 1,
+      forMult: 1,
+      reflectionFactor: 1,
+    };
   }
 
   const mitigationMult = mitigationMultiplier(source, target, {
@@ -74,6 +93,9 @@ export function estimateHitDamage(
   const missFactor = options?.expectedEvasion === false ? 1 : missHitFactor(source);
   const avoidFactor = options?.expectedEvasion === false ? 1 : avoidanceHitFactor(target);
   const ampMult = incDmgAmpMult(target);
+  // Server complete_attack: magical + target.reflection roll → 0 damage to target (early return).
+  const reflectionFactor =
+    options?.expectedEvasion === false ? 1 : incomingReflectionFactor(source, target);
 
   let damage =
     mitigationMult * source.attack * evasionFactor * forMult * missFactor * avoidFactor * ampMult;
@@ -95,5 +117,15 @@ export function estimateHitDamage(
     damage = 0;
   }
 
-  return { damage, mitigationMult, evasionFactor, forMult };
+  const damageBeforeReflection = damage;
+  damage *= reflectionFactor;
+
+  return {
+    damage,
+    damageBeforeReflection,
+    mitigationMult,
+    evasionFactor,
+    forMult,
+    reflectionFactor,
+  };
 }

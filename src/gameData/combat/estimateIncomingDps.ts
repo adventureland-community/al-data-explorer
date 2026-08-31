@@ -1,5 +1,5 @@
+import type { ItemInfo, SlotType } from "typed-adventureland";
 import { estimateHitDamage } from "./estimateHitDamage";
-import { incomingReflectionFactor } from "./hitModifiers";
 import {
   collectSkippedMonsterAbilityEffects,
   estimateMonsterAbilityIncoming,
@@ -23,7 +23,6 @@ import {
   monsterAuraPlayerDebuffModifiers,
   playerForIncomingHits,
 } from "./incomingPlayerModifiers";
-import type { ItemInfo, SlotType } from "typed-adventureland";
 import type { PlayerStatBucket } from "./applyItemStats";
 import {
   potionSustainLines,
@@ -182,15 +181,19 @@ export function estimateIncomingDps(
   });
   const {
     damage: rawHit,
+    damageBeforeReflection,
     mitigationMult,
     evasionFactor,
+    reflectionFactor,
   } = estimateHitDamage(monster, effectivePlayer, {
     attackerIsPlayer: false,
   });
-  const critFactor = noCritHit.damage > 0 ? rawHit / noCritHit.damage : 1;
-
-  const reflectionFactor = incomingReflectionFactor(monster, effectivePlayer);
-  let hitDamage = rawHit * reflectionFactor;
+  const critFactor =
+    noCritHit.damageBeforeReflection > 0
+      ? damageBeforeReflection / noCritHit.damageBeforeReflection
+      : 1;
+  // rawHit already includes reflectionFactor from estimateHitDamage.
+  let hitDamage = rawHit;
   let freq = monster.frequency ?? 0;
   const playerHp = player.hp ?? 0;
 
@@ -219,7 +222,7 @@ export function estimateIncomingDps(
     sustainLines.push({
       key: "reflection",
       label: "Reflection",
-      perSecond: (rawHit - hitDamage) * freq,
+      perSecond: (damageBeforeReflection - rawHit) * freq,
       detail: `${effectivePlayer.reflection}% magical hits reflected (returned to attacker)`,
     });
   }

@@ -33,6 +33,30 @@ describe("miss and avoidance", () => {
     const { damage } = estimateHitDamage(source, target);
     expect(damage).toBeCloseTo(100 * 0.8 * 0.9);
   });
+
+  it("monster reflection zeros expected magical hit damage", () => {
+    const source: CombatEntity = {
+      attack: 100,
+      frequency: 1,
+      damage_type: "magical",
+    };
+    const full = estimateHitDamage(source, { resistance: 0, reflection: 100 });
+    expect(full.damage).toBe(0);
+    expect(full.damageBeforeReflection).toBeCloseTo(100);
+    expect(full.reflectionFactor).toBe(0);
+
+    const partial = estimateHitDamage(source, { resistance: 0, reflection: 30 });
+    expect(partial.damage).toBeCloseTo(70);
+    expect(partial.damageBeforeReflection).toBeCloseTo(100);
+    expect(partial.reflectionFactor).toBeCloseTo(0.7);
+
+    const physical = estimateHitDamage(
+      { ...source, damage_type: "physical" },
+      { armor: 0, reflection: 100 },
+    );
+    expect(physical.damage).toBeCloseTo(100);
+    expect(physical.reflectionFactor).toBe(1);
+  });
 });
 
 describe("evasion caps", () => {

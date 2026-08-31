@@ -30,7 +30,7 @@ function swingDamageForSkill(
   target: HitDamageTarget,
   splashTargetCount: number,
   simOptions?: CombatSimOptions,
-): number {
+): { damage: number; damageBeforeReflection: number; mitigationMult: number } {
   const mult = skill.damage_multiplier ?? 1;
   const skillSource: CombatEntity = { ...source };
 
@@ -38,14 +38,22 @@ function swingDamageForSkill(
     skillSource.damage_type = skill.damage_type as CombatEntity["damage_type"];
   }
 
-  const { damage: baseHit } = estimateHitDamage(skillSource, target, {
+  const {
+    damage: baseHit,
+    damageBeforeReflection,
+    mitigationMult,
+  } = estimateHitDamage(skillSource, target, {
     ...simOptions,
     extraPiercing: skill.apiercing ?? 0,
     // Server only attaches crit when G.skills[atype].procs is set (fanofknives has no procs).
     expectedCrit: Boolean(skill.procs) && simOptions?.expectedCrit !== false,
   });
   const targets = multiTargetCount(skillKey, skill, splashTargetCount);
-  return baseHit * mult * targets;
+  return {
+    damage: baseHit * mult * targets,
+    damageBeforeReflection: damageBeforeReflection * mult * targets,
+    mitigationMult,
+  };
 }
 
 /** Attack-share skills (3shot, 5shot, fanofknives) model multi-target via splash slider. */
@@ -56,6 +64,7 @@ export function isAttackShareMultiTargetSkill(skill: SkillEntry): boolean {
 
 export type ResolvedAutoSwing = {
   perSwingDamage: number;
+  damageBeforeReflection: number;
   mitigationMult: number;
   skillKey?: string;
   skillLabel?: string;
@@ -84,6 +93,7 @@ export function resolveBestAutoSwing(
 
   let best: ResolvedAutoSwing = {
     perSwingDamage: plain.damage,
+    damageBeforeReflection: plain.damageBeforeReflection,
     mitigationMult: plain.mitigationMult,
   };
 
@@ -98,7 +108,7 @@ export function resolveBestAutoSwing(
     if (!skill.damage_multiplier && !skill.apiercing) continue;
 
     const swing = swingDamageForSkill(key, skill, source, target, splashTargetCount, simOptions);
-    if (swing <= best.perSwingDamage) continue;
+    if (swing.damage <= best.perSwingDamage) continue;
 
     const targets = multiTargetCount(key, skill, splashTargetCount);
     const mult = skill.damage_multiplier ?? 1;
@@ -106,8 +116,9 @@ export function resolveBestAutoSwing(
     const pierceNote = skill.apiercing ? ` · +${skill.apiercing} AP` : "";
 
     best = {
-      perSwingDamage: swing,
-      mitigationMult: plain.mitigationMult,
+      perSwingDamage: swing.damage,
+      damageBeforeReflection: swing.damageBeforeReflection,
+      mitigationMult: swing.mitigationMult,
       skillKey: key,
       skillLabel: skill.name ?? key,
       skillDetail: `${mult}× attack${pierceNote}${targetNote} (replaces autos)`,

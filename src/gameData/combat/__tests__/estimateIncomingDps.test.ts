@@ -452,6 +452,57 @@ describe("reflection helpers", () => {
     expect(incomingReflectionFactor({ damage_type: "physical" }, { reflection: 100 })).toBe(1);
   });
 
+  it("magical autos vs tiger (100% reflection) deal zero expected damage", () => {
+    const G = loadG() as never;
+    const tiger = monsterToCombatEntity((loadG().monsters as Record<string, never>).tiger);
+    const mage = { className: "mage", ...(loadG().classes as Record<string, never>).mage };
+    const gear = { mainhand: matrixItemAtLevel("staff", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: mage,
+      level: 80,
+      gear,
+      G,
+    });
+    expect(stats.damage_type).toBe("magical");
+    expect(tiger.reflection).toBe(100);
+
+    const vsTiger = estimateTotalDps(stats, tiger, G, gear, { classKey: "mage" });
+    const vsGoo = estimateTotalDps(
+      stats,
+      monsterToCombatEntity((loadG().monsters as Record<string, never>).goo),
+      G,
+      gear,
+      { classKey: "mage" },
+    );
+    expect(vsTiger.hitDamage).toBe(0);
+    expect(vsTiger.autoAttackDps).toBe(0);
+    expect(vsTiger.riskLines?.some((l) => l.key === "reflection")).toBe(true);
+    expect(vsGoo.hitDamage).toBeGreaterThan(0);
+  });
+
+  it("magical autos vs xmagen (30% reflection) keep 70% expected hit damage", () => {
+    const G = loadG() as never;
+    const xmagen = monsterToCombatEntity((loadG().monsters as Record<string, never>).xmagen);
+    const mage = { className: "mage", ...(loadG().classes as Record<string, never>).mage };
+    const gear = { mainhand: matrixItemAtLevel("staff", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: mage,
+      level: 80,
+      gear,
+      G,
+    });
+    const reflected = estimateTotalDps(stats, xmagen, G, gear, { classKey: "mage" });
+    const plain = estimateTotalDps(stats, { ...xmagen, reflection: 0 }, G, gear, {
+      classKey: "mage",
+    });
+    expect(xmagen.reflection).toBe(30);
+    expect(reflected.hitDamage / plain.hitDamage).toBeCloseTo(0.7, 5);
+    expect(reflected.riskLines?.find((l) => l.key === "reflection")?.perSecond).toBeCloseTo(
+      plain.hitDamage * (stats.frequency ?? 0) * 0.3,
+      5,
+    );
+  });
+
   it("playerReflectionReturnDps credits magical monsters only", () => {
     const magical = playerReflectionReturnDps(
       { reflection: 30 },

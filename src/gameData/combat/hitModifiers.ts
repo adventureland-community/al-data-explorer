@@ -163,7 +163,7 @@ export function outgoingReflectionRisk(
   };
 }
 
-/** Player reflection reduces incoming magical monster DPS. */
+/** Magical hits reflected by the defender deal 0 to the target (complete_attack early return). */
 export function incomingReflectionFactor(
   attacker: Pick<CombatEntity, "damage_type">,
   defender: Pick<CombatEntity, "reflection">,

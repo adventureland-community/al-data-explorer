@@ -343,6 +343,8 @@ export function simulateCombatTimeline(
   });
   const hitMult = baseHit / Math.max(1, source.attack);
   const evasionChance = source.damage_type === "physical" ? target.evasion ?? 0 : 0;
+  const reflectionChance =
+    source.damage_type === "magical" ? Math.min(100, target.reflection ?? 0) : 0;
   const missChance = source.miss ?? 0;
   const avoidChance = target.avoidance ?? 0;
   const comboMult = comboDamageMultiplier(options?.comboStacks ?? 1, source.attack);
@@ -587,11 +589,12 @@ export function simulateCombatTimeline(
     if (t >= nextAttackAt) {
       const freq = currentFreq();
       const evaded = evasionChance > 0 && rng() * 100 < evasionChance;
+      const reflected = reflectionChance > 0 && rng() * 100 < reflectionChance;
       const missed =
         (missChance > 0 && rng() * 100 < missChance) ||
         (avoidChance > 0 && rng() * 100 < avoidChance);
 
-      if (!evaded && !missed) {
+      if (!evaded && !missed && !reflected) {
         const variance = 0.9 + rng() * 0.2;
         let hitScale = 1;
         if (merchantPreCapAttack != null && goldRemaining != null) {
@@ -920,12 +923,13 @@ export function estimateTotalDps(
     freq += chargeBuffFrequencyBonus(abilities, G);
   }
 
-  const { damage: plainHitDamage, mitigationMult: plainMitigation } = estimateHitDamage(
-    source,
-    effectiveTarget,
-    options,
-  );
+  const {
+    damage: plainHitDamage,
+    damageBeforeReflection: plainDamageBeforeReflection,
+    mitigationMult: plainMitigation,
+  } = estimateHitDamage(source, effectiveTarget, options);
   let hitDamage = plainHitDamage;
+  let hitDamageBeforeReflection = plainDamageBeforeReflection;
   let mitigationMult = plainMitigation;
   const abilityLinesExtra: { key: string; label: string; dps: number; detail?: string }[] = [];
 
@@ -939,6 +943,7 @@ export function estimateTotalDps(
       simOptions: options,
     });
     hitDamage = swing.perSwingDamage;
+    hitDamageBeforeReflection = swing.damageBeforeReflection;
     mitigationMult = swing.mitigationMult;
     if (swing.skillKey && swing.perSwingDamage > plainHitDamage) {
       abilityLinesExtra.push({
@@ -953,6 +958,7 @@ export function estimateTotalDps(
   const comboMult = comboDamageMultiplier(options?.comboStacks ?? 1, source.attack);
   if (comboMult > 1) {
     hitDamage *= comboMult;
+    hitDamageBeforeReflection *= comboMult;
     abilityLinesExtra.push({
       key: "combo",
       label: "Mobbing combo",
@@ -992,6 +998,7 @@ export function estimateTotalDps(
     : fearAttackMultiplier(fearInfo.fear);
   if (fearMult < 1) {
     hitDamage *= fearMult;
+    hitDamageBeforeReflection *= fearMult;
     abilityLinesExtra.push({
       key: "fear",
       label: "Fear",
@@ -1002,6 +1009,7 @@ export function estimateTotalDps(
 
   if (targetIsInvincible(effectiveTarget)) {
     hitDamage = 0;
+    hitDamageBeforeReflection = 0;
   }
 
   let autoAttackDps = hitDamage * freq;
@@ -1103,6 +1111,7 @@ export function estimateTotalDps(
     );
     if (preCapAttack > 0 && avgPreCapAttack < preCapAttack) {
       hitDamage *= avgPreCapAttack / preCapAttack;
+      hitDamageBeforeReflection *= avgPreCapAttack / preCapAttack;
       autoAttackDps = hitDamage * freq;
     }
     merchantGoldRisk = {
@@ -1290,7 +1299,12 @@ export function estimateTotalDps(
       });
     }
   }
-  const reflectionRisk = outgoingReflectionRisk(source, effectiveTarget, hitDamage, freq);
+  const reflectionRisk = outgoingReflectionRisk(
+    source,
+    effectiveTarget,
+    hitDamageBeforeReflection,
+    freq,
+  );
   const dreturnRisk = outgoingDreturnRisk(source, effectiveTarget, freq, {
     attackBeforeMitigation: source.attack * comboMult * attackMultFromBuff * fearMult,
   });
