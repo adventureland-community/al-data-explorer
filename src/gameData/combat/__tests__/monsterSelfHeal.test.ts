@@ -140,4 +140,24 @@ describe("self_healing in outgoing DPS", () => {
     expect(withDegen.sustainLines?.some((l) => l.key === "monster:degen")).toBe(true);
     expect(withDegen.secondsToKill).toBeLessThan(without.secondsToKill ?? Infinity);
   });
+
+  it("redfairy heal ability counts as opposing HPS for TTK", () => {
+    const fairy = monsterToCombatEntityFromG(G, G.monsters.redfairy);
+    const heal = monsterSelfHealPerSecond(G.monsters.redfairy.abilities);
+    expect(heal.perSecond).toBe(20000);
+    expect(heal.lines.some((l) => l.key === "monster:heal")).toBe(true);
+    const bd = estimateTotalDps(stats, fairy, G, gear, {
+      classKey: "warrior",
+      playerLevel: 80,
+      monsterAbilities: G.monsters.redfairy.abilities,
+    });
+    expect(bd.monsterHealPerSecond).toBe(20000);
+    expect(bd.secondsToKill).toBeNull();
+  });
+
+  it("a5 healing ability counts as self-heal HPS in solo sim", () => {
+    const heal = monsterSelfHealPerSecond(G.monsters.a5.abilities);
+    expect(heal.perSecond).toBeCloseTo(66000 / 0.8, 5);
+    expect(heal.lines.some((l) => l.key === "monster:healing")).toBe(true);
+  });
 });

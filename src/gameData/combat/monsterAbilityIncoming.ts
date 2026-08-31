@@ -60,14 +60,17 @@ export function resolveMonsterAbilityConditionKey(
   );
 }
 
-const HEAL_ABILITIES = new Set(["self_healing", "healing"]);
+const HEAL_ABILITIES = new Set(["self_healing", "healing", "heal"]);
 const DEBUFF_ABILITIES = new Set(["mtangle", "tangle", "stone"]);
 const STUN_ABILITIES = new Set(["warpstomp"]);
 /** Non-DPS / non-TTK loop abilities (aggro, movement, reveal). */
 const SKIP_ABILITIES = new Set(["portal", "anger", "warp_on_hit", "mlight"]);
 
+const SELF_HEAL_ABILITY_KEYS = ["self_healing", "heal", "healing"] as const;
+
 /**
- * Monster self_healing HPS for outgoing TTK.
+ * Monster regen HPS opposing outgoing TTK.
+ * Includes self_healing, G-only `heal` (redfairy), and `healing` (solo: heals self when no focus).
  * Server halves heal while target.s.poisoned (conditions loop).
  */
 export function monsterSelfHealPerSecond(
@@ -81,19 +84,22 @@ export function monsterSelfHealPerSecond(
   if (!abilities) return { perSecond: 0, lines };
 
   let perSecond = 0;
-  const selfHeal = abilities.self_healing;
-  if (selfHeal?.heal && selfHeal.cooldown && selfHeal.cooldown > 0) {
-    let heal = selfHeal.heal;
+  for (const key of SELF_HEAL_ABILITY_KEYS) {
+    const def = abilities[key];
+    if (!def?.heal || !def.cooldown || def.cooldown <= 0) continue;
+    let heal = def.heal;
     if (options?.targetPoisoned) heal /= 2;
-    const hps = heal / (selfHeal.cooldown / 1000);
+    const hps = heal / (def.cooldown / 1000);
     perSecond += hps;
+    const label =
+      key === "self_healing" ? "Self-healing" : key === "heal" ? "Heal" : "Healing";
     lines.push({
-      key: "monster:self_healing",
-      label: "Self-healing",
+      key: `monster:${key}`,
+      label,
       perSecond: hps,
       detail: options?.targetPoisoned
-        ? `${selfHeal.heal} heal / ${(selfHeal.cooldown / 1000).toFixed(1)}s cd · halved (poisoned)`
-        : `${selfHeal.heal} heal / ${(selfHeal.cooldown / 1000).toFixed(1)}s cd`,
+        ? `${def.heal} heal / ${(def.cooldown / 1000).toFixed(1)}s cd · halved (poisoned)`
+        : `${def.heal} heal / ${(def.cooldown / 1000).toFixed(1)}s cd`,
     });
   }
   return { perSecond, lines };
