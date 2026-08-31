@@ -9,6 +9,7 @@ import {
   outgoingReflectionRisk,
 } from "../index";
 import { resolveCombatStatsFromLoadout, matrixItemAtLevel } from "../resolveCombatStats";
+import { collectSkillUtilityDebuffSchedules } from "../timedSkillRotation";
 
 function loadG() {
   return JSON.parse(readFileSync(join(process.cwd(), "public/data.json"), "utf8")) as {
@@ -79,6 +80,49 @@ describe("estimateIncomingDps", () => {
     expect(incoming.abilityDps).toBeGreaterThan(0);
   });
 
+  it("dragold multi_burn adds burned DoT incoming from G.conditions.burned", () => {
+    const data = loadG();
+    const G = data as never;
+    const dragold = data.monsters.dragold as {
+      attack: number;
+      frequency: number;
+      abilities?: Record<string, unknown>;
+    };
+    const monster = monsterToCombatEntity(dragold as never);
+    const incoming = estimateIncomingDps(monster, player, { G, abilities: dragold.abilities });
+    const hitLine = incoming.abilityLines?.find((l) => l.key === "mability:multi_burn");
+    const burnLine = incoming.abilityLines?.find((l) => l.key === "mability:multi_burn:burn");
+    expect(incoming.debuffLines?.some((l) => l.key === "burned")).toBe(true);
+    expect(burnLine?.dps).toBeGreaterThan(0);
+    expect(incoming.abilityDps).toBeGreaterThan(hitLine?.dps ?? 0);
+  });
+
+  it("oneeye stone shows G.conditions.stoned on incoming debuffs", () => {
+    const data = loadG();
+    const G = data as never;
+    const oneeye = data.monsters.oneeye as {
+      attack: number;
+      frequency: number;
+      abilities?: Record<string, unknown>;
+    };
+    const monster = monsterToCombatEntity(oneeye as never);
+    const incoming = estimateIncomingDps(monster, player, { G, abilities: oneeye.abilities });
+    expect(incoming.debuffLines?.some((l) => l.key === "stoned")).toBe(true);
+  });
+
+  it("ent mtangle shows G.conditions.tangled on incoming debuffs", () => {
+    const data = loadG();
+    const G = data as never;
+    const ent = data.monsters.ent as {
+      attack: number;
+      frequency: number;
+      abilities?: Record<string, unknown>;
+    };
+    const monster = monsterToCombatEntity(ent as never);
+    const incoming = estimateIncomingDps(monster, player, { G, abilities: ent.abilities });
+    expect(incoming.debuffLines?.some((l) => l.key === "tangled")).toBe(true);
+  });
+
   it("monster crit increases expected incoming auto DPS", () => {
     const monster = {
       attack: 500,
@@ -90,6 +134,211 @@ describe("estimateIncomingDps", () => {
     const withoutCrit = estimateIncomingDps({ ...monster, crit: 0 }, player);
     expect(withCrit.critFactor).toBeGreaterThan(1);
     expect(withCrit.autoAttackDps).toBeGreaterThan(withoutCrit.autoAttackDps);
+  });
+
+  it("player poison gear reduces monster auto DPS via G frequencym", () => {
+    const data = loadG();
+    const G = data as never;
+    const monster = { attack: 500, frequency: 2, damage_type: "physical" as const };
+    const plain = estimateIncomingDps(monster, player);
+    const slowed = estimateIncomingDps(monster, player, {
+      G,
+      playerAbilities: { poison: { key: "poison", attr0: 100, unlimited: false } },
+      playerHitFrequency: 2,
+    });
+    expect(slowed.totalDps).toBeLessThan(plain.totalDps);
+    expect(slowed.debuffLines?.some((l) => l.key === "poisoned")).toBe(true);
+  });
+
+  it("player stun stat reduces incoming monster DPS", () => {
+    const data = loadG();
+    const G = data as never;
+    const monster = { attack: 500, frequency: 2, damage_type: "physical" as const };
+    const player = {
+      attack: 100,
+      frequency: 2,
+      damage_type: "physical" as const,
+      armor: 200,
+      hp: 1000,
+      stun: 100,
+    };
+    const plain = estimateIncomingDps(monster, player);
+    const stunned = estimateIncomingDps(monster, player, {
+      G,
+      playerHitFrequency: 2,
+      playerStun: 100,
+      playerDamageType: "physical",
+    });
+    expect(stunned.totalDps).toBeLessThan(plain.totalDps);
+    expect(stunned.debuffLines?.some((l) => l.key === "stunned")).toBe(true);
+  });
+
+  it("warrior stomp skill rotation reduces incoming monster DPS", () => {
+    const data = loadG();
+    const G = data as never;
+    const monster = { attack: 500, frequency: 2, damage_type: "physical" as const };
+    const player = {
+      attack: 200,
+      frequency: 1.5,
+      damage_type: "physical" as const,
+      armor: 300,
+      hp: 2000,
+    };
+    const plain = estimateIncomingDps(monster, player);
+    const withStomp = estimateIncomingDps(monster, player, {
+      G,
+      playerHitFrequency: 1.5,
+      useSkillRotation: true,
+      skillUtilityDebuffs: [{ key: "stunned", cooldownMs: 24000, durationMs: 3200 }],
+    });
+    expect(withStomp.totalDps).toBeLessThan(plain.totalDps);
+    expect(withStomp.debuffLines?.some((l) => l.key === "stunned")).toBe(true);
+  });
+
+  it("priest curse skill rotation reduces monster hit damage via G output", () => {
+    const data = loadG();
+    const G = data as never;
+    const monster = { attack: 500, frequency: 2, damage_type: "physical" as const };
+    const plain = estimateIncomingDps(monster, player);
+    const withCurse = estimateIncomingDps(monster, player, {
+      G,
+      playerHitFrequency: 1,
+      useSkillRotation: true,
+      skillUtilityDebuffs: [{ key: "cursed", cooldownMs: 5000, durationMs: 5000 }],
+    });
+    expect(withCurse.totalDps).toBeLessThan(plain.totalDps);
+    expect(withCurse.debuffLines?.some((l) => l.key === "cursed")).toBe(true);
+    expect(withCurse.totalDps / plain.totalDps).toBeCloseTo(0.8, 1);
+  });
+
+  it("priest curse schedule from G reduces incoming DPS in rotation path", () => {
+    const data = loadG();
+    const G = data as never;
+    const priest = { className: "priest", ...(data.classes.priest as object) };
+    const gear = { mainhand: matrixItemAtLevel("wand", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: priest,
+      level: 80,
+      gear,
+      G,
+    });
+    const schedules = collectSkillUtilityDebuffSchedules(G, {
+      classKey: "priest",
+      playerLevel: 80,
+      mainhandWtype: "wand",
+      playerMp: stats.mp,
+      playerAttackMpCost: stats.mp_cost,
+    });
+    expect(schedules.some((s) => s.key === "cursed")).toBe(true);
+
+    const monster = { attack: 500, frequency: 2, damage_type: "physical" as const };
+    const plain = estimateIncomingDps(monster, stats);
+    const withCurse = estimateIncomingDps(monster, stats, {
+      G,
+      playerHitFrequency: stats.frequency,
+      useSkillRotation: true,
+      skillUtilityDebuffs: schedules,
+    });
+    expect(withCurse.totalDps).toBeLessThan(plain.totalDps);
+    expect(withCurse.debuffLines?.some((l) => l.key === "cursed")).toBe(true);
+    expect(withCurse.totalDps / plain.totalDps).toBeCloseTo(0.8, 1);
+  });
+
+  it("paladin mana shield reduces incoming DPS when rotation is on", () => {
+    const data = loadG();
+    const G = data as never;
+    const paladin = { className: "paladin", ...(data.classes.paladin as object) };
+    const gear = { mainhand: matrixItemAtLevel("mace", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: paladin,
+      level: 80,
+      gear,
+      G,
+    });
+    const monster = { attack: 800, frequency: 1.5, damage_type: "physical" as const };
+    const plain = estimateIncomingDps(monster, stats);
+    const shielded = estimateIncomingDps(monster, stats, {
+      G,
+      useSkillRotation: true,
+      classKey: "paladin",
+      playerLevel: 80,
+      playerMp: stats.mp,
+      assumeMshield: true,
+    });
+    expect(shielded.totalDps).toBeLessThan(plain.totalDps);
+    expect(shielded.debuffLines?.some((l) => l.key === "mshield")).toBe(true);
+    expect(shielded.sustainLines?.some((l) => l.key === "mshield:mp")).toBe(true);
+  });
+
+  it("xmagefz deepfreeze adds ability incoming DPS from G.skills", () => {
+    const data = loadG();
+    const G = data as never;
+    const xmage = data.monsters.xmagefz as {
+      attack: number;
+      frequency: number;
+      abilities?: Record<string, unknown>;
+    };
+    const monster = monsterToCombatEntity(xmage as never);
+    const incoming = estimateIncomingDps(monster, player, { G, abilities: xmage.abilities });
+    expect(incoming.abilityLines?.some((l) => l.key === "mability:deepfreeze")).toBe(true);
+    expect(incoming.abilityDps).toBeGreaterThan(0);
+    expect(incoming.debuffLines?.some((l) => l.key === "deepfreezed")).toBe(true);
+  });
+
+  it("MP potions extend paladin mana shield sustain", () => {
+    const data = loadG();
+    const G = data as never;
+    const paladin = { className: "paladin", ...(data.classes.paladin as object) };
+    const gear = { mainhand: matrixItemAtLevel("mace", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: paladin,
+      level: 80,
+      gear,
+      G,
+    });
+    const monster = { attack: 1200, frequency: 2, damage_type: "physical" as const };
+    const noPot = estimateIncomingDps(monster, stats, {
+      G,
+      assumeMshield: true,
+      playerLevel: 80,
+      playerMp: stats.mp,
+    });
+    const withMpPot = estimateIncomingDps(monster, stats, {
+      G,
+      assumeMshield: true,
+      playerLevel: 80,
+      playerMp: stats.mp,
+      potionSim: { enabled: true, mpPotion: "mp", hpPotion: null },
+    });
+    expect(withMpPot.totalDps).toBeLessThanOrEqual(noPot.totalDps);
+    expect(withMpPot.secondsToDeath == null || (withMpPot.secondsToDeath ?? 0) >= (noPot.secondsToDeath ?? 0)).toBe(true);
+  });
+
+  it("monster weakness_aura shows G-driven debuff line", () => {
+    const data = loadG();
+    const G = data as never;
+    const bscorpion = data.monsters.bscorpion as {
+      attack: number;
+      frequency: number;
+      abilities?: Record<string, unknown>;
+    };
+    const monster = monsterToCombatEntity(bscorpion as never);
+    const incoming = estimateIncomingDps(monster, player, { G, abilities: bscorpion.abilities });
+    expect(incoming.debuffLines?.some((l) => l.key === "weakness")).toBe(true);
+  });
+
+  it("icegolem multi_freeze shows frozen debuff on incoming tab", () => {
+    const data = loadG();
+    const G = data as never;
+    const icegolem = data.monsters.icegolem as {
+      attack: number;
+      frequency: number;
+      abilities?: Record<string, unknown>;
+    };
+    const monster = monsterToCombatEntity(icegolem as never);
+    const incoming = estimateIncomingDps(monster, player, { G, abilities: icegolem.abilities });
+    expect(incoming.debuffLines?.some((l) => l.key === "frozen")).toBe(true);
+    expect(incoming.abilityLines?.some((l) => l.key === "mability:multi_freeze")).toBe(true);
   });
 });
 

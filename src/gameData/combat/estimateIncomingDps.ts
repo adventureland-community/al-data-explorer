@@ -1,8 +1,30 @@
 import { estimateHitDamage } from "./estimateHitDamage";
 import { incomingReflectionFactor } from "./hitModifiers";
 import { estimateMonsterAbilityIncoming, type MonsterAbilityDef } from "./monsterAbilityIncoming";
+import { monsterOnHitPlayerIncomingImpact } from "./monsterOnHitPlayerDebuffs";
+import { monsterIncomingDebuffImpact, type SkillUtilityDebuffSchedule } from "./gConditions";
+import {
+  mshieldBuffLine,
+  paladinMshieldEligible,
+  simulateMshieldIncomingTimeline,
+} from "./mshieldModel";
+import type { GearAbility } from "./estimateAbilityDps";
+import {
+  estimateIncomingClassBuffModifiers,
+  monsterAuraPlayerDebuffModifiers,
+  playerForIncomingHits,
+} from "./incomingPlayerModifiers";
+import type { ItemInfo, SlotType } from "typed-adventureland";
+import type { PlayerStatBucket } from "./applyItemStats";
+import {
+  potionSustainLines,
+  potionDefByKey,
+  potionRestorePerSecond,
+  resolvePotionSimConfig,
+  type PotionSimConfig,
+} from "./potionsAndElixirs";
 import type { CombatEntity, DpsBreakdown } from "./types";
-import type { CustomGData } from "../../GDataContext";
+import { mergeMonsterAbilities } from "./serverCombatOverrides";
 
 export type IncomingDpsBreakdown = DpsBreakdown & {
   evasionFactor: number;
@@ -11,6 +33,17 @@ export type IncomingDpsBreakdown = DpsBreakdown & {
   secondsToDeath: number | null;
 };
 
+function dedupeDebuffLines(
+  lines: { key: string; label: string; detail: string }[],
+): { key: string; label: string; detail: string }[] {
+  const seen = new Set<string>();
+  return lines.filter((line) => {
+    if (seen.has(line.key)) return false;
+    seen.add(line.key);
+    return true;
+  });
+}
+
 /** Monster auto-attack DPS against a player loadout (incoming damage). */
 export function estimateIncomingDps(
   monster: CombatEntity,
@@ -18,9 +51,92 @@ export function estimateIncomingDps(
   options?: {
     G?: CustomGData;
     abilities?: Record<string, MonsterAbilityDef>;
+    potionSim?: PotionSimConfig;
+    assumeMpPotions?: boolean;
+    /** Player gear on-hit abilities (poison/freeze/weave) slow the target monster. */
+    playerAbilities?: Record<string, GearAbility>;
+    playerHitFrequency?: number;
+    playerStun?: number;
+    playerDamageType?: string;
+    skillUtilityDebuffs?: SkillUtilityDebuffSchedule[];
+    useSkillRotation?: boolean;
+    /** Paladin mana shield toggle — absorbs damage via MP (server complete_attack). */
+    assumeMshield?: boolean;
+    classKey?: string;
+    playerLevel?: number;
+    playerMp?: number;
+    /** Raw loadout stats for G-condition armor/evasion recompute (str/int/dex). */
+    playerStats?: PlayerStatBucket;
+    assumeConsumables?: boolean;
+    inventory?: string[];
+    /** Gear for slot-gated defensive buffs (shelter / lantern shield). */
+    gear?: { [slot in SlotType]?: ItemInfo };
+    /** Monster type key for server overrides (putrid on gpurplepro, etc.). */
+    targetMonsterKey?: string;
   },
 ): IncomingDpsBreakdown {
-  const noCritHit = estimateHitDamage(monster, player, {
+  const abilities = mergeMonsterAbilities(options?.targetMonsterKey, options?.abilities);
+  let effectivePlayer = player;
+  const incomingBuffLines: DpsBreakdown["debuffLines"] = [];
+  let onHitPlayerDebuffs: ReturnType<typeof monsterOnHitPlayerIncomingImpact> | undefined;
+
+  if (options?.G && options.useSkillRotation && options.playerStats) {
+    const classBuffs = estimateIncomingClassBuffModifiers(options.G, {
+      classKey: options.classKey,
+      playerLevel: options.playerLevel ?? 80,
+      playerMp: options.playerMp,
+      playerAttackMpCost: (player as { mp_cost?: number }).mp_cost,
+      assumeConsumables: options.assumeConsumables,
+      inventory: options.inventory,
+      gear: options.gear,
+      playerStats: options.playerStats,
+    });
+    if (classBuffs.lines.length > 0) {
+      incomingBuffLines.push(...classBuffs.lines);
+    }
+    effectivePlayer = playerForIncomingHits(
+      { ...player, ...options.playerStats },
+      classBuffs,
+    );
+  }
+
+  if (options?.G && abilities && options.playerStats) {
+    const auraDebuffs = monsterAuraPlayerDebuffModifiers(
+      options.G,
+      abilities,
+      options.playerStats,
+      options.playerLevel ?? 80,
+    );
+    if (auraDebuffs.lines.length > 0) {
+      incomingBuffLines.push(...auraDebuffs.lines);
+    }
+    effectivePlayer = playerForIncomingHits(effectivePlayer, auraDebuffs);
+  }
+
+  if (
+    options?.G &&
+    abilities &&
+    options.playerHitFrequency != null &&
+    options.playerHitFrequency > 0
+  ) {
+    onHitPlayerDebuffs = monsterOnHitPlayerIncomingImpact(
+      options.G,
+      abilities,
+      options.playerHitFrequency,
+      options.targetMonsterKey,
+    );
+    if (onHitPlayerDebuffs.lines.length > 0) {
+      incomingBuffLines.push(...onHitPlayerDebuffs.lines);
+    }
+    if (onHitPlayerDebuffs.incdmgampBonus > 0) {
+      effectivePlayer = {
+        ...effectivePlayer,
+        incdmgamp: (effectivePlayer.incdmgamp ?? 0) + onHitPlayerDebuffs.incdmgampBonus,
+      };
+    }
+  }
+
+  const noCritHit = estimateHitDamage(monster, effectivePlayer, {
     attackerIsPlayer: false,
     expectedCrit: false,
   });
@@ -28,15 +144,33 @@ export function estimateIncomingDps(
     damage: rawHit,
     mitigationMult,
     evasionFactor,
-  } = estimateHitDamage(monster, player, {
+  } = estimateHitDamage(monster, effectivePlayer, {
     attackerIsPlayer: false,
   });
   const critFactor = noCritHit.damage > 0 ? rawHit / noCritHit.damage : 1;
 
   const reflectionFactor = incomingReflectionFactor(monster, player);
-  const hitDamage = rawHit * reflectionFactor;
-  const freq = monster.frequency ?? 0;
+  let hitDamage = rawHit * reflectionFactor;
+  let freq = monster.frequency ?? 0;
   const playerHp = player.hp ?? 0;
+
+  let targetDebuffLines: DpsBreakdown["debuffLines"];
+  if (options?.G && options.playerHitFrequency != null && options.playerHitFrequency > 0) {
+    const debuff = monsterIncomingDebuffImpact({
+      G: options.G,
+      playerAbilities: options.playerAbilities,
+      playerHitFrequency: options.playerHitFrequency,
+      playerStun: options.playerStun,
+      playerDamageType: options.playerDamageType,
+      skillUtilityDebuffs: options.useSkillRotation ? options.skillUtilityDebuffs : undefined,
+      targetImmune: monster.immune,
+    });
+    if (debuff.factor < 1 || debuff.outputFactor < 1 || debuff.lines.length > 0) {
+      freq *= debuff.factor;
+      hitDamage *= debuff.outputFactor;
+      targetDebuffLines = debuff.lines;
+    }
+  }
 
   const sustainLines: DpsBreakdown["sustainLines"] = [];
   if (reflectionFactor < 1 && player.reflection) {
@@ -51,13 +185,20 @@ export function estimateIncomingDps(
   let abilityDps = 0;
   let abilityLines: DpsBreakdown["abilityLines"];
   let debuffLines: DpsBreakdown["debuffLines"];
-  if (options?.G && options.abilities) {
-    const abilities = estimateMonsterAbilityIncoming(options.abilities, options.G, monster, player);
-    abilityDps = abilities.abilityDps;
-    abilityLines = abilities.abilityLines.length > 0 ? abilities.abilityLines : undefined;
-    debuffLines = abilities.debuffLines.length > 0 ? abilities.debuffLines : undefined;
-    if (abilities.monsterSustainLines.length > 0) {
-      for (const line of abilities.monsterSustainLines) {
+  let abilityHitSchedules: { key?: string; damage: number; intervalMs: number }[] = [];
+  if (options?.G && abilities) {
+    const abilityResult = estimateMonsterAbilityIncoming(
+      abilities,
+      options.G,
+      monster,
+      effectivePlayer,
+    );
+    abilityDps = abilityResult.abilityDps;
+    abilityLines = abilityResult.abilityLines.length > 0 ? abilityResult.abilityLines : undefined;
+    debuffLines = abilityResult.debuffLines.length > 0 ? abilityResult.debuffLines : undefined;
+    abilityHitSchedules = abilityResult.hitSchedules;
+    if (abilityResult.monsterSustainLines.length > 0) {
+      for (const line of abilityResult.monsterSustainLines) {
         sustainLines.push({
           key: `monster:${line.key}`,
           label: `${line.label} (monster)`,
@@ -68,7 +209,110 @@ export function estimateIncomingDps(
     }
   }
 
-  const totalDps = hitDamage * freq + abilityDps;
+  const mshieldActive =
+    options?.assumeMshield ??
+    Boolean(
+      options?.useSkillRotation &&
+        options?.G &&
+        paladinMshieldEligible(options.G, options.classKey),
+    );
+  const playerLevel = options?.playerLevel ?? 80;
+  const playerMp = options?.playerMp ?? (player as { mp?: number }).mp ?? 0;
+  const potionConfig = resolvePotionSimConfig({
+    potionSim: options?.potionSim,
+    assumeMpPotions: options?.assumeMpPotions,
+  });
+  const onHitPoisonedUptime = onHitPlayerDebuffs?.poisonedUptime ?? 0;
+  const effectivePoisoned = potionConfig.poisoned || onHitPoisonedUptime >= 0.5;
+  const mpPotionDef =
+    potionConfig.enabled && potionConfig.mpPotion && options?.G
+      ? potionDefByKey(options.G, potionConfig.mpPotion)
+      : null;
+  const mpRegenPerSec =
+    mpPotionDef && options?.G
+      ? potionRestorePerSecond(mpPotionDef, options.G, { poisoned: effectivePoisoned })
+      : 0;
+
+  let totalDps = hitDamage * freq + abilityDps;
+  let autoAttackDps = hitDamage * freq;
+  let secondsToDeath: number | null = null;
+  let playerBuffLines: DpsBreakdown["debuffLines"];
+
+  if (mshieldActive && playerMp > 0 && playerHp > 0 && options?.G) {
+    const hits = [
+      ...(freq > 0 && hitDamage > 0
+        ? [{ key: "auto", damage: hitDamage, intervalMs: 1000 / freq }]
+        : []),
+      ...abilityHitSchedules,
+    ];
+    const timeline = simulateMshieldIncomingTimeline({
+      hits,
+      playerHp,
+      playerMp,
+      playerLevel,
+      mpRegenPerSec,
+      playerMaxMp: playerMp,
+    });
+    totalDps = timeline.avgHpDps;
+    autoAttackDps =
+      freq > 0
+        ? timeline.avgHpDps * (hitDamage * freq) / Math.max(abilityDps + hitDamage * freq, 1)
+        : 0;
+    if (hitDamage > 0) {
+      hitDamage = timeline.firstAutoHpDamage ?? hitDamage;
+    }
+    secondsToDeath = timeline.secondsToDeath;
+
+    if (timeline.hpAbsorbedPerSec > 0 || timeline.mpDrainPerSec > 0) {
+      const dpm = timeline.mpDrainPerSec > 0 ? timeline.hpAbsorbedPerSec / timeline.mpDrainPerSec : 0;
+      playerBuffLines = [
+        mshieldBuffLine(
+          options.G,
+          `${timeline.hpAbsorbedPerSec.toFixed(0)} HP/s absorbed · ${timeline.mpDrainPerSec.toFixed(
+            0,
+          )} MP/s · ${dpm.toFixed(1)} HP/MP`,
+        ),
+      ];
+      sustainLines.push({
+        key: "mshield:mp",
+        label: "Mana Shield drain",
+        perSecond: -timeline.mpDrainPerSec,
+        detail: `${timeline.mpDrainPerSec.toFixed(0)} MP/s while shield holds`,
+      });
+    }
+  } else {
+    totalDps = hitDamage * freq + abilityDps;
+  }
+
+  const potionConfigForSustain = potionConfig;
+  if (options?.G && potionConfigForSustain.enabled) {
+    for (const line of potionSustainLines(options.G, potionConfigForSustain)) {
+      if (line.key.includes("(HP)")) sustainLines.push(line);
+    }
+  }
+
+  const hpRegen =
+    sustainLines
+      .filter((l) => l.key.startsWith("potion:") && l.label.includes("(HP)"))
+      .reduce((sum, l) => sum + l.perSecond, 0) ?? 0;
+  const netDps = Math.max(0, totalDps - hpRegen);
+  if (secondsToDeath == null) {
+    secondsToDeath =
+      netDps > 0 && playerHp > 0
+        ? playerHp / netDps
+        : totalDps > 0 && playerHp > 0 && hpRegen >= totalDps
+        ? null
+        : totalDps > 0 && playerHp > 0
+        ? playerHp / totalDps
+        : null;
+  }
+
+  const mergedDebuffLines = dedupeDebuffLines([
+    ...(debuffLines ?? []),
+    ...(targetDebuffLines ?? []),
+    ...(playerBuffLines ?? []),
+    ...(incomingBuffLines ?? []),
+  ]);
 
   return {
     hitDamage,
@@ -76,13 +320,13 @@ export function estimateIncomingDps(
     evasionFactor,
     reflectionFactor,
     critFactor,
-    autoAttackDps: hitDamage * freq,
-    abilityDps,
+    autoAttackDps,
+    abilityDps: mshieldActive ? totalDps - autoAttackDps : abilityDps,
     abilityLines,
-    debuffLines,
+    debuffLines: mergedDebuffLines.length > 0 ? mergedDebuffLines : undefined,
     totalDps,
     sustainLines: sustainLines.length > 0 ? sustainLines : undefined,
     hitsToKill: hitDamage > 0 && playerHp > 0 ? Math.ceil(playerHp / hitDamage) : null,
-    secondsToDeath: totalDps > 0 && playerHp > 0 ? playerHp / totalDps : null,
+    secondsToDeath,
   };
 }

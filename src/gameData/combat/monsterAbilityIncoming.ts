@@ -1,5 +1,15 @@
-import { CustomGData } from "../../GDataContext";
+import type { CustomGData } from "../../GDataContext";
+import {
+  conditionAffectsIncomingDps,
+  conditionDebuffLine,
+  conditionDurationMs,
+  playerOutgoingDebuffFromSchedules,
+  type SkillUtilityDebuffSchedule,
+} from "./gConditions";
+import { burnTotalDamageFromProc } from "./conditionModel";
 import { estimateHitDamage } from "./estimateHitDamage";
+import type { PeriodicIncomingHit } from "./mshieldModel";
+import { serverSkillDef, serverConditionDef } from "./serverCombatOverrides";
 import type { CombatEntity, DamageType } from "./types";
 
 export type MonsterAbilityDef = {
@@ -10,6 +20,12 @@ export type MonsterAbilityDef = {
   pure?: boolean;
   radius?: number;
   unlimited?: boolean;
+  aura?: boolean;
+  condition?: string;
+  /** Stun duration in ms (warpstomp magiport stomp). */
+  stun?: number;
+  /** Server assign_conditions — randomly applies one condition to spawned allies (bee queen). */
+  assign_conditions?: string[];
 };
 
 const ATTACK_PROXY: Record<string, string> = {
@@ -17,9 +33,58 @@ const ATTACK_PROXY: Record<string, string> = {
   multi_freeze: "frostball",
 };
 
+/** Monster ability → condition applied on hit (server atype / skill key overrides). */
+export const MONSTER_ABILITY_CONDITION: Record<string, string> = {
+  deepfreeze: "deepfreezed",
+  multi_freeze: "frozen",
+  multi_burn: "burned",
+  mtangle: "tangled",
+  warpstomp: "stunned",
+  bee_sting: "poisoned",
+};
+
+/** Resolve G condition key for a monster ability debuff on the player. */
+export function resolveMonsterAbilityConditionKey(
+  G: CustomGData,
+  abilityKey: string,
+  abilityDef?: MonsterAbilityDef,
+): string | undefined {
+  return (
+    MONSTER_ABILITY_CONDITION[abilityKey] ??
+    abilityDef?.condition ??
+    G.skills[abilityKey]?.condition
+  );
+}
+
 const HEAL_ABILITIES = new Set(["self_healing", "healing"]);
 const DEBUFF_ABILITIES = new Set(["mtangle", "stone"]);
+const STUN_ABILITIES = new Set(["warpstomp"]);
 const SKIP_ABILITIES = new Set(["portal", "anger", "degen", "warp_on_hit"]);
+
+/** Debuff duration for monster cooldown abilities (prefers ability.stun over G.conditions). */
+export function monsterAbilityDebuffDurationMs(
+  G: CustomGData,
+  abilityKey: string,
+  def: MonsterAbilityDef,
+  condKey: string,
+): number {
+  if (def.stun != null && def.stun > 0) return def.stun;
+  const skillDuration = G.skills[abilityKey]?.duration;
+  if (typeof skillDuration === "number" && skillDuration > 0) return skillDuration;
+  return conditionDurationMs(G, condKey);
+}
+
+function monsterAbilityDebuffLine(
+  G: CustomGData,
+  abilityKey: string,
+  abilityDef: MonsterAbilityDef,
+  cooldownMs: number,
+): { key: string; label: string; detail: string } | null {
+  const condKey = resolveMonsterAbilityConditionKey(G, abilityKey, abilityDef);
+  if (!condKey) return null;
+  const cdSec = (cooldownMs / 1000).toFixed(1);
+  return conditionDebuffLine(G, condKey, `every ${cdSec}s`);
+}
 
 function resolveAbilityHit(
   abilityKey: string,
@@ -28,19 +93,22 @@ function resolveAbilityHit(
   fallbackDamageType: DamageType,
 ): { rawDamage: number; damageType: DamageType; label: string } | null {
   const skillKey = ATTACK_PROXY[abilityKey] ?? abilityKey;
-  const skill = G.skills[skillKey];
+  const gSkill = G.skills[skillKey];
+  const fallbackSkill = serverSkillDef(skillKey);
 
-  const rawDamage = abilityDef.damage ?? abilityDef.amount ?? skill?.damage;
+  const rawDamage = abilityDef.damage ?? abilityDef.amount ?? gSkill?.damage ?? fallbackSkill?.damage;
   if (!rawDamage || rawDamage <= 0) return null;
 
   let damageType: DamageType = fallbackDamageType;
   if (abilityDef.pure) {
     damageType = "pure";
-  } else if (skill?.damage_type) {
-    damageType = skill.damage_type as DamageType;
+  } else if (gSkill?.damage_type) {
+    damageType = gSkill.damage_type as DamageType;
+  } else if (fallbackSkill?.damage_type) {
+    damageType = fallbackSkill.damage_type;
   }
 
-  const label = skill?.name ?? abilityKey;
+  const label = gSkill?.name ?? fallbackSkill?.name ?? abilityKey;
   return { rawDamage, damageType, label };
 }
 
@@ -55,14 +123,16 @@ export function estimateMonsterAbilityIncoming(
   abilityLines: { key: string; label: string; dps: number; detail?: string }[];
   debuffLines: { key: string; label: string; detail: string }[];
   monsterSustainLines: { key: string; label: string; perSecond: number; detail: string }[];
+  hitSchedules: PeriodicIncomingHit[];
 } {
   const abilityLines: { key: string; label: string; dps: number; detail?: string }[] = [];
   const debuffLines: { key: string; label: string; detail: string }[] = [];
   const monsterSustainLines: { key: string; label: string; perSecond: number; detail: string }[] =
     [];
+  const hitSchedules: PeriodicIncomingHit[] = [];
 
   if (!abilities) {
-    return { abilityDps: 0, abilityLines, debuffLines, monsterSustainLines };
+    return { abilityDps: 0, abilityLines, debuffLines, monsterSustainLines, hitSchedules };
   }
 
   let abilityDps = 0;
@@ -83,12 +153,56 @@ export function estimateMonsterAbilityIncoming(
     }
 
     if (DEBUFF_ABILITIES.has(key)) {
-      const skill = G.skills[key];
-      debuffLines.push({
-        key,
-        label: skill?.name ?? key,
-        detail: skill?.explanation ?? `Every ${((def.cooldown ?? 0) / 1000).toFixed(1)}s`,
-      });
+      const condKey = resolveMonsterAbilityConditionKey(G, key, def);
+      if (condKey) {
+        const cdNote = def.cooldown
+          ? `every ${(def.cooldown / 1000).toFixed(1)}s`
+          : "monster ability";
+        debuffLines.push(conditionDebuffLine(G, condKey, cdNote));
+      } else {
+        const skill = G.skills[key];
+        debuffLines.push({
+          key,
+          label: skill?.name ?? key,
+          detail: skill?.explanation ?? `Every ${((def.cooldown ?? 0) / 1000).toFixed(1)}s`,
+        });
+      }
+      continue;
+    }
+
+    if (STUN_ABILITIES.has(key) && def.cooldown) {
+      const condKey = resolveMonsterAbilityConditionKey(G, key, def);
+      if (condKey) {
+        const stunMs = monsterAbilityDebuffDurationMs(G, key, def, condKey);
+        const cdNote = `every ${(def.cooldown / 1000).toFixed(1)}s · ${stunMs}ms stun`;
+        debuffLines.push(conditionDebuffLine(G, condKey, cdNote));
+      }
+      continue;
+    }
+
+    if (def.assign_conditions?.length) {
+      const cdNote = def.cooldown
+        ? `assign_conditions · every ${(def.cooldown / 1000).toFixed(1)}s`
+        : "assign_conditions";
+      for (const condKey of def.assign_conditions) {
+        const serverCond = serverConditionDef(condKey);
+        const gCond = G.conditions?.[condKey];
+        const label = gCond?.name ?? serverCond?.name ?? condKey;
+        const explanation = gCond?.explanation ?? serverCond?.explanation ?? condKey;
+        debuffLines.push({
+          key: condKey,
+          label,
+          detail: `${explanation} (${cdNote})`,
+        });
+      }
+      continue;
+    }
+
+    const auraCond = def.condition ?? G.skills[key]?.condition;
+    if ((def.aura || G.skills[key]?.aura) && auraCond) {
+      const radius = def.radius ?? G.skills[key]?.range;
+      const radiusNote = radius != null ? `${radius} range` : "aura";
+      debuffLines.push(conditionDebuffLine(G, auraCond, radiusNote));
       continue;
     }
 
@@ -118,7 +232,75 @@ export function estimateMonsterAbilityIncoming(
       dps,
       detail: `${hit.rawDamage} ${hit.damageType} · ${(def.cooldown / 1000).toFixed(1)}s cd`,
     });
+    hitSchedules.push({
+      key: `mability:${key}`,
+      damage: mitigated,
+      intervalMs: def.cooldown,
+    });
+    const condLine = monsterAbilityDebuffLine(G, key, def, def.cooldown);
+    if (condLine) debuffLines.push(condLine);
+
+    const condKey = resolveMonsterAbilityConditionKey(G, key, def);
+    if (condKey === "burned" && mitigated > 0) {
+      const burnTotal = burnTotalDamageFromProc(mitigated, { target: player, G });
+      const burnDps = burnTotal * usesPerSec;
+      if (burnDps > 0) {
+        abilityDps += burnDps;
+        abilityLines.push({
+          key: `mability:${key}:burn`,
+          label: `${G.conditions?.burned?.name ?? "Burned"} (DoT)`,
+          dps: burnDps,
+          detail: `~${burnTotal.toFixed(0)} dmg/cast · ${(def.cooldown / 1000).toFixed(1)}s cd`,
+        });
+      }
+    }
   }
 
-  return { abilityDps, abilityLines, debuffLines, monsterSustainLines };
+  return { abilityDps, abilityLines, debuffLines, monsterSustainLines, hitSchedules };
+}
+
+/** Cooldown debuffs monster abilities apply on the player (deepfreeze → deepfreezed, etc.). */
+export function collectMonsterAbilityPlayerDebuffSchedules(
+  G: CustomGData,
+  abilities: Record<string, MonsterAbilityDef> | undefined,
+): SkillUtilityDebuffSchedule[] {
+  const schedules: SkillUtilityDebuffSchedule[] = [];
+  if (!abilities) return schedules;
+
+  for (const [key, def] of Object.entries(abilities)) {
+    if (def.unlimited) continue;
+    if (SKIP_ABILITIES.has(key)) continue;
+
+    const auraCond = def.condition ?? G.skills[key]?.condition;
+    if ((def.aura || G.skills[key]?.aura) && auraCond) continue;
+
+    if (!def.cooldown || def.cooldown <= 0) continue;
+
+    const condKey = resolveMonsterAbilityConditionKey(G, key, def);
+    if (!condKey || !conditionAffectsIncomingDps(G, condKey)) continue;
+
+    const durationMs = monsterAbilityDebuffDurationMs(G, key, def, condKey);
+    if (durationMs <= 0) continue;
+
+    schedules.push({ key: condKey, cooldownMs: def.cooldown, durationMs });
+  }
+
+  return schedules;
+}
+
+/** Uptime-weighted player outgoing reduction from monster cooldown abilities. */
+export function monsterAbilityPlayerOutgoingImpact(
+  G: CustomGData,
+  abilities: Record<string, MonsterAbilityDef> | undefined,
+): {
+  frequencyMultiplier: number;
+  attackMultiplier: number;
+  skillBlockMultiplier: number;
+  lines: { key: string; label: string; detail: string }[];
+} {
+  const schedules = collectMonsterAbilityPlayerDebuffSchedules(G, abilities);
+  return playerOutgoingDebuffFromSchedules(G, schedules, (schedule, uptime) => {
+    const cdSec = (schedule.cooldownMs / 1000).toFixed(1);
+    return `monster ability · ~${(uptime * 100).toFixed(0)}% uptime · ${cdSec}s cd`;
+  });
 }

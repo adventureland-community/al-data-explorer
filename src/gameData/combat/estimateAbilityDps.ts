@@ -4,12 +4,16 @@ import { CustomGData } from "../../GDataContext";
 import { getItemClassList } from "../itemMeta";
 import { resolveItemInstanceStats } from "../itemProperties";
 import { abilityProcRate } from "./abilityProc";
+import { skillSlotRequirementsMet } from "./skillRequirements";
 import {
   burnTotalDamageFromProc,
   classifyAbilityProc,
   effectiveFrequencyWithSugarrush,
   SUGARRUSH_DURATION_MS,
+  SUGARRUSH_FREQUENCY_BONUS,
 } from "./conditionModel";
+import { sugarrushDurationMs, sugarrushFrequencyBonus } from "./gConditions";
+import { gearConditionProcsBlocked } from "./targetImmunity";
 import type { CombatEntity } from "./types";
 import type { HitDamageTarget } from "./estimateHitDamage";
 
@@ -63,7 +67,7 @@ export function estimateAbilityDps(
   source: CombatEntity,
   target: HitDamageTarget,
   abilities: Record<string, GearAbility>,
-  options?: { simDurationMs?: number },
+  options?: { simDurationMs?: number; G?: CustomGData },
 ): {
   abilityDps: number;
   lines: { key: string; label: string; dps: number; detail?: string }[];
@@ -78,6 +82,7 @@ export function estimateAbilityDps(
   const lines: { key: string; label: string; dps: number; detail?: string }[] = [];
   const debuffLines: { key: string; label: string; detail: string }[] = [];
   let abilityDps = 0;
+  const procsBlocked = gearConditionProcsBlocked(target);
 
   const hitDamage = source.attack;
 
@@ -86,14 +91,16 @@ export function estimateAbilityDps(
     if (!KNOWN_PROC_ABILITIES.has(ability.key)) continue;
 
     const procRate = ability.key === "weave" ? 1 : abilityProcRate(ability);
-    const outcome = classifyAbilityProc(ability, hitDamage);
+    const outcome = classifyAbilityProc(ability, hitDamage, options?.G);
     if (!outcome) continue;
 
     switch (outcome.kind) {
       case "burn": {
+        if (procsBlocked) break;
         const perProc = burnTotalDamageFromProc(hitDamage, {
           unlimited: ability.unlimited,
           target,
+          G: options?.G,
         });
         const dps = freq * procRate * perProc;
         if (dps > 0) {
@@ -108,20 +115,23 @@ export function estimateAbilityDps(
         break;
       }
       case "sugarrush": {
-        const boostedFreq = effectiveFrequencyWithSugarrush(freq, ability.attr0, simDurationMs);
+        const boostedFreq = effectiveFrequencyWithSugarrush(freq, ability.attr0, simDurationMs, options?.G);
         const extraAutoDps = hitDamage * (boostedFreq - freq);
+        const sugarrushDuration = options?.G ? sugarrushDurationMs(options.G) : SUGARRUSH_DURATION_MS;
+        const sugarrushFreq = options?.G ? sugarrushFrequencyBonus(options.G) : SUGARRUSH_FREQUENCY_BONUS;
         if (extraAutoDps > 0) {
           lines.push({
             key: ability.key,
             label: "sugarrush",
             dps: extraAutoDps,
-            detail: `${ability.attr0}% proc · +${SUGARRUSH_DURATION_MS / 1000}s @ +240 frequency`,
+            detail: `${ability.attr0}% proc · +${sugarrushDuration / 1000}s @ +${sugarrushFreq} frequency`,
           });
           abilityDps += extraAutoDps;
         }
         break;
       }
       case "debuff":
+        if (procsBlocked) break;
         debuffLines.push({
           key: outcome.key,
           label: outcome.label,
@@ -191,11 +201,11 @@ const UNSIMULATED_ABILITY_REASONS: Record<string, string> = {
   restore_mp: "Mana restore — not DPS",
   secondchance: "Survival proc on incoming damage — not outgoing DPS",
   tangle: "Movement slow — not DPS",
-  zapperzap: "Monster ability — not player gear DPS",
+  zapperzap: "Slot skill — modeled when Zapper ring is equipped and skill rotation is on",
   temporalsurge: "Buff ability — not modeled",
   charm: "Crowd control — not DPS",
   scare: "Crowd control — not DPS",
-  shelter: "Defensive buff — not DPS",
+  shelter: "Defensive buff — modeled when Lantern Shield equipped and skill rotation is on",
   fanofknives: "Skill attack — not auto-attack DPS",
 };
 
@@ -206,6 +216,8 @@ export function collectUnsimulatedOnHitEffects(
   classKey?: string,
   damageType?: string,
   splashTargetCount = 0,
+  assumeChargeBuffs = false,
+  useSkillRotation = false,
 ): { key: string; label: string; reason: string }[] {
   const rows: { key: string; label: string; reason: string }[] = [];
   const seen = new Set<string>();
@@ -220,6 +232,32 @@ export function collectUnsimulatedOnHitEffects(
 
     const key = gItem.ability;
     if (KNOWN_PROC_ABILITIES.has(key) || seen.has(key)) continue;
+    if (assumeChargeBuffs && (key === "power" || key === "xpower")) continue;
+    const abilitySkill = G.skills[key];
+    if (useSkillRotation && abilitySkill?.share === "attack") continue;
+    // Slot-gated cast skills (zapperzap) are modeled in gearSkillDps when rotation is on.
+    if (
+      abilitySkill?.hostile &&
+      abilitySkill.slot &&
+      abilitySkill.damage &&
+      abilitySkill.cooldown &&
+      (!abilitySkill.class || abilitySkill.class.length === 0)
+    ) {
+      continue;
+    }
+    // Slot-gated defensive buffs (shelter) are modeled in incomingPlayerModifiers when rotation is on.
+    if (
+      useSkillRotation &&
+      abilitySkill &&
+      !abilitySkill.hostile &&
+      abilitySkill.condition &&
+      abilitySkill.slot &&
+      abilitySkill.cooldown &&
+      G.conditions?.[abilitySkill.condition]?.buff &&
+      skillSlotRequirementsMet(abilitySkill, gear)
+    ) {
+      continue;
+    }
     seen.add(key);
 
     rows.push({
