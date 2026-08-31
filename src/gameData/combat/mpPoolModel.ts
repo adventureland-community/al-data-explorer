@@ -1,5 +1,5 @@
 import { onHitSustain } from "./hitModifiers";
-import { restoreMpUpliftPerConsume } from "./restoreMp";
+import { expectedMpAfterConsume, restoreMpUpliftPerConsume } from "./restoreMp";
 import {
   potionDefByKey,
   potionRestoreOverMs,
@@ -141,18 +141,32 @@ export function burstCastsInDuration(args: {
   restoreMpAttr0?: number;
   attackMpCost?: number;
   mpReduction?: number;
+  /** G.monsters.*.humanoid — burst consume_mp uses ×5 restore_mp rate. */
+  humanoidSkillTarget?: boolean;
 }): number {
   const targetMpState = args.targetMp != null ? { remaining: args.targetMp } : undefined;
+  const attr0 = args.restoreMpAttr0 ?? 0;
+  const mpReduction = args.mpReduction ?? 0;
+
+  const afterBurst = (mp: number) =>
+    expectedMpAfterConsume({
+      currentMp: mp,
+      rawMp: mp,
+      maxMp: args.maxMp,
+      attr0,
+      mpReduction,
+      humanoidSkillTarget: args.humanoidSkillTarget,
+    });
 
   if (targetMpState == null) {
     const recovered = manastealMpDuringCooldown(args);
-    if (recovered <= 1) return 1;
+    if (recovered <= 1 && !(attr0 > 0 && args.humanoidSkillTarget)) return 1;
     let mp = args.maxMp;
     let casts = 0;
     for (let t = 0; t < args.durationMs; t += args.cooldownMs) {
       if (mp >= 1) {
         casts += 1;
-        mp = 0;
+        mp = afterBurst(mp);
       }
       mp = Math.min(args.maxMp, mp + recovered);
     }
@@ -164,7 +178,7 @@ export function burstCastsInDuration(args: {
   for (let t = 0; t < args.durationMs; t += args.cooldownMs) {
     if (mp >= 1) {
       casts += 1;
-      mp = 0;
+      mp = afterBurst(mp);
     }
     const recovered = manastealMpDuringCooldown({ ...args, targetMpState });
     mp = Math.min(args.maxMp, mp + recovered);
@@ -199,16 +213,37 @@ export function cburstCastsInDuration(args: {
   restoreMpAttr0?: number;
   attackMpCost?: number;
   mpReduction?: number;
+  /** Channel consume_mp (commence_attack) uses ×5 vs humanoids; the upfront 80 does not. */
+  humanoidSkillTarget?: boolean;
 }): number {
   const targetMpState = args.targetMp != null ? { remaining: args.targetMp } : undefined;
   let mp = args.maxMp;
   let casts = 0;
+  const attr0 = args.restoreMpAttr0 ?? 0;
+  const mpReduction = args.mpReduction ?? 0;
 
   for (let t = 0; t < args.durationMs; t += args.cooldownMs) {
     const channel = cburstChannelMp(mp);
     if (channel > 0 && mp > 80) {
       casts += 1;
-      mp = 0;
+      // Skill cast: consume_mp(player, gSkill.mp) — no target → no ×5.
+      mp = expectedMpAfterConsume({
+        currentMp: mp,
+        rawMp: 80,
+        maxMp: args.maxMp,
+        attr0,
+        mpReduction,
+        humanoidSkillTarget: false,
+      });
+      // commence_attack channel: consume_mp(..., target) — ×5 vs humanoid.
+      mp = expectedMpAfterConsume({
+        currentMp: mp,
+        rawMp: channel,
+        maxMp: args.maxMp,
+        attr0,
+        mpReduction,
+        humanoidSkillTarget: args.humanoidSkillTarget,
+      });
     }
     const recovered = manastealMpDuringCooldown({ ...args, targetMpState });
     mp = Math.min(args.maxMp, mp + recovered);

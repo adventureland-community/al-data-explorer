@@ -2,13 +2,15 @@ import { readFileSync } from "fs";
 import { join } from "path";
 
 import {
+  burstCastsInDuration,
   collectUnsimulatedOnHitEffects,
   estimateTotalDps,
-  expectedMpDeltaFromConsume,
+  expectedMpAfterConsume,
   monsterToCombatEntity,
   resolveCombatStatsFromLoadout,
   restoreMpProcChance,
   restoreMpUpliftPerConsume,
+  expectedMpDeltaFromConsume,
 } from "../index";
 import { matrixItemAtLevel } from "../resolveCombatStats";
 
@@ -60,5 +62,45 @@ describe("restore_mp", () => {
   it("marks humanoid on vampire monsters from G", () => {
     expect(monsterToCombatEntity(G.monsters.fvampire).humanoid).toBe(true);
     expect(monsterToCombatEntity(G.monsters.ent).humanoid).toBeUndefined();
+  });
+
+  it("expectedMpAfterConsume leaves more MP on humanoid ×5 proc", () => {
+    const maxMp = 1000;
+    const vsHumanoid = expectedMpAfterConsume({
+      currentMp: maxMp,
+      rawMp: maxMp,
+      maxMp,
+      attr0: 2,
+      humanoidSkillTarget: true,
+    });
+    const vsBeast = expectedMpAfterConsume({
+      currentMp: maxMp,
+      rawMp: maxMp,
+      maxMp,
+      attr0: 2,
+      humanoidSkillTarget: false,
+    });
+    // 10% × maxMp leftover vs 2% × maxMp
+    expect(vsHumanoid).toBeCloseTo(0.1 * maxMp, 5);
+    expect(vsBeast).toBeCloseTo(0.02 * maxMp, 5);
+    expect(vsHumanoid).toBeGreaterThan(vsBeast);
+  });
+
+  it("burst casts more often vs humanoid when only skill restore_mp leftovers refill", () => {
+    const maxMp = 1000;
+    const common = {
+      maxMp,
+      cooldownMs: 6000,
+      durationMs: 60_000,
+      hitDamage: 0,
+      frequency: 0,
+      restoreMpAttr0: 2,
+      attackMpCost: 0,
+    };
+    const vsVampire = burstCastsInDuration({ ...common, humanoidSkillTarget: true });
+    const vsEnt = burstCastsInDuration({ ...common, humanoidSkillTarget: false });
+    // No auto recovery: leftover from ×5 (10%) vs ×1 (2%) enables extra casts.
+    expect(vsVampire).toBeGreaterThan(vsEnt);
+    expect(vsVampire).toBeGreaterThan(1);
   });
 });

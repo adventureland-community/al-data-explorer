@@ -402,6 +402,7 @@ export function simulateCombatTimeline(
             simOptions: options,
             gear,
             restoreMpAttr0: collectGearAbilities(gear, G, options.classKey).restore_mp?.attr0,
+            humanoidSkillTarget: Boolean(target.humanoid),
           }),
           ...collectSlotGatedTimedSkills(
             G,
@@ -1199,6 +1200,7 @@ export function estimateTotalDps(
       inventory: options?.inventory,
       gear,
       restoreMpAttr0: abilities.restore_mp?.attr0,
+      humanoidSkillTarget: Boolean(effectiveTarget.humanoid),
     });
     skillDps = rotation.skillDps;
     skillLines = rotation.lines;

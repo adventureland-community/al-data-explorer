@@ -11,6 +11,7 @@ import {
   cburstTargetCount,
   effectiveBurstChannelMp,
 } from "./mpPoolModel";
+import { rollMpAfterConsume } from "./restoreMp";
 import { cleaveAoeTargetMultiplier, isRangeAoeSkill, resolveSkillCastMpCost } from "./skillMpCost";
 import { skillConsumeRequirementsMet, skillSlotRequirementsMet } from "./skillRequirements";
 import { hostileSkillBlockedByImmunity } from "./targetImmunity";
@@ -136,6 +137,8 @@ export type TimedSkillContext = {
   assumeMpPotions?: boolean;
   G?: CustomGData;
   restoreMpAttr0?: number;
+  /** Target is G.monsters.*.humanoid — skill consume_mp ×5. */
+  humanoidSkillTarget?: boolean;
 };
 
 function ratioChannelMp(key: string, skill: SkillEntry, ctx: TimedSkillContext): number {
@@ -219,7 +222,7 @@ function skillToTimed(
       label: skill.name ?? key,
       cooldownMs,
       procs: false,
-      rollDamage: (_source, tgt, opts) => {
+      rollDamage: (_source, tgt, opts, rng) => {
         const channel =
           mpState && key === "cburst"
             ? cburstChannelMp(mpState.current)
@@ -238,10 +241,43 @@ function skillToTimed(
           expectedEvasion: false,
         });
         if (mpState) {
+          const attr0 = ctx.restoreMpAttr0 ?? 0;
+          const humanoid = Boolean(ctx.humanoidSkillTarget);
           if (key === "cburst") {
-            mpState.current = Math.max(0, mpState.current - 80 - channel);
+            mpState.current = rollMpAfterConsume(
+              {
+                currentMp: mpState.current,
+                rawMp: 80,
+                maxMp: mpState.max,
+                attr0,
+                mpReduction: ctx.mpReduction,
+                humanoidSkillTarget: false,
+              },
+              rng,
+            );
+            mpState.current = rollMpAfterConsume(
+              {
+                currentMp: mpState.current,
+                rawMp: channel,
+                maxMp: mpState.max,
+                attr0,
+                mpReduction: ctx.mpReduction,
+                humanoidSkillTarget: humanoid,
+              },
+              rng,
+            );
           } else {
-            mpState.current = 0;
+            mpState.current = rollMpAfterConsume(
+              {
+                currentMp: mpState.current,
+                rawMp: mpState.current,
+                maxMp: mpState.max,
+                attr0,
+                mpReduction: ctx.mpReduction,
+                humanoidSkillTarget: humanoid,
+              },
+              rng,
+            );
           }
         }
         return damage;
@@ -296,6 +332,7 @@ export function collectTimedClassSkills(
     gear?: { [slot in SlotType]?: ItemInfo };
     assumeMpPotions?: boolean;
     restoreMpAttr0?: number;
+    humanoidSkillTarget?: boolean;
   },
 ): TimedClassSkill[] {
   const {
@@ -319,6 +356,7 @@ export function collectTimedClassSkills(
     gear,
     restoreMpAttr0,
     assumeMpPotions,
+    humanoidSkillTarget,
   } = options;
   const freezeAttr0 = gear ? collectGearAbilities(gear, G, classKey).freeze?.attr0 ?? 0 : 0;
   const skillCtx: TimedSkillContext = {
@@ -340,6 +378,7 @@ export function collectTimedClassSkills(
     assumeMpPotions: assumeMpPotions ?? simOptions?.assumeMpPotions,
     G,
     restoreMpAttr0,
+    humanoidSkillTarget,
   };
   const classSkills = listClassSkills(G, classKey, playerLevel);
   const skills: TimedClassSkill[] = [];
@@ -626,6 +665,7 @@ export function estimateTimedSkillsDps(
     gear?: { [slot in SlotType]?: ItemInfo };
     assumeMpPotions?: boolean;
     restoreMpAttr0?: number;
+    humanoidSkillTarget?: boolean;
   },
 ): { skillDps: number; lines: { key: string; label: string; dps: number; detail?: string }[] } {
   const timed = collectTimedClassSkills(source, target, G, options);
@@ -719,6 +759,7 @@ export function estimateTimedSkillsDps(
         restoreMpAttr0: options.restoreMpAttr0,
         attackMpCost: options.playerAttackMpCost,
         mpReduction: options.mpReduction,
+        humanoidSkillTarget: options.humanoidSkillTarget,
       });
       dps = (perHit * casts) / (simDurationMs / 1000);
     } else if (skill.key === "cburst" && options.playerMp && options.playerMp > 80) {
@@ -737,6 +778,7 @@ export function estimateTimedSkillsDps(
         restoreMpAttr0: options.restoreMpAttr0,
         attackMpCost: options.playerAttackMpCost,
         mpReduction: options.mpReduction,
+        humanoidSkillTarget: options.humanoidSkillTarget,
       });
       dps = (perHit * casts) / (simDurationMs / 1000);
     }

@@ -46,6 +46,7 @@ export function estimateSkillRotationDps(
     simOptions?: CombatSimOptions;
     gear?: { [slot in SlotType]?: ItemInfo };
     restoreMpAttr0?: number;
+    humanoidSkillTarget?: boolean;
   },
 ): {
   skillDps: number;
@@ -54,7 +55,12 @@ export function estimateSkillRotationDps(
   unsimulated: { key: string; label: string; reason: string }[];
 } {
   const { classKey, playerLevel, mainhandWtype } = options;
-  const { skillDps, lines } = estimateTimedSkillsDps(source, target, G, options);
+  const humanoidSkillTarget =
+    options.humanoidSkillTarget ?? Boolean((target as { humanoid?: boolean }).humanoid);
+  const { skillDps, lines } = estimateTimedSkillsDps(source, target, G, {
+    ...options,
+    humanoidSkillTarget,
+  });
   const unsimulated: { key: string; label: string; reason: string }[] = [];
   const skipConditions = new Set<string>();
   if (markedFromSkillRotation({ useSkillRotation: true, classKey })) {

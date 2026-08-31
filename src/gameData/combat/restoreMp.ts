@@ -10,6 +10,50 @@ export function restoreMpProcChance(attr0: number, humanoidSkillTarget?: boolean
   return Math.min(1, (attr0 * mult) / 100);
 }
 
+/** Expected MP after one consume_mp from `currentMp` (capped to maxMp). */
+export function expectedMpAfterConsume(args: {
+  currentMp: number;
+  rawMp: number;
+  maxMp: number;
+  attr0?: number;
+  mpReduction?: number;
+  humanoidSkillTarget?: boolean;
+}): number {
+  const { currentMp, rawMp, maxMp } = args;
+  if (rawMp <= 0) return Math.max(0, Math.min(maxMp, currentMp));
+  const attr0 = args.attr0 ?? 0;
+  const spent = (rawMp * (100 - (args.mpReduction ?? 0))) / 100;
+  if (attr0 <= 0) {
+    return Math.max(0, Math.min(maxMp, currentMp - spent));
+  }
+  const p = restoreMpProcChance(attr0, args.humanoidSkillTarget);
+  const onProc = Math.min(maxMp, currentMp + 2 * rawMp);
+  const onFail = Math.max(0, currentMp - spent);
+  return p * onProc + (1 - p) * onFail;
+}
+
+/** Stochastic consume_mp (event sim). */
+export function rollMpAfterConsume(
+  args: {
+    currentMp: number;
+    rawMp: number;
+    maxMp: number;
+    attr0?: number;
+    mpReduction?: number;
+    humanoidSkillTarget?: boolean;
+  },
+  rng: () => number,
+): number {
+  const { currentMp, rawMp, maxMp } = args;
+  if (rawMp <= 0) return Math.max(0, Math.min(maxMp, currentMp));
+  const attr0 = args.attr0 ?? 0;
+  const spent = (rawMp * (100 - (args.mpReduction ?? 0))) / 100;
+  if (attr0 > 0 && rng() < restoreMpProcChance(attr0, args.humanoidSkillTarget)) {
+    return Math.max(0, Math.min(maxMp, Math.trunc(currentMp + 2 * rawMp)));
+  }
+  return Math.max(0, Math.min(maxMp, Math.trunc(currentMp - spent)));
+}
+
 /** Expected MP change from one consume_mp (negative = net spend). */
 export function expectedMpDeltaFromConsume(args: {
   rawMp: number;
@@ -18,7 +62,7 @@ export function expectedMpDeltaFromConsume(args: {
   /** True only when consume_mp receives a monster/player target (skills). */
   humanoidSkillTarget?: boolean;
 }): number {
-  const rawMp = args.rawMp;
+  const { rawMp } = args;
   if (rawMp <= 0 || args.attr0 <= 0) {
     if (rawMp <= 0) return 0;
     const spent = (rawMp * (100 - (args.mpReduction ?? 0))) / 100;
@@ -36,7 +80,7 @@ export function restoreMpUpliftPerConsume(args: {
   mpReduction?: number;
   humanoidSkillTarget?: boolean;
 }): number {
-  const rawMp = args.rawMp;
+  const { rawMp } = args;
   if (rawMp <= 0 || args.attr0 <= 0) return 0;
   const p = restoreMpProcChance(args.attr0, args.humanoidSkillTarget);
   const spent = (rawMp * (100 - (args.mpReduction ?? 0))) / 100;

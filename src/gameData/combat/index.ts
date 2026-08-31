@@ -215,6 +215,8 @@ export {
   restoreMpAutoUpliftPerSecond,
   restoreMpProcChance,
   restoreMpUpliftPerConsume,
+  expectedMpAfterConsume,
+  rollMpAfterConsume,
 } from "./restoreMp";
 export {
   estimateSelfhealHpPerSecond,
