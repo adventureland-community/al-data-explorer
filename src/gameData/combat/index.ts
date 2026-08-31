@@ -155,6 +155,11 @@ export {
   type ResolvedCombatStats,
 } from "./resolveCombatStats";
 export {
+  applyGearAuraConditionStats,
+  applyPlayerConditionStats,
+  resolvePlayerConditionKeys,
+} from "./playerConditions";
+export {
   canClassEquipItem,
   computeMatrixItemSim,
   getItemSimEquipNotes,

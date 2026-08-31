@@ -12,7 +12,7 @@ import {
   modifyPlayerStatsByAttributes,
 } from "../loadoutStats";
 import { applyItemStats, PlayerStatBucket } from "./applyItemStats";
-import { applyPlayerConditionStats } from "./playerConditions";
+import { applyPlayerConditionStats, applyGearAuraConditionStats } from "./playerConditions";
 import { calculateAttackMpCost } from "./skillMpCost";
 import { SERVER_EVASION_CAP, SERVER_REFLECTION_CAP_DEFAULT } from "./serverCombatOverrides";
 import type { CombatEntity, DamageType } from "./types";
@@ -227,6 +227,7 @@ export function resolveCombatStatsFromLoadout(args: {
   if (playerConditions?.length) {
     applyPlayerConditionStats(stats, G, playerConditions);
   }
+  applyGearAuraConditionStats(stats, G, gear, className);
 
   modifyPlayerStatsByAttributes(level, stats as { [T in StatType]?: number });
   applyClassCourageFromAttributes(className, stats);
