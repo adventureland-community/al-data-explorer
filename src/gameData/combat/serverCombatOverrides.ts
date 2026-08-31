@@ -15,11 +15,6 @@ export type ServerConditionDef = {
   explanation?: string;
   debuff?: boolean;
   buff?: boolean;
-  interval?: number;
-  heal?: number;
-  heal_type?: string;
-  range?: number;
-  duration?: number;
 };
 
 /**
@@ -41,33 +36,19 @@ export const SERVER_SKILL_DEFS: Record<string, ServerSkillDef> = {
   },
 };
 
-/** Server-only G.conditions entries (bee hive, etc.). Source: design/conditions.js */
+/** Server-only G.conditions entries (bee hive, etc.). */
 export const SERVER_CONDITION_DEFS: Record<string, ServerConditionDef> = {
   bee_pheromones_attack: {
     name: "Pheromone: Attack",
     buff: true,
-    interval: 5000,
-    range: 100,
-    duration: 10000,
     explanation: "A spawned minion without a target will aggro you if you get too close",
   },
   bee_pheromones_heal: {
     name: "Pheromone: Heal",
     buff: true,
-    interval: 3000,
-    heal: 350,
-    heal_type: "bee_queen",
-    range: 100,
-    duration: 10000,
     explanation: "Will aid & tend to the queen, healing the queen",
   },
 };
-
-/**
- * Steady-state heal-role minions near bee_queen (spawn rates × ~50% assign × role duration).
- * workers ~1.5/8.5s · drones ~1/20s · roles last 10s → ≈1.1 healers; round up for mid-fight pack.
- */
-export const BEE_QUEEN_EXPECTED_HEALER_MINIONS = 2;
 
 /** Monster ability overrides when G export omits dungeon abilities. */
 export const SERVER_MONSTER_ABILITIES: Record<
