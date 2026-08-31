@@ -82,3 +82,9 @@ export function mergeMonsterAbilities(
   if (!override) return abilities;
   return { ...(abilities ?? {}), ...override };
 }
+
+/**
+ * Server conditions loop hardcodes `monster.hp -= 60` for degen,
+ * ignoring G.abilities.degen.amount (zapper0 lists 20).
+ */
+export const SERVER_DEGEN_DAMAGE = 60;

@@ -57,6 +57,7 @@ import { monsterAuraPlayerOutgoingImpact, type PlayerAuraResolveContext } from "
 import {
   estimateSecondsToKill,
   monsterAbilityPlayerOutgoingImpact,
+  monsterDegenPerSecond,
   monsterSelfHealPerSecond,
   type MonsterAbilityDef,
 } from "./monsterAbilityIncoming";
@@ -1125,10 +1126,12 @@ export function estimateTotalDps(
     Boolean(abilities.poison) ||
     allDebuffs.some((l) => l.key === "poisoned" || l.key === "poisonous");
   const selfHeal = monsterSelfHealPerSecond(options?.monsterAbilities, { targetPoisoned });
+  const degen = monsterDegenPerSecond(options?.monsterAbilities);
   const secondsToKill = estimateSecondsToKill(
     effectiveTarget.hp,
     totalDps,
     selfHeal.perSecond,
+    degen.perSecond,
   );
   const finalSustain = [...mergedSustain];
   if (selfHeal.lines.length > 0) {
@@ -1137,6 +1140,16 @@ export function estimateTotalDps(
         key: line.key,
         label: line.label,
         perSecond: -line.perSecond,
+        detail: line.detail,
+      });
+    }
+  }
+  if (degen.lines.length > 0) {
+    for (const line of degen.lines) {
+      finalSustain.push({
+        key: line.key,
+        label: line.label,
+        perSecond: line.perSecond,
         detail: line.detail,
       });
     }

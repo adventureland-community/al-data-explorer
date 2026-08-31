@@ -9,7 +9,7 @@ import {
 import { burnTotalDamageFromProc } from "./conditionModel";
 import { estimateHitDamage } from "./estimateHitDamage";
 import type { PeriodicIncomingHit } from "./mshieldModel";
-import { serverSkillDef, serverConditionDef } from "./serverCombatOverrides";
+import { serverSkillDef, serverConditionDef, SERVER_DEGEN_DAMAGE } from "./serverCombatOverrides";
 import type { CombatEntity, DamageType } from "./types";
 
 export type MonsterAbilityDef = {
@@ -59,7 +59,8 @@ export function resolveMonsterAbilityConditionKey(
 const HEAL_ABILITIES = new Set(["self_healing", "healing"]);
 const DEBUFF_ABILITIES = new Set(["mtangle", "stone"]);
 const STUN_ABILITIES = new Set(["warpstomp"]);
-const SKIP_ABILITIES = new Set(["portal", "anger", "degen", "warp_on_hit"]);
+/** Non-DPS / non-TTK loop abilities (aggro, movement, reveal). */
+const SKIP_ABILITIES = new Set(["portal", "anger", "warp_on_hit", "mlight"]);
 
 /**
  * Monster self_healing HPS for outgoing TTK.
@@ -94,14 +95,45 @@ export function monsterSelfHealPerSecond(
   return { perSecond, lines };
 }
 
-/** Seconds to kill after subtracting monster self-heal; null if heal ≥ DPS. */
+/**
+ * Monster degen self-damage HPS (helps outgoing TTK).
+ * Server conditions loop hardcodes `monster.hp -= 60` (ignores G amount on zapper0).
+ */
+export function monsterDegenPerSecond(
+  abilities: Record<string, MonsterAbilityDef> | undefined,
+): {
+  perSecond: number;
+  lines: { key: string; label: string; perSecond: number; detail: string }[];
+} {
+  const lines: { key: string; label: string; perSecond: number; detail: string }[] = [];
+  if (!abilities?.degen) return { perSecond: 0, lines };
+
+  const def = abilities.degen;
+  if (!def.cooldown || def.cooldown <= 0) return { perSecond: 0, lines };
+
+  const amount = SERVER_DEGEN_DAMAGE;
+  const perSecond = amount / (def.cooldown / 1000);
+  lines.push({
+    key: "monster:degen",
+    label: "Degen",
+    perSecond,
+    detail: `${amount} self-damage / ${(def.cooldown / 1000).toFixed(1)}s cd (server fixed)`,
+  });
+  return { perSecond, lines };
+}
+
+/**
+ * Seconds to kill using net DPS = playerDps - monsterHeal + monsterDegen.
+ * Null when net ≤ 0 or no HP.
+ */
 export function estimateSecondsToKill(
   hp: number | undefined,
   totalDps: number,
   monsterHealPerSecond = 0,
+  monsterDegenPerSecond = 0,
 ): number | null {
   if (hp == null || hp <= 0 || totalDps <= 0) return null;
-  const net = totalDps - monsterHealPerSecond;
+  const net = totalDps - monsterHealPerSecond + monsterDegenPerSecond;
   if (net <= 0) return null;
   return hp / net;
 }

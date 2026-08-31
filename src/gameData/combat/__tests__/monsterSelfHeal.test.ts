@@ -4,9 +4,11 @@ import { join } from "path";
 import {
   estimateSecondsToKill,
   estimateTotalDps,
+  monsterDegenPerSecond,
   monsterSelfHealPerSecond,
   monsterToCombatEntityFromG,
   resolveCombatStatsFromLoadout,
+  SERVER_DEGEN_DAMAGE,
 } from "../index";
 import { matrixItemAtLevel } from "../resolveCombatStats";
 
@@ -40,6 +42,11 @@ describe("estimateSecondsToKill", () => {
 
   it("uses net DPS after heal", () => {
     expect(estimateSecondsToKill(10000, 3000, 1000)).toBeCloseTo(5, 5);
+  });
+
+  it("adds degen self-damage into net DPS", () => {
+    // 3000 DPS - 1000 heal + 300 degen → net 2300 → ~4.35s
+    expect(estimateSecondsToKill(10000, 3000, 1000, 300)).toBeCloseTo(10000 / 2300, 5);
   });
 });
 
@@ -115,5 +122,22 @@ describe("self_healing in outgoing DPS", () => {
     expect(without.totalDps).toBeGreaterThan(5);
     expect(without.secondsToKill).toBeCloseTo((target.hp ?? 0) / without.totalDps, 5);
     expect(withHeal.secondsToKill).toBeGreaterThan(without.secondsToKill ?? 0);
+  });
+
+  it("fieldgen0 degen shortens time to kill via server self-damage", () => {
+    const gen = monsterToCombatEntityFromG(G, G.monsters.fieldgen0);
+    const degen = monsterDegenPerSecond(G.monsters.fieldgen0.abilities);
+    expect(degen.perSecond).toBe(SERVER_DEGEN_DAMAGE / 0.2);
+    const withDegen = estimateTotalDps(stats, gen, G, gear, {
+      classKey: "warrior",
+      playerLevel: 80,
+      monsterAbilities: G.monsters.fieldgen0.abilities,
+    });
+    const without = estimateTotalDps(stats, gen, G, gear, {
+      classKey: "warrior",
+      playerLevel: 80,
+    });
+    expect(withDegen.sustainLines?.some((l) => l.key === "monster:degen")).toBe(true);
+    expect(withDegen.secondsToKill).toBeLessThan(without.secondsToKill ?? Infinity);
   });
 });
