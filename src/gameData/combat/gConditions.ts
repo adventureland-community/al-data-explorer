@@ -19,6 +19,8 @@ export type GConditionEntry = {
   speed?: number;
   frequency?: number;
   output?: number;
+  /** Attack mp_cost delta while buff is active (server → a_mp_cost). */
+  mp_cost?: number;
   incdmgamp?: number;
   debuff?: boolean;
   /** Target stat that resists application (server add_condition). */
@@ -185,6 +187,12 @@ export function sugarrushFrequencyBonus(G: CustomGData): number {
 
 export function sugarrushDurationMs(G: CustomGData): number {
   return conditionDurationMs(G, "sugarrush", 10_000);
+}
+
+/** Attack mp_cost delta while sugarrush is active (G.conditions.sugarrush.mp_cost → a_mp_cost). */
+export function sugarrushAttackMpCostDelta(G: CustomGData): number {
+  const mpCost = gCondition(G, "sugarrush")?.mp_cost;
+  return typeof mpCost === "number" ? mpCost : 0;
 }
 
 /** Extra damage taken % from G.conditions.*.incdmgamp (e.g. marked +10, cursed +20). */

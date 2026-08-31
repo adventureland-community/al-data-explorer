@@ -9,6 +9,7 @@ import {
   BURN_DURATION_MS_SERVER,
   conditionDebuffLine,
   estimateWovenAvgStacks,
+  sugarrushAttackMpCostDelta,
   sugarrushDurationMs,
   sugarrushFrequencyBonus,
   WOVEN_SPEED_PER_STACK_SERVER,
@@ -160,6 +161,22 @@ export function effectiveFrequencyWithSugarrush(
   const uptime = sugarrushUptimeFactor(procRate, simDurationMs, G);
   const freqBonus = G ? sugarrushFrequencyBonus(G) : SUGARRUSH_FREQUENCY_BONUS;
   return baseFrequency + freqBonus * uptime;
+}
+
+/**
+ * Sustained attack mp_cost delta from sugarrush uptime
+ * (G.conditions.sugarrush.mp_cost × expected uptime).
+ */
+export function sugarrushAttackMpCostDeltaWeighted(
+  sugarrushAttr0: number,
+  simDurationMs = 30_000,
+  G?: CustomGData,
+): number {
+  if (!G || sugarrushAttr0 <= 0) return 0;
+  const procRate = Math.min(1, sugarrushAttr0 / 100);
+  const uptime = sugarrushUptimeFactor(procRate, simDurationMs, G);
+  if (uptime <= 0) return 0;
+  return sugarrushAttackMpCostDelta(G) * uptime;
 }
 
 export type ProcOutcome =

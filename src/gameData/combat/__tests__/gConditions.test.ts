@@ -24,6 +24,7 @@ import {
   abilityProcConditionKey,
   sugarrushDurationMs,
   sugarrushFrequencyBonus,
+  sugarrushAttackMpCostDelta,
   WOVEN_SPEED_PER_STACK_SERVER,
 } from "../gConditions";
 import type { GearAbility } from "../estimateAbilityDps";
@@ -132,6 +133,7 @@ describe("gConditions", () => {
   it("reads sugarrush buff stats from G.conditions", () => {
     expect(sugarrushFrequencyBonus(G)).toBe(240);
     expect(sugarrushDurationMs(G)).toBe(10_000);
+    expect(sugarrushAttackMpCostDelta(G)).toBe(-200);
   });
 
   it("reads incdmgamp from G.conditions", () => {

@@ -33,6 +33,7 @@ export {
   chargeBuffFrequencyBonus,
   chargeBuffAttackMpCostDelta,
   effectiveFrequencyWithSugarrush,
+  sugarrushAttackMpCostDeltaWeighted,
 } from "./conditionModel";
 export {
   buildSustainLines,
@@ -214,6 +215,7 @@ export {
   BURN_DURATION_MS_SERVER,
   chargeBuffDurationMs,
   chargeBuffFrequencyFromG,
+  sugarrushAttackMpCostDelta,
   conditionActiveFrequencyFactor,
   conditionAffectsIncomingDps,
   conditionBlocksAttacks,

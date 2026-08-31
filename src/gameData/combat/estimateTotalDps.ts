@@ -11,6 +11,7 @@ import {
 import {
   chargeBuffAttackMpCostDelta,
   chargeBuffFrequencyBonus,
+  sugarrushAttackMpCostDeltaWeighted,
   tickBurnDoTs,
 } from "./conditionModel";
 import { estimateHitDamage, type HitDamageTarget } from "./estimateHitDamage";
@@ -265,6 +266,12 @@ export function simulateCombatTimeline(
     effectiveAttackMpCost = resolveSimAttackMpCost(
       effectiveAttackMpCost,
       chargeBuffAttackMpCostDelta(abilities, G),
+    );
+  }
+  if (abilities.sugarrush && (abilities.sugarrush.attr0 ?? 0) > 0) {
+    effectiveAttackMpCost = resolveSimAttackMpCost(
+      effectiveAttackMpCost,
+      sugarrushAttackMpCostDeltaWeighted(abilities.sugarrush.attr0, durationMs, G),
     );
   }
   if (options?.useSkillRotation && options.classKey) {
@@ -930,6 +937,12 @@ export function estimateTotalDps(
     effectiveAttackMpCost = resolveSimAttackMpCost(
       effectiveAttackMpCost,
       chargeBuffAttackMpCostDelta(abilities, G),
+    );
+  }
+  if (abilities.sugarrush && (abilities.sugarrush.attr0 ?? 0) > 0) {
+    effectiveAttackMpCost = resolveSimAttackMpCost(
+      effectiveAttackMpCost,
+      sugarrushAttackMpCostDeltaWeighted(abilities.sugarrush.attr0, simDurationMs, G),
     );
   }
 

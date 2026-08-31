@@ -86,6 +86,28 @@ describe("skill MP costs", () => {
     // Lower attack MP (cleave %) frees casts when MP is the bottleneck — total DPS rises from freq + cheaper skills.
     expect(withCharge.totalDps).toBeGreaterThan(without.totalDps);
   });
+  it("sugarrush ability line includes attack mp_cost while buff is up", () => {
+    const warrior = { className: "warrior", ...data.classes.warrior };
+    const ent = monsterToCombatEntity(data.monsters.ent);
+    const gear = { mainhand: matrixItemAtLevel("candycanesword", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: warrior,
+      level: 80,
+      gear,
+      G,
+    });
+    const bd = estimateTotalDps(stats, ent, G, gear, {
+      classKey: "warrior",
+      useSkillRotation: true,
+      playerLevel: 80,
+      mainhandWtype: "short_sword",
+      playerMp: stats.mp,
+      playerAttackMpCost: stats.mp_cost,
+    });
+    const line = bd.abilityLines?.find((l) => l.key === "sugarrush");
+    expect(line).toBeDefined();
+    expect(line?.detail).toMatch(/-200 attack mp_cost while up/);
+  });
 });
 
 describe("cleave AoE scaling", () => {

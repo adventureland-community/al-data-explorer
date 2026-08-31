@@ -12,7 +12,11 @@ import {
   SUGARRUSH_DURATION_MS,
   SUGARRUSH_FREQUENCY_BONUS,
 } from "./conditionModel";
-import { sugarrushDurationMs, sugarrushFrequencyBonus } from "./gConditions";
+import {
+  sugarrushAttackMpCostDelta,
+  sugarrushDurationMs,
+  sugarrushFrequencyBonus,
+} from "./gConditions";
 import { abilityProcRateOnMap, type MapProcMultipliers } from "./mapProcMultipliers";
 import { gearConditionProcsBlocked } from "./targetImmunity";
 import type { CombatEntity } from "./types";
@@ -118,16 +122,30 @@ export function estimateAbilityDps(
         break;
       }
       case "sugarrush": {
-        const boostedFreq = effectiveFrequencyWithSugarrush(freq, ability.attr0, simDurationMs, options?.G);
+        const boostedFreq = effectiveFrequencyWithSugarrush(
+          freq,
+          ability.attr0,
+          simDurationMs,
+          options?.G,
+        );
         const extraAutoDps = hitDamage * (boostedFreq - freq);
-        const sugarrushDuration = options?.G ? sugarrushDurationMs(options.G) : SUGARRUSH_DURATION_MS;
-        const sugarrushFreq = options?.G ? sugarrushFrequencyBonus(options.G) : SUGARRUSH_FREQUENCY_BONUS;
+        const sugarrushDuration = options?.G
+          ? sugarrushDurationMs(options.G)
+          : SUGARRUSH_DURATION_MS;
+        const sugarrushFreq = options?.G
+          ? sugarrushFrequencyBonus(options.G)
+          : SUGARRUSH_FREQUENCY_BONUS;
+        const mpDelta = options?.G ? sugarrushAttackMpCostDelta(options.G) : 0;
+        const mpDetail =
+          mpDelta !== 0 ? ` · ${mpDelta > 0 ? "+" : ""}${mpDelta} attack mp_cost while up` : "";
         if (extraAutoDps > 0) {
           lines.push({
             key: ability.key,
             label: "sugarrush",
             dps: extraAutoDps,
-            detail: `${ability.attr0}% proc · +${sugarrushDuration / 1000}s @ +${sugarrushFreq} frequency`,
+            detail: `${ability.attr0}% proc · +${
+              sugarrushDuration / 1000
+            }s @ +${sugarrushFreq} frequency${mpDetail}`,
           });
           abilityDps += extraAutoDps;
         }
