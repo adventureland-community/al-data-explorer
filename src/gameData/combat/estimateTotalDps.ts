@@ -16,6 +16,7 @@ import {
   rogueStackBonusAtHit,
   stunDebuffLine,
   rogueStackDpsBoost,
+  rogueStackMaxFromG,
   onHitSustain,
 } from "./hitModifiers";
 import {
@@ -519,7 +520,7 @@ export function simulateCombatTimeline(
 
         if (options?.classKey === "rogue" && !(target as { "1hp"?: boolean })["1hp"]) {
           rogueHitIndex += 1;
-          hit += rogueStackBonusAtHit(rogueHitIndex) * hitMult;
+          hit += rogueStackBonusAtHit(rogueHitIndex, rogueStackMaxFromG(G)) * hitMult;
         }
 
         autoDamage += hit;
@@ -948,6 +949,7 @@ export function estimateTotalDps(
     hitDamage,
     sourceAttack: source.attack,
     simDurationMs,
+    stackMax: rogueStackMaxFromG(G),
   });
   if (rogueBoost) {
     autoAttackDps += rogueBoost.dps;

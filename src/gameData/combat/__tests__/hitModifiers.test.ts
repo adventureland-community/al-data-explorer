@@ -1,6 +1,14 @@
-import { avoidanceHitFactor, incDmgAmpMult, missHitFactor } from "../hitModifiers";
+import {
+  avoidanceHitFactor,
+  averageRogueStackBonus,
+  incDmgAmpMult,
+  missHitFactor,
+  rogueStackMaxFromG,
+} from "../hitModifiers";
 import { estimateHitDamage } from "../estimateHitDamage";
 import type { CombatEntity } from "../types";
+import { readFileSync } from "fs";
+import { join } from "path";
 
 describe("miss and avoidance", () => {
   it("missHitFactor reduces expected hit rate", () => {
@@ -32,5 +40,18 @@ describe("incdmgamp", () => {
     const base = estimateHitDamage(source, { armor: 0 }).damage;
     const cursed = estimateHitDamage(source, { armor: 0, incdmgamp: 20 }).damage;
     expect(cursed / base).toBeCloseTo(1.2);
+  });
+});
+
+describe("rogue stack max from G", () => {
+  const G = JSON.parse(readFileSync(join(process.cwd(), "public/data.json"), "utf8"));
+
+  it("reads G.skills.stack.max", () => {
+    expect(rogueStackMaxFromG(G)).toBe(G.skills.stack.max);
+    expect(rogueStackMaxFromG(G)).toBe(2000);
+  });
+
+  it("caps average bonus at stack max", () => {
+    expect(averageRogueStackBonus(5000, 10)).toBeCloseTo(5.5);
   });
 });

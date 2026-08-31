@@ -43,6 +43,7 @@ export {
   outgoingReflectionRisk,
   incomingReflectionFactor,
   rogueStackDpsBoost,
+  rogueStackMaxFromG,
   targetFortitudeMult,
 } from "./hitModifiers";
 export { comboDamageMultiplier } from "./comboMultiplier";

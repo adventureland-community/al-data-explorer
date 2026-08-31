@@ -45,18 +45,27 @@ export function onHitSustain(
   return { lifestealHp, manastealMp };
 }
 
-/** Rogue passive: attack gains +stack on each hit (capped). */
-export const ROGUE_STACK_MAX = 2000;
+/** Rogue passive: attack gains +stack on each hit (capped at G.skills.stack.max). */
+export const ROGUE_STACK_MAX_DEFAULT = 2000;
 
-export function rogueStackBonusAtHit(hitIndex: number): number {
+/** Cap from G.skills.stack.max when available. */
+export function rogueStackMaxFromG(G?: { skills?: { stack?: { max?: number } } }): number {
+  const max = G?.skills?.stack?.max;
+  return typeof max === "number" && max > 0 ? max : ROGUE_STACK_MAX_DEFAULT;
+}
+
+/** @deprecated Prefer rogueStackMaxFromG(G); kept for call sites without G. */
+export const ROGUE_STACK_MAX = ROGUE_STACK_MAX_DEFAULT;
+
+export function rogueStackBonusAtHit(hitIndex: number, stackMax = ROGUE_STACK_MAX_DEFAULT): number {
   if (hitIndex <= 0) return 0;
-  return Math.min(ROGUE_STACK_MAX, hitIndex);
+  return Math.min(stackMax, hitIndex);
 }
 
 /** Average rogue stack bonus over n consecutive hits. */
-export function averageRogueStackBonus(hitCount: number): number {
+export function averageRogueStackBonus(hitCount: number, stackMax = ROGUE_STACK_MAX_DEFAULT): number {
   if (hitCount <= 0) return 0;
-  const n = Math.min(ROGUE_STACK_MAX, hitCount);
+  const n = Math.min(stackMax, hitCount);
   return (n + 1) / 2;
 }
 
@@ -150,15 +159,18 @@ export function rogueStackDpsBoost(args: {
   hitDamage: number;
   sourceAttack: number;
   simDurationMs: number;
+  /** Cap from G.skills.stack.max. */
+  stackMax?: number;
 }): { dps: number; detail: string } | null {
   if (args.classKey !== "rogue" || args.frequency <= 0 || args.hitDamage <= 0) return null;
+  const stackMax = args.stackMax ?? ROGUE_STACK_MAX_DEFAULT;
   const hits = args.frequency * (args.simDurationMs / 1000);
-  const avgBonus = averageRogueStackBonus(Math.floor(hits));
+  const avgBonus = averageRogueStackBonus(Math.floor(hits), stackMax);
   const hitMult = args.hitDamage / Math.max(1, args.sourceAttack);
   const dps = avgBonus * hitMult * args.frequency;
   if (dps <= 0) return null;
   return {
     dps,
-    detail: `~${avgBonus.toFixed(0)} bonus dmg/hit avg over ${Math.floor(hits)} hits`,
+    detail: `~${avgBonus.toFixed(0)} bonus dmg/hit avg over ${Math.floor(hits)} hits (cap ${stackMax})`,
   };
 }
