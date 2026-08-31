@@ -22,6 +22,17 @@ export type CombatEntity = {
   miss?: number;
   avoidance?: number;
   incdmgamp?: number;
+  /** Player attack range (dreturn applies when < 75). */
+  range?: number;
+  /** Damage return % on physical melee hits taken by target. */
+  dreturn?: number;
+  courage?: number;
+  mcourage?: number;
+  pcourage?: number;
+  /** G.monsters.*.immune — blocks hostile skills (not autos) unless pierces_immunity. */
+  immune?: boolean;
+  /** G.conditions.invincible / target.s.invincible — all damage to target is 0. */
+  invincible?: boolean;
 };
 
 export type DpsBreakdown = {
@@ -72,10 +83,30 @@ export type CombatSimOptions = {
   comboStacks?: number;
   /** Player MP pool for burst / MP-gated skills. */
   playerMp?: number;
+  /** Player attack MP cost (for cleave etc.). */
+  playerAttackMpCost?: number;
+  /** MP reduction % for skill cast costs. */
+  mpReduction?: number;
   /** Player level for skill unlock checks. */
   playerLevel?: number;
   /** Mainhand weapon type for skill wtype gating. */
   mainhandWtype?: string;
   /** RNG for event sim (testing). */
   rng?: () => number;
+  /** Assume consumable items (shadowstone, poison) are available for skills. */
+  assumeConsumables?: boolean;
+  /** Inventory item names for consume-gated skills when assumeConsumables is false. */
+  inventory?: string[];
+  /** Merchant throw: item name to throw (must have attack or armor). */
+  throwItem?: string;
+  /** Purify: extra buffs/debuffs stripped on target (+400 pure damage each). */
+  targetStripConditionCount?: number;
+  /** Merchant gold pool for dartgun / attack gold cap (omit = unlimited). */
+  playerGold?: number;
+  /** Assume MP potions (+100 every 4s) for burst/channel sustain. @deprecated use potionSim */
+  assumeMpPotions?: boolean;
+  /** HP/MP potion chucking during combat. */
+  potionSim?: import("./potionsAndElixirs").PotionSimConfig;
+  /** Model elixir withdrawal debuff on player stats (post-elixir crash). */
+  assumeWithdrawal?: boolean;
 };

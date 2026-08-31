@@ -38,11 +38,19 @@ describe("estimateHitDamage crit", () => {
 });
 
 describe("splash mitigation", () => {
-  it("does not apply piercing to splash targets", () => {
-    const withPierce = collectSplashHitStats({ damage_type: "magical" }, { resistance: 100 }, [
+  it("scales splash with primary hit damage and defense-only mitigation", () => {
+    const primaryHit = 800;
+    const stats = collectSplashHitStats({ damage_type: "magical" }, { resistance: 100 }, [
       { key: "blast", label: "Blast", intensity: 40 },
-    ]);
+    ], primaryHit);
     const mult = damageMultiplier(100);
-    expect(withPierce[0].damagePerTarget).toBeCloseTo((mult * 40) / 100, 4);
+    expect(stats[0].damagePerTarget).toBeCloseTo((primaryHit * mult * 40) / 100, 4);
+  });
+
+  it("splash factor is zero when primary hit is zero", () => {
+    const stats = collectSplashHitStats({ damage_type: "magical" }, { resistance: 100 }, [
+      { key: "blast", label: "Blast", intensity: 40 },
+    ], 0);
+    expect(stats[0].damagePerTarget).toBe(0);
   });
 });
