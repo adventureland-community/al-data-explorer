@@ -82,4 +82,21 @@ describe("dual wield DPS", () => {
     expect(dualStats.attack).toBeGreaterThan(mainStats.attack);
     expect(dualDps.totalDps).toBeGreaterThan(mainDps.totalDps);
   });
+
+  it("stars mainhand with non-stars offhand applies server item_attack / 3 penalty", () => {
+    const starsMain = matrixItemAtLevel("throwingstars", 0);
+    const starsDual = resolveCombatStatsFromLoadout({
+      characterClass: rogue,
+      level: 80,
+      gear: { mainhand: starsMain, offhand: matrixItemAtLevel("firestars", 0) },
+      G,
+    });
+    const penalized = resolveCombatStatsFromLoadout({
+      characterClass: rogue,
+      level: 80,
+      gear: { mainhand: starsMain, offhand: matrixItemAtLevel("dagger", 0) },
+      G,
+    });
+    expect(penalized.attack).toBeLessThan(starsDual.attack);
+  });
 });
