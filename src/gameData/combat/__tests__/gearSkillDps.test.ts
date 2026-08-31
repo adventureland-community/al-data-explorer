@@ -80,6 +80,34 @@ describe("merchant throw", () => {
     expect(result.lines[0]?.detail).toContain("ignores mitigation");
   });
 
+  it("essenceoffire throw uses G.conditions.eburn sustained tick DPS", () => {
+    const eburn = data.conditions.eburn;
+    expect(eburn.damage).toBe(50);
+    expect(eburn.interval).toBe(200);
+    expect(eburn.duration).toBe(12000);
+    const result = estimateThrowSkillDps(G, {
+      classKey: "merchant",
+      playerLevel: 80,
+      playerMp: 500,
+      throwItem: "essenceoffire",
+    });
+    const tickDps = (50 * 1000) / 200;
+    expect(result.skillDps).toBeCloseTo(tickDps, 5);
+    expect(result.lines[0]?.detail).toMatch(/eburn|Burn/i);
+  });
+
+  it("essenceoffire throw deals 0 DPS vs immune targets", () => {
+    const result = estimateThrowSkillDps(G, {
+      classKey: "merchant",
+      playerLevel: 80,
+      playerMp: 500,
+      throwItem: "essenceoffire",
+      targetImmune: true,
+    });
+    expect(result.skillDps).toBe(0);
+    expect(result.lines[0]?.detail).toMatch(/immune/i);
+  });
+
   it("includes throw in merchant total DPS when throwItem is set", () => {
     const merchant = { className: "merchant", ...data.classes.merchant };
     const gear = { mainhand: matrixItemAtLevel("dartgun", 0) };

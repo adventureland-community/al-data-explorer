@@ -1032,6 +1032,7 @@ export function estimateTotalDps(
       inventory: options.inventory,
       assumeConsumables: options.assumeConsumables,
       throwItem: options.throwItem,
+      targetImmune: Boolean(effectiveTarget.immune),
     });
     skillDps += throwSkills.skillDps;
     skillLines = [...skillLines, ...throwSkills.lines];

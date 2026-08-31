@@ -287,3 +287,25 @@ describe("CombatSimPanel heal weapons", () => {
     expect(screen.getByTitle(/Heal attacks restore HP/i)).toBeInTheDocument();
   });
 });
+
+describe("CombatSimPanel merchant throw", () => {
+  it("shows essenceoffire throw hint for merchant", () => {
+    const merchant = { className: "merchant", ...G.classes.merchant };
+
+    render(
+      <GDataContext.Provider value={G}>
+        <CombatSimPanel
+          G={G}
+          characterClass={merchant}
+          level={80}
+          gear={{}}
+          throwItem="essenceoffire"
+          useSkillRotation
+        />
+      </GDataContext.Provider>,
+    );
+
+    expect(screen.getByText(/essenceoffire \(eburn DoT\)/i)).toBeInTheDocument();
+    expect(screen.getByDisplayValue("essenceoffire")).toBeInTheDocument();
+  });
+});
