@@ -269,3 +269,21 @@ describe("CombatSimPanel monster ability debuffs", () => {
     expect(screen.getByText(/Tangled/i)).toBeInTheDocument();
   });
 });
+
+describe("CombatSimPanel heal weapons", () => {
+  it("shows heal-weapon line and 0 DPS with cupid equipped", () => {
+    const ranger = { className: "ranger", ...G.classes.ranger };
+    const gear = { mainhand: matrixItemAtLevel("cupid", 0) };
+
+    render(
+      <GDataContext.Provider value={G}>
+        <CombatSimPanel G={G} characterClass={ranger} level={80} gear={gear} />
+      </GDataContext.Provider>,
+    );
+
+    expect(screen.getByText(/TOTAL DPS/i)).toBeInTheDocument();
+    expect(screen.getAllByText("0.0").length).toBeGreaterThan(0);
+    expect(screen.getByText(/Cupid/i)).toBeInTheDocument();
+    expect(screen.getByTitle(/Heal attacks restore HP/i)).toBeInTheDocument();
+  });
+});

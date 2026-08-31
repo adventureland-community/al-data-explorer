@@ -62,6 +62,7 @@ import {
   type MonsterAbilityDef,
 } from "./monsterAbilityIncoming";
 import { monsterOnHitPlayerOutgoingImpact } from "./monsterOnHitPlayerDebuffs";
+import { isHealAttackWeapon } from "./healAttack";
 import type { CombatEntity, CombatSimOptions, DpsBreakdown } from "./types";
 
 export type TotalDpsMode = "formulation" | "event";
@@ -725,6 +726,29 @@ export function estimateTotalDps(
   gear: { [slot in SlotType]?: ItemInfo },
   options?: TotalDpsOptions,
 ): DpsBreakdown {
+  if (isHealAttackWeapon(G, gear)) {
+    const mainName = gear.mainhand?.name ?? "heal weapon";
+    const gItem = G.items[mainName];
+    return {
+      hitDamage: 0,
+      mitigationMult: 1,
+      autoAttackDps: 0,
+      abilityDps: 0,
+      abilityLines: [
+        {
+          key: "heal_weapon",
+          label: gItem?.name ?? mainName,
+          dps: 0,
+          detail:
+            "Heal attacks restore HP instead of dealing damage — 0 DPS vs monsters (server cupid / damage_type heal)",
+        },
+      ],
+      totalDps: 0,
+      hitsToKill: null,
+      secondsToKill: null,
+    };
+  }
+
   const effectiveTarget = withAssumedTargetDebuffs(target, G, options);
   const {
     source: auraAdjustedSource,

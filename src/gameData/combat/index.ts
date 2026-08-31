@@ -172,6 +172,11 @@ export {
   secondChanceProcRate,
 } from "./secondChance";
 export {
+  estimateHealHitAmount,
+  isHealAttackWeapon,
+  SERVER_HEAL_MULTIPLIER,
+} from "./healAttack";
+export {
   conditionDebuffLine,
   conditionDurationMs,
   conditionFrequencyMultiplier,

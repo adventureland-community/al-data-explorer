@@ -88,3 +88,9 @@ export function mergeMonsterAbilities(
  * ignoring G.abilities.degen.amount (zapper0 lists 20).
  */
 export const SERVER_DEGEN_DAMAGE = 60;
+
+/**
+ * Server B.heal_multiplier for heal / cupid attacks (complete_attack heal path).
+ * G has no heal_multiplier field; cupid is also hardcoded by item name on the server.
+ */
+export const SERVER_HEAL_MULTIPLIER = 0.6;

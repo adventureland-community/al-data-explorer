@@ -1,0 +1,42 @@
+import type { ItemInfo, SlotType } from "typed-adventureland";
+
+import type { CustomGData } from "../../GDataContext";
+import { damageMultiplier } from "./damageMultiplier";
+import { SERVER_HEAL_MULTIPLIER } from "./serverCombatOverrides";
+import type { CombatEntity } from "./types";
+
+export { SERVER_HEAL_MULTIPLIER };
+
+/**
+ * Mainhand forces heal attacks: G.items.*.damage_type === "heal" (cupid)
+ * or server hardcodes cupid by name.
+ */
+export function isHealAttackWeapon(
+  G: CustomGData,
+  gear: { [slot in SlotType]?: ItemInfo },
+): boolean {
+  const main = gear.mainhand;
+  if (!main) return false;
+  if (main.name === "cupid") return true;
+  return G.items[main.name]?.damage_type === "heal";
+}
+
+/**
+ * Expected heal amount per hit (positive HP restored).
+ * Server: ceil(0.6 * attack * variance * damage_multiplier((armor - apierce) / 2)),
+ * then ×0.25 when target.s.poisoned (G.conditions.poisoned.healm).
+ */
+export function estimateHealHitAmount(
+  source: Pick<CombatEntity, "attack" | "apiercing">,
+  target: Pick<CombatEntity, "armor">,
+  options?: { targetPoisoned?: boolean; healm?: number },
+): number {
+  const defense = (target.armor ?? 0) - (source.apiercing ?? 0);
+  const mult = damageMultiplier(defense / 2);
+  let heal = Math.ceil(SERVER_HEAL_MULTIPLIER * source.attack * mult);
+  if (options?.targetPoisoned) {
+    const healm = options.healm ?? 0.25;
+    heal = Math.round(heal * healm);
+  }
+  return Math.max(0, heal);
+}
