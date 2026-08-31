@@ -572,6 +572,7 @@ export function simulateCombatTimeline(
             forcePoison,
             G,
             mapProc: mapProcMultipliers(G, options?.mapKey),
+            target,
           });
           abilityDamage += procs.total;
           for (const [key, amount] of Object.entries(procs.byKey)) {
@@ -649,6 +650,7 @@ export function simulateCombatTimeline(
           forcePoison,
           G,
           mapProc: mapProcMultipliers(G, options?.mapKey),
+          target,
         });
         abilityDamage += procs.total;
         for (const [key, amount] of Object.entries(procs.byKey)) {

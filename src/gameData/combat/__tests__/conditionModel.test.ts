@@ -30,8 +30,8 @@ describe("conditionModel burn", () => {
 
   it("skips burn when expected hit is lethal (server target.hp > attack)", () => {
     const G = JSON.parse(readFileSync(join(process.cwd(), "public/data.json"), "utf8"));
-    const lethal = burnTotalDamageFromProc(500, { G, targetHp: 100 });
-    const nonLethal = burnTotalDamageFromProc(50, { G, targetHp: 100 });
+    const lethal = burnTotalDamageFromProc(500, { G, target: { hp: 100 } });
+    const nonLethal = burnTotalDamageFromProc(50, { G, target: { hp: 100 } });
     expect(lethal).toBe(0);
     expect(nonLethal).toBeGreaterThan(0);
   });

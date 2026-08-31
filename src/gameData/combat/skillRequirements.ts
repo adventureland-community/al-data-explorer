@@ -4,6 +4,17 @@ import { CustomGData } from "../../GDataContext";
 
 type SkillEntry = CustomGData["skills"][string];
 
+/** Whether a hostile skill's wtype constraint matches the equipped weapon. */
+export function skillWtypeMatches(
+  skillWtype: string | string[] | undefined,
+  weaponWtype: string | undefined,
+): boolean {
+  if (!skillWtype) return true;
+  if (!weaponWtype) return false;
+  if (Array.isArray(skillWtype)) return skillWtype.includes(weaponWtype);
+  return skillWtype === weaponWtype;
+}
+
 /** Server gSkill.slot check — at least one required slot/item pair must match. */
 export function skillSlotRequirementsMet(
   skill: SkillEntry,

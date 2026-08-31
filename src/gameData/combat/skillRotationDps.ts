@@ -8,21 +8,11 @@ import {
   collectUtilitySkillDebuffs,
 } from "./timedSkillRotation";
 import { isAttackShareMultiTargetSkill } from "./attackShareDps";
-import { skillConsumeRequirementsMet } from "./skillRequirements";
+import { skillConsumeRequirementsMet, skillWtypeMatches } from "./skillRequirements";
 import { markedFromSkillRotation } from "./targetDebuffs";
 import type { CombatEntity, CombatSimOptions } from "./types";
 
 type SkillEntry = CustomGData["skills"][string];
-
-function skillWtypeMatches(
-  skillWtype: string | string[] | undefined,
-  weaponWtype: string | undefined,
-): boolean {
-  if (!skillWtype) return true;
-  if (!weaponWtype) return false;
-  if (Array.isArray(skillWtype)) return skillWtype.includes(weaponWtype);
-  return skillWtype === weaponWtype;
-}
 
 /** Expected DPS from class skills (quickstab, cleave, shadowstrike, burst, etc.). */
 export function estimateSkillRotationDps(

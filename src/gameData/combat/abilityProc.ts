@@ -3,6 +3,7 @@ import {
   applyBurnProc,
   burnTotalDamageFromProc,
   classifyAbilityProc,
+  onHitConditionApplies,
   tickBurnDoTs,
   type ActiveBurn,
 } from "./conditionModel";
@@ -42,6 +43,8 @@ export type ProcRollOptions = {
   forcePoison?: boolean;
   G?: import("../../GDataContext").CustomGData;
   mapProc?: MapProcMultipliers;
+  /** Target HP for lethal-hit condition guard (complete_attack). */
+  target?: Pick<CombatEntity, "hp">;
 };
 
 export function rollAbilityProcsOnHit(
@@ -55,6 +58,8 @@ export function rollAbilityProcsOnHit(
   let total = 0;
   let sugarrushProcs = 0;
   const mapProc = procOptions?.mapProc;
+  const targetHp = procOptions?.target?.hp;
+  const conditionsApply = onHitConditionApplies(hitDamage, targetHp);
 
   for (const ability of Object.values(abilities)) {
     if (!PROC_ABILITIES.has(ability.key)) continue;
@@ -68,6 +73,7 @@ export function rollAbilityProcsOnHit(
       case "burn": {
         const bonus = burnTotalDamageFromProc(hitDamage, {
           unlimited: ability.unlimited,
+          target: procOptions?.target,
           G: procOptions?.G,
         });
         byKey[ability.key] = (byKey[ability.key] ?? 0) + bonus;
@@ -78,14 +84,16 @@ export function rollAbilityProcsOnHit(
         sugarrushProcs += 1;
         break;
       case "debuff":
-        debuffProcs[outcome.key] = (debuffProcs[outcome.key] ?? 0) + 1;
+        if (conditionsApply) {
+          debuffProcs[outcome.key] = (debuffProcs[outcome.key] ?? 0) + 1;
+        }
         break;
       default:
         break;
     }
   }
 
-  if (procOptions?.forcePoison) {
+  if (procOptions?.forcePoison && conditionsApply) {
     debuffProcs.poisoned = (debuffProcs.poisoned ?? 0) + 1;
   }
 

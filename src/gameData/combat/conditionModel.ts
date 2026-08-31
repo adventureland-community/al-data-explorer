@@ -73,6 +73,9 @@ export function conditionAppliesBeforeKill(hitDamage: number, targetHp?: number)
   return targetHp > hitDamage;
 }
 
+/** Alias for on-hit condition policy (burn, poison, stun, etc.). */
+export const onHitConditionApplies = conditionAppliesBeforeKill;
+
 export function burnTicksInDuration(durationMs: number, tickMs = BURN_TICK_MS): number {
   return Math.floor(durationMs / tickMs);
 }
@@ -88,12 +91,11 @@ export function burnTotalDamageFromProc(
     durationMs?: number;
     unlimited?: boolean;
     target?: HitTarget;
-    targetHp?: number;
     G?: CustomGData;
   },
 ): number {
   if (hitDamage <= 0) return 0;
-  if (!conditionAppliesBeforeKill(hitDamage, options?.targetHp ?? options?.target?.hp)) return 0;
+  if (!conditionAppliesBeforeKill(hitDamage, options?.target?.hp)) return 0;
   const G = options?.G;
   const landChance = G && options?.target ? conditionApplyChance(G, "burned", options.target) : 1;
   if (landChance <= 0) return 0;
@@ -123,10 +125,9 @@ export function applyBurnProc(
   target?: HitTarget,
   G?: CustomGData,
   rng: () => number = Math.random,
-  targetHp?: number,
 ): ActiveBurn[] {
   if (hitDamage <= 0) return burns;
-  if (!conditionAppliesBeforeKill(hitDamage, targetHp ?? target?.hp)) return burns;
+  if (!conditionAppliesBeforeKill(hitDamage, target?.hp)) return burns;
   if (G && target) {
     const landChance = conditionApplyChance(G, "burned", target);
     if (landChance <= 0 || rng() >= landChance) return burns;

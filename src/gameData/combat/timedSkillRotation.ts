@@ -13,21 +13,11 @@ import {
 } from "./mpPoolModel";
 import { rollMpAfterConsume } from "./restoreMp";
 import { cleaveAoeTargetMultiplier, isRangeAoeSkill, resolveSkillCastMpCost } from "./skillMpCost";
-import { skillConsumeRequirementsMet, skillSlotRequirementsMet } from "./skillRequirements";
+import { skillConsumeRequirementsMet, skillSlotRequirementsMet, skillWtypeMatches } from "./skillRequirements";
 import { hostileSkillBlockedByImmunity } from "./targetImmunity";
 import type { CombatEntity, CombatSimOptions, DamageType } from "./types";
 
 type SkillEntry = CustomGData["skills"][string];
-
-function skillWtypeMatches(
-  skillWtype: string | string[] | undefined,
-  weaponWtype: string | undefined,
-): boolean {
-  if (!skillWtype) return true;
-  if (!weaponWtype) return false;
-  if (Array.isArray(skillWtype)) return skillWtype.includes(weaponWtype);
-  return skillWtype === weaponWtype;
-}
 
 /** Server damage multiplier for skills with custom variance (complete_attack). */
 export function rollSkillDamageMultiplier(

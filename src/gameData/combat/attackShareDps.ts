@@ -1,21 +1,11 @@
 import type { ItemInfo, SlotType } from "typed-adventureland";
 import { CustomGData } from "../../GDataContext";
 import { estimateHitDamage, type HitDamageTarget } from "./estimateHitDamage";
-import { skillSlotRequirementsMet } from "./skillRequirements";
+import { skillSlotRequirementsMet, skillWtypeMatches } from "./skillRequirements";
 import { hostileSkillBlockedByImmunity } from "./targetImmunity";
 import type { CombatEntity, CombatSimOptions } from "./types";
 
 type SkillEntry = CustomGData["skills"][string];
-
-function skillWtypeMatches(
-  skillWtype: string | string[] | undefined,
-  weaponWtype: string | undefined,
-): boolean {
-  if (!skillWtype) return true;
-  if (!weaponWtype) return false;
-  if (Array.isArray(skillWtype)) return skillWtype.includes(weaponWtype);
-  return skillWtype === weaponWtype;
-}
 
 function multiTargetCount(skillKey: string, skill: SkillEntry, splashTargetCount: number): number {
   const maxTargets = skill.max_targets ?? (skillKey === "3shot" ? 3 : skillKey === "5shot" ? 5 : 1);
