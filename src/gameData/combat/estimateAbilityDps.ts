@@ -114,6 +114,7 @@ export function estimateAbilityDps(
         const perProc = burnTotalDamageFromProc(hitDamage, {
           unlimited: ability.unlimited,
           target,
+          targetHp: target.hp,
           G: options?.G,
         });
         const dps = freq * procRate * perProc;

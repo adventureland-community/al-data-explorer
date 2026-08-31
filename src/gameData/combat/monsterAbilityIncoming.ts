@@ -344,6 +344,7 @@ export function estimateMonsterAbilityIncoming(
         const burnTotal = burnTotalDamageFromProc(autoHit, {
           unlimited: def.unlimited,
           target: player,
+          targetHp: player.hp,
           G,
         });
         const burnDps = burnTotal * procRate * monsterFreq;
@@ -471,7 +472,7 @@ export function estimateMonsterAbilityIncoming(
 
     const condKey = resolveMonsterAbilityConditionKey(G, key, def);
     if (condKey === "burned" && mitigated > 0) {
-      const burnTotal = burnTotalDamageFromProc(mitigated, { target: player, G });
+      const burnTotal = burnTotalDamageFromProc(mitigated, { target: player, targetHp: player.hp, G });
       const burnDps = burnTotal * usesPerSec;
       if (burnDps > 0) {
         abilityDps += burnDps;

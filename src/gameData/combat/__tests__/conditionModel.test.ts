@@ -28,6 +28,14 @@ describe("conditionModel burn", () => {
     expect(small).toBe(burnTickDamage(50) * 23);
   });
 
+  it("skips burn when expected hit is lethal (server target.hp > attack)", () => {
+    const G = JSON.parse(readFileSync(join(process.cwd(), "public/data.json"), "utf8"));
+    const lethal = burnTotalDamageFromProc(500, { G, targetHp: 100 });
+    const nonLethal = burnTotalDamageFromProc(50, { G, targetHp: 100 });
+    expect(lethal).toBe(0);
+    expect(nonLethal).toBeGreaterThan(0);
+  });
+
   it("firesistance reduces expected burn via land chance, not scaled new hit", () => {
     const G = JSON.parse(readFileSync(join(process.cwd(), "public/data.json"), "utf8"));
     expect(G.conditions.burned.defense).toBe("firesistance");

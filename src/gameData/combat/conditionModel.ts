@@ -63,6 +63,16 @@ export function burnTickDamage(intensity: number): number {
   return Math.ceil(intensity / 5);
 }
 
+/**
+ * Server complete_attack: burned / stunned / most debuffs only when `target.hp > attack`
+ * (non-lethal hit). Formulation uses expected mitigated hit vs remaining HP.
+ */
+export function conditionAppliesBeforeKill(hitDamage: number, targetHp?: number): boolean {
+  if (targetHp == null || targetHp <= 0) return true;
+  if (hitDamage <= 0) return false;
+  return targetHp > hitDamage;
+}
+
 export function burnTicksInDuration(durationMs: number, tickMs = BURN_TICK_MS): number {
   return Math.floor(durationMs / tickMs);
 }
@@ -74,9 +84,16 @@ export function burnTicksInDuration(durationMs: number, tickMs = BURN_TICK_MS): 
  */
 export function burnTotalDamageFromProc(
   hitDamage: number,
-  options?: { durationMs?: number; unlimited?: boolean; target?: HitTarget; G?: CustomGData },
+  options?: {
+    durationMs?: number;
+    unlimited?: boolean;
+    target?: HitTarget;
+    targetHp?: number;
+    G?: CustomGData;
+  },
 ): number {
   if (hitDamage <= 0) return 0;
+  if (!conditionAppliesBeforeKill(hitDamage, options?.targetHp ?? options?.target?.hp)) return 0;
   const G = options?.G;
   const landChance = G && options?.target ? conditionApplyChance(G, "burned", options.target) : 1;
   if (landChance <= 0) return 0;
@@ -106,8 +123,10 @@ export function applyBurnProc(
   target?: HitTarget,
   G?: CustomGData,
   rng: () => number = Math.random,
+  targetHp?: number,
 ): ActiveBurn[] {
   if (hitDamage <= 0) return burns;
+  if (!conditionAppliesBeforeKill(hitDamage, targetHp ?? target?.hp)) return burns;
   if (G && target) {
     const landChance = conditionApplyChance(G, "burned", target);
     if (landChance <= 0 || rng() >= landChance) return burns;

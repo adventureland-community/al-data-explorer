@@ -30,6 +30,7 @@ export {
 export {
   burnTickDamage,
   burnTotalDamageFromProc,
+  conditionAppliesBeforeKill,
   chargeBuffFrequencyBonus,
   chargeBuffAttackMpCostDelta,
   effectiveFrequencyWithSugarrush,
