@@ -47,6 +47,8 @@ export function estimateSkillRotationDps(
     gear?: { [slot in SlotType]?: ItemInfo };
     restoreMpAttr0?: number;
     humanoidSkillTarget?: boolean;
+    assumeConsumables?: boolean;
+    inventory?: string[];
   },
 ): {
   skillDps: number;

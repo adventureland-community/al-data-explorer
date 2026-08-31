@@ -235,7 +235,17 @@ export function resolveCombatStatsFromLoadout(args: {
   applyGearAuraConditionStats(stats, G, gear, className);
 
   modifyPlayerStatsByAttributes(level, stats as { [T in StatType]?: number });
-  applyClassCourageFromAttributes(className, stats);
+  const courageScratch = {
+    courage: stats.courage,
+    mcourage: stats.mcourage,
+    pcourage: stats.pcourage,
+    str: stats.str,
+    int: stats.int,
+  };
+  applyClassCourageFromAttributes(className, courageScratch);
+  stats.courage = courageScratch.courage;
+  stats.mcourage = courageScratch.mcourage;
+  stats.pcourage = courageScratch.pcourage;
 
   const attack = assembleWeaponAttack({ itemAttack, characterClass, className, stats });
   const heal = className === "priest" ? attack : 0;
@@ -267,7 +277,7 @@ export function resolveCombatStatsFromLoadout(args: {
     frequency: stats.frequency ?? 0,
     damage_type: damageType,
     mp_cost,
-  } as ResolvedCombatStats;
+  } as unknown as ResolvedCombatStats;
 }
 
 /** Swap one slot's item and resolve combat stats (profileset-style compare). */

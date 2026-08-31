@@ -28,6 +28,8 @@ export type MonsterAbilityDef = {
   condition?: string;
   /** Stun duration in ms (warpstomp magiport stomp). */
   stun?: number;
+  /** Ability range (server dungeon abilities). */
+  range?: number;
   /** Server assign_conditions — randomly applies one condition to spawned allies (bee queen). */
   assign_conditions?: string[];
 };
@@ -136,7 +138,7 @@ export function monsterSelfHealPerSecond(
   for (const key of SELF_HEAL_ABILITY_KEYS) {
     const def = abilities[key];
     if (!def?.heal || !def.cooldown || def.cooldown <= 0) continue;
-    let heal = def.heal;
+    let { heal } = def;
     if (options?.targetPoisoned) heal /= 2;
     const hps = heal / (def.cooldown / 1000);
     perSecond += hps;

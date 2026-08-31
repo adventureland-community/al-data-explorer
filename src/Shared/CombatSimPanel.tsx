@@ -988,7 +988,11 @@ export function CombatSimPanel({
                 }
                 label={
                   <Typography variant="caption" color="text.secondary">
-                    Assume kill buff ({G.conditions?.[targetRbuffKey]?.name ?? targetRbuffKey})
+                    Assume kill buff (
+                    {(G.conditions as Record<string, { name?: string } | undefined>)?.[
+                      targetRbuffKey
+                    ]?.name ?? targetRbuffKey}
+                    )
                   </Typography>
                 }
               />
