@@ -4,6 +4,7 @@ import {
   abilityProcConditionKey,
   burnDurationMs,
   burnTickIntervalMs,
+  chargeBuffAttackMpCostDelta as chargeBuffAttackMpCostDeltaFromG,
   chargeBuffFrequencyFromG,
   BURN_DURATION_MS_SERVER,
   conditionDebuffLine,
@@ -36,6 +37,15 @@ export function chargeBuffFrequencyBonus(
   if (abilities.xpower) return XPOWER_BUFF.frequency;
   if (abilities.power) return POWER_BUFF.frequency;
   return 0;
+}
+
+/** Attack mp_cost delta while charge buff is assumed (G.conditions.power/xpower.mp_cost). */
+export function chargeBuffAttackMpCostDelta(
+  abilities: Record<string, { key: string }>,
+  G?: CustomGData,
+): number {
+  if (!G) return 0;
+  return chargeBuffAttackMpCostDeltaFromG(G, abilities);
 }
 
 export type ActiveBurn = {
@@ -128,7 +138,11 @@ export function tickBurnDoTs(
 }
 
 /** Expected sugarrush uptime fraction over a window (independent procs). */
-export function sugarrushUptimeFactor(procRate: number, simDurationMs: number, G?: CustomGData): number {
+export function sugarrushUptimeFactor(
+  procRate: number,
+  simDurationMs: number,
+  G?: CustomGData,
+): number {
   if (procRate <= 0 || simDurationMs <= 0) return 0;
   const buffDurationMs = G ? sugarrushDurationMs(G) : SUGARRUSH_DURATION_MS;
   const coverage = Math.min(1, buffDurationMs / simDurationMs);

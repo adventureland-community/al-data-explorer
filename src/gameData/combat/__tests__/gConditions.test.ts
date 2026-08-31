@@ -17,6 +17,7 @@ import {
   BURN_DURATION_MS_SERVER,
   chargeBuffDurationMs,
   chargeBuffFrequencyFromG,
+  chargeBuffAttackMpCostDelta,
   conditionAffectsIncomingDps,
   conditionApplyChance,
   conditionIncDmgAmp,
@@ -120,6 +121,12 @@ describe("gConditions", () => {
     expect(chargeBuffFrequencyFromG(G, { power: { key: "power" } })).toBe(360);
     expect(chargeBuffFrequencyFromG(G, { xpower: { key: "xpower" } })).toBe(480);
     expect(chargeBuffDurationMs(G, "power")).toBe(4000);
+  });
+
+  it("reads charge glove attack mp_cost from G.conditions", () => {
+    expect(chargeBuffAttackMpCostDelta(G, { power: { key: "power" } })).toBe(-200);
+    expect(chargeBuffAttackMpCostDelta(G, { xpower: { key: "xpower" } })).toBe(-300);
+    expect(chargeBuffAttackMpCostDelta(G, {})).toBe(0);
   });
 
   it("reads sugarrush buff stats from G.conditions", () => {

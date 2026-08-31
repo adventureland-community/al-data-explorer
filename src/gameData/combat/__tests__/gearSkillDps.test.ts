@@ -53,9 +53,14 @@ describe("zapperzap slot skill", () => {
   });
 
   it("estimateSlotGatedSkillDps requires zapper in a ring slot", () => {
-    const withRing = estimateSlotGatedSkillDps(ent, G, { ring1: matrixItemAtLevel("zapper", 0) }, {
-      playerMp: 500,
-    });
+    const withRing = estimateSlotGatedSkillDps(
+      ent,
+      G,
+      { ring1: matrixItemAtLevel("zapper", 0) },
+      {
+        playerMp: 500,
+      },
+    );
     const bare = estimateSlotGatedSkillDps(ent, G, {}, { playerMp: 500 });
     expect(withRing.lines.some((l) => l.key === "skill:zapperzap")).toBe(true);
     expect(bare.lines).toHaveLength(0);
@@ -191,6 +196,10 @@ describe("class buff coverage", () => {
       playerAttackMpCost: stats.mp_cost,
     });
     expect(bd.abilityLines?.some((l) => l.key === "skill:mfrenzy")).toBe(true);
+    expect(bd.abilityLines?.some((l) => l.key === "skill:mfrenzy:mp_cost")).toBe(true);
+    expect(bd.abilityLines?.find((l) => l.key === "skill:mfrenzy:mp_cost")?.detail).toMatch(
+      /-20 attack mp_cost/,
+    );
   });
 
   it("merchant dartgun gold pool caps auto-attack DPS", () => {

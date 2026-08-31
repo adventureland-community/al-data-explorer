@@ -1,9 +1,6 @@
 import type { CustomGData } from "../../GDataContext";
 import type { GearAbility } from "./estimateAbilityDps";
-import {
-  abilityProcRateOnMap,
-  type MapProcMultipliers,
-} from "./mapProcMultipliers";
+import { abilityProcRateOnMap, type MapProcMultipliers } from "./mapProcMultipliers";
 
 function gearAbilityProcRate(ability: GearAbility, mapProc?: MapProcMultipliers): number {
   return abilityProcRateOnMap(ability, mapProc);
@@ -152,6 +149,20 @@ export function chargeBuffFrequencyFromG(
     return typeof freq === "number" ? freq : 360;
   }
   return 0;
+}
+
+/**
+ * Attack mp_cost delta while charge glove buff is assumed up
+ * (G.conditions.power/xpower.mp_cost → a_mp_cost on server).
+ */
+export function chargeBuffAttackMpCostDelta(
+  G: CustomGData,
+  abilities: Record<string, { key: string }>,
+): number {
+  const key = abilities.xpower ? "xpower" : abilities.power ? "power" : null;
+  if (!key) return 0;
+  const mpCost = gCondition(G, key)?.mp_cost;
+  return typeof mpCost === "number" ? mpCost : 0;
 }
 
 export function chargeBuffDurationMs(G: CustomGData, abilityKey: "power" | "xpower"): number {
@@ -358,8 +369,7 @@ export function monsterIncomingDebuffImpact(options: MonsterIncomingDebuffOption
     const applyChance = conditionApplyChance(G, condKey, targetResist);
     if (applyChance <= 0) continue;
 
-    const rawProcRate =
-      ability.key === "weave" ? 1 : gearAbilityProcRate(ability, mapProc);
+    const rawProcRate = ability.key === "weave" ? 1 : gearAbilityProcRate(ability, mapProc);
     const procRate = rawProcRate * applyChance;
     const durationMs =
       conditionDurationMs(G, condKey) * conditionDurationResistScale(G, condKey, targetResist);
@@ -380,14 +390,15 @@ export function monsterIncomingDebuffImpact(options: MonsterIncomingDebuffOption
       continue;
     }
 
-    const resistNote =
-      applyChance < 1 ? ` · ${(applyChance * 100).toFixed(0)}% land (resist)` : "";
+    const resistNote = applyChance < 1 ? ` · ${(applyChance * 100).toFixed(0)}% land (resist)` : "";
     factor = applyConditionUptimeToFactor(
       factor,
       G,
       condKey,
       uptime,
-      `${(rawProcRate * 100).toFixed(0)}% proc${resistNote} · ~${(uptime * 100).toFixed(0)}% uptime on target`,
+      `${(rawProcRate * 100).toFixed(0)}% proc${resistNote} · ~${(uptime * 100).toFixed(
+        0,
+      )}% uptime on target`,
       lines,
     );
   }
@@ -420,8 +431,7 @@ export function monsterIncomingDebuffImpact(options: MonsterIncomingDebuffOption
     const durationMs =
       debuff.durationMs * conditionDurationResistScale(G, debuff.key, targetResist);
     const uptime = Math.min(1, (durationMs / debuff.cooldownMs) * applyChance);
-    const resistNote =
-      applyChance < 1 ? ` · ${(applyChance * 100).toFixed(0)}% land (resist)` : "";
+    const resistNote = applyChance < 1 ? ` · ${(applyChance * 100).toFixed(0)}% land (resist)` : "";
     const detail = `skill rotation · ~${(uptime * 100).toFixed(0)}% uptime${resistNote}`;
     factor = applyConditionUptimeToFactor(factor, G, debuff.key, uptime, detail, lines);
     outputFactor = applyConditionUptimeToOutputFactor(
@@ -529,7 +539,11 @@ export function monsterFrequencyFactorFromPlayerDebuffs(
   G: CustomGData,
   abilities: Record<string, GearAbility>,
   playerHitFrequency: number,
-): { factor: number; outputFactor: number; lines: { key: string; label: string; detail: string }[] } {
+): {
+  factor: number;
+  outputFactor: number;
+  lines: { key: string; label: string; detail: string }[];
+} {
   return monsterIncomingDebuffImpact({
     G,
     playerAbilities: abilities,

@@ -63,6 +63,18 @@ export function resolveSkillCastMpCost(
   return Math.max(0, Math.floor(effectiveSkillMp(skillMp, mpReduction)));
 }
 
+/**
+ * Effective attack MP cost after buff condition mp_cost deltas (server a_mp_cost).
+ * Floors at 1 like calculate_player_stats.
+ */
+export function resolveSimAttackMpCost(baseAttackMpCost: number, ...deltas: number[]): number {
+  let cost = baseAttackMpCost;
+  for (const delta of deltas) {
+    cost += delta;
+  }
+  return Math.max(1, Math.floor(cost));
+}
+
 /** Nearby mob count multiplier for cleave/shadowstrike (server hits all enemies in range). */
 export function cleaveAoeTargetMultiplier(splashTargetCount: number): number {
   return 1 + Math.max(0, splashTargetCount);

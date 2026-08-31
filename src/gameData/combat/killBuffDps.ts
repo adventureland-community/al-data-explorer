@@ -58,6 +58,7 @@ export function estimateKillBuffUplift(
     courageBonus: 0,
     mcourageBonus: 0,
     pcourageBonus: 0,
+    attackMpCostDelta: 0,
     lines: [],
   };
   if (!options.useSkillRotation || options.classKey !== "paladin") return empty;
@@ -131,6 +132,7 @@ export function estimateKillBuffUplift(
     courageBonus: 0,
     mcourageBonus: 0,
     pcourageBonus: 0,
+    attackMpCostDelta: 0,
     lines,
   };
 }

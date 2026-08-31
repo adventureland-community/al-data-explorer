@@ -13,6 +13,11 @@ export type ClassBuffUplift = {
   courageBonus: number;
   mcourageBonus: number;
   pcourageBonus: number;
+  /**
+   * Sustained attack mp_cost delta (G.conditions.*.mp_cost → a_mp_cost).
+   * Negative values lower attack/cleave MP spend (e.g. mfrenzy −20).
+   */
+  attackMpCostDelta: number;
   lines: { key: string; label: string; dps: number; detail?: string }[];
 };
 
@@ -61,6 +66,7 @@ export function estimateClassBuffUplift(
   let courageBonus = 0;
   let mcourageBonus = 0;
   let pcourageBonus = 0;
+  let attackMpCostDelta = 0;
   const lines: ClassBuffUplift["lines"] = [];
 
   for (const [key, skill] of Object.entries(G.skills) as [string, SkillEntry][]) {
@@ -94,10 +100,11 @@ export function estimateClassBuffUplift(
     const courageAdd = typeof cond.courage === "number" ? cond.courage : 0;
     const mcourageAdd = typeof cond.mcourage === "number" ? cond.mcourage : 0;
     const pcourageAdd = typeof cond.pcourage === "number" ? cond.pcourage : 0;
+    const mpCostAdd = typeof cond.mp_cost === "number" ? cond.mp_cost : 0;
 
-    const uptimeDetail = `${(uptime * 100).toFixed(0)}% uptime (${(
-      durationMs / 1000
-    ).toFixed(0)}s / ${(skill.cooldown / 1000).toFixed(0)}s)`;
+    const uptimeDetail = `${(uptime * 100).toFixed(0)}% uptime (${(durationMs / 1000).toFixed(
+      0,
+    )}s / ${(skill.cooldown / 1000).toFixed(0)}s)`;
 
     if (freqAdd > 0) {
       const sustained = freqAdd * uptime;
@@ -142,6 +149,16 @@ export function estimateClassBuffUplift(
         detail: `${parts.join(" · ")} · ${uptimeDetail}`,
       });
     }
+
+    if (mpCostAdd !== 0) {
+      attackMpCostDelta += mpCostAdd * uptime;
+      lines.push({
+        key: `skill:${key}:mp_cost`,
+        label: skill.name ?? key,
+        dps: 0,
+        detail: `${mpCostAdd > 0 ? "+" : ""}${mpCostAdd} attack mp_cost · ${uptimeDetail}`,
+      });
+    }
   }
 
   return {
@@ -150,6 +167,7 @@ export function estimateClassBuffUplift(
     courageBonus,
     mcourageBonus,
     pcourageBonus,
+    attackMpCostDelta,
     lines,
   };
 }
@@ -166,10 +184,7 @@ export type PoisonousBuffOptions = {
 };
 
 /** Sustained uptime for rogue pcoat → poisonous (attacks apply poison while active). */
-export function estimatePoisonousBuffUptime(
-  G: CustomGData,
-  options: PoisonousBuffOptions,
-): number {
+export function estimatePoisonousBuffUptime(G: CustomGData, options: PoisonousBuffOptions): number {
   if (!options.useSkillRotation || options.classKey !== "rogue") return 0;
 
   const skill = G.skills.pcoat;

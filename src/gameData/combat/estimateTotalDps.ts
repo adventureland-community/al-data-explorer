@@ -8,8 +8,13 @@ import {
   totalSplashPerHit,
   type ActiveBurn,
 } from "./abilityProc";
-import { chargeBuffFrequencyBonus, tickBurnDoTs } from "./conditionModel";
+import {
+  chargeBuffAttackMpCostDelta,
+  chargeBuffFrequencyBonus,
+  tickBurnDoTs,
+} from "./conditionModel";
 import { estimateHitDamage, type HitDamageTarget } from "./estimateHitDamage";
+import { resolveSimAttackMpCost } from "./skillMpCost";
 import {
   buildSustainLines,
   outgoingReflectionRisk,
@@ -33,7 +38,12 @@ import {
   resolvePotionSimConfig,
   effectivePotionRestore,
 } from "./potionsAndElixirs";
-import { conditionDebuffLine, playerPoisonedFrequencyMultiplier, sugarrushDurationMs, sugarrushFrequencyBonus } from "./gConditions";
+import {
+  conditionDebuffLine,
+  playerPoisonedFrequencyMultiplier,
+  sugarrushDurationMs,
+  sugarrushFrequencyBonus,
+} from "./gConditions";
 import { resolveBestAutoSwing } from "./attackShareDps";
 import { comboDamageMultiplier } from "./comboMultiplier";
 import { collectRotationDebuffLines, withAssumedTargetDebuffs } from "./targetDebuffs";
@@ -55,7 +65,10 @@ import {
   collectSlotGatedTimedSkills,
 } from "./gearSkillDps";
 import { collectTimedClassSkills } from "./timedSkillRotation";
-import { monsterAuraPlayerOutgoingImpact, type PlayerAuraResolveContext } from "./incomingPlayerModifiers";
+import {
+  monsterAuraPlayerOutgoingImpact,
+  type PlayerAuraResolveContext,
+} from "./incomingPlayerModifiers";
 import {
   estimateSecondsToKill,
   monsterAbilityPlayerOutgoingImpact,
@@ -64,7 +77,10 @@ import {
   collectSkippedMonsterAbilityEffects,
   type MonsterAbilityDef,
 } from "./monsterAbilityIncoming";
-import { monsterOnHitPlayerOutgoingImpact, monsterPoisonousAttackOutgoingImpact } from "./monsterOnHitPlayerDebuffs";
+import {
+  monsterOnHitPlayerOutgoingImpact,
+  monsterPoisonousAttackOutgoingImpact,
+} from "./monsterOnHitPlayerDebuffs";
 import { isHealAttackWeapon } from "./healAttack";
 import { mapProcMultipliers } from "./mapProcMultipliers";
 import type { CombatEntity, CombatSimOptions, DpsBreakdown } from "./types";
@@ -220,9 +236,9 @@ function buildSplashBreakdown(
     key: row.key,
     label: row.label,
     dps: freq * splashTargetCount * row.damagePerTarget,
-    detail: `${splashTargetCount} nearby · radius ${row.radius.toFixed(1)} · ${row.damagePerTarget.toFixed(
+    detail: `${splashTargetCount} nearby · radius ${row.radius.toFixed(
       1,
-    )} dmg/hit/target`,
+    )} · ${row.damagePerTarget.toFixed(1)} dmg/hit/target`,
   }));
 
   return { splashDps, splashLines, unsimulatedEffects: undefined };
@@ -243,8 +259,13 @@ export function simulateCombatTimeline(
   let attackFreq = baseFreq;
   let attackMultiplier = 1;
   let classBuffCourage = { courage: 0, mcourage: 0, pcourage: 0 };
+  let effectiveAttackMpCost = options?.playerAttackMpCost ?? source.mp_cost ?? 1;
   if (options?.assumeChargeBuffs) {
     attackFreq += chargeBuffFrequencyBonus(abilities, G);
+    effectiveAttackMpCost = resolveSimAttackMpCost(
+      effectiveAttackMpCost,
+      chargeBuffAttackMpCostDelta(abilities, G),
+    );
   }
   if (options?.useSkillRotation && options.classKey) {
     const classBuff = estimateClassBuffUplift(G, {
@@ -266,6 +287,12 @@ export function simulateCombatTimeline(
       mcourage: classBuff.mcourageBonus,
       pcourage: classBuff.pcourageBonus,
     };
+    if (classBuff.attackMpCostDelta !== 0) {
+      effectiveAttackMpCost = resolveSimAttackMpCost(
+        effectiveAttackMpCost,
+        classBuff.attackMpCostDelta,
+      );
+    }
   }
 
   const { damage: baseHit, mitigationMult } = estimateHitDamage(source, target, {
@@ -314,7 +341,7 @@ export function simulateCombatTimeline(
             playerLevel: options.playerLevel ?? 80,
             mainhandWtype: options.mainhandWtype,
             playerMp: options.playerMp,
-            playerAttackMpCost: options.playerAttackMpCost,
+            playerAttackMpCost: effectiveAttackMpCost,
             mpReduction: options.mpReduction,
             splashTargetCount: options.splashTargetCount ?? 0,
             mpState,
@@ -329,11 +356,16 @@ export function simulateCombatTimeline(
             gear,
             restoreMpAttr0: collectGearAbilities(gear, G, options.classKey).restore_mp?.attr0,
           }),
-          ...collectSlotGatedTimedSkills(G, gear, {
-            playerMp: options.playerMp,
-            playerAttackMpCost: options.playerAttackMpCost,
-            mpReduction: options.mpReduction,
-          }, target),
+          ...collectSlotGatedTimedSkills(
+            G,
+            gear,
+            {
+              playerMp: options.playerMp,
+              playerAttackMpCost: effectiveAttackMpCost,
+              mpReduction: options.mpReduction,
+            },
+            target,
+          ),
         ]
       : [];
   const nextSkillAt: Record<string, number> = {};
@@ -347,7 +379,7 @@ export function simulateCombatTimeline(
           classKey: options.classKey,
           playerLevel: options.playerLevel,
           playerMp: options.playerMp,
-          playerAttackMpCost: options.playerAttackMpCost,
+          playerAttackMpCost: effectiveAttackMpCost,
           mpReduction: options.mpReduction,
           assumeConsumables: options.assumeConsumables,
           inventory: options.inventory,
@@ -358,7 +390,12 @@ export function simulateCombatTimeline(
   let nextPcoatAt = 0;
 
   const burnAbility = abilities.burn;
-  const splashIntensities = collectSplashIntensities(gear, G, options?.classKey, source.damage_type);
+  const splashIntensities = collectSplashIntensities(
+    gear,
+    G,
+    options?.classKey,
+    source.damage_type,
+  );
   const splashTargetCount = options?.splashTargetCount ?? 0;
   const splashFactorPerPrimaryHit = totalSplashPerHit(
     collectSplashHitStats(source, target, splashIntensities, 1),
@@ -440,8 +477,7 @@ export function simulateCombatTimeline(
     attackFreq *= poisonFreqMult;
   }
 
-  const currentFreq = () =>
-    t < sugarrushUntil ? attackFreq + sugarrushFreqBonus : attackFreq;
+  const currentFreq = () => (t < sugarrushUntil ? attackFreq + sugarrushFreqBonus : attackFreq);
 
   while (t < durationMs) {
     const stepMs = Math.min(50, durationMs - t, nextAttackAt > t ? nextAttackAt - t : 50);
@@ -668,12 +704,7 @@ export function simulateCombatTimeline(
   }
 
   const avgPrimaryHit = hits > 0 ? autoDamage / hits : scaledBaseHit;
-  const eventSplashStats = collectSplashHitStats(
-    source,
-    target,
-    splashIntensities,
-    avgPrimaryHit,
-  );
+  const eventSplashStats = collectSplashHitStats(source, target, splashIntensities, avgPrimaryHit);
   const splashLines =
     splashDps > 0
       ? eventSplashStats.map((row) => ({
@@ -894,6 +925,13 @@ export function estimateTotalDps(
 
   let autoAttackDps = hitDamage * freq;
   let attackMultFromBuff = 1;
+  let effectiveAttackMpCost = options?.playerAttackMpCost ?? source.mp_cost ?? 1;
+  if (options?.assumeChargeBuffs) {
+    effectiveAttackMpCost = resolveSimAttackMpCost(
+      effectiveAttackMpCost,
+      chargeBuffAttackMpCostDelta(abilities, G),
+    );
+  }
 
   if (options?.useSkillRotation && options.classKey) {
     const baseOutput =
@@ -918,6 +956,12 @@ export function estimateTotalDps(
       attackMultFromBuff = classBuff.attackMultiplier;
       autoAttackDps *= classBuff.attackMultiplier;
     }
+    if (classBuff.attackMpCostDelta !== 0) {
+      effectiveAttackMpCost = resolveSimAttackMpCost(
+        effectiveAttackMpCost,
+        classBuff.attackMpCostDelta,
+      );
+    }
     for (const line of classBuff.lines) {
       abilityLinesExtra.push(line);
     }
@@ -926,7 +970,7 @@ export function estimateTotalDps(
       classKey: options.classKey,
       playerLevel: options.playerLevel ?? 80,
       playerMp: options.playerMp,
-      playerAttackMpCost: options.playerAttackMpCost,
+      playerAttackMpCost: effectiveAttackMpCost,
       mpReduction: options.mpReduction,
       useSkillRotation: options.useSkillRotation,
       targetHp: effectiveTarget.hp,
@@ -1036,7 +1080,7 @@ export function estimateTotalDps(
       playerLevel: options.playerLevel ?? 80,
       mainhandWtype: options.mainhandWtype,
       playerMp: options.playerMp,
-      playerAttackMpCost: options.playerAttackMpCost,
+      playerAttackMpCost: effectiveAttackMpCost,
       mpReduction: options.mpReduction,
       splashTargetCount: options.splashTargetCount ?? 0,
       manasteal: source.manasteal,
@@ -1058,7 +1102,7 @@ export function estimateTotalDps(
 
     const slotSkills = estimateSlotGatedSkillDps(effectiveTarget, G, gear, {
       playerMp: options.playerMp,
-      playerAttackMpCost: options.playerAttackMpCost,
+      playerAttackMpCost: effectiveAttackMpCost,
       mpReduction: options.mpReduction,
       simOptions: options,
     });
@@ -1069,7 +1113,7 @@ export function estimateTotalDps(
       classKey: options.classKey,
       playerLevel: options.playerLevel ?? 80,
       playerMp: options.playerMp,
-      playerAttackMpCost: options.playerAttackMpCost,
+      playerAttackMpCost: effectiveAttackMpCost,
       mpReduction: options.mpReduction,
       inventory: options.inventory,
       assumeConsumables: options.assumeConsumables,
@@ -1116,7 +1160,7 @@ export function estimateTotalDps(
     classKey: options?.classKey,
     playerLevel: options?.playerLevel,
     playerMp: options?.playerMp,
-    playerAttackMpCost: options?.playerAttackMpCost,
+    playerAttackMpCost: effectiveAttackMpCost,
     mpReduction: options?.mpReduction,
     useSkillRotation: options?.useSkillRotation,
     assumeConsumables: options?.assumeConsumables,
@@ -1127,7 +1171,7 @@ export function estimateTotalDps(
   const mergedSustain = [...sustainLines, ...potionLines, ...skillSustain];
   const restoreMp = abilities.restore_mp;
   if (restoreMp && (restoreMp.attr0 ?? 0) > 0) {
-    const attackMp = options?.playerAttackMpCost ?? source.mp_cost ?? 0;
+    const attackMp = effectiveAttackMpCost;
     const uplift = restoreMpAutoUpliftPerSecond({
       attr0: restoreMp.attr0,
       attackMpCost: attackMp,
@@ -1184,11 +1228,13 @@ export function estimateTotalDps(
   if (options?.assumeChargeBuffs && chargeBuffFrequencyBonus(abilities, G) > 0) {
     const buffFreq = chargeBuffFrequencyBonus(abilities, G);
     const buffKey = abilities.xpower ? "xpower" : "power";
+    const mpDelta = chargeBuffAttackMpCostDelta(abilities, G);
+    const mpDetail = mpDelta !== 0 ? ` · ${mpDelta > 0 ? "+" : ""}${mpDelta} attack mp_cost` : "";
     lines.unshift({
       key: buffKey,
       label: `${buffKey} buff`,
       dps: hitDamage * buffFreq,
-      detail: `+${buffFreq} frequency (charge ability assumed active)`,
+      detail: `+${buffFreq} frequency${mpDetail} (charge ability assumed active)`,
     });
   }
 

@@ -4,6 +4,7 @@ import {
   estimateTotalDps,
   monsterToCombatEntity,
   resolveCombatStatsFromLoadout,
+  resolveSimAttackMpCost,
   resolveSkillCastMpCost,
 } from "../index";
 import { matrixItemAtLevel } from "../resolveCombatStats";
@@ -25,6 +26,12 @@ describe("skill MP costs", () => {
     expect(resolveSkillCastMpCost("shadowstrike", skill, 100)).toBe(0);
   });
 
+  it("resolveSimAttackMpCost applies buff deltas and floors at 1", () => {
+    expect(resolveSimAttackMpCost(50, -200)).toBe(1);
+    expect(resolveSimAttackMpCost(250, -200)).toBe(50);
+    expect(resolveSimAttackMpCost(100, -20, -10)).toBe(70);
+  });
+
   it("resolveCombatStats exposes attack mp_cost for warriors", () => {
     const warrior = { className: "warrior", ...data.classes.warrior };
     const stats = resolveCombatStatsFromLoadout({
@@ -42,6 +49,42 @@ describe("skill MP costs", () => {
         damageType: "physical",
       }),
     ).toBeGreaterThan(6);
+  });
+
+  it("charge glove assumeChargeBuffs lowers attack mp_cost in skill cast math", () => {
+    const warrior = { className: "warrior", ...data.classes.warrior };
+    const ent = monsterToCombatEntity(data.monsters.ent);
+    const gear = {
+      mainhand: matrixItemAtLevel("axe", 0),
+      gloves: matrixItemAtLevel("powerglove", 0),
+    };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: warrior,
+      level: 80,
+      gear,
+      G,
+    });
+    const without = estimateTotalDps(stats, ent, G, gear, {
+      classKey: "warrior",
+      useSkillRotation: true,
+      playerLevel: 80,
+      mainhandWtype: "axe",
+      playerMp: stats.mp,
+      playerAttackMpCost: stats.mp_cost,
+    });
+    const withCharge = estimateTotalDps(stats, ent, G, gear, {
+      classKey: "warrior",
+      useSkillRotation: true,
+      playerLevel: 80,
+      mainhandWtype: "axe",
+      playerMp: stats.mp,
+      playerAttackMpCost: stats.mp_cost,
+      assumeChargeBuffs: true,
+    });
+    const powerLine = withCharge.abilityLines?.find((l) => l.key === "power");
+    expect(powerLine?.detail).toMatch(/-200 attack mp_cost/);
+    // Lower attack MP (cleave %) frees casts when MP is the bottleneck — total DPS rises from freq + cheaper skills.
+    expect(withCharge.totalDps).toBeGreaterThan(without.totalDps);
   });
 });
 
