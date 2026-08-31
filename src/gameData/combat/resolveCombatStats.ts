@@ -18,6 +18,7 @@ import {
   SERVER_EVASION_CAP,
   SERVER_REFLECTION_CAP_DEFAULT,
   scaleMonsterStatsByLevel,
+  serverMonsterMpFromHp,
 } from "./serverCombatOverrides";
 import type { CombatEntity, DamageType } from "./types";
 
@@ -372,6 +373,7 @@ export function monsterToCombatEntity(
     lifesteal: monster.lifesteal,
     manasteal: monster.manasteal,
     range: monster.range,
+    mp: serverMonsterMpFromHp(monster.hp),
     "1hp": monster["1hp"] ? true : undefined,
     immune: monster.immune ? true : undefined,
     invincible: monster.invincible ? true : undefined,

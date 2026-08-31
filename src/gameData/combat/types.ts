@@ -39,6 +39,8 @@ export type CombatEntity = {
   invincible?: boolean;
   /** G.monsters.*.humanoid — restore_mp skill consume uses ×5 proc rate. */
   humanoid?: boolean;
+  /** Monster spawn MP (server ceil(hp×2/100)); finite pool for manasteal. */
+  mp?: number;
 };
 
 export type DpsBreakdown = {

@@ -41,6 +41,7 @@ export function estimateSkillRotationDps(
     autoHitDamage?: number;
     autoFrequency?: number;
     targetHp?: number;
+    targetMp?: number;
     simDurationMs?: number;
     simOptions?: CombatSimOptions;
     gear?: { [slot in SlotType]?: ItemInfo };

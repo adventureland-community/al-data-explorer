@@ -106,6 +106,18 @@ export const SERVER_REFLECTION_CAP_DEFAULT = 30;
 export const SERVER_EVASION_CAP = 50;
 
 /**
+ * Server spawn: `monster.mp = ceil((monster.hp * 2) / 100)`.
+ * No MP regen in the conditions loop — manasteal drains a finite pool.
+ */
+export const SERVER_MONSTER_MP_HP_RATIO = 2 / 100;
+
+/** Monster spawn MP from HP (server create_monster). */
+export function serverMonsterMpFromHp(hp: number | undefined): number {
+  if (hp == null || hp <= 0) return 0;
+  return Math.ceil(hp * SERVER_MONSTER_MP_HP_RATIO);
+}
+
+/**
  * Server calculate_monster_stats level scaling (capped at 12).
  * Grow maps use softer multipliers (monster.map_def.grow / G.maps.*.grow).
  */

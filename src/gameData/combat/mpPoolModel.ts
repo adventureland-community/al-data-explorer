@@ -31,7 +31,8 @@ function mpFromPotionConfig(args: {
   const poisoned = Boolean(config.poisoned);
   if (config.enabled && config.mpPotion && args.G) {
     const def = potionDefByKey(args.G, config.mpPotion);
-    if (def && def.resource === "mp") return potionRestoreOverMs(def, args.cooldownMs, args.G, { poisoned });
+    if (def && def.resource === "mp")
+      return potionRestoreOverMs(def, args.cooldownMs, args.G, { poisoned });
     return 0;
   }
   if (args.assumeMpPotions) return potionMpOverMs(args.cooldownMs);
@@ -45,6 +46,11 @@ export function manastealMpDuringCooldown(args: {
   frequency: number;
   cooldownMs: number;
   targetHp?: number;
+  /**
+   * Finite monster MP pool (server spawn). When set, mutates `.remaining` as autos drain it.
+   * Omit for unlimited manasteal (legacy / no target).
+   */
+  targetMpState?: { remaining: number };
   assumeMpPotions?: boolean;
   potionSim?: PotionSimConfig;
   G?: CustomGData;
@@ -55,11 +61,6 @@ export function manastealMpDuringCooldown(args: {
 }): number {
   const seconds = args.cooldownMs / 1000;
   const hits = args.frequency * seconds;
-  const { manastealMp } = onHitSustain(
-    { manasteal: args.manasteal ?? 0 },
-    args.hitDamage,
-    args.targetHp,
-  );
   const potions = mpFromPotionConfig({
     cooldownMs: args.cooldownMs,
     G: args.G,
@@ -75,7 +76,28 @@ export function manastealMpDuringCooldown(args: {
         mpReduction: args.mpReduction,
       }) * hits;
   }
-  return manastealMp * hits + potions + restoreMp;
+
+  let manastealTotal = 0;
+  if (args.targetMpState) {
+    const { manastealMp: perHit } = onHitSustain(
+      { manasteal: args.manasteal ?? 0 },
+      args.hitDamage,
+      args.targetHp,
+    );
+    const want = perHit * hits;
+    const stolen = Math.min(want, Math.max(0, args.targetMpState.remaining));
+    args.targetMpState.remaining = Math.max(0, args.targetMpState.remaining - stolen);
+    manastealTotal = stolen;
+  } else {
+    const { manastealMp } = onHitSustain(
+      { manasteal: args.manasteal ?? 0 },
+      args.hitDamage,
+      args.targetHp,
+    );
+    manastealTotal = manastealMp * hits;
+  }
+
+  return manastealTotal + potions + restoreMp;
 }
 
 /**
@@ -89,6 +111,7 @@ export function effectiveBurstChannelMp(args: {
   frequency: number;
   cooldownMs: number;
   targetHp?: number;
+  targetMp?: number;
   assumeMpPotions?: boolean;
   potionSim?: PotionSimConfig;
   G?: CustomGData;
@@ -96,7 +119,8 @@ export function effectiveBurstChannelMp(args: {
   attackMpCost?: number;
   mpReduction?: number;
 }): number {
-  const recovered = manastealMpDuringCooldown(args);
+  const targetMpState = args.targetMp != null ? { remaining: args.targetMp } : undefined;
+  const recovered = manastealMpDuringCooldown({ ...args, targetMpState });
   if (recovered > 1) return Math.min(args.maxMp, recovered);
   return args.maxMp;
 }
@@ -110,6 +134,7 @@ export function burstCastsInDuration(args: {
   hitDamage: number;
   frequency: number;
   targetHp?: number;
+  targetMp?: number;
   assumeMpPotions?: boolean;
   potionSim?: PotionSimConfig;
   G?: CustomGData;
@@ -117,8 +142,22 @@ export function burstCastsInDuration(args: {
   attackMpCost?: number;
   mpReduction?: number;
 }): number {
-  const recovered = manastealMpDuringCooldown(args);
-  if (recovered <= 1) return 1;
+  const targetMpState = args.targetMp != null ? { remaining: args.targetMp } : undefined;
+
+  if (targetMpState == null) {
+    const recovered = manastealMpDuringCooldown(args);
+    if (recovered <= 1) return 1;
+    let mp = args.maxMp;
+    let casts = 0;
+    for (let t = 0; t < args.durationMs; t += args.cooldownMs) {
+      if (mp >= 1) {
+        casts += 1;
+        mp = 0;
+      }
+      mp = Math.min(args.maxMp, mp + recovered);
+    }
+    return Math.max(1, casts);
+  }
 
   let mp = args.maxMp;
   let casts = 0;
@@ -127,6 +166,7 @@ export function burstCastsInDuration(args: {
       casts += 1;
       mp = 0;
     }
+    const recovered = manastealMpDuringCooldown({ ...args, targetMpState });
     mp = Math.min(args.maxMp, mp + recovered);
   }
 
@@ -152,6 +192,7 @@ export function cburstCastsInDuration(args: {
   hitDamage: number;
   frequency: number;
   targetHp?: number;
+  targetMp?: number;
   assumeMpPotions?: boolean;
   potionSim?: PotionSimConfig;
   G?: CustomGData;
@@ -159,7 +200,7 @@ export function cburstCastsInDuration(args: {
   attackMpCost?: number;
   mpReduction?: number;
 }): number {
-  const recovered = manastealMpDuringCooldown(args);
+  const targetMpState = args.targetMp != null ? { remaining: args.targetMp } : undefined;
   let mp = args.maxMp;
   let casts = 0;
 
@@ -169,6 +210,7 @@ export function cburstCastsInDuration(args: {
       casts += 1;
       mp = 0;
     }
+    const recovered = manastealMpDuringCooldown({ ...args, targetMpState });
     mp = Math.min(args.maxMp, mp + recovered);
   }
 

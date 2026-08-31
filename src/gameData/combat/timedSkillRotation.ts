@@ -125,6 +125,8 @@ export type TimedSkillContext = {
   autoHitDamage?: number;
   autoFrequency?: number;
   targetHp?: number;
+  /** Finite monster MP pool for manasteal drain (server spawn). */
+  targetMp?: number;
   simDurationMs?: number;
   assumeConsumables?: boolean;
   inventory?: string[];
@@ -147,6 +149,7 @@ function ratioChannelMp(key: string, skill: SkillEntry, ctx: TimedSkillContext):
       frequency: ctx.autoFrequency,
       cooldownMs: skill.cooldown ?? 6000,
       targetHp: ctx.targetHp,
+      targetMp: ctx.targetMp,
       assumeMpPotions: ctx.assumeMpPotions ?? ctx.simOptions?.assumeMpPotions,
       potionSim: ctx.simOptions?.potionSim,
       G: ctx.G,
@@ -285,6 +288,7 @@ export function collectTimedClassSkills(
     autoHitDamage?: number;
     autoFrequency?: number;
     targetHp?: number;
+    targetMp?: number;
     simDurationMs?: number;
     assumeConsumables?: boolean;
     inventory?: string[];
@@ -307,6 +311,7 @@ export function collectTimedClassSkills(
     autoHitDamage,
     autoFrequency,
     targetHp,
+    targetMp,
     simDurationMs,
     assumeConsumables,
     inventory,
@@ -326,6 +331,7 @@ export function collectTimedClassSkills(
     autoHitDamage,
     autoFrequency,
     targetHp,
+    targetMp,
     simDurationMs,
     assumeConsumables,
     inventory,
@@ -614,6 +620,7 @@ export function estimateTimedSkillsDps(
     autoHitDamage?: number;
     autoFrequency?: number;
     targetHp?: number;
+    targetMp?: number;
     simDurationMs?: number;
     simOptions?: CombatSimOptions;
     gear?: { [slot in SlotType]?: ItemInfo };
@@ -665,6 +672,7 @@ export function estimateTimedSkillsDps(
         autoHitDamage: options.autoHitDamage,
         autoFrequency: options.autoFrequency,
         targetHp: options.targetHp,
+        targetMp: options.targetMp,
         simDurationMs,
         restoreMpAttr0: options.restoreMpAttr0,
         G,
@@ -685,14 +693,8 @@ export function estimateTimedSkillsDps(
       ).damage;
     } else {
       perHit =
-        mitigatedSkillHit(
-          mult,
-          source,
-          target,
-          entry,
-          options.simOptions,
-          Boolean(entry?.procs),
-        ) * aoeMult;
+        mitigatedSkillHit(mult, source, target, entry, options.simOptions, Boolean(entry?.procs)) *
+        aoeMult;
     }
 
     let dps = (perHit * 1000) / skill.cooldownMs;
@@ -710,6 +712,7 @@ export function estimateTimedSkillsDps(
         hitDamage: options.autoHitDamage,
         frequency: options.autoFrequency,
         targetHp: options.targetHp,
+        targetMp: options.targetMp,
         assumeMpPotions: options.assumeMpPotions ?? options.simOptions?.assumeMpPotions,
         potionSim: options.simOptions?.potionSim,
         G,
@@ -727,6 +730,7 @@ export function estimateTimedSkillsDps(
         hitDamage: options.autoHitDamage ?? 0,
         frequency: options.autoFrequency ?? 0,
         targetHp: options.targetHp,
+        targetMp: options.targetMp,
         assumeMpPotions: options.assumeMpPotions ?? options.simOptions?.assumeMpPotions,
         potionSim: options.simOptions?.potionSim,
         G,
@@ -751,6 +755,7 @@ export function estimateTimedSkillsDps(
               autoHitDamage: options.autoHitDamage,
               autoFrequency: options.autoFrequency,
               targetHp: options.targetHp,
+              targetMp: options.targetMp,
             }),
           )} MP/cast`
         : skill.key === "cburst"

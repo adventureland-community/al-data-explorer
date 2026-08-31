@@ -393,6 +393,7 @@ export function simulateCombatTimeline(
             autoHitDamage: scaledBaseHit,
             autoFrequency: attackFreq,
             targetHp: target.hp,
+            targetMp: target.mp,
             simDurationMs: durationMs,
             assumeConsumables: options?.assumeConsumables,
             inventory: options?.inventory,
@@ -489,6 +490,7 @@ export function simulateCombatTimeline(
   let nextAttackAt = 0;
   let burns: ActiveBurn[] = [];
   let sugarrushUntil = 0;
+  let targetMpRemaining = target.mp;
   const sugarrushDuration = sugarrushDurationMs(G);
   const sugarrushFreqBonus = sugarrushFrequencyBonus(G);
   const abilityTotals: Record<string, number> = {};
@@ -623,9 +625,12 @@ export function simulateCombatTimeline(
         autoDamage += hit;
         hits += 1;
 
-        const sustain = onHitSustain(source, hit, target.hp);
+        const sustain = onHitSustain(source, hit, target.hp, targetMpRemaining);
         sustainHp += sustain.lifestealHp;
         sustainMp += sustain.manastealMp;
+        if (sustain.targetMpRemaining != null) {
+          targetMpRemaining = sustain.targetMpRemaining;
+        }
         if (mpState && sustain.manastealMp > 0) {
           mpState.current = Math.min(mpState.max, mpState.current + sustain.manastealMp);
         }
@@ -1175,6 +1180,7 @@ export function estimateTotalDps(
       autoHitDamage: hitDamage * attackMultFromBuff,
       autoFrequency: freq,
       targetHp: effectiveTarget.hp,
+      targetMp: effectiveTarget.mp,
       simDurationMs,
       simOptions: options,
       assumeConsumables: options?.assumeConsumables,
@@ -1248,7 +1254,10 @@ export function estimateTotalDps(
     freq,
     hitDamage,
   );
-  const sustainLines = buildSustainLines(source, hitDamage, freq, effectiveTarget.hp);
+  const sustainLines = buildSustainLines(source, hitDamage, freq, effectiveTarget.hp, {
+    targetMp: effectiveTarget.mp,
+    durationMs: simDurationMs,
+  });
   const potionLines = potionSustainLines(G, resolvePotionSimConfig(options));
   const skillSustain = estimateSkillSustainLines(source, effectiveTarget, G, {
     classKey: options?.classKey,

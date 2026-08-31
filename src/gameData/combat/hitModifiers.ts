@@ -38,18 +38,27 @@ export function burnResistanceScale(target: HitTarget): number {
   return Math.max(0, 1 - res / 100);
 }
 
-/** Lifesteal / manasteal per hit (server: ceil(min(attack, target.hp) * pct / 100)). */
+/**
+ * Lifesteal / manasteal per hit (server: ceil(min(attack, target.hp) * pct / 100)).
+ * Manasteal is clamped to remaining target.mp when provided (server complete_attack).
+ */
 export function onHitSustain(
   source: Pick<CombatEntity, "lifesteal" | "manasteal">,
   hitDamage: number,
   targetHp?: number,
-): { lifestealHp: number; manastealMp: number } {
+  targetMp?: number,
+): { lifestealHp: number; manastealMp: number; targetMpRemaining?: number } {
   const cap = targetHp != null && targetHp > 0 ? Math.min(hitDamage, targetHp) : hitDamage;
   const lifestealHp =
     source.lifesteal && source.lifesteal > 0 ? Math.ceil((cap * source.lifesteal) / 100) : 0;
-  const manastealMp =
+  let manastealMp =
     source.manasteal && source.manasteal > 0 ? Math.ceil((cap * source.manasteal) / 100) : 0;
-  return { lifestealHp, manastealMp };
+  let targetMpRemaining: number | undefined;
+  if (targetMp != null) {
+    manastealMp = Math.min(Math.max(0, targetMp), manastealMp);
+    targetMpRemaining = Math.max(0, targetMp - manastealMp);
+  }
+  return { lifestealHp, manastealMp, targetMpRemaining };
 }
 
 /** Rogue passive: attack gains +stack on each hit (capped at G.skills.stack.max). */
@@ -84,6 +93,7 @@ export function buildSustainLines(
   hitDamage: number,
   frequency: number,
   targetHp?: number,
+  options?: { targetMp?: number; durationMs?: number },
 ): { key: string; label: string; perSecond: number; detail: string }[] {
   const { lifestealHp, manastealMp } = onHitSustain(source, hitDamage, targetHp);
   const lines: { key: string; label: string; perSecond: number; detail: string }[] = [];
@@ -96,12 +106,29 @@ export function buildSustainLines(
     });
   }
   if (manastealMp > 0 && source.manasteal) {
-    lines.push({
-      key: "manasteal",
-      label: "Manasteal",
-      perSecond: manastealMp * frequency,
-      detail: `${source.manasteal}% of damage dealt`,
-    });
+    const uncappedPerSecond = manastealMp * frequency;
+    let perSecond = uncappedPerSecond;
+    let detail = `${source.manasteal}% of damage dealt`;
+    const pool = options?.targetMp;
+    const durationMs = options?.durationMs ?? 30_000;
+    if (pool != null && pool >= 0 && durationMs > 0) {
+      const seconds = durationMs / 1000;
+      const uncappedTotal = uncappedPerSecond * seconds;
+      const cappedTotal = Math.min(uncappedTotal, pool);
+      perSecond = cappedTotal / seconds;
+      detail =
+        pool < uncappedTotal
+          ? `${source.manasteal}% · capped by monster MP ${pool}`
+          : `${source.manasteal}% of damage dealt · monster MP ${pool}`;
+    }
+    if (perSecond > 0) {
+      lines.push({
+        key: "manasteal",
+        label: "Manasteal",
+        perSecond,
+        detail,
+      });
+    }
   }
   return lines;
 }
