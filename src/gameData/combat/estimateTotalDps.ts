@@ -1157,7 +1157,9 @@ export function estimateTotalDps(
   }
 
   // Server calculate_player_stats: output buffs + fear scale attacker.attack before skills/procs.
+  // Burn intensity uses mitigated expected hit (complete_attack → add_condition burned), not raw attack.
   const attackStatMult = attackMultFromBuff * fearMult;
+  const abilityHitDamage = hitDamage * attackMultFromBuff;
 
   const { abilityDps, lines, debuffLines } = estimateAbilityDps(
     attackStatMult !== 1 ? { ...source, attack: source.attack * attackStatMult } : source,
@@ -1167,6 +1169,7 @@ export function estimateTotalDps(
       simDurationMs,
       G,
       mapProc: mapProcMultipliers(G, options?.mapKey),
+      hitDamage: abilityHitDamage,
     },
   );
 

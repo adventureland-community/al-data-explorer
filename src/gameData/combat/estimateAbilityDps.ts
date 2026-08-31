@@ -3,7 +3,6 @@ import { GItem, ItemInfo, SlotType } from "typed-adventureland";
 import { CustomGData } from "../../GDataContext";
 import { getItemClassList } from "../itemMeta";
 import { resolveItemInstanceStats } from "../itemProperties";
-import { abilityProcRate } from "./abilityProc";
 import { skillSlotRequirementsMet } from "./skillRequirements";
 import {
   burnTotalDamageFromProc,
@@ -72,7 +71,16 @@ export function estimateAbilityDps(
   source: CombatEntity,
   target: HitDamageTarget,
   abilities: Record<string, GearAbility>,
-  options?: { simDurationMs?: number; G?: CustomGData; mapProc?: MapProcMultipliers },
+  options?: {
+    simDurationMs?: number;
+    G?: CustomGData;
+    mapProc?: MapProcMultipliers;
+    /**
+     * Mitigated expected hit (server complete_attack → burned intensity).
+     * Defaults to raw `source.attack` when omitted.
+     */
+    hitDamage?: number;
+  },
 ): {
   abilityDps: number;
   lines: { key: string; label: string; dps: number; detail?: string }[];
@@ -80,7 +88,8 @@ export function estimateAbilityDps(
 } {
   const freq = source.frequency ?? 0;
   const simDurationMs = options?.simDurationMs ?? 30_000;
-  if (freq <= 0 || source.attack <= 0) {
+  const hitDamage = options?.hitDamage ?? source.attack;
+  if (freq <= 0 || hitDamage <= 0) {
     return { abilityDps: 0, lines: [], debuffLines: [] };
   }
 
@@ -89,8 +98,6 @@ export function estimateAbilityDps(
   let abilityDps = 0;
   const procsBlocked = gearConditionProcsBlocked(target);
   const mapProc = options?.mapProc;
-
-  const hitDamage = source.attack;
 
   for (const ability of Object.values(abilities)) {
     if (ability.attr0 <= 0 && ability.key !== "weave") continue;
