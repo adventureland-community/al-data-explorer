@@ -23,6 +23,7 @@ import {
   FormControlLabel,
   Checkbox,
   TextField,
+  Switch,
 } from "@mui/material";
 import { ItemInfo, MonsterKey, SlotType } from "typed-adventureland";
 import { useMemo, useState } from "react";
@@ -100,6 +101,12 @@ export type CombatSimPanelProps = {
   /** G.maps key for freeze/poison/burn proc multipliers */
   mapKey?: string;
   onMapKeyChange?: (key: string | undefined) => void;
+  /** Monster instance level for calculate_monster_stats attack/freq scaling (default 1). */
+  monsterLevel?: number;
+  onMonsterLevelChange?: (level: number) => void;
+  /** Soft grow-pack level multipliers (server map_def.grow). */
+  monsterGrow?: boolean;
+  onMonsterGrowChange?: (grow: boolean) => void;
 };
 
 export type CombatSimPanelCompactProps = CombatSimPanelProps & {
@@ -279,9 +286,7 @@ function DpsResults({
               <StatRow
                 label="Time to kill"
                 value="—"
-                hint={`Monster heals ${breakdown.monsterHealPerSecond.toFixed(
-                  0,
-                )}/s ≥ your DPS`}
+                hint={`Monster heals ${breakdown.monsterHealPerSecond.toFixed(0)}/s ≥ your DPS`}
               />
             )}
           {breakdown.simDurationMs != null && (
@@ -437,6 +442,10 @@ export function CombatSimPanel({
   onAssumeMshieldChange,
   mapKey: mapKeyProp,
   onMapKeyChange,
+  monsterLevel: monsterLevelProp,
+  onMonsterLevelChange,
+  monsterGrow: monsterGrowProp,
+  onMonsterGrowChange,
 }: CombatSimPanelCompactProps) {
   const [internalTarget, setInternalTarget] = useState<MonsterKey>("ent");
   const targetMonster = targetMonsterProp ?? internalTarget;
@@ -444,6 +453,12 @@ export function CombatSimPanel({
   const [internalMapKey, setInternalMapKey] = useState<string | undefined>(undefined);
   const mapKey = mapKeyProp !== undefined ? mapKeyProp : internalMapKey;
   const setMapKey = onMapKeyChange ?? setInternalMapKey;
+  const [internalMonsterLevel, setInternalMonsterLevel] = useState(1);
+  const monsterLevel = monsterLevelProp ?? internalMonsterLevel;
+  const setMonsterLevel = onMonsterLevelChange ?? setInternalMonsterLevel;
+  const [internalMonsterGrow, setInternalMonsterGrow] = useState(false);
+  const monsterGrow = monsterGrowProp ?? internalMonsterGrow;
+  const setMonsterGrow = onMonsterGrowChange ?? setInternalMonsterGrow;
   const procMaps = useMemo(() => mapsWithProcMultipliers(G), [G]);
   const [internalSplash, setInternalSplash] = useState(0);
   const splashTargetCount = splashProp ?? internalSplash;
@@ -495,7 +510,15 @@ export function CombatSimPanel({
   const [tab, setTab] = useState<"outgoing" | "incoming">("outgoing");
 
   const monster = G.monsters[targetMonster];
-  const targetEntity = useMemo(() => monsterToCombatEntityFromG(G, monster), [G, monster]);
+  const targetEntity = useMemo(
+    () =>
+      monsterToCombatEntityFromG(G, monster, {
+        level: monsterLevel,
+        mapKey,
+        grow: monsterGrow,
+      }),
+    [G, monster, monsterLevel, mapKey, monsterGrow],
+  );
 
   const combatStats = useMemo(() => {
     if (!characterClass) return null;
@@ -571,6 +594,7 @@ export function CombatSimPanel({
     targetEntity,
     targetMonster,
     mapKey,
+    monster,
   ]);
 
   const incoming = useMemo(() => {
@@ -580,41 +604,49 @@ export function CombatSimPanel({
     if (assumeChargeBuffs) {
       playerHitFrequency += chargeBuffFrequencyBonus(playerAbilities, G);
     }
-    return estimateIncomingDps(monsterToCombatEntityFromG(G, monster), combatStats, {
-      G,
-      potionSim,
-      assumeMshield,
-      abilities: monster.abilities as
-        | Record<
-            string,
-            { cooldown?: number; heal?: number; damage?: number; amount?: number; pure?: boolean }
-          >
-        | undefined,
-      playerAbilities,
-      playerHitFrequency,
-      playerStun: combatStats.stun,
-      playerDamageType: combatStats.damage_type,
-      useSkillRotation,
-      skillUtilityDebuffs: collectSkillUtilityDebuffSchedules(G, {
+    return estimateIncomingDps(
+      monsterToCombatEntityFromG(G, monster, {
+        level: monsterLevel,
+        mapKey,
+        grow: monsterGrow,
+      }),
+      combatStats,
+      {
+        G,
+        potionSim,
+        assumeMshield,
+        abilities: monster.abilities as
+          | Record<
+              string,
+              { cooldown?: number; heal?: number; damage?: number; amount?: number; pure?: boolean }
+            >
+          | undefined,
+        playerAbilities,
+        playerHitFrequency,
+        playerStun: combatStats.stun,
+        playerDamageType: combatStats.damage_type,
+        useSkillRotation,
+        skillUtilityDebuffs: collectSkillUtilityDebuffSchedules(G, {
+          classKey: characterClass.className,
+          playerLevel: level,
+          mainhandWtype: mainhandWtypeFromGear(gear, G),
+          playerMp: combatStats.mp,
+          playerAttackMpCost: combatStats.mp_cost,
+          mpReduction: combatStats.mp_reduction,
+          assumeConsumables,
+          inventory: assumeConsumables ? undefined : skillInventory,
+        }),
         classKey: characterClass.className,
         playerLevel: level,
-        mainhandWtype: mainhandWtypeFromGear(gear, G),
         playerMp: combatStats.mp,
-        playerAttackMpCost: combatStats.mp_cost,
-        mpReduction: combatStats.mp_reduction,
+        playerStats: combatStats,
         assumeConsumables,
         inventory: assumeConsumables ? undefined : skillInventory,
-      }),
-      classKey: characterClass.className,
-      playerLevel: level,
-      playerMp: combatStats.mp,
-      playerStats: combatStats,
-      assumeConsumables,
-      inventory: assumeConsumables ? undefined : skillInventory,
-      gear,
-      targetMonsterKey: targetMonster,
-      mapKey,
-    });
+        gear,
+        targetMonsterKey: targetMonster,
+        mapKey,
+      },
+    );
   }, [
     combatStats,
     monster,
@@ -630,6 +662,8 @@ export function CombatSimPanel({
     assumeMshield,
     targetMonster,
     mapKey,
+    monsterLevel,
+    monsterGrow,
   ]);
 
   const statWeights = useMemo(() => {
@@ -764,6 +798,33 @@ export function CombatSimPanel({
         </Box>
 
         <MonsterTargetPicker G={G} value={targetMonster} onChange={setTargetMonster} />
+
+        {!compact && (
+          <>
+            <TextField
+              size="small"
+              type="number"
+              label="Monster level"
+              value={monsterLevel}
+              inputProps={{ min: 1, max: 100, step: 1 }}
+              onChange={(e) => {
+                const n = Number(e.target.value);
+                setMonsterLevel(Number.isFinite(n) && n >= 1 ? Math.floor(n) : 1);
+              }}
+              helperText="Server caps combat scaling at level 12"
+            />
+            <FormControlLabel
+              control={
+                <Switch
+                  size="small"
+                  checked={monsterGrow}
+                  onChange={(_, checked) => setMonsterGrow(checked)}
+                />
+              }
+              label="Grow-pack scaling"
+            />
+          </>
+        )}
 
         {!compact && procMaps.length > 0 && (
           <FormControl size="small" fullWidth>

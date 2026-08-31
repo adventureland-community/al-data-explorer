@@ -104,3 +104,32 @@ export const SERVER_REFLECTION_CAP_DEFAULT = 30;
 
 /** Server calculate_player_stats: `player.evasion = min(50, player.evasion)`. */
 export const SERVER_EVASION_CAP = 50;
+
+/**
+ * Server calculate_monster_stats level scaling (capped at 12).
+ * Grow maps use softer multipliers (monster.map_def.grow / G.maps.*.grow).
+ */
+export const SERVER_MONSTER_LEVEL_SCALE = {
+  levelCap: 12,
+  default: { attack: 0.125, frequency: 0.034, speed: 0.24 },
+  grow: { attack: 0.05, frequency: 0.008, speed: 0.16 },
+} as const;
+
+/** Apply server level multipliers to base G monster attack/frequency. */
+export function scaleMonsterStatsByLevel(
+  base: { attack: number; frequency: number },
+  level: number,
+  options?: { grow?: boolean },
+): { attack: number; frequency: number } {
+  if (!(level > 1)) {
+    return { attack: base.attack, frequency: base.frequency };
+  }
+  const mlevel = Math.min(level, SERVER_MONSTER_LEVEL_SCALE.levelCap);
+  const mults = options?.grow
+    ? SERVER_MONSTER_LEVEL_SCALE.grow
+    : SERVER_MONSTER_LEVEL_SCALE.default;
+  return {
+    attack: Math.trunc(base.attack * (1 + mlevel * mults.attack)),
+    frequency: base.frequency + mlevel * mults.frequency,
+  };
+}

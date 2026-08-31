@@ -63,8 +63,13 @@ function mergeConditionStatsOntoEntity(
 export function monsterToCombatEntityFromG(
   G: CustomGData,
   monsterDef: MonsterSpawnDef,
+  options?: { level?: number; mapKey?: string; grow?: boolean },
 ): CombatEntity & { "1hp"?: boolean } {
-  const entity = monsterToCombatEntity(monsterDef);
+  const grow = options?.grow ?? Boolean(options?.mapKey && G.maps?.[options.mapKey]?.grow);
+  const entity = monsterToCombatEntity(monsterDef, {
+    level: options?.level ?? 1,
+    grow,
+  });
   const keys = collectMonsterSpawnConditionKeys(G, monsterDef);
   if (keys.length === 0) return entity;
 

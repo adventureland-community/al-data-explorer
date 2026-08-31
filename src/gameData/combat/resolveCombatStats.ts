@@ -14,7 +14,11 @@ import {
 import { applyItemStats, PlayerStatBucket } from "./applyItemStats";
 import { applyPlayerConditionStats, applyGearAuraConditionStats } from "./playerConditions";
 import { calculateAttackMpCost } from "./skillMpCost";
-import { SERVER_EVASION_CAP, SERVER_REFLECTION_CAP_DEFAULT } from "./serverCombatOverrides";
+import {
+  SERVER_EVASION_CAP,
+  SERVER_REFLECTION_CAP_DEFAULT,
+  scaleMonsterStatsByLevel,
+} from "./serverCombatOverrides";
 import type { CombatEntity, DamageType } from "./types";
 
 const MAIN_STAT_TYPES: StatType[] = ["str", "int", "dex", "vit", "for"];
@@ -305,36 +309,44 @@ export function mainhandWtypeFromGear(
 }
 
 /** Build a combat entity from raw game data (monsters). */
-export function monsterToCombatEntity(monster: {
-  attack?: number;
-  frequency?: number;
-  damage_type?: string;
-  armor?: number;
-  resistance?: number;
-  hp?: number;
-  for?: number;
-  evasion?: number;
-  firesistance?: number;
-  pnresistance?: number;
-  fzresistance?: number;
-  phresistance?: number;
-  stresistance?: number;
-  reflection?: number;
-  dreturn?: number;
-  apiercing?: number;
-  rpiercing?: number;
-  crit?: number;
-  critdamage?: number;
-  avoidance?: number;
-  miss?: number;
-  "1hp"?: boolean;
-  immune?: boolean;
-  invincible?: boolean;
-  humanoid?: boolean;
-}): CombatEntity & { "1hp"?: boolean; immune?: boolean; invincible?: boolean; humanoid?: boolean } {
+export function monsterToCombatEntity(
+  monster: {
+    attack?: number;
+    frequency?: number;
+    damage_type?: string;
+    armor?: number;
+    resistance?: number;
+    hp?: number;
+    for?: number;
+    evasion?: number;
+    firesistance?: number;
+    pnresistance?: number;
+    fzresistance?: number;
+    phresistance?: number;
+    stresistance?: number;
+    reflection?: number;
+    dreturn?: number;
+    apiercing?: number;
+    rpiercing?: number;
+    crit?: number;
+    critdamage?: number;
+    avoidance?: number;
+    miss?: number;
+    "1hp"?: boolean;
+    immune?: boolean;
+    invincible?: boolean;
+    humanoid?: boolean;
+  },
+  options?: { level?: number; grow?: boolean },
+): CombatEntity & { "1hp"?: boolean; immune?: boolean; invincible?: boolean; humanoid?: boolean } {
+  const scaled = scaleMonsterStatsByLevel(
+    { attack: monster.attack ?? 0, frequency: monster.frequency ?? 0 },
+    options?.level ?? 1,
+    { grow: options?.grow },
+  );
   return {
-    attack: monster.attack ?? 0,
-    frequency: monster.frequency ?? 0,
+    attack: scaled.attack,
+    frequency: scaled.frequency,
     damage_type: (monster.damage_type ?? "physical") as DamageType,
     armor: monster.armor,
     resistance: monster.resistance,
