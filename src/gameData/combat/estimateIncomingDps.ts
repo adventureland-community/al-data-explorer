@@ -29,8 +29,10 @@ import {
   secondChanceBuffLine,
   secondChanceEffectiveHpMultiplier,
 } from "./secondChance";
+import { estimateSelfhealHpPerSecond } from "./selfhealSustain";
 import type { CombatEntity, DpsBreakdown } from "./types";
 import { mergeMonsterAbilities } from "./serverCombatOverrides";
+import type { CustomGData } from "../../GDataContext";
 
 export type IncomingDpsBreakdown = DpsBreakdown & {
   evasionFactor: number;
@@ -301,9 +303,31 @@ export function estimateIncomingDps(
     }
   }
 
+  if (
+    options?.G &&
+    options.useSkillRotation &&
+    options.classKey === "paladin" &&
+    options.G.skills?.selfheal
+  ) {
+    const selfheal = estimateSelfhealHpPerSecond(options.G, playerLevel, effectivePlayer, {
+      targetPoisoned: effectivePoisoned,
+    });
+    if (selfheal) {
+      sustainLines.push({
+        key: "skill:selfheal",
+        label: options.G.skills.selfheal.name ?? "Heal",
+        perSecond: selfheal.perSecond,
+        detail: `${selfheal.detail} (skill rotation)`,
+      });
+    }
+  }
+
   const hpRegen =
     sustainLines
-      .filter((l) => l.key.startsWith("potion:") && l.label.includes("(HP)"))
+      .filter(
+        (l) =>
+          (l.key.startsWith("potion:") && l.label.includes("(HP)")) || l.key === "skill:selfheal",
+      )
       .reduce((sum, l) => sum + l.perSecond, 0) ?? 0;
   const netDps = Math.max(0, totalDps - hpRegen);
   if (secondsToDeath == null) {

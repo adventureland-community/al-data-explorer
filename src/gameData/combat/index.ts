@@ -186,6 +186,11 @@ export {
   SERVER_HEAL_MULTIPLIER,
 } from "./healAttack";
 export {
+  estimateSelfhealHpPerSecond,
+  estimateSelfhealPerCast,
+  resolveSelfhealBaseAttack,
+} from "./selfhealSustain";
+export {
   conditionDebuffLine,
   conditionDurationMs,
   conditionFrequencyMultiplier,
