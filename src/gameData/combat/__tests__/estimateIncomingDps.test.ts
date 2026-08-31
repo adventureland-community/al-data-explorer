@@ -97,6 +97,26 @@ describe("estimateIncomingDps", () => {
     expect(incoming.abilityDps).toBeGreaterThan(hitLine?.dps ?? 0);
   });
 
+  it("fireroamer on-hit burn ability adds burned DoT beyond autos", () => {
+    const data = loadG();
+    const G = data as never;
+    const fireroamer = data.monsters.fireroamer as {
+      attack: number;
+      frequency: number;
+      abilities?: Record<string, unknown>;
+    };
+    const monster = monsterToCombatEntity(fireroamer as never);
+    const without = estimateIncomingDps(monster, player, { G, abilities: {} });
+    const withBurn = estimateIncomingDps(monster, player, {
+      G,
+      abilities: fireroamer.abilities,
+    });
+    expect(withBurn.abilityLines?.some((l) => l.key === "mability:burn")).toBe(true);
+    expect(withBurn.debuffLines?.some((l) => l.key === "burned")).toBe(true);
+    expect(withBurn.abilityDps).toBeGreaterThan(0);
+    expect(withBurn.totalDps).toBeGreaterThan(without.totalDps);
+  });
+
   it("oneeye stone shows G.conditions.stoned on incoming debuffs", () => {
     const data = loadG();
     const G = data as never;

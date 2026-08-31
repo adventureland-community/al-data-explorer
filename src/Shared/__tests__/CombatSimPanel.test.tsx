@@ -230,4 +230,23 @@ describe("CombatSimPanel monster ability debuffs", () => {
     fireEvent.click(screen.getByRole("tab", { name: /incoming/i }));
     expect(screen.getByText(/Burned/i)).toBeInTheDocument();
   });
+
+  it("shows burned debuff on incoming when target is fireroamer (on-hit burn)", () => {
+    const gear = { mainhand: matrixItemAtLevel("axe", 0) };
+
+    render(
+      <GDataContext.Provider value={G}>
+        <CombatSimPanel
+          G={G}
+          characterClass={warrior}
+          level={80}
+          gear={gear}
+          targetMonster="fireroamer"
+        />
+      </GDataContext.Provider>,
+    );
+
+    fireEvent.click(screen.getByRole("tab", { name: /incoming/i }));
+    expect(screen.getByText(/Burned/i)).toBeInTheDocument();
+  });
 });

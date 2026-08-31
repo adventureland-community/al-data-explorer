@@ -17,6 +17,8 @@ export type MonsterAbilityDef = {
   heal?: number;
   damage?: number;
   amount?: number;
+  /** On-hit proc chance % (monster.a.burn.attr0, etc.). */
+  attr0?: number;
   pure?: boolean;
   radius?: number;
   unlimited?: boolean;
@@ -214,10 +216,47 @@ export function estimateMonsterAbilityIncoming(
 
   let abilityDps = 0;
   const fallbackType = monster.damage_type ?? "physical";
+  const monsterFreq = monster.frequency ?? 0;
 
   for (const [key, def] of Object.entries(abilities)) {
-    if (def.unlimited) continue;
     if (SKIP_ABILITIES.has(key)) continue;
+
+    // On-hit burn from monster.a.burn (fireroamer / gredpro) — not a cooldown cast.
+    if (key === "burn" && (def.attr0 ?? 0) > 0 && monsterFreq > 0) {
+      const procRate = Math.min(1, (def.attr0 ?? 0) / 100);
+      const { damage: autoHit } = estimateHitDamage(monster, player, {
+        attackerIsPlayer: false,
+      });
+      if (autoHit > 0 && procRate > 0) {
+        const burnTotal = burnTotalDamageFromProc(autoHit, {
+          unlimited: def.unlimited,
+          target: player,
+          G,
+        });
+        const burnDps = burnTotal * procRate * monsterFreq;
+        if (burnDps > 0) {
+          abilityDps += burnDps;
+          abilityLines.push({
+            key: "mability:burn",
+            label: `${G.conditions?.burned?.name ?? "Burned"} (DoT)`,
+            dps: burnDps,
+            detail: `${(procRate * 100).toFixed(0)}% on hit · ~${burnTotal.toFixed(0)} dmg/proc${
+              def.unlimited ? " · unlimited" : ""
+            }`,
+          });
+          debuffLines.push(
+            conditionDebuffLine(
+              G,
+              "burned",
+              `${(procRate * 100).toFixed(0)}% on-hit proc from monster`,
+            ),
+          );
+        }
+      }
+      continue;
+    }
+
+    if (def.unlimited) continue;
 
     if (HEAL_ABILITIES.has(key) && def.heal && def.cooldown) {
       monsterSustainLines.push({
