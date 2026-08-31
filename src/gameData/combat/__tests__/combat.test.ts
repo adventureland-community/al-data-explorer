@@ -9,6 +9,9 @@ import {
   monsterToCombatEntity,
   resolveCombatStatsFromLoadout,
   resolveCombatStatsWithSwap,
+  collectSplashIntensities,
+  collectSplashHitStats,
+  totalSplashPerHit,
 } from "../index";
 
 function loadG() {
@@ -225,6 +228,42 @@ describe("estimateTotalDps abilities", () => {
     expect(bd.totalDps).toBeGreaterThan(bd.autoAttackDps);
   });
 
+  it("splash DPS equals primary hit × freq × targets × server splash factor", () => {
+    const gear = { mainhand: matrixItemAtLevel("sparkstaff", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: mage,
+      level: 80,
+      gear,
+      G,
+    });
+    const splashTargetCount = 3;
+    const bd = estimateTotalDps(stats, ent, G, gear, { classKey: "mage", splashTargetCount });
+    const intensities = collectSplashIntensities(gear, G, "mage", stats.damage_type);
+    const splashFactor = totalSplashPerHit(
+      collectSplashHitStats(stats, ent, intensities, 1),
+    );
+    const expectedSplashDps = bd.hitDamage * stats.frequency * splashTargetCount * splashFactor;
+    expect(bd.splashDps).toBeCloseTo(expectedSplashDps, 0);
+  });
+
+  it("power glove is not unsimulated when charge buff is assumed", () => {
+    const gear = { mainhand: matrixItemAtLevel("powerglove", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: mage,
+      level: 80,
+      gear,
+      G,
+    });
+    const without = estimateTotalDps(stats, ent, G, gear, { classKey: "mage" });
+    const withCharge = estimateTotalDps(stats, ent, G, gear, {
+      classKey: "mage",
+      assumeChargeBuffs: true,
+    });
+    expect(without.unsimulatedEffects?.some((e) => e.key === "ability-power")).toBe(true);
+    expect(withCharge.unsimulatedEffects?.some((e) => e.key === "ability-power")).toBeFalsy();
+    expect(withCharge.totalDps).toBeGreaterThan(without.totalDps);
+  });
+
   it("event sim rolls ability procs with deterministic rng", () => {
     const fireGear = { mainhand: matrixItemAtLevel("firestaff", 0) };
     const stats = resolveCombatStatsFromLoadout({
@@ -258,7 +297,7 @@ describe("estimateTotalDps abilities", () => {
       G,
     });
     const bd = estimateTotalDps(stats, ent, G, gear, { classKey: "mage" });
-    expect(bd.debuffLines?.some((l) => l.key === "poison")).toBe(true);
+    expect(bd.debuffLines?.some((l) => l.key === "poisoned")).toBe(true);
     expect(bd.abilityLines?.some((l) => l.key === "poison")).toBeFalsy();
   });
 });

@@ -16,9 +16,13 @@ export function abilityProcRate(ability: GearAbility): number {
 }
 
 /** @deprecated Use burnTotalDamageFromProc from conditionModel. */
-export function abilityBonusOnProc(ability: GearAbility, hitDamage: number): number {
+export function abilityBonusOnProc(
+  ability: GearAbility,
+  hitDamage: number,
+  G?: import("../../GDataContext").CustomGData,
+): number {
   if (ability.key === "burn") {
-    return burnTotalDamageFromProc(hitDamage, { unlimited: ability.unlimited });
+    return burnTotalDamageFromProc(hitDamage, { unlimited: ability.unlimited, G });
   }
   return 0;
 }
@@ -31,10 +35,17 @@ export type ProcRollResult = {
 };
 
 /** Roll on-hit procs for one attack. */
+export type ProcRollOptions = {
+  /** Rogue pcoat — guaranteed poison on proccing hits while poisonous buff is active. */
+  forcePoison?: boolean;
+  G?: import("../../GDataContext").CustomGData;
+};
+
 export function rollAbilityProcsOnHit(
   hitDamage: number,
   abilities: Record<string, GearAbility>,
   rng: () => number = Math.random,
+  procOptions?: ProcRollOptions,
 ): ProcRollResult {
   const byKey: Record<string, number> = {};
   const debuffProcs: Record<string, number> = {};
@@ -46,12 +57,15 @@ export function rollAbilityProcsOnHit(
     if (ability.key !== "weave" && ability.attr0 <= 0) continue;
     if (ability.key !== "weave" && rng() >= abilityProcRate(ability)) continue;
 
-    const outcome = classifyAbilityProc(ability, hitDamage);
+    const outcome = classifyAbilityProc(ability, hitDamage, procOptions?.G);
     if (!outcome) continue;
 
     switch (outcome.kind) {
       case "burn": {
-        const bonus = burnTotalDamageFromProc(hitDamage, { unlimited: ability.unlimited });
+        const bonus = burnTotalDamageFromProc(hitDamage, {
+          unlimited: ability.unlimited,
+          G: procOptions?.G,
+        });
         byKey[ability.key] = (byKey[ability.key] ?? 0) + bonus;
         total += bonus;
         break;
@@ -67,6 +81,10 @@ export function rollAbilityProcsOnHit(
     }
   }
 
+  if (procOptions?.forcePoison) {
+    debuffProcs.poisoned = (debuffProcs.poisoned ?? 0) + 1;
+  }
+
   return { total, byKey, sugarrushProcs, debuffProcs };
 }
 
@@ -77,20 +95,21 @@ export type SplashHitStats = {
   damagePerTarget: number;
 };
 
-/** Splash per nearby target — server uses defense only (no piercing). */
+/** Splash per nearby target — server: ceil(primaryHit × damage_multiplier(defense) × intensity / 100). */
 export function collectSplashHitStats(
   source: Pick<CombatEntity, "damage_type">,
   target: Pick<CombatEntity, "armor" | "resistance">,
   intensities: { key: string; label: string; intensity: number }[],
+  primaryHitDamage: number,
 ): SplashHitStats[] {
   const defense = source.damage_type === "physical" ? target.armor ?? 0 : target.resistance ?? 0;
-  const mult = damageMultiplier(defense);
+  const defenseMult = damageMultiplier(defense);
 
   return intensities.map(({ key, label, intensity }) => ({
     key,
     label,
     intensity,
-    damagePerTarget: (mult * intensity) / 100,
+    damagePerTarget: (primaryHitDamage * defenseMult * intensity) / 100,
   }));
 }
 
