@@ -27,7 +27,7 @@ import {
   sugarrushAttackMpCostDelta,
   WOVEN_SPEED_PER_STACK_SERVER,
 } from "../gConditions";
-import type { GearAbility } from "../estimateAbilityDps";
+import { estimateAbilityDps, type GearAbility } from "../estimateAbilityDps";
 
 describe("gConditions", () => {
   const G = JSON.parse(readFileSync(join(process.cwd(), "public/data.json"), "utf8"));
@@ -100,6 +100,25 @@ describe("gConditions", () => {
     });
     expect(result.factor).toBe(1);
     expect(result.lines.some((l) => l.key === "woven")).toBe(true);
+  });
+
+  it("weave debuff line survives lethal expected hit (server woven exempt)", () => {
+    const source = { attack: 500, frequency: 2, damage_type: "physical" as const };
+    const lethalTarget = { hp: 100, armor: 0 };
+    const weave = estimateAbilityDps(
+      source,
+      lethalTarget,
+      { weave: { key: "weave", attr0: 0 } },
+      { hitDamage: 500, G },
+    );
+    const poison = estimateAbilityDps(
+      source,
+      lethalTarget,
+      { poison: { key: "poison", attr0: 100 } },
+      { hitDamage: 500, G },
+    );
+    expect(weave.debuffLines.some((l) => l.key === "woven")).toBe(true);
+    expect(poison.debuffLines.some((l) => l.key === "poisoned")).toBe(false);
   });
 
   it("documents woven server speed penalty per stack", () => {

@@ -5,6 +5,7 @@ import {
   burnTickDamage,
   burnTicksInDuration,
   burnTotalDamageFromProc,
+  onHitConditionAppliesForKey,
 } from "../conditionModel";
 import { collectSplashHitStats, splashRadiusFromIntensity } from "../abilityProc";
 import { damageMultiplier } from "../damageMultiplier";
@@ -94,6 +95,15 @@ describe("conditionModel burn", () => {
     const frBurn = fr.abilityLines?.find((l) => l.key === "mability:burn")?.dps ?? 0;
     expect(plainBurn).toBeGreaterThan(0);
     expect(frBurn / plainBurn).toBeCloseTo(0.7, 5);
+  });
+});
+
+describe("onHitConditionAppliesForKey", () => {
+  it("woven exempt from lethal guard; other debuffs require non-lethal hit", () => {
+    expect(onHitConditionAppliesForKey("woven", 500, 100)).toBe(true);
+    expect(onHitConditionAppliesForKey("poisoned", 500, 100)).toBe(false);
+    expect(onHitConditionAppliesForKey("frozen", 50, 100)).toBe(true);
+    expect(onHitConditionAppliesForKey("stunned", 500, 100)).toBe(false);
   });
 });
 

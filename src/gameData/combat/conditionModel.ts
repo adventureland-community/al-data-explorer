@@ -76,6 +76,19 @@ export function conditionAppliesBeforeKill(hitDamage: number, targetHp?: number)
 /** Alias for on-hit condition policy (burn, poison, stun, etc.). */
 export const onHitConditionApplies = conditionAppliesBeforeKill;
 
+/**
+ * Server complete_attack lethal guard per condition key.
+ * `woven` is exempt — applied even when `target.hp <= attack`.
+ */
+export function onHitConditionAppliesForKey(
+  conditionKey: string,
+  hitDamage: number,
+  targetHp?: number,
+): boolean {
+  if (conditionKey === "woven") return true;
+  return conditionAppliesBeforeKill(hitDamage, targetHp);
+}
+
 export function burnTicksInDuration(durationMs: number, tickMs = BURN_TICK_MS): number {
   return Math.floor(durationMs / tickMs);
 }

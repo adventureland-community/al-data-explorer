@@ -3,7 +3,7 @@ import {
   applyBurnProc,
   burnTotalDamageFromProc,
   classifyAbilityProc,
-  onHitConditionApplies,
+  onHitConditionAppliesForKey,
   tickBurnDoTs,
   type ActiveBurn,
 } from "./conditionModel";
@@ -59,7 +59,6 @@ export function rollAbilityProcsOnHit(
   let sugarrushProcs = 0;
   const mapProc = procOptions?.mapProc;
   const targetHp = procOptions?.target?.hp;
-  const conditionsApply = onHitConditionApplies(hitDamage, targetHp);
 
   for (const ability of Object.values(abilities)) {
     if (!PROC_ABILITIES.has(ability.key)) continue;
@@ -84,7 +83,7 @@ export function rollAbilityProcsOnHit(
         sugarrushProcs += 1;
         break;
       case "debuff":
-        if (conditionsApply) {
+        if (onHitConditionAppliesForKey(outcome.key, hitDamage, targetHp)) {
           debuffProcs[outcome.key] = (debuffProcs[outcome.key] ?? 0) + 1;
         }
         break;
@@ -93,7 +92,10 @@ export function rollAbilityProcsOnHit(
     }
   }
 
-  if (procOptions?.forcePoison && conditionsApply) {
+  if (
+    procOptions?.forcePoison &&
+    onHitConditionAppliesForKey("poisoned", hitDamage, targetHp)
+  ) {
     debuffProcs.poisoned = (debuffProcs.poisoned ?? 0) + 1;
   }
 

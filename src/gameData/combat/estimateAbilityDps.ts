@@ -8,7 +8,7 @@ import {
   burnTotalDamageFromProc,
   classifyAbilityProc,
   effectiveFrequencyWithSugarrush,
-  onHitConditionApplies,
+  onHitConditionAppliesForKey,
   SUGARRUSH_DURATION_MS,
   SUGARRUSH_FREQUENCY_BONUS,
 } from "./conditionModel";
@@ -99,7 +99,6 @@ export function estimateAbilityDps(
   let abilityDps = 0;
   const procsBlocked = gearConditionProcsBlocked(target);
   const mapProc = options?.mapProc;
-  const conditionsApply = onHitConditionApplies(hitDamage, target.hp);
 
   for (const ability of Object.values(abilities)) {
     if (ability.attr0 <= 0 && ability.key !== "weave") continue;
@@ -161,7 +160,7 @@ export function estimateAbilityDps(
         break;
       }
       case "debuff":
-        if (procsBlocked || !conditionsApply) break;
+        if (procsBlocked || !onHitConditionAppliesForKey(outcome.key, hitDamage, target.hp)) break;
         debuffLines.push({
           key: outcome.key,
           label: outcome.label,
