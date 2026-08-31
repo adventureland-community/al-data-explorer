@@ -3,10 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { MonsterKey, SlotType, ItemInfo, ClassKey } from "typed-adventureland";
 
 import { COMBAT_SIM_DEFAULTS } from "../gameData/combatSimUrl";
-import {
-  DEFAULT_POTION_SIM,
-  type PotionSimConfig,
-} from "../gameData/combat/potionsAndElixirs";
+import { type PotionSimConfig } from "../gameData/combat/potionsAndElixirs";
 import {
   LoadoutUrlState,
   parseGearPlannerSearchParams,

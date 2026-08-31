@@ -30,7 +30,7 @@ import { SelectedCharacterClass } from "../../GearPlanner/types";
 import { MatrixCombatParams } from "../useItemsUrlParams";
 import { SkillConsumablePicker } from "../../Shared/SkillConsumablePicker";
 import { PotionSimPicker } from "../../Shared/PotionSimPicker";
-import { DEFAULT_POTION_SIM, type PotionSimConfig } from "../../gameData/combat/potionsAndElixirs";
+import { type PotionSimConfig } from "../../gameData/combat/potionsAndElixirs";
 
 export type CombatContextValue = {
   classKey: string | null;
