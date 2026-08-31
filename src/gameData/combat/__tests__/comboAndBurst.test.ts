@@ -61,6 +61,37 @@ describe("combo in estimateTotalDps", () => {
     expect(burstMob).toBeCloseTo(burstSolo, 5);
     expect(mob.autoAttackDps).toBeGreaterThan(solo.autoAttackDps);
   });
+
+  it("event sim applies combo to proccing skills only", () => {
+    const paladin = { className: "paladin", ...data.classes.paladin };
+    const palGear = { mainhand: matrixItemAtLevel("mace", 0) };
+    const palStats = resolveCombatStatsFromLoadout({
+      characterClass: paladin,
+      level: 80,
+      gear: palGear,
+      G,
+    });
+    const base = {
+      classKey: "paladin",
+      useSkillRotation: true,
+      mode: "event" as const,
+      playerLevel: 80,
+      mainhandWtype: "mace",
+      playerMp: palStats.mp,
+      playerAttackMpCost: palStats.mp_cost,
+      durationMs: 60_000,
+    };
+    const solo = estimateTotalDps(palStats, ent, G, palGear, { ...base, comboStacks: 1 });
+    const mob = estimateTotalDps(palStats, ent, G, palGear, { ...base, comboStacks: 5 });
+    const smashSolo = solo.abilityLines?.find((l) => l.key === "skill:smash")?.dps ?? 0;
+    const smashMob = mob.abilityLines?.find((l) => l.key === "skill:smash")?.dps ?? 0;
+    const purifySolo = solo.abilityLines?.find((l) => l.key === "skill:purify")?.dps ?? 0;
+    const purifyMob = mob.abilityLines?.find((l) => l.key === "skill:purify")?.dps ?? 0;
+    expect(smashMob).toBeGreaterThan(smashSolo * 1.1);
+    if (purifySolo > 0 && purifyMob > 0) {
+      expect(purifyMob).toBeCloseTo(purifySolo, 5);
+    }
+  });
 });
 
 describe("burst skill rotation", () => {

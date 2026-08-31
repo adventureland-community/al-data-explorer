@@ -566,7 +566,10 @@ export function simulateCombatTimeline(
 
     for (const skill of timedSkills) {
       if (t >= (nextSkillAt[skill.key] ?? 0)) {
-        const dmg = skill.rollDamage(skillSource, target, options, rng);
+        let dmg = skill.rollDamage(skillSource, target, options, rng);
+        if (dmg > 0 && skill.procs && comboMult !== 1) {
+          dmg *= comboMult;
+        }
         abilityDamage += dmg;
         abilityTotals[`skill:${skill.key}`] = (abilityTotals[`skill:${skill.key}`] ?? 0) + dmg;
         nextSkillAt[skill.key] = t + skill.cooldownMs;
