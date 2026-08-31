@@ -27,6 +27,8 @@ export type MonsterSpawnDef = {
   critdamage?: number;
   avoidance?: number;
   miss?: number;
+  lifesteal?: number;
+  manasteal?: number;
   "1hp"?: boolean;
   immune?: boolean;
   s?: Record<string, unknown>;

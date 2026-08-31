@@ -76,6 +76,7 @@ import {
   estimateSecondsToKill,
   monsterAbilityPlayerOutgoingImpact,
   monsterDegenPerSecond,
+  monsterLifestealHealPerSecond,
   monsterSelfHealPerSecond,
   collectEscapistTargetEffects,
   collectSkippedMonsterAbilityEffects,
@@ -1370,16 +1371,28 @@ export function estimateTotalDps(
     Boolean(abilities.poison) ||
     allDebuffs.some((l) => l.key === "poisoned" || l.key === "poisonous");
   const selfHeal = monsterSelfHealPerSecond(options?.monsterAbilities, { targetPoisoned });
+  const lifeStealHeal = monsterLifestealHealPerSecond(effectiveTarget, source);
+  const monsterHealTotal = selfHeal.perSecond + lifeStealHeal.perSecond;
   const degen = monsterDegenPerSecond(options?.monsterAbilities);
   const secondsToKill = estimateSecondsToKill(
     effectiveTarget.hp,
     totalDps,
-    selfHeal.perSecond,
+    monsterHealTotal,
     degen.perSecond,
   );
   const finalSustain = [...mergedSustain];
   if (selfHeal.lines.length > 0) {
     for (const line of selfHeal.lines) {
+      finalSustain.push({
+        key: line.key,
+        label: line.label,
+        perSecond: -line.perSecond,
+        detail: line.detail,
+      });
+    }
+  }
+  if (lifeStealHeal.lines.length > 0) {
+    for (const line of lifeStealHeal.lines) {
       finalSustain.push({
         key: line.key,
         label: line.label,
@@ -1424,6 +1437,6 @@ export function estimateTotalDps(
     totalDps,
     hitsToKill,
     secondsToKill,
-    monsterHealPerSecond: selfHeal.perSecond > 0 ? selfHeal.perSecond : undefined,
+    monsterHealPerSecond: monsterHealTotal > 0 ? monsterHealTotal : undefined,
   };
 }

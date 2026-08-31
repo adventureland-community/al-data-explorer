@@ -8,7 +8,8 @@ import {
   type SkillUtilityDebuffSchedule,
 } from "./gConditions";
 import { burnTotalDamageFromProc } from "./conditionModel";
-import { estimateHitDamage } from "./estimateHitDamage";
+import { estimateHitDamage, type HitDamageTarget } from "./estimateHitDamage";
+import { onHitSustain } from "./hitModifiers";
 import type { PeriodicIncomingHit } from "./mshieldModel";
 import { serverSkillDef, serverConditionDef, SERVER_DEGEN_DAMAGE } from "./serverCombatOverrides";
 import type { CombatEntity, DamageType } from "./types";
@@ -102,9 +103,7 @@ export function collectEscapistTargetEffects(
   targetMonsterKey?: string,
 ): { key: string; label: string; reason: string }[] {
   if (!targetMonsterKey) return [];
-  const def = G.monsters?.[targetMonsterKey] as
-    | { escapist?: boolean; name?: string }
-    | undefined;
+  const def = G.monsters?.[targetMonsterKey] as { escapist?: boolean; name?: string } | undefined;
   if (!def?.escapist) return [];
   return [
     {
@@ -141,8 +140,7 @@ export function monsterSelfHealPerSecond(
     if (options?.targetPoisoned) heal /= 2;
     const hps = heal / (def.cooldown / 1000);
     perSecond += hps;
-    const label =
-      key === "self_healing" ? "Self-healing" : key === "heal" ? "Heal" : "Healing";
+    const label = key === "self_healing" ? "Self-healing" : key === "heal" ? "Heal" : "Healing";
     lines.push({
       key: `monster:${key}`,
       label,
@@ -156,12 +154,66 @@ export function monsterSelfHealPerSecond(
 }
 
 /**
+ * Monster lifesteal HPS opposing outgoing TTK (server complete_attack on procs).
+ * Heal = ceil(min(mitigated_hit, player.hp) * lifesteal / 100) × frequency.
+ */
+export function monsterLifestealHealPerSecond(
+  monster: Pick<
+    CombatEntity,
+    | "lifesteal"
+    | "attack"
+    | "frequency"
+    | "damage_type"
+    | "apiercing"
+    | "rpiercing"
+    | "crit"
+    | "critdamage"
+  >,
+  player: HitDamageTarget & { hp?: number },
+): {
+  perSecond: number;
+  lines: { key: string; label: string; perSecond: number; detail: string }[];
+} {
+  const pct = monster.lifesteal ?? 0;
+  const frequency = monster.frequency ?? 0;
+  if (pct <= 0 || frequency <= 0 || (monster.attack ?? 0) <= 0) {
+    return { perSecond: 0, lines: [] };
+  }
+
+  const attacker: CombatEntity = {
+    attack: monster.attack ?? 0,
+    frequency,
+    damage_type: monster.damage_type ?? "physical",
+    apiercing: monster.apiercing,
+    rpiercing: monster.rpiercing,
+    crit: monster.crit,
+    critdamage: monster.critdamage,
+  };
+  const { damage: hitDamage } = estimateHitDamage(attacker, player, {
+    attackerIsPlayer: false,
+  });
+  const { lifestealHp } = onHitSustain({ lifesteal: pct }, hitDamage, player.hp);
+  if (lifestealHp <= 0) return { perSecond: 0, lines: [] };
+
+  const perSecond = lifestealHp * frequency;
+  return {
+    perSecond,
+    lines: [
+      {
+        key: "monster:lifesteal",
+        label: "Lifesteal",
+        perSecond,
+        detail: `${pct}% of hits vs player · ~${lifestealHp.toFixed(0)} HP/hit`,
+      },
+    ],
+  };
+}
+
+/**
  * Monster degen self-damage HPS (helps outgoing TTK).
  * Server conditions loop hardcodes `monster.hp -= 60` (ignores G amount on zapper0).
  */
-export function monsterDegenPerSecond(
-  abilities: Record<string, MonsterAbilityDef> | undefined,
-): {
+export function monsterDegenPerSecond(abilities: Record<string, MonsterAbilityDef> | undefined): {
   perSecond: number;
   lines: { key: string; label: string; perSecond: number; detail: string }[];
 } {
@@ -233,7 +285,8 @@ function resolveAbilityHit(
   const gSkill = G.skills[skillKey];
   const fallbackSkill = serverSkillDef(skillKey);
 
-  const rawDamage = abilityDef.damage ?? abilityDef.amount ?? gSkill?.damage ?? fallbackSkill?.damage;
+  const rawDamage =
+    abilityDef.damage ?? abilityDef.amount ?? gSkill?.damage ?? fallbackSkill?.damage;
   if (!rawDamage || rawDamage <= 0) return null;
 
   let damageType: DamageType = fallbackDamageType;

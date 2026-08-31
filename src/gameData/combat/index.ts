@@ -63,6 +63,7 @@ export {
   monsterAbilityPlayerOutgoingImpact,
   monsterAbilityDebuffDurationMs,
   monsterDegenPerSecond,
+  monsterLifestealHealPerSecond,
   monsterSelfHealPerSecond,
   resolveMonsterAbilityConditionKey,
   collectEscapistTargetEffects,

@@ -332,6 +332,8 @@ export function monsterToCombatEntity(
     critdamage?: number;
     avoidance?: number;
     miss?: number;
+    lifesteal?: number;
+    manasteal?: number;
     "1hp"?: boolean;
     immune?: boolean;
     invincible?: boolean;
@@ -366,6 +368,8 @@ export function monsterToCombatEntity(
     critdamage: monster.critdamage,
     avoidance: monster.avoidance,
     miss: monster.miss,
+    lifesteal: monster.lifesteal,
+    manasteal: monster.manasteal,
     "1hp": monster["1hp"] ? true : undefined,
     immune: monster.immune ? true : undefined,
     invincible: monster.invincible ? true : undefined,

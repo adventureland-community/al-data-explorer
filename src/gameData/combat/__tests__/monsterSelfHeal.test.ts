@@ -5,7 +5,9 @@ import {
   estimateSecondsToKill,
   estimateTotalDps,
   monsterDegenPerSecond,
+  monsterLifestealHealPerSecond,
   monsterSelfHealPerSecond,
+  monsterToCombatEntity,
   monsterToCombatEntityFromG,
   resolveCombatStatsFromLoadout,
   SERVER_DEGEN_DAMAGE,
@@ -98,9 +100,9 @@ describe("self_healing in outgoing DPS", () => {
       monsterAbilities: G.monsters.pinkgoblin.abilities,
     });
     expect(withPoisonBd.monsterHealPerSecond).toBe((clean.monsterHealPerSecond ?? 0) / 2);
-    expect(withPoisonBd.sustainLines?.find((l) => l.key === "monster:self_healing")?.detail).toMatch(
-      /halved/,
-    );
+    expect(
+      withPoisonBd.sustainLines?.find((l) => l.key === "monster:self_healing")?.detail,
+    ).toMatch(/halved/);
   });
 
   it("modest self_healing extends time to kill vs no heal", () => {
@@ -159,5 +161,55 @@ describe("self_healing in outgoing DPS", () => {
     const heal = monsterSelfHealPerSecond(G.monsters.a5.abilities);
     expect(heal.perSecond).toBeCloseTo(66000 / 0.8, 5);
     expect(heal.lines.some((l) => l.key === "monster:healing")).toBe(true);
+  });
+});
+
+describe("monster lifesteal TTK", () => {
+  const G = JSON.parse(readFileSync(join(process.cwd(), "public/data.json"), "utf8"));
+  const warrior = { className: "warrior", ...G.classes.warrior };
+
+  it("copies G.monsters.prat.lifesteal onto the combat entity", () => {
+    expect(G.monsters.prat.lifesteal).toBe(120);
+    expect(monsterToCombatEntity(G.monsters.prat).lifesteal).toBe(120);
+  });
+
+  it("opposes outgoing TTK with prat lifesteal HPS", () => {
+    const prat = monsterToCombatEntity(G.monsters.prat);
+    const gear = { mainhand: matrixItemAtLevel("axe", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: warrior,
+      level: 80,
+      gear,
+      G,
+    });
+    const heal = monsterLifestealHealPerSecond(prat, stats);
+    expect(heal.perSecond).toBeGreaterThan(0);
+    expect(heal.lines[0]?.key).toBe("monster:lifesteal");
+
+    const withLs = estimateTotalDps(stats, prat, G, gear, { classKey: "warrior" });
+    const withoutLs = estimateTotalDps(stats, { ...prat, lifesteal: 0 }, G, gear, {
+      classKey: "warrior",
+    });
+    expect(withLs.monsterHealPerSecond).toBeCloseTo(heal.perSecond, 5);
+    expect(withLs.sustainLines?.some((l) => l.key === "monster:lifesteal")).toBe(true);
+    expect(withoutLs.monsterHealPerSecond ?? 0).toBe(0);
+    const withTtK = withLs.secondsToKill;
+    const withoutTtK = withoutLs.secondsToKill;
+    const ttkWorse =
+      withTtK == null ? withoutTtK != null : withoutTtK != null && withTtK > withoutTtK;
+    expect(ttkWorse).toBe(true);
+  });
+
+  it("goo without lifesteal is unchanged", () => {
+    const goo = monsterToCombatEntity(G.monsters.goo);
+    expect(goo.lifesteal).toBeUndefined();
+    const heal = monsterLifestealHealPerSecond(goo, {
+      attack: 100,
+      frequency: 1,
+      damage_type: "physical",
+      armor: 0,
+      hp: 1000,
+    });
+    expect(heal.perSecond).toBe(0);
   });
 });
