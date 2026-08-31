@@ -42,6 +42,8 @@ export type IncomingClassBuffModifiers = {
   armorBonus: number;
   evasionBonus: number;
   resistanceBonus: number;
+  /** Uptime-weighted reflection from buffs (e.g. mage Reflective Shield). */
+  reflectionBonus: number;
   lines: { key: string; label: string; detail: string }[];
 };
 
@@ -75,6 +77,7 @@ function applyDefensiveBuffSkill(
   armorBonus: number;
   resistanceBonus: number;
   evasionBonus: number;
+  reflectionBonus: number;
   line?: IncomingClassBuffModifiers["lines"][number];
 } | null {
   if (!skill.condition || !skill.cooldown || skill.cooldown <= 0) return null;
@@ -85,7 +88,8 @@ function applyDefensiveBuffSkill(
   const hasDefensive =
     (typeof cond.armor === "number" && cond.armor !== 0) ||
     (typeof cond.evasion === "number" && cond.evasion !== 0) ||
-    (typeof cond.resistance === "number" && cond.resistance !== 0);
+    (typeof cond.resistance === "number" && cond.resistance !== 0) ||
+    (typeof cond.reflection === "number" && cond.reflection !== 0);
   if (!hasDefensive) return null;
 
   const durationMs = skill.duration ?? cond.duration ?? 0;
@@ -100,13 +104,22 @@ function applyDefensiveBuffSkill(
   const resistanceDelta = buffDerived.resistance - ctx.baseResistance;
   const buffEvasion = Math.min(50, (ctx.playerStats.evasion ?? 0) + (cond.evasion ?? 0));
   const evasionDelta = buffEvasion - ctx.baseEvasion;
+  const reflectionDelta = cond.reflection ?? 0;
 
-  if (armorDelta === 0 && resistanceDelta === 0 && evasionDelta === 0) return null;
+  if (
+    armorDelta === 0 &&
+    resistanceDelta === 0 &&
+    evasionDelta === 0 &&
+    reflectionDelta === 0
+  ) {
+    return null;
+  }
 
   return {
     armorBonus: armorDelta * uptime,
     resistanceBonus: resistanceDelta * uptime,
     evasionBonus: evasionDelta * uptime,
+    reflectionBonus: reflectionDelta * uptime,
     line: {
       key: `skill:${key}`,
       label: skill.name ?? key,
@@ -147,6 +160,7 @@ export function estimateIncomingClassBuffModifiers(
   let armorBonus = 0;
   let evasionBonus = 0;
   let resistanceBonus = 0;
+  let reflectionBonus = 0;
   const lines: IncomingClassBuffModifiers["lines"] = [];
   const seen = new Set<string>();
 
@@ -177,6 +191,7 @@ export function estimateIncomingClassBuffModifiers(
     armorBonus += applied.armorBonus;
     resistanceBonus += applied.resistanceBonus;
     evasionBonus += applied.evasionBonus;
+    reflectionBonus += applied.reflectionBonus;
     if (applied.line) lines.push(applied.line);
   };
 
@@ -194,7 +209,7 @@ export function estimateIncomingClassBuffModifiers(
     trySkill(key, skill);
   }
 
-  return { armorBonus, evasionBonus, resistanceBonus, lines };
+  return { armorBonus, evasionBonus, resistanceBonus, reflectionBonus, lines };
 }
 
 export type MonsterAuraDebuffModifiers = {
@@ -350,16 +365,19 @@ export function playerForIncomingHits(
     armorBonus?: number;
     evasionBonus?: number;
     resistanceBonus?: number;
+    reflectionBonus?: number;
     incDmgAmpBonus?: number;
   },
 ): CombatEntity {
   const evasion = Math.min(50, Math.max(0, (player.evasion ?? 0) + (modifiers.evasionBonus ?? 0)));
+  const reflection = Math.max(0, (player.reflection ?? 0) + (modifiers.reflectionBonus ?? 0));
   const incDmgAmp = (player.incdmgamp ?? 0) + (modifiers.incDmgAmpBonus ?? 0);
   return {
     ...player,
     armor: Math.max(0, (player.armor ?? 0) + (modifiers.armorBonus ?? 0)),
     resistance: Math.max(0, (player.resistance ?? 0) + (modifiers.resistanceBonus ?? 0)),
     evasion,
+    reflection: reflection > 0 ? reflection : player.reflection,
     incdmgamp: incDmgAmp > 0 ? incDmgAmp : player.incdmgamp,
   };
 }

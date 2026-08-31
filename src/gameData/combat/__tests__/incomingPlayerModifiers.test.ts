@@ -34,6 +34,28 @@ describe("incomingPlayerModifiers", () => {
     expect(mods.armorBonus).toBeGreaterThan(350);
   });
 
+  it("mage reflection adds uptime-weighted reflection from G.conditions", () => {
+    const mage = { className: "mage", ...data.classes.mage };
+    const gear = { mainhand: matrixItemAtLevel("staff", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: mage,
+      level: 80,
+      gear,
+      G,
+    });
+    const mods = estimateIncomingClassBuffModifiers(G, {
+      classKey: "mage",
+      playerLevel: 80,
+      playerMp: stats.mp,
+      playerAttackMpCost: stats.mp_cost,
+      playerStats: stats,
+    });
+    expect(mods.lines.some((l) => l.key === "skill:reflection")).toBe(true);
+    // G.conditions.reflection.reflection +20 · 5s / 30s cd ≈ +3.33 sustained
+    expect(G.conditions.reflection.reflection).toBe(20);
+    expect(mods.reflectionBonus).toBeCloseTo(20 * (5 / 30), 5);
+  });
+
   it("priest phaseout adds evasion from G.conditions.phasedout with consumables", () => {
     const priest = { className: "priest", ...data.classes.priest };
     const gear = { mainhand: matrixItemAtLevel("wand", 0) };
@@ -144,6 +166,30 @@ describe("incoming DPS with class buffs", () => {
     });
     expect(shielded.totalDps).toBeLessThan(plain.totalDps);
     expect(shielded.debuffLines?.some((l) => l.key === "skill:hardshell")).toBe(true);
+  });
+
+  it("mage reflection lowers incoming magical DPS with rotation", () => {
+    const mage = { className: "mage", ...data.classes.mage };
+    const gear = { mainhand: matrixItemAtLevel("staff", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: mage,
+      level: 80,
+      gear,
+      G,
+    });
+    const magical = { attack: 800, frequency: 1.5, damage_type: "magical" as const };
+    const plain = estimateIncomingDps(magical, stats);
+    const shielded = estimateIncomingDps(magical, stats, {
+      G,
+      useSkillRotation: true,
+      classKey: "mage",
+      playerLevel: 80,
+      playerMp: stats.mp,
+      playerStats: stats,
+    });
+    expect(shielded.totalDps).toBeLessThan(plain.totalDps);
+    expect(shielded.debuffLines?.some((l) => l.key === "skill:reflection")).toBe(true);
+    expect(shielded.reflectionFactor).toBeLessThan(plain.reflectionFactor);
   });
 
   it("lantern shield shelter lowers incoming DPS with rotation", () => {

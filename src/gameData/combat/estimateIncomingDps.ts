@@ -173,7 +173,7 @@ export function estimateIncomingDps(
   });
   const critFactor = noCritHit.damage > 0 ? rawHit / noCritHit.damage : 1;
 
-  const reflectionFactor = incomingReflectionFactor(monster, player);
+  const reflectionFactor = incomingReflectionFactor(monster, effectivePlayer);
   let hitDamage = rawHit * reflectionFactor;
   let freq = monster.frequency ?? 0;
   const playerHp = player.hp ?? 0;
@@ -199,12 +199,12 @@ export function estimateIncomingDps(
   }
 
   const sustainLines: DpsBreakdown["sustainLines"] = [];
-  if (reflectionFactor < 1 && player.reflection) {
+  if (reflectionFactor < 1 && (effectivePlayer.reflection ?? 0) > 0) {
     sustainLines.push({
       key: "reflection",
       label: "Reflection",
       perSecond: (rawHit - hitDamage) * freq,
-      detail: `${player.reflection}% magical hits reflected`,
+      detail: `${effectivePlayer.reflection}% magical hits reflected`,
     });
   }
 
