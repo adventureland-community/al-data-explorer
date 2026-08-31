@@ -71,11 +71,11 @@ describe("monster on-hit player debuffs (putrid)", () => {
     expect(plain.totalDps).toBeGreaterThan(noOnHit.totalDps * 1.1);
   });
 
-  it("reads putrid from G.abilities when present", () => {
+  it("server always applies poisoned + cursed when putrid exists (ignores G flags)", () => {
     const keys = collectMonsterOnHitPlayerConditionKeys({
       putrid: { poison: true, curse: false },
     });
-    expect(keys).toEqual(["poisoned"]);
+    expect(keys).toEqual(["poisoned", "cursed"]);
   });
 });
 

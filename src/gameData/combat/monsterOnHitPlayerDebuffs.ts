@@ -32,12 +32,9 @@ function resolvePutridDef(
 export function collectMonsterOnHitPlayerConditionKeys(
   abilities?: Record<string, MonsterAbilityDef & PutridAbilityDef>,
 ): string[] {
-  const putrid = resolvePutridDef(abilities);
-  if (!putrid) return [];
-  const keys: string[] = [];
-  if (putrid.poison) keys.push("poisoned");
-  if (putrid.curse) keys.push("cursed");
-  return keys;
+  if (!resolvePutridDef(abilities)) return [];
+  // Server complete_attack: always both conditions when target.a.putrid exists (ignores G flags).
+  return ["poisoned", "cursed"];
 }
 
 /**
