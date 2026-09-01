@@ -180,4 +180,19 @@ describe("monster incoming debuff event sim", () => {
     expect(purpleFreeze.totalDps).toBeGreaterThan(entFreeze.totalDps);
     expect(purpleFreeze.totalDps / purpleFormulation.totalDps).toBeCloseTo(1, 0);
   });
+
+  it("event sim weave tracks stacked speed debuff on target", () => {
+    const simMs = 30_000;
+    const event = estimateIncomingDps(monster, player, {
+      G,
+      playerAbilities: { weave: { key: "weave", attr0: 0, unlimited: false } },
+      playerHitFrequency: 3,
+      mode: "event",
+      durationMs: simMs,
+      rng: () => 0.5,
+    });
+    const wovenLine = event.debuffLines?.find((l) => l.key === "woven");
+    expect(wovenLine?.detail).toMatch(/stacks/);
+    expect(wovenLine?.detail).toMatch(/−3\/stack/);
+  });
 });

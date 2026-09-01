@@ -17,6 +17,12 @@ import {
 } from "./gConditions";
 import type { MapProcMultipliers } from "./mapProcMultipliers";
 import type { CombatEntity } from "./types";
+import {
+  applyWovenProc,
+  createWovenStackState,
+  wovenDebuffDetail,
+  type WovenStackState,
+} from "./wovenStackEventSim";
 
 export type MonsterIncomingDebuffMultipliers = {
   frequencyMultiplier: number;
@@ -82,6 +88,8 @@ type MonsterIncomingDebuffEventSimOptions = {
   targetResist?: ConditionResistStats;
   mapProc?: MapProcMultipliers;
   rng?: () => number;
+  /** Woven stack cap uses monster (20) vs player (5) limits. */
+  targetIsMonster?: boolean;
 };
 
 function applyTargetCondition(
@@ -110,6 +118,9 @@ export function createMonsterIncomingDebuffEventSim(
 
   const activeUntil: Record<string, number> = {};
   const procCounts: Record<string, number> = {};
+  const wovenState: WovenStackState = createWovenStackState();
+  let peakWovenStacks = 0;
+  const targetIsMonster = options.targetIsMonster ?? true;
   const rng = options.rng ?? Math.random;
   const schedules = options.skillUtilityDebuffs ?? [];
   const nextCastAt = new Map(schedules.map((schedule) => [schedule.key, 0]));
@@ -156,6 +167,8 @@ export function createMonsterIncomingDebuffEventSim(
           for (let i = 0; i < count; i++) {
             if (key === "woven") {
               procCounts.woven = (procCounts.woven ?? 0) + 1;
+              applyWovenProc(G, wovenState, t, options.targetResist, targetIsMonster);
+              peakWovenStacks = Math.max(peakWovenStacks, wovenState.stacks);
             } else if (conditionAffectsIncomingDps(G, key)) {
               applyTargetCondition(G, activeUntil, procCounts, key, t, options.targetResist);
             }
@@ -196,7 +209,7 @@ export function createMonsterIncomingDebuffEventSim(
       for (const [key, count] of Object.entries(procCounts)) {
         if (!count) continue;
         if (key === "woven") {
-          lines.push(conditionDebuffLine(simG, key, `${count} procs (event sim · speed stacks)`));
+          lines.push(conditionDebuffLine(simG, key, wovenDebuffDetail(peakWovenStacks, count)));
           continue;
         }
         if (!conditionAffectsIncomingDps(simG, key)) continue;
