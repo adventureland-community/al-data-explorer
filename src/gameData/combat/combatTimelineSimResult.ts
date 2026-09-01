@@ -36,6 +36,8 @@ export type CombatTimelineSimScalars = {
   reflectionRiskHit: number;
   /** Pre-mitigation attack for dreturn risk (combo × class attack buff × fear). */
   attackBeforeMitigation: number;
+  /** Formulation physical melee hit rate for dreturn (autos + physical skills). */
+  dreturnHitFrequency: number;
 };
 
 /** Totals accumulated during the event loop for breakdown assembly. */

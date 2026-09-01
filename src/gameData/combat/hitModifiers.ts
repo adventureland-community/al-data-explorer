@@ -254,7 +254,7 @@ export function playerReflectionReturnDps(
 export function skillLineHitFrequency(
   G: CustomGData,
   lines: { key: string; dps: number }[] | undefined,
-  options?: { onlyProccing?: boolean },
+  options?: { onlyProccing?: boolean; onlyPhysical?: boolean },
 ): number {
   if (!lines) return 0;
   let freq = 0;
@@ -263,6 +263,11 @@ export function skillLineHitFrequency(
     const skillKey = line.key.slice("skill:".length);
     const skill = gSkill(G, skillKey);
     if (options?.onlyProccing && !skill?.procs) continue;
+    if (options?.onlyPhysical) {
+      if (skill?.share === "attack" || skill?.share === "quickpunch") continue;
+      const damageType = skill?.damage_type ?? "physical";
+      if (damageType !== "physical") continue;
+    }
     const cooldownMs = skill?.cooldown;
     if (cooldownMs && cooldownMs > 0) {
       freq += 1000 / cooldownMs;
@@ -287,6 +292,14 @@ export function proccingSkillLineHitFrequency(
   lines: { key: string; dps: number }[] | undefined,
 ): number {
   return skillLineHitFrequency(G, lines, { onlyProccing: true });
+}
+
+/** Timed rotation physical skill hits (excludes attack/quickpunch share). */
+export function physicalSkillLineHitFrequency(
+  G: CustomGData,
+  lines: { key: string; dps: number }[] | undefined,
+): number {
+  return skillLineHitFrequency(G, lines, { onlyPhysical: true });
 }
 
 /** Auto frequency plus proccing skill hits — server putrid applies on info.procs hits only. */

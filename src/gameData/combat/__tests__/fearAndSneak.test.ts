@@ -257,6 +257,32 @@ describe("fear and sneak in total DPS", () => {
     expect(bd.riskLines?.some((l) => l.key === "dreturn")).toBe(true);
   });
 
+  it("dreturn risk includes physical skill hits with rotation", () => {
+    const warrior = { className: "warrior", ...data.classes.warrior };
+    const gear = { mainhand: matrixItemAtLevel("axe", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: warrior,
+      level: 80,
+      gear,
+      G,
+    });
+    const autosOnly = estimateTotalDps(stats, armadillo, G, gear, {
+      classKey: "warrior",
+      useSkillRotation: false,
+    });
+    const withCleave = estimateTotalDps(stats, armadillo, G, gear, {
+      classKey: "warrior",
+      useSkillRotation: true,
+      playerLevel: 80,
+      playerMp: stats.mp,
+      playerAttackMpCost: stats.mp_cost,
+      mainhandWtype: "axe",
+    });
+    const autosRisk = autosOnly.riskLines?.find((l) => l.key === "dreturn")?.perSecond ?? 0;
+    const rotRisk = withCleave.riskLines?.find((l) => l.key === "dreturn")?.perSecond ?? 0;
+    expect(rotRisk).toBeGreaterThan(autosRisk);
+  });
+
   it("playerDreturnReturnDps credits melee physical only", () => {
     const melee = playerDreturnReturnDps(
       { dreturn: 9 },

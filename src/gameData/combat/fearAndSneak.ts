@@ -1,3 +1,5 @@
+import { physicalSkillLineHitFrequency } from "./hitModifiers";
+import type { CustomGData } from "../../GDataContext";
 import type { CombatEntity, DamageType } from "./types";
 
 /** Server fear attack multipliers (calculate_player_stats). */
@@ -72,6 +74,22 @@ export function estimateInvisSneakDps(args: {
 
 /** Melee range threshold for dreturn (server: attacker.range < 75). */
 export const DRETURN_MELEE_RANGE = 75;
+
+/** Physical melee hit rate for dreturn (autos + timed physical skills). */
+export function outgoingDreturnHitFrequency(
+  G: CustomGData,
+  source: Pick<CombatEntity, "damage_type" | "range">,
+  autoFrequency: number,
+  skillLines?: { key: string; dps: number }[],
+): number {
+  if ((source.range ?? 0) >= DRETURN_MELEE_RANGE) return 0;
+  let freq = 0;
+  if (source.damage_type === "physical") {
+    freq += autoFrequency;
+  }
+  freq += physicalSkillLineHitFrequency(G, skillLines);
+  return freq;
+}
 
 /**
  * Damage return risk: ceil(pre-mitigation-ish hit × dreturn%) when physical melee.

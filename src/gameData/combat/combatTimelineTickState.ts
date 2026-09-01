@@ -18,6 +18,8 @@ export type TimelineTickState = {
   abilityDamage: number;
   splashDamage: number;
   hits: number;
+  /** Physical skill casts that passed hit gates (dreturn frequency in event sim). */
+  physicalSkillHits: number;
   remainingHp: number;
   rogueHitIndex: number;
   rogueStackBonusDamage: number;

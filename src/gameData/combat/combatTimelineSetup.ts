@@ -29,8 +29,14 @@ import { createPlayerOutgoingEventSim } from "./playerOutgoingEventSim";
 import { createTargetIncDmgAmpEventSim } from "./targetIncDmgAmpEventSim";
 import { purifyKillBuffConfig } from "./killBuffDps";
 import { monsterGoldstealEnabled, monsterGoldstealHitLandFactor } from "./monsterGoldsteal";
-import { fearAttackMultiplier, fearFromTargetPack, INVIS_SNEAK_MULTIPLIER } from "./fearAndSneak";
+import {
+  fearAttackMultiplier,
+  fearFromTargetPack,
+  INVIS_SNEAK_MULTIPLIER,
+  outgoingDreturnHitFrequency,
+} from "./fearAndSneak";
 import { collectMergedTimedSkills } from "./mergedTimedSkills";
+import { collectRotationProccingSkillLines } from "./rotationProccingHits";
 import type { CombatEntity } from "./types";
 import type { OutgoingCombatSource, TotalDpsOptions } from "./totalDpsTypes";
 
@@ -163,6 +169,28 @@ export function buildCombatTimelineRun(
     ? 0
     : perSwingReflectionHit * comboMult * fearMult;
   const attackBeforeMitigation = source.attack * comboMult * attackMultiplier * fearMult;
+  const rotationSkillLines =
+    options?.useSkillRotation && options.classKey
+      ? collectRotationProccingSkillLines(G, source, target, {
+          classKey: options.classKey,
+          playerLevel: options.playerLevel,
+          mainhandWtype: options.mainhandWtype,
+          playerMp: options.playerMp,
+          playerAttackMpCost: skillCollectionAttackMpCost,
+          mpReduction: options.mpReduction,
+          assumeConsumables: options?.assumeConsumables,
+          inventory: options?.inventory,
+          gear,
+          throwItem: options.throwItem,
+          targetImmune: Boolean(target.immune),
+        })
+      : undefined;
+  const dreturnHitFrequency = outgoingDreturnHitFrequency(
+    G,
+    source,
+    attackFreq,
+    rotationSkillLines,
+  );
   const skillAttackMult = attackMultiplier * fearMult;
   const skillSource =
     skillAttackMult !== 1 ? { ...source, attack: source.attack * skillAttackMult } : source;
@@ -249,6 +277,7 @@ export function buildCombatTimelineRun(
     sneakMult,
     reflectionRiskHit,
     attackBeforeMitigation,
+    dreturnHitFrequency,
   };
 
   if (baseFreq <= 0 || durationMs <= 0) {
@@ -292,6 +321,7 @@ export function buildCombatTimelineRun(
     abilityDamage: 0,
     splashDamage: 0,
     hits: 0,
+    physicalSkillHits: 0,
     remainingHp: target.hp ?? Number.POSITIVE_INFINITY,
     rogueHitIndex: 0,
     rogueStackBonusDamage: 0,

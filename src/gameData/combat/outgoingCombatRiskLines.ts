@@ -6,6 +6,8 @@ export type OutgoingCombatRiskArgs = {
   hitDamageBeforeReflection: number;
   attackBeforeMitigation: number;
   hitFrequency: number;
+  /** Physical melee hits for dreturn; defaults to hitFrequency. */
+  dreturnHitFrequency?: number;
 };
 
 /** Self-damage risk from hitting reflective / dreturn monsters (complete_attack). */
@@ -29,9 +31,14 @@ export function buildOutgoingCombatRiskLines(
       detail: reflection.detail,
     });
   }
-  const dreturn = outgoingDreturnRisk(source, target, args.hitFrequency, {
-    attackBeforeMitigation: args.attackBeforeMitigation,
-  });
+  const dreturn = outgoingDreturnRisk(
+    source,
+    target,
+    args.dreturnHitFrequency ?? args.hitFrequency,
+    {
+      attackBeforeMitigation: args.attackBeforeMitigation,
+    },
+  );
   if (dreturn) {
     lines.push({
       key: "dreturn",

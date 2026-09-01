@@ -14,6 +14,7 @@ function baseTickState(overrides: Partial<TimelineTickState> = {}): TimelineTick
     abilityDamage: 0,
     splashDamage: 0,
     hits: 0,
+    physicalSkillHits: 0,
     remainingHp: 10_000,
     rogueHitIndex: 0,
     rogueStackBonusDamage: 0,
@@ -79,6 +80,7 @@ function makeSim(overrides: {
       sneakMult: 2,
       reflectionRiskHit: 100,
       attackBeforeMitigation: 500,
+      dreturnHitFrequency: 2,
       ...overrides.scalars,
     },
     totals: {

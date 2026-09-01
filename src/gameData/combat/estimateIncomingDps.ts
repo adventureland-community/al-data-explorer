@@ -4,7 +4,8 @@ import type { PlayerStatBucket } from "./applyItemStats";
 import type { GearAbility } from "./estimateAbilityDps";
 import { collectGearAbilities } from "./estimateAbilityDps";
 import { estimateHitDamage } from "./estimateHitDamage";
-import { buildOutgoingCombatRiskLines } from "./outgoingCombatRiskLines";
+import { outgoingDreturnHitFrequency } from "./fearAndSneak";
+import { collectRotationProccingSkillLines } from "./rotationProccingHits";
 import { monsterIncomingDebuffImpact, type SkillUtilityDebuffSchedule } from "./gConditions";
 import {
   createMonsterIncomingDebuffEventSim,
@@ -13,6 +14,7 @@ import {
 import { createPlayerIncomingEventSim } from "./playerIncomingEventSim";
 import { simulateIncomingAutoAttackTimeline } from "./simulateIncomingAutoTimeline";
 import { incomingProccingHitFrequency } from "./incomingHitFrequency";
+import { buildOutgoingCombatRiskLines } from "./outgoingCombatRiskLines";
 import {
   estimateIncomingClassBuffModifiers,
   monsterAuraPlayerDebuffModifiers,
@@ -80,6 +82,10 @@ function collectOutgoingSelfDamageRisk(
   monster: CombatEntity,
   playerHitFrequency: number,
   playerDamageType?: string,
+  dreturnOptions?: {
+    G: CustomGData;
+    skillLines?: { key: string; dps: number }[];
+  },
 ): NonNullable<DpsBreakdown["riskLines"]> {
   if (playerHitFrequency <= 0) return [];
   const attacker: CombatEntity = {
@@ -89,10 +95,19 @@ function collectOutgoingSelfDamageRisk(
   if (!attacker.attack || attacker.attack <= 0) return [];
 
   const { damageBeforeReflection } = estimateHitDamage(attacker, monster);
+  const dreturnHitFrequency = dreturnOptions?.G
+    ? outgoingDreturnHitFrequency(
+        dreturnOptions.G,
+        attacker,
+        playerHitFrequency,
+        dreturnOptions.skillLines,
+      )
+    : playerHitFrequency;
   return buildOutgoingCombatRiskLines(attacker, monster, {
     hitDamageBeforeReflection: damageBeforeReflection,
     attackBeforeMitigation: attacker.attack,
     hitFrequency: playerHitFrequency,
+    dreturnHitFrequency,
   });
 }
 
@@ -523,6 +538,26 @@ export function estimateIncomingDps(
     monster,
     effectivePlayerHitFrequency,
     options?.playerDamageType,
+    options?.G && options.useSkillRotation && options.classKey
+      ? {
+          G: options.G,
+          skillLines: collectRotationProccingSkillLines(options.G, effectivePlayer, monster, {
+            classKey: options.classKey,
+            playerLevel: options.playerLevel,
+            mainhandWtype: options.gear
+              ? mainhandWtypeFromGear(options.gear, options.G)
+              : undefined,
+            playerMp: options.playerMp,
+            playerAttackMpCost: (player as { mp_cost?: number }).mp_cost,
+            mpReduction: (player as { mp_reduction?: number }).mp_reduction,
+            assumeConsumables: options.assumeConsumables,
+            inventory: options.inventory,
+            gear: options.gear,
+          }),
+        }
+      : options?.G
+      ? { G: options.G }
+      : undefined,
   );
   if (options?.G) {
     const landFactor = monsterGoldstealHitLandFactor(monster, effectivePlayer);

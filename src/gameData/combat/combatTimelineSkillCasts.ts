@@ -51,8 +51,11 @@ export function processTimelineSkillCasts(
     const mpBeforeSkillCast = mpState?.current;
     const skillDamageType = gSkill(ctx.G, skill.key)?.damage_type;
     let dmg = skill.rollDamage(ctx.skillSource, ctx.target, ctx.options, ctx.rng);
-    if (outgoingHitBlocked(ctx, skillDamageType)) {
+    const hitBlocked = outgoingHitBlocked(ctx, skillDamageType);
+    if (hitBlocked) {
       dmg = 0;
+    } else if (skillDamageType === "physical") {
+      tickState.physicalSkillHits += 1;
     }
     if (invincibleBlocksHit(ctx.target, skillDamageType)) {
       dmg = 0;

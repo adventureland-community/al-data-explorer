@@ -54,6 +54,7 @@ function baseTickState(): TimelineTickState {
     abilityDamage: 0,
     splashDamage: 0,
     hits: 0,
+    physicalSkillHits: 0,
     remainingHp: 10_000,
     rogueHitIndex: 0,
     rogueStackBonusDamage: 0,

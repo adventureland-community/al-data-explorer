@@ -105,6 +105,7 @@ export function buildCombatTimelineBreakdown(sim: CombatTimelineSimResult): DpsB
     sneakMult,
     reflectionRiskHit,
     attackBeforeMitigation,
+    dreturnHitFrequency,
   } = scalars;
   const { potionHpTotal, monsterHealTotal, goldStolenTotal, chargeBuffFreqIntegral } = totals;
 
@@ -124,6 +125,7 @@ export function buildCombatTimelineBreakdown(sim: CombatTimelineSimResult): DpsB
     goldSpentTotal,
     abilityTotals,
     debuffProcCounts,
+    physicalSkillHits,
   } = tickState;
 
   const autoAttackDps = autoDamage / seconds;
@@ -263,10 +265,15 @@ export function buildCombatTimelineBreakdown(sim: CombatTimelineSimResult): DpsB
   ];
 
   const measuredHitFreq = seconds > 0 && hits > 0 ? hits / seconds : attackFreq;
+  const measuredDreturnFreq =
+    seconds > 0 && hits + physicalSkillHits > 0
+      ? (hits + physicalSkillHits) / seconds
+      : dreturnHitFrequency;
   const combatRiskLines = buildOutgoingCombatRiskLines(source, combatTarget, {
     hitDamageBeforeReflection: reflectionRiskHit,
     attackBeforeMitigation,
     hitFrequency: measuredHitFreq,
+    dreturnHitFrequency: measuredDreturnFreq,
   });
   const goldRiskLines =
     goldSpentTotal > 0 || goldStolenTotal > 0

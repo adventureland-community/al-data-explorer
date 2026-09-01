@@ -43,6 +43,7 @@ import {
   estimateInvisSneakDps,
   fearAttackMultiplier,
   fearFromTargetPack,
+  outgoingDreturnHitFrequency,
   playerDreturnReturnDps,
 } from "./fearAndSneak";
 import { buildOutgoingCombatRiskLines } from "./outgoingCombatRiskLines";
@@ -636,10 +637,12 @@ export function estimateTotalDps(
       });
     }
   }
+  const dreturnHitFrequency = outgoingDreturnHitFrequency(G, source, freq, skillLines);
   const combatRiskLines = buildOutgoingCombatRiskLines(source, effectiveTarget, {
     hitDamageBeforeReflection,
     attackBeforeMitigation: source.attack * comboMult * attackMultFromBuff * fearMult,
     hitFrequency: freq,
+    dreturnHitFrequency,
   });
   const riskLines = [
     ...combatRiskLines,
