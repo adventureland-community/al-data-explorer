@@ -183,7 +183,7 @@ function applyTimedSkillMpCost(castMp: number, ctx: TimedSkillContext, rng: () =
       rawMp: castMp,
       maxMp: ctx.mpState.max,
       attr0: ctx.restoreMpAttr0 ?? 0,
-      mpReduction: ctx.mpReduction,
+      mpReduction: 0,
       humanoidSkillTarget: Boolean(ctx.humanoidSkillTarget),
     },
     rng,

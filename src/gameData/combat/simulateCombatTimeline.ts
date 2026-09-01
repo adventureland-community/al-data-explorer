@@ -546,10 +546,7 @@ export function simulateCombatTimeline(
         const mpBeforeSkillCast = mpState?.current;
         let dmg = skill.rollDamage(skillSource, target, options, rng);
         if (mpState && castMp > 0 && mpBeforeSkillCast != null) {
-          const mpReduction =
-            options?.mpReduction ?? (source as OutgoingCombatSource).mp_reduction ?? 0;
-          const spent = (castMp * (100 - mpReduction)) / 100;
-          const baseline = Math.max(0, mpBeforeSkillCast - spent);
+          const baseline = Math.max(0, mpBeforeSkillCast - castMp);
           restoreMpSkillTotal += Math.max(0, mpState.current - baseline);
         }
         const hpBeforeSkill = remainingHp;
