@@ -1,4 +1,6 @@
 import { damageMultiplier } from "./damageMultiplier";
+import type { CustomGData } from "../../GDataContext";
+import { gSkill } from "./gIndexTypes";
 import type { CombatEntity } from "./types";
 import { SERVER_EVASION_CAP } from "./serverCombatOverrides";
 import { targetIsInvincible } from "./targetInvincible";
@@ -248,6 +250,24 @@ export function playerReflectionReturnDps(
   };
 }
 
+/** Hit rate from timed rotation skill lines (G.skills[key].cooldown). */
+export function damagingSkillLineHitFrequency(
+  G: CustomGData,
+  lines: { key: string; dps: number }[] | undefined,
+): number {
+  if (!lines) return 0;
+  let freq = 0;
+  for (const line of lines) {
+    if (!line.key.startsWith("skill:") || line.dps <= 0) continue;
+    const skillKey = line.key.slice("skill:".length);
+    const cooldownMs = gSkill(G, skillKey)?.cooldown;
+    if (cooldownMs && cooldownMs > 0) {
+      freq += 1000 / cooldownMs;
+    }
+  }
+  return freq;
+}
+
 export function rogueStackDpsBoost(args: {
   classKey?: string;
   frequency: number;
@@ -256,18 +276,25 @@ export function rogueStackDpsBoost(args: {
   simDurationMs: number;
   /** Cap from G.skills.stack.max. */
   stackMax?: number;
+  /** Damaging skill casts per second (quickstab, shadowstrike, etc.). */
+  additionalHitFrequency?: number;
 }): { dps: number; detail: string } | null {
-  if (args.classKey !== "rogue" || args.frequency <= 0 || args.hitDamage <= 0) return null;
+  const totalFreq = args.frequency + (args.additionalHitFrequency ?? 0);
+  if (args.classKey !== "rogue" || totalFreq <= 0 || args.hitDamage <= 0) return null;
   const stackMax = args.stackMax ?? ROGUE_STACK_MAX_DEFAULT;
-  const hits = args.frequency * (args.simDurationMs / 1000);
+  const hits = totalFreq * (args.simDurationMs / 1000);
   const avgBonus = averageRogueStackBonus(Math.floor(hits), stackMax);
   const hitMult = args.hitDamage / Math.max(1, args.sourceAttack);
-  const dps = avgBonus * hitMult * args.frequency;
+  const dps = avgBonus * hitMult * totalFreq;
   if (dps <= 0) return null;
+  const skillNote =
+    (args.additionalHitFrequency ?? 0) > 0
+      ? ` (autos + ${args.additionalHitFrequency!.toFixed(1)}/s skills)`
+      : "";
   return {
     dps,
     detail: `~${avgBonus.toFixed(0)} bonus dmg/hit avg over ${Math.floor(
       hits,
-    )} hits (cap ${stackMax})`,
+    )} hits${skillNote} (cap ${stackMax})`,
   };
 }

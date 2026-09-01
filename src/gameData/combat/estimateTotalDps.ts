@@ -14,6 +14,7 @@ import {
   playerReflectionReturnDps,
   stunDebuffLine,
   rogueStackDpsBoost,
+  damagingSkillLineHitFrequency,
   rogueStackMaxFromG,
 } from "./hitModifiers";
 import { collectGearAbilities, estimateAbilityDps } from "./estimateAbilityDps";
@@ -442,24 +443,6 @@ export function estimateTotalDps(
     };
   }
 
-  const rogueBoost = rogueStackDpsBoost({
-    classKey: options?.classKey,
-    frequency: freq,
-    hitDamage,
-    sourceAttack: source.attack,
-    simDurationMs,
-    stackMax: rogueStackMaxFromG(G),
-  });
-  if (rogueBoost) {
-    autoAttackDps += rogueBoost.dps;
-    abilityLinesExtra.push({
-      key: "stack",
-      label: "Rogue stack",
-      dps: rogueBoost.dps,
-      detail: rogueBoost.detail,
-    });
-  }
-
   const sneak = estimateInvisSneakDps({
     classKey: options?.classKey,
     useSkillRotation: options?.useSkillRotation,
@@ -558,6 +541,25 @@ export function estimateTotalDps(
       skillLines = scaled.lines;
       skillDps = scaled.skillDps;
     }
+  }
+
+  const rogueBoost = rogueStackDpsBoost({
+    classKey: options?.classKey,
+    frequency: freq,
+    hitDamage,
+    sourceAttack: source.attack,
+    simDurationMs,
+    stackMax: rogueStackMaxFromG(G),
+    additionalHitFrequency: damagingSkillLineHitFrequency(G, skillLines),
+  });
+  if (rogueBoost) {
+    autoAttackDps += rogueBoost.dps;
+    abilityLinesExtra.push({
+      key: "stack",
+      label: "Rogue stack",
+      dps: rogueBoost.dps,
+      detail: rogueBoost.detail,
+    });
   }
 
   const allDebuffs = collectRotationDebuffLines(G, source, options, skillLines, stunDebuffLine);

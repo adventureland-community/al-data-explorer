@@ -7,7 +7,8 @@ import {
   rogueStackMaxFromG,
 } from "../hitModifiers";
 import { estimateHitDamage } from "../estimateHitDamage";
-import { monsterToCombatEntity } from "../resolveCombatStats";
+import { estimateTotalDps } from "../estimateTotalDps";
+import { matrixItemAtLevel, monsterToCombatEntity, resolveCombatStatsFromLoadout } from "../resolveCombatStats";
 import type { CombatEntity } from "../types";
 import { readFileSync } from "fs";
 import { join } from "path";
@@ -101,5 +102,38 @@ describe("rogue stack max from G", () => {
 
   it("caps average bonus at stack max", () => {
     expect(averageRogueStackBonus(5000, 10)).toBeCloseTo(5.5);
+  });
+});
+
+describe("rogue stack formulation", () => {
+  const G = JSON.parse(readFileSync(join(process.cwd(), "public/data.json"), "utf8"));
+
+  it("includes damaging skill hit rate when skill rotation is on", () => {
+    const rogue = { className: "rogue", ...G.classes.rogue };
+    const gear = { mainhand: matrixItemAtLevel("dagger", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: rogue,
+      level: 80,
+      gear,
+      G,
+    });
+    const ent = monsterToCombatEntity(G.monsters.ent);
+    const withSkills = estimateTotalDps(stats, ent, G, gear, {
+      classKey: "rogue",
+      useSkillRotation: true,
+      playerLevel: 80,
+      mainhandWtype: "dagger",
+      playerMp: stats.mp,
+      playerAttackMpCost: stats.mp_cost,
+    });
+    const autosOnly = estimateTotalDps(stats, ent, G, gear, {
+      classKey: "rogue",
+      useSkillRotation: false,
+      playerLevel: 80,
+    });
+    const stackWithSkills = withSkills.abilityLines?.find((l) => l.key === "stack")?.dps ?? 0;
+    const stackAutosOnly = autosOnly.abilityLines?.find((l) => l.key === "stack")?.dps ?? 0;
+    expect(stackWithSkills).toBeGreaterThan(stackAutosOnly);
+    expect(withSkills.abilityLines?.find((l) => l.key === "stack")?.detail).toContain("skills");
   });
 });
