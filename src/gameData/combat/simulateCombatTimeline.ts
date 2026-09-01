@@ -45,7 +45,7 @@ import {
   sugarrushDurationMs,
   sugarrushFrequencyBonus,
 } from "./gConditions";
-import { resolveBestAutoSwing } from "./attackShareDps";
+import { resolveBestAutoSwing, type ResolvedAutoSwing } from "./attackShareDps";
 import { comboDamageMultiplier } from "./comboMultiplier";
 import { collectRotationDebuffLines } from "./targetDebuffs";
 import { estimateClassBuffUplift, poisonousBuffSchedule } from "./classBuffDps";
@@ -212,6 +212,7 @@ export function simulateCombatTimeline(
   const comboMult = comboDamageMultiplier(options?.comboStacks ?? 1, source.attack);
 
   let perSwingHit = baseHit;
+  let autoSwing: ResolvedAutoSwing | undefined;
   if (options?.useSkillRotation && options.classKey) {
     const swing = resolveBestAutoSwing(source, target, G, {
       classKey: options.classKey,
@@ -221,6 +222,7 @@ export function simulateCombatTimeline(
       gear,
       simOptions: options,
     });
+    autoSwing = swing;
     perSwingHit = swing.perSwingDamage;
   }
   const fearInfo = fearFromTargetPack({
@@ -767,6 +769,56 @@ export function simulateCombatTimeline(
   const eventDreturnReturn = playerDreturnReturnDps({ dreturn: source.dreturn }, combatTarget);
   const eventDreturnDps = eventDreturnReturn?.dps ?? 0;
   const eventAbilityLines = [...abilityLines];
+  if (comboMult > 1) {
+    eventAbilityLines.push({
+      key: "combo",
+      label: "Mobbing combo",
+      dps: 0,
+      detail: `${options?.comboStacks ?? 1} stacks · ${comboMult.toFixed(2)}× attack · event sim`,
+    });
+  }
+  if (fearMult < 1) {
+    eventAbilityLines.push({
+      key: "fear",
+      label: "Fear",
+      dps: 0,
+      detail: `${fearInfo.targetCount} targets − ${fearInfo.courageBudget} courage → fear ${fearInfo.fear} · ${fearMult}× attack · event sim`,
+    });
+  }
+  if (
+    autoSwing?.skillKey &&
+    autoSwing.perSwingDamage > baseHit &&
+    !eventAbilityLines.some((line) => line.key === `skill:${autoSwing?.skillKey}`)
+  ) {
+    eventAbilityLines.push({
+      key: `skill:${autoSwing.skillKey}`,
+      label: autoSwing.skillLabel ?? autoSwing.skillKey,
+      dps: 0,
+      detail: `${autoSwing.skillDetail ?? "attack-share"} · event sim`,
+    });
+  }
+  if (options?.useSkillRotation && options.classKey) {
+    const buffDisplayHit =
+      hits > 0 ? autoDamage / hits / comboMult / attackMultiplier / fearMult : baseHit;
+    const classBuffLines = estimateClassBuffUplift(G, {
+      classKey: options.classKey,
+      playerLevel: options.playerLevel ?? 80,
+      playerMp: options.playerMp,
+      playerAttackMpCost: options.playerAttackMpCost,
+      mpReduction: options.mpReduction,
+      assumeConsumables: options.assumeConsumables,
+      inventory: options.inventory,
+      baseOutput: classBaseOutput,
+      autoAttackDps: autoDamage / seconds,
+      hitDamage: buffDisplayHit,
+    }).lines;
+    for (const line of classBuffLines) {
+      eventAbilityLines.push({
+        ...line,
+        detail: line.detail ? `${line.detail} · event sim` : "event sim",
+      });
+    }
+  }
   eventAbilityLines.push(
     ...killBuffEvent.abilityLines({
       durationMs,

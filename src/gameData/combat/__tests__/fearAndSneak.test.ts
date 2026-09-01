@@ -130,6 +130,27 @@ describe("fear and sneak in total DPS", () => {
     expect(pack.hitDamage).toBeLessThan(solo.hitDamage);
   });
 
+  it("event sim shows fear line when pack exceeds courage", () => {
+    const mage = { className: "mage", ...data.classes.mage };
+    const gear = { mainhand: matrixItemAtLevel("staff", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: mage,
+      level: 80,
+      gear,
+      G,
+    });
+    const event = estimateTotalDps(stats, ent, G, gear, {
+      classKey: "mage",
+      useSkillRotation: false,
+      mode: "event",
+      durationMs: 30_000,
+      splashTargetCount: 8,
+      rng: () => 0.5,
+    });
+    expect(event.abilityLines?.some((l) => l.key === "fear")).toBe(true);
+    expect(event.abilityLines?.find((l) => l.key === "fear")?.detail).toContain("event sim");
+  });
+
   it("merchant mcourage buff raises courage budget and reduces pack fear", () => {
     const merchant = { className: "merchant", ...data.classes.merchant };
     const gear = { mainhand: matrixItemAtLevel("dartgun", 0) };
