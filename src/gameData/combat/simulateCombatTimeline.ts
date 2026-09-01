@@ -475,7 +475,8 @@ export function simulateCombatTimeline(
     durationMs,
   });
   const baseTargetAmpMult = incDmgAmpMult(target);
-  const targetAmpMultAt = (time: number) => targetIncDmgAmp.incDmgAmpMultAt(time) / baseTargetAmpMult;
+  const targetAmpMultAt = (time: number) =>
+    targetIncDmgAmp.incDmgAmpMultAt(time) / baseTargetAmpMult;
   const onTargetCondition = (key: string) => targetIncDmgAmp.onCondition(key, t);
 
   const playerOutgoingMultAt = (time: number) =>
@@ -677,116 +678,116 @@ export function simulateCombatTimeline(
       if (freq <= 0) {
         nextAttackAt = t + 50;
       } else {
-      const evaded = evasionChance > 0 && rng() * 100 < evasionChance;
-      const reflected = reflectionChance > 0 && rng() * 100 < reflectionChance;
-      const missed =
-        (missChance > 0 && rng() * 100 < missChance) ||
-        (avoidChance > 0 && rng() * 100 < avoidChance);
+        const evaded = evasionChance > 0 && rng() * 100 < evasionChance;
+        const reflected = reflectionChance > 0 && rng() * 100 < reflectionChance;
+        const missed =
+          (missChance > 0 && rng() * 100 < missChance) ||
+          (avoidChance > 0 && rng() * 100 < avoidChance);
 
-      if (!evaded && !missed && !reflected) {
-        const variance = 0.9 + rng() * 0.2;
-        let hitScale = 1;
-        if (merchantPreCapAttack != null && goldRemaining != null) {
-          const merchantHit = merchantHitWithGold(merchantPreCapAttack, goldRemaining);
-          hitScale = merchantPreCapAttack > 0 ? merchantHit.damage / merchantPreCapAttack : 1;
-          goldSpentTotal += merchantHit.goldSpent;
-          goldRemaining = merchantHit.goldRemaining;
-        }
-        const outputMult = killBuffEvent.outputMult(t);
-        let hit = scaledBaseHit * variance * hitScale * outputMult;
-        hit *= playerOutgoingMultAt(t).attackMultiplier;
-        hit *= targetAmpMultAt(t);
-
-        if (sneakCooldownMs > 0 && t >= nextSneakAt) {
-          sneakBonusDamage += hit * (sneakMult - 1);
-          hit *= sneakMult;
-          nextSneakAt = t + sneakCooldownMs;
-        }
-
-        if (source.crit && rng() < source.crit / 100) {
-          const critMult = 2 + (source.critdamage ?? 0) / 100;
-          hit *= critMult;
-          if ((target as { "1hp"?: boolean })["1hp"]) {
-            hit = 2;
+        if (!evaded && !missed && !reflected) {
+          const variance = 0.9 + rng() * 0.2;
+          let hitScale = 1;
+          if (merchantPreCapAttack != null && goldRemaining != null) {
+            const merchantHit = merchantHitWithGold(merchantPreCapAttack, goldRemaining);
+            hitScale = merchantPreCapAttack > 0 ? merchantHit.damage / merchantPreCapAttack : 1;
+            goldSpentTotal += merchantHit.goldSpent;
+            goldRemaining = merchantHit.goldRemaining;
           }
-        } else if ((target as { "1hp"?: boolean })["1hp"]) {
-          hit = 1;
-        }
+          const outputMult = killBuffEvent.outputMult(t);
+          let hit = scaledBaseHit * variance * hitScale * outputMult;
+          hit *= playerOutgoingMultAt(t).attackMultiplier;
+          hit *= targetAmpMultAt(t);
 
-        if (options?.classKey === "rogue" && !(target as { "1hp"?: boolean })["1hp"]) {
-          rogueHitIndex += 1;
-          const stackBonus = rogueStackBonusAtHit(rogueHitIndex, rogueStackMaxFromG(G)) * hitMult;
-          rogueStackBonusDamage += stackBonus;
-          hit += stackBonus;
-        }
+          if (sneakCooldownMs > 0 && t >= nextSneakAt) {
+            sneakBonusDamage += hit * (sneakMult - 1);
+            hit *= sneakMult;
+            nextSneakAt = t + sneakCooldownMs;
+          }
 
-        const hpBeforeAuto = remainingHp;
-        autoDamage += hit;
-        if (hit > 0) {
-          remainingHp = Math.max(0, remainingHp - hit);
-        }
-        killBuffEvent.recordAutoHit(hit, outputMult);
-        hits += 1;
+          if (source.crit && rng() < source.crit / 100) {
+            const critMult = 2 + (source.critdamage ?? 0) / 100;
+            hit *= critMult;
+            if ((target as { "1hp"?: boolean })["1hp"]) {
+              hit = 2;
+            }
+          } else if ((target as { "1hp"?: boolean })["1hp"]) {
+            hit = 1;
+          }
 
-        if (mpState && effectiveAttackMpCost > 0) {
-          const mpReduction =
-            options?.mpReduction ?? (source as OutgoingCombatSource).mp_reduction ?? 0;
-          const before = mpState.current;
-          const spent = (effectiveAttackMpCost * (100 - mpReduction)) / 100;
-          const baseline = Math.max(0, before - spent);
-          mpState.current = rollMpAfterConsume(
-            {
-              currentMp: before,
-              rawMp: effectiveAttackMpCost,
-              maxMp: mpState.max,
-              attr0: restoreMpAttr0,
-              mpReduction,
-              humanoidSkillTarget: false,
-            },
-            rng,
+          if (options?.classKey === "rogue" && !(target as { "1hp"?: boolean })["1hp"]) {
+            rogueHitIndex += 1;
+            const stackBonus = rogueStackBonusAtHit(rogueHitIndex, rogueStackMaxFromG(G)) * hitMult;
+            rogueStackBonusDamage += stackBonus;
+            hit += stackBonus;
+          }
+
+          const hpBeforeAuto = remainingHp;
+          autoDamage += hit;
+          if (hit > 0) {
+            remainingHp = Math.max(0, remainingHp - hit);
+          }
+          killBuffEvent.recordAutoHit(hit, outputMult);
+          hits += 1;
+
+          if (mpState && effectiveAttackMpCost > 0) {
+            const mpReduction =
+              options?.mpReduction ?? (source as OutgoingCombatSource).mp_reduction ?? 0;
+            const before = mpState.current;
+            const spent = (effectiveAttackMpCost * (100 - mpReduction)) / 100;
+            const baseline = Math.max(0, before - spent);
+            mpState.current = rollMpAfterConsume(
+              {
+                currentMp: before,
+                rawMp: effectiveAttackMpCost,
+                maxMp: mpState.max,
+                attr0: restoreMpAttr0,
+                mpReduction,
+                humanoidSkillTarget: false,
+              },
+              rng,
+            );
+            restoreMpAutoTotal += Math.max(0, mpState.current - baseline);
+          }
+
+          const sustain = onHitSustain(source, hit, hpBeforeAuto, targetMpRemaining);
+          sustainHp += sustain.lifestealHp;
+          manastealMpTotal += sustain.manastealMp;
+          if (sustain.targetMpRemaining != null) {
+            targetMpRemaining = sustain.targetMpRemaining;
+          }
+          if (mpState && sustain.manastealMp > 0) {
+            mpState.current = Math.min(mpState.max, mpState.current + sustain.manastealMp);
+          }
+
+          const procTarget = targetAtHp(target, hpBeforeAuto);
+          burns = tryRollBurnProcOnHit(burns, hit, burnAbility, procTarget, G, rng);
+
+          const procResult = rollEventHitProcs(hit, abilities, rng, {
+            forcePoison,
+            G,
+            mapKey: options?.mapKey,
+            target: procTarget,
+          });
+          tryRollStunStatProc(hit, source, procTarget, procResult.debuffProcs, rng);
+          abilityDamage += mergeEventHitProcs(
+            procResult,
+            abilityTotals,
+            debuffProcCounts,
+            onTargetCondition,
           );
-          restoreMpAutoTotal += Math.max(0, mpState.current - baseline);
+          if (procResult.sugarrushProc) {
+            sugarrushUntil = Math.max(sugarrushUntil, t + sugarrushDuration);
+          }
+          if (hit > 0) {
+            playerOutgoingEvent?.onProcHit(t, true);
+          }
+
+          if (splashTargetCount > 0 && splashFactorPerPrimaryHit > 0) {
+            splashDamage += hit * splashFactorPerPrimaryHit * splashTargetCount;
+          }
         }
 
-        const sustain = onHitSustain(source, hit, hpBeforeAuto, targetMpRemaining);
-        sustainHp += sustain.lifestealHp;
-        manastealMpTotal += sustain.manastealMp;
-        if (sustain.targetMpRemaining != null) {
-          targetMpRemaining = sustain.targetMpRemaining;
-        }
-        if (mpState && sustain.manastealMp > 0) {
-          mpState.current = Math.min(mpState.max, mpState.current + sustain.manastealMp);
-        }
-
-        const procTarget = targetAtHp(target, hpBeforeAuto);
-        burns = tryRollBurnProcOnHit(burns, hit, burnAbility, procTarget, G, rng);
-
-        const procResult = rollEventHitProcs(hit, abilities, rng, {
-          forcePoison,
-          G,
-          mapKey: options?.mapKey,
-          target: procTarget,
-        });
-        tryRollStunStatProc(hit, source, procTarget, procResult.debuffProcs, rng);
-        abilityDamage += mergeEventHitProcs(
-          procResult,
-          abilityTotals,
-          debuffProcCounts,
-          onTargetCondition,
-        );
-        if (procResult.sugarrushProc) {
-          sugarrushUntil = Math.max(sugarrushUntil, t + sugarrushDuration);
-        }
-        if (hit > 0) {
-          playerOutgoingEvent?.onProcHit(t, true);
-        }
-
-        if (splashTargetCount > 0 && splashFactorPerPrimaryHit > 0) {
-          splashDamage += hit * splashFactorPerPrimaryHit * splashTargetCount;
-        }
-      }
-
-      nextAttackAt = t + 1000 / freq;
+        nextAttackAt = t + 1000 / freq;
       }
     }
 
