@@ -1,4 +1,5 @@
 import { estimateIncomingDps } from "../estimateIncomingDps";
+import type { MonsterAbilityDef } from "../monsterAbilityIncoming";
 import { monsterGoldstealHitLandFactor } from "../monsterGoldsteal";
 import {
   estimateTotalDps,
@@ -642,5 +643,55 @@ describe("reflection helpers", () => {
     expect(plainGold).toBeGreaterThan(0);
     expect(reflectiveGold).toBeLessThan(plainGold);
     expect(reflectiveGold).toBeCloseTo(plainGold * 0.7, 5);
+  });
+});
+
+describe("incoming putrid procs gate", () => {
+  const G = loadCombatTestG();
+
+  it("event sim putrid uses proccing hits only with skill rotation", () => {
+    const purple = combatTestMonsterEntityPlain(G, "gpurplepro");
+    const rogue = combatTestClass(G, "rogue");
+    const gear = { mainhand: matrixItemAtLevel("dagger", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: rogue,
+      level: 80,
+      gear,
+      G,
+    });
+    const simMs = 30_000;
+    const autosOnly = estimateIncomingDps(purple, stats, {
+      G,
+      abilities: G.monsters.gpurplepro.abilities as Record<string, MonsterAbilityDef>,
+      targetMonsterKey: "gpurplepro",
+      playerHitFrequency: stats.frequency,
+      playerDamageType: stats.damage_type,
+      mode: "event",
+      durationMs: simMs,
+      rng: () => 0.5,
+    });
+    const withRotation = estimateIncomingDps(purple, stats, {
+      G,
+      abilities: G.monsters.gpurplepro.abilities as Record<string, MonsterAbilityDef>,
+      targetMonsterKey: "gpurplepro",
+      playerHitFrequency: stats.frequency,
+      playerDamageType: stats.damage_type,
+      useSkillRotation: true,
+      classKey: "rogue",
+      playerLevel: 80,
+      playerMp: stats.mp,
+      playerStats: stats,
+      gear,
+      assumeConsumables: true,
+      mode: "event",
+      durationMs: simMs,
+      rng: () => 0.5,
+    });
+    const autosCursed = autosOnly.debuffLines?.find((l) => l.key === "cursed")?.detail ?? "";
+    const rotCursed = withRotation.debuffLines?.find((l) => l.key === "cursed")?.detail ?? "";
+    const autosProcs = Number(autosCursed.match(/(\d+) proc hits/)?.[1] ?? 0);
+    const rotProcs = Number(rotCursed.match(/(\d+) proc hits/)?.[1] ?? 0);
+    expect(autosProcs).toBeGreaterThan(0);
+    expect(rotProcs).toBeGreaterThan(autosProcs);
   });
 });

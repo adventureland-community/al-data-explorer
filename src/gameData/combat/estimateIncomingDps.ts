@@ -13,6 +13,7 @@ import {
 import { createPlayerIncomingEventSim } from "./playerIncomingEventSim";
 import { simulateIncomingAutoAttackTimeline } from "./simulateIncomingAutoTimeline";
 import { outgoingReflectionRisk } from "./hitModifiers";
+import { incomingProccingHitFrequency } from "./incomingHitFrequency";
 import {
   estimateIncomingClassBuffModifiers,
   monsterAuraPlayerDebuffModifiers,
@@ -42,6 +43,7 @@ import {
   type PotionSimConfig,
 } from "./potionsAndElixirs";
 import { capPlayerReflectionDefault } from "./reflectionCap";
+import { mainhandWtypeFromGear } from "./resolveCombatStats";
 import { secondChanceBuffLine, secondChanceEffectiveHpMultiplier } from "./secondChance";
 import { estimatePartyhealHpPerSecond, estimateSelfhealHpPerSecond } from "./selfhealSustain";
 import { mergeMonsterAbilities } from "./serverCombatOverrides";
@@ -204,7 +206,22 @@ export function estimateIncomingDps(
   }
 
   const basePlayerHitFrequency = options?.playerHitFrequency ?? 0;
-  let effectivePlayerHitFrequency = basePlayerHitFrequency;
+  const proccingPlayerHitFrequency =
+    options?.G && basePlayerHitFrequency > 0
+      ? incomingProccingHitFrequency(options.G, player, monster, basePlayerHitFrequency, {
+          useSkillRotation: options.useSkillRotation,
+          classKey: options.classKey,
+          playerLevel: options.playerLevel,
+          mainhandWtype: options.gear ? mainhandWtypeFromGear(options.gear, options.G) : undefined,
+          playerMp: options.playerMp,
+          playerAttackMpCost: (player as { mp_cost?: number }).mp_cost,
+          mpReduction: (player as { mp_reduction?: number }).mp_reduction,
+          assumeConsumables: options.assumeConsumables,
+          inventory: options.inventory,
+          gear: options.gear,
+        })
+      : basePlayerHitFrequency;
+  let effectivePlayerHitFrequency = proccingPlayerHitFrequency;
   if (options?.G && abilities && basePlayerHitFrequency > 0 && options?.mode !== "event") {
     const monsterPlayerImpact = monsterAbilityPlayerOutgoingImpact(
       options.G,
@@ -215,7 +232,7 @@ export function estimateIncomingDps(
     if (monsterPlayerImpact.lines.length > 0) {
       incomingBuffLines.push(...monsterPlayerImpact.lines);
     }
-    effectivePlayerHitFrequency = basePlayerHitFrequency * monsterPlayerImpact.frequencyMultiplier;
+    effectivePlayerHitFrequency = proccingPlayerHitFrequency * monsterPlayerImpact.frequencyMultiplier;
   }
 
   if (options?.G && abilities && effectivePlayerHitFrequency > 0 && options?.mode !== "event") {
@@ -279,7 +296,7 @@ export function estimateIncomingDps(
 
   if (useEventDebuffs) {
     const simG = options.G!;
-    const playerHitFrequency = basePlayerHitFrequency;
+    const playerHitFrequency = proccingPlayerHitFrequency;
     const debuffSim =
       createMonsterIncomingDebuffEventSim(simG, {
         playerAbilities: options.playerAbilities,
