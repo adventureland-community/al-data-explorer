@@ -20,6 +20,7 @@ import {
   type ActiveFixedDot,
 } from "./conditionModel";
 import { createChargeBuffEventSim } from "./chargeBuffEventSim";
+import { nextAutoAttackAt, timelineStepMs } from "./combatTimelineSchedule";
 import { estimateHitDamage, type HitDamageTarget } from "./estimateHitDamage";
 import { resolveSimAttackMpCost } from "./skillMpCost";
 import {
@@ -661,7 +662,7 @@ export function simulateCombatTimeline(
       const attackT = nextAttackAt;
       const freq = currentFreq(attackT);
       if (freq <= 0) {
-        nextAttackAt = attackT + 50;
+        nextAttackAt = nextAutoAttackAt(attackT, 0);
         continue;
       }
 
@@ -774,10 +775,10 @@ export function simulateCombatTimeline(
         }
       }
 
-      nextAttackAt += 1000 / freq;
+      nextAttackAt = nextAutoAttackAt(attackT, freq);
     }
 
-    const stepMs = Math.min(50, durationMs - t, nextAttackAt > t ? nextAttackAt - t : 50);
+    const stepMs = timelineStepMs(t, durationMs, nextAttackAt);
 
     const burnTick = tickBurnDoTs(burns, stepMs);
     burns = burnTick.burns;
