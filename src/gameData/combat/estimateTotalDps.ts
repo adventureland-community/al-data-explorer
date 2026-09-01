@@ -54,7 +54,11 @@ import { invincibleTargetDebuffLine, targetIsInvincible } from "./targetInvincib
 import { estimateClassBuffUplift, poisonousBuffSchedule } from "./classBuffDps";
 import { estimateKillBuffUplift } from "./killBuffDps";
 import { averageMerchantPreCapAttack, merchantHitWithGold } from "./merchantCombat";
-import { monsterGoldstealEnabled, applyMonsterGoldstealHit } from "./monsterGoldsteal";
+import {
+  applyMonsterGoldstealHit,
+  monsterGoldstealEnabled,
+  monsterGoldstealHitLandFactor,
+} from "./monsterGoldsteal";
 import { restoreMpAutoUpliftPerSecond } from "./restoreMp";
 import {
   estimateInvisSneakDps,
@@ -510,13 +514,18 @@ export function simulateCombatTimeline(
   const monsterAttackFrequency = options?.monsterAttackFrequency ?? target.frequency ?? 0;
   const monsterGoldsteal =
     goldRemaining != null && monsterGoldstealEnabled(G, options?.targetMonsterKey);
+  const monsterGoldstealLandFactor =
+    monsterGoldsteal && monsterAttackFrequency > 0
+      ? monsterGoldstealHitLandFactor(target, source)
+      : 0;
+  const effectiveMonsterGoldstealFreq = monsterAttackFrequency * monsterGoldstealLandFactor;
   const merchantPreCapAttack =
     options?.classKey === "merchant" && goldRemaining != null
       ? source.attack * comboMult * attackMultiplier * fearMult
       : null;
   let goldSpentTotal = 0;
   let goldStolenTotal = 0;
-  let nextMonsterGoldstealAt = monsterGoldsteal && monsterAttackFrequency > 0 ? 0 : Infinity;
+  let nextMonsterGoldstealAt = monsterGoldsteal && effectiveMonsterGoldstealFreq > 0 ? 0 : Infinity;
   const sneakCooldownMs =
     options?.useSkillRotation && options.classKey === "rogue"
       ? G.skills.invis?.reuse_cooldown ?? 12_000
@@ -547,7 +556,7 @@ export function simulateCombatTimeline(
     while (
       monsterGoldsteal &&
       goldRemaining != null &&
-      monsterAttackFrequency > 0 &&
+      effectiveMonsterGoldstealFreq > 0 &&
       t >= nextMonsterGoldstealAt
     ) {
       if (goldRemaining > 0) {
@@ -555,7 +564,7 @@ export function simulateCombatTimeline(
         goldRemaining = stolen.gold;
         goldStolenTotal += stolen.stolen;
       }
-      nextMonsterGoldstealAt += 1000 / monsterAttackFrequency;
+      nextMonsterGoldstealAt += 1000 / effectiveMonsterGoldstealFreq;
     }
 
     const burnTick = tickBurnDoTs(burns, stepMs);
@@ -1144,14 +1153,18 @@ export function estimateTotalDps(
     const preCapAttack = source.attack * comboMult * attackMultFromBuff * fearMult;
     const monsterAttackFrequency = options.monsterAttackFrequency ?? effectiveTarget.frequency ?? 0;
     const incomingGoldsteal = monsterGoldstealEnabled(G, options.targetMonsterKey);
+    const goldstealLandFactor =
+      incomingGoldsteal && monsterAttackFrequency > 0
+        ? monsterGoldstealHitLandFactor(effectiveTarget, source)
+        : 0;
     const { avgPreCapAttack, merchantGoldSpent, goldStolenTotal } = averageMerchantPreCapAttack(
       preCapAttack,
       freq,
       options.playerGold,
       simDurationMs,
-      incomingGoldsteal && monsterAttackFrequency > 0
+      incomingGoldsteal && monsterAttackFrequency > 0 && goldstealLandFactor > 0
         ? {
-            monsterAttackFrequency,
+            monsterAttackFrequency: monsterAttackFrequency * goldstealLandFactor,
             monsterGoldsteal: true,
           }
         : undefined,

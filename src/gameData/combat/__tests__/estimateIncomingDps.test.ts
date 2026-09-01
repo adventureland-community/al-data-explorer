@@ -1,4 +1,5 @@
 import { estimateIncomingDps } from "../estimateIncomingDps";
+import { monsterGoldstealHitLandFactor } from "../monsterGoldsteal";
 import {
   estimateTotalDps,
   incomingReflectionFactor,
@@ -608,8 +609,38 @@ describe("reflection helpers", () => {
       playerDamageType: stats.damage_type,
     });
     const goldLine = incoming.riskLines?.find((l) => l.key === "goldsteal");
-    expect(goldLine?.perSecond).toBeCloseTo((target.frequency ?? 0) * 6.5, 5);
+    const landFactor = monsterGoldstealHitLandFactor(target, stats);
+    expect(goldLine?.perSecond).toBeCloseTo((target.frequency ?? 0) * 6.5 * landFactor, 5);
     expect(vsEnt.riskLines?.some((l) => l.key === "goldsteal")).toBeFalsy();
     expect(incoming.secondsToDeath).toBeCloseTo(vsEnt.secondsToDeath ?? 0, 5);
+  });
+
+  it("goldsteal risk drops when magical hits are reflected", () => {
+    const G = loadCombatTestG();
+    const grinch = combatTestMonsterEntityPlain(G, "grinch");
+    const basePlayer = {
+      attack: 100,
+      frequency: 2,
+      damage_type: "physical" as const,
+      armor: 200,
+      hp: 1000,
+    };
+    const plain = estimateIncomingDps(grinch, basePlayer, {
+      G,
+      targetMonsterKey: "grinch",
+    });
+    const reflective = estimateIncomingDps(
+      grinch,
+      { ...basePlayer, reflection: 100 },
+      {
+        G,
+        targetMonsterKey: "grinch",
+      },
+    );
+    const plainGold = plain.riskLines?.find((l) => l.key === "goldsteal")?.perSecond ?? 0;
+    const reflectiveGold = reflective.riskLines?.find((l) => l.key === "goldsteal")?.perSecond ?? 0;
+    expect(plainGold).toBeGreaterThan(0);
+    expect(reflectiveGold).toBeLessThan(plainGold);
+    expect(reflectiveGold).toBeCloseTo(plainGold * 0.7, 5);
   });
 });

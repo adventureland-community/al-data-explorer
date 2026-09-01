@@ -19,7 +19,8 @@ export function comboDamageMultiplier(comboStack: number, attack: number): numbe
 
 /** Server sets combo=0 when !info.procs — only G.skills[atype].procs skills get combo_m. */
 export function skillReceivesComboMultiplier(G: CustomGData, skillKey: string): boolean {
-  return Boolean(G.skills[skillKey]?.procs);
+  const skill = G.skills[skillKey as keyof typeof G.skills];
+  return Boolean(skill?.procs);
 }
 
 export type SkillDpsLine = { key: string; label: string; dps: number; detail?: string };

@@ -38,7 +38,7 @@ import { capPlayerReflectionDefault } from "./reflectionCap";
 import { secondChanceBuffLine, secondChanceEffectiveHpMultiplier } from "./secondChance";
 import { estimatePartyhealHpPerSecond, estimateSelfhealHpPerSecond } from "./selfhealSustain";
 import { mergeMonsterAbilities } from "./serverCombatOverrides";
-import { monsterGoldstealIncomingRisk } from "./monsterGoldsteal";
+import { monsterGoldstealHitLandFactor, monsterGoldstealIncomingRisk } from "./monsterGoldsteal";
 import type { CombatEntity, DpsBreakdown } from "./types";
 
 export type IncomingDpsBreakdown = DpsBreakdown & {
@@ -446,10 +446,12 @@ export function estimateIncomingDps(
     options?.playerDamageType,
   );
   if (options?.G) {
+    const landFactor = monsterGoldstealHitLandFactor(monster, effectivePlayer);
     const goldsteal = monsterGoldstealIncomingRisk(
       options.G,
       options.targetMonsterKey,
       monster.frequency ?? 0,
+      landFactor,
     );
     if (goldsteal) {
       riskLines.push({

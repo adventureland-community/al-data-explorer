@@ -1,4 +1,7 @@
 import type { CustomGData } from "../../GDataContext";
+import { estimateHitDamage } from "./estimateHitDamage";
+import { avoidanceHitFactor, missHitFactor } from "./hitModifiers";
+import type { CombatEntity } from "./types";
 
 /** Server: parseInt(Math.random() * 12) + 1 per goldsteal hit (complete_attack). */
 export const MONSTER_GOLDSTEAL_MIN = 1;
@@ -63,18 +66,38 @@ export function drainGoldFromMonsterHits(
   return { gold: gold - taken, stolen: taken };
 }
 
+/** Fraction of monster swings that land (evade/miss/avoid/reflect block goldsteal). */
+export function monsterGoldstealHitLandFactor(
+  monster: Pick<CombatEntity, "attack" | "damage_type" | "miss" | "crit" | "critdamage">,
+  player: Pick<CombatEntity, "evasion" | "avoidance" | "armor" | "resistance" | "reflection">,
+): number {
+  const { evasionFactor, reflectionFactor } = estimateHitDamage(monster as CombatEntity, player, {
+    attackerIsPlayer: false,
+    expectedCrit: false,
+  });
+  return evasionFactor * missHitFactor(monster) * avoidanceHitFactor(player) * reflectionFactor;
+}
+
 /** Incoming gold drain risk vs monsters with G.monsters[type].goldsteal. */
 export function monsterGoldstealIncomingRisk(
   G: CustomGData,
   targetMonsterKey: string | undefined,
   monsterAttackFrequency: number,
+  hitLandFactor = 1,
 ): { perSecond: number; detail: string } | undefined {
   if (!monsterGoldstealEnabled(G, targetMonsterKey) || monsterAttackFrequency <= 0) {
     return undefined;
   }
-  const perSecond = monsterAttackFrequency * EXPECTED_MONSTER_GOLDSTEAL_PER_HIT;
+  const landedFreq = monsterAttackFrequency * hitLandFactor;
+  if (landedFreq <= 0) {
+    return undefined;
+  }
+  const perSecond = landedFreq * EXPECTED_MONSTER_GOLDSTEAL_PER_HIT;
+  const landNote = hitLandFactor < 0.999 ? ` · ${(hitLandFactor * 100).toFixed(0)}% hits land` : "";
   return {
     perSecond,
-    detail: `~${perSecond.toFixed(1)} gold/s (1–12/hit · ${monsterAttackFrequency}/s)`,
+    detail: `~${perSecond.toFixed(1)} gold/s (1–12/hit · ${landedFreq.toFixed(
+      2,
+    )}/s landed${landNote})`,
   };
 }
