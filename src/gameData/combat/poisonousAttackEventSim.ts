@@ -20,7 +20,9 @@ function buildPoisonousDebuffLines(
 ): { key: string; label: string; detail: string }[] {
   const count = hitCounts.poisoned;
   if (!count) return [];
-  return [conditionDebuffLine(G, "poisoned", `poisonous monster attacks · ${count} hits (event sim)`)];
+  return [
+    conditionDebuffLine(G, "poisoned", `poisonous monster attacks · ${count} hits (event sim)`),
+  ];
 }
 
 /** Event-sim facade for G.monsters.*.poisonous (mirrors putridEventSim wiring). */

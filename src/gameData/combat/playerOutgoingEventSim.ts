@@ -40,11 +40,11 @@ export function createPlayerOutgoingEventSim(
     context.targetMonsterKey,
     context.monsterAttackFrequency,
   );
-  const monsterAbility: MonsterAbilityOutgoingEventSim | null = createMonsterAbilityOutgoingEventSim(
-    G,
-    context.monsterAbilities,
-    { monster: context.monster, player: context.player },
-  );
+  const monsterAbility: MonsterAbilityOutgoingEventSim | null =
+    createMonsterAbilityOutgoingEventSim(G, context.monsterAbilities, {
+      monster: context.monster,
+      player: context.player,
+    });
 
   if (!putrid && !poisonous && !monsterAbility) return null;
 
