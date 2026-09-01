@@ -1,7 +1,7 @@
 import { estimateTotalDps, resolveCombatStatsFromLoadout } from "../index";
 import { matrixItemAtLevel } from "../resolveCombatStats";
 import { loadCombatTestG } from "../testing/combatTestFixtures";
-import { createChargeBuffEventSim } from "../chargeBuffEventSim";
+import { averageChargeBuffFrequencyBonus, createChargeBuffEventSim } from "../chargeBuffEventSim";
 import { collectGearAbilities } from "../estimateAbilityDps";
 
 describe("charge buff event sim", () => {
@@ -32,6 +32,14 @@ describe("charge buff event sim", () => {
     expect(lines.some((l) => l.key === "power" && l.detail.includes("event sim"))).toBe(true);
   });
 
+  it("averageChargeBuffFrequencyBonus time-weights partial uptime", () => {
+    const sim = {
+      tick: () => {},
+      frequencyBonusAt: (t: number) => (t < 2000 ? 360 : 0),
+    };
+    expect(averageChargeBuffFrequencyBonus(sim, 4000, 50)).toBeCloseTo(180, 0);
+  });
+
   it("event sim matches formulation DPS with assumeChargeBuffs", () => {
     const simMs = 60_000;
     const formulation = estimateTotalDps(stats, ent, G, gear, {
@@ -50,6 +58,27 @@ describe("charge buff event sim", () => {
       event.abilityLines?.some((l) => l.key === "power" && l.detail?.includes("event sim")),
     ).toBe(true);
     expect(event.totalDps / formulation.totalDps).toBeCloseTo(1, 0);
+  });
+
+  it("event power line uses measured avg freq bonus, not always-on peak", () => {
+    const simMs = 3000;
+    const event = estimateTotalDps(stats, ent, G, gear, {
+      classKey: "mage",
+      assumeChargeBuffs: true,
+      mode: "event",
+      durationMs: simMs,
+      rng: () => 0.5,
+    });
+    const powerLine = event.abilityLines?.find((l) => l.key === "power");
+    expect(powerLine?.detail).toMatch(/avg freq bonus/);
+    const abilities = collectGearAbilities(gear, G, "mage");
+    const sim = createChargeBuffEventSim(G, abilities)!;
+    const measured = averageChargeBuffFrequencyBonus(sim, simMs, 50);
+    const hits = event.simIterations ?? 0;
+    const seconds = simMs / 1000;
+    const buffDisplayHit =
+      hits > 0 ? ((event.autoAttackDps ?? 0) * seconds) / hits : event.hitDamage;
+    expect(powerLine?.dps).toBeCloseTo(buffDisplayHit * measured, 0);
   });
 
   it("schedules more than 20 autos per second with charge buff (no stepMs cap)", () => {

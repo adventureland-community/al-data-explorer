@@ -431,6 +431,7 @@ export function simulateCombatTimeline(
   const hpPotionDef =
     potionConfig.enabled && potionConfig.hpPotion ? potionDefByKey(G, potionConfig.hpPotion) : null;
   let nextHpPotionAt = 0;
+  let chargeBuffFreqIntegral = 0;
 
   const poisonFreqMult = playerPoisonedFrequencyMultiplier(G, potionConfig.poisoned);
   if (poisonFreqMult < 1) {
@@ -770,6 +771,10 @@ export function simulateCombatTimeline(
 
     killBuffEvent.tick(stepMs, t);
 
+    if (chargeBuffEvent) {
+      chargeBuffFreqIntegral += chargeBuffEvent.frequencyBonusAt(t) * (stepMs / 1000);
+    }
+
     t += stepMs;
   }
 
@@ -972,13 +977,13 @@ export function simulateCombatTimeline(
   if (chargeBuffEvent) {
     const chargeLines = chargeBuffEvent.buffLines(G);
     if (chargeLines.length > 0) {
-      const buffFreq = chargeBuffFrequencyBonus(abilities, G);
+      const measuredChargeFreqBonus = chargeBuffFreqIntegral / seconds;
       eventAbilityLines = [
         ...chargeLines.map((line) => ({
           key: line.key,
           label: line.label,
-          dps: buffDisplayHit * buffFreq,
-          detail: line.detail,
+          dps: buffDisplayHit * measuredChargeFreqBonus,
+          detail: `${line.detail} · ~${measuredChargeFreqBonus.toFixed(0)} avg freq bonus`,
         })),
         ...eventAbilityLines,
       ];

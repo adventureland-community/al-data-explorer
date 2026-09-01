@@ -13,6 +13,22 @@ export type ChargeBuffEventSim = {
   buffLines: (G: CustomGData) => { key: string; label: string; detail: string }[];
 };
 
+/** Time-weighted average frequency bonus over a timeline (matches event-sim integration). */
+export function averageChargeBuffFrequencyBonus(
+  sim: Pick<ChargeBuffEventSim, "tick" | "frequencyBonusAt">,
+  durationMs: number,
+  stepMs = 50,
+): number {
+  if (durationMs <= 0) return 0;
+  let integral = 0;
+  for (let t = 0; t < durationMs; t += stepMs) {
+    sim.tick(t);
+    const dt = Math.min(stepMs, durationMs - t) / 1000;
+    integral += sim.frequencyBonusAt(t) * dt;
+  }
+  return integral / (durationMs / 1000);
+}
+
 /** Event-sim power/xpower glove buff windows (assumeChargeBuffs: auto-cast on cooldown). */
 export function createChargeBuffEventSim(
   G: CustomGData,
