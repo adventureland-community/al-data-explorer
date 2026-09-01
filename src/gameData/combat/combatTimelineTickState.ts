@@ -44,8 +44,6 @@ export type TimelineTickState = {
   dreturnSelfDamageTotal: number;
   /** Accumulated self-damage from reflection procs (complete_attack reflect rewrite). */
   reflectionSelfDamageTotal: number;
-  /** Blast/explosion splash targets hit per landed primary auto (complete_attack splash). */
-  splashAutoHits: number;
 };
 
 /** Read-only timeline context built once before the main loop. */

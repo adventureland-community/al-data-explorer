@@ -42,4 +42,32 @@ describe("buildOutgoingCombatRiskLines", () => {
       ),
     ).toEqual([]);
   });
+
+  it("does not scale auto dreturn risk with splashTargetCount (server first=false on splash)", () => {
+    const solo = buildOutgoingCombatRiskLines(
+      { damage_type: "physical", attack: 200, range: 18 },
+      { dreturn: 30 },
+      {
+        hitDamageBeforeReflection: 150,
+        attackBeforeMitigation: 200,
+        hitFrequency: 2,
+        autoHitFrequency: 2,
+        splashTargetCount: 0,
+      },
+    );
+    const mob = buildOutgoingCombatRiskLines(
+      { damage_type: "physical", attack: 200, range: 18 },
+      { dreturn: 30 },
+      {
+        hitDamageBeforeReflection: 150,
+        attackBeforeMitigation: 200,
+        hitFrequency: 2,
+        autoHitFrequency: 2,
+        splashTargetCount: 3,
+      },
+    );
+    expect(mob.find((l) => l.key === "dreturn")?.perSecond).toBe(
+      solo.find((l) => l.key === "dreturn")?.perSecond,
+    );
+  });
 });

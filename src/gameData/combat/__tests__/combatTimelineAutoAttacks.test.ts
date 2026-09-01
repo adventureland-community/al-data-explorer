@@ -76,7 +76,6 @@ function baseTickState(): TimelineTickState {
     debuffProcCounts: {},
     dreturnSelfDamageTotal: 0,
     reflectionSelfDamageTotal: 0,
-    splashAutoHits: 0,
   };
 }
 
@@ -150,19 +149,16 @@ describe("processDueTimelineAutoAttacks", () => {
     expect(tickState.autoDamage).toBe(0);
   });
 
-  it("accumulates dreturn self-damage on explosion splash targets", () => {
+  it("skips splash damage when primary hit is zeroed (invincible)", () => {
     const ctx = makeCtx({
-      source: { attack: 100, frequency: 10, damage_type: "physical", range: 18 },
-      target: { armor: 0, resistance: 0, hp: 10_000, dreturn: 30 },
+      target: { armor: 0, resistance: 0, hp: 10_000, invincible: true },
       splashTargetCount: 2,
-      splashFactorPerPrimaryHit: 0.15,
+      splashFactorPerPrimaryHit: 0.2,
       rng: () => 0.95,
     });
     const tickState = baseTickState();
     processDueTimelineAutoAttacks(0, tickState, ctx);
     expect(tickState.hits).toBe(1);
-    expect(tickState.splashAutoHits).toBe(2);
-    const perHit = Math.ceil((100 * 30) / 100);
-    expect(tickState.dreturnSelfDamageTotal).toBe(perHit * 3);
+    expect(tickState.splashDamage).toBe(0);
   });
 });

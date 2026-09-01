@@ -32,7 +32,6 @@ function baseTickState(): TimelineTickState {
     debuffProcCounts: {},
     dreturnSelfDamageTotal: 0,
     reflectionSelfDamageTotal: 0,
-    splashAutoHits: 0,
   };
 }
 

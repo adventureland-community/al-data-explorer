@@ -9,31 +9,6 @@ import { rollMpAfterConsume } from "./restoreMp";
 import { invincibleBlocksHit } from "./targetInvincible";
 import type { OutgoingCombatSource } from "./totalDpsTypes";
 
-/** Splash secondary targets each resolve complete_attack (dreturn / reflection). */
-function accumulateAutoSplashOutgoingRisk(
-  tickState: TimelineTickState,
-  ctx: TimelineTickContext,
-  commenceAttack: number,
-): void {
-  const splashCount = ctx.splashTargetCount;
-  if (splashCount <= 0 || ctx.splashFactorPerPrimaryHit <= 0) return;
-
-  tickState.splashAutoHits += splashCount;
-
-  if (ctx.source.damage_type === "physical") {
-    tickState.dreturnSelfDamageTotal +=
-      dreturnSelfDamagePerHit(ctx.source, ctx.target, ctx.attackBeforeMitigation) * splashCount;
-    return;
-  }
-
-  if (ctx.source.damage_type === "magical") {
-    for (let i = 0; i < splashCount; i++) {
-      const outcome = rollOutgoingHitOutcome(ctx, "magical", commenceAttack);
-      tickState.reflectionSelfDamageTotal += outcome.reflectionSelfDamage;
-    }
-  }
-}
-
 /** Process all auto-attacks due at timeline time t (mutates tickState). */
 export function processDueTimelineAutoAttacks(
   t: number,
@@ -167,9 +142,8 @@ export function processDueTimelineAutoAttacks(
       ctx.playerOutgoingEvent?.onProcHit(attackT, true);
     }
 
-    if (ctx.splashTargetCount > 0 && ctx.splashFactorPerPrimaryHit > 0) {
+    if (ctx.splashTargetCount > 0 && ctx.splashFactorPerPrimaryHit > 0 && hit > 0) {
       tickState.splashDamage += hit * ctx.splashFactorPerPrimaryHit * ctx.splashTargetCount;
-      accumulateAutoSplashOutgoingRisk(tickState, ctx, commenceAttack);
     }
 
     tickState.nextAttackAt = nextAutoAttackAt(attackT, freq);

@@ -148,7 +148,8 @@ export function splashRadiusFromIntensity(intensity: number): number {
   return intensity / 3.6;
 }
 
-/** Splash per nearby target — server: ceil(primaryHit × damage_multiplier(defense) × intensity / 100). */
+/** Splash per nearby target — server: ceil(primaryHit × damage_multiplier(defense) × intensity / 100).
+ *  Splash secondaries reuse o_attack with first=false — no extra dreturn/reflection risk. */
 export function collectSplashHitStats(
   source: Pick<CombatEntity, "damage_type">,
   target: Pick<CombatEntity, "armor" | "resistance">,
