@@ -67,6 +67,7 @@ import {
 import {
   collectSlotGatedTimedSkills,
   collectMerchantThrowTimedSkill,
+  merchantThrowDamageDealt,
   type SlotTimedSkill,
 } from "./gearSkillDps";
 import { collectTimedClassSkills } from "./timedSkillRotation";
@@ -385,6 +386,7 @@ export function simulateCombatTimeline(
   const abilityTotals: Record<string, number> = {};
   const debuffProcCounts: Record<string, number> = {};
   let goldRemaining = options?.playerGold;
+  let remainingHp = target.hp ?? Number.POSITIVE_INFINITY;
   const monsterAttackFrequency = options?.monsterAttackFrequency ?? target.frequency ?? 0;
   const monsterGoldsteal =
     goldRemaining != null && monsterGoldstealEnabled(G, options?.targetMonsterKey);
@@ -490,6 +492,21 @@ export function simulateCombatTimeline(
     for (const skill of timedSkills) {
       if (t >= (nextSkillAt[skill.key] ?? 0)) {
         let dmg = skill.rollDamage(skillSource, target, options, rng);
+        const { throwItemKey } = skill as SlotTimedSkill;
+        if (
+          throwItemKey &&
+          throwItemKey !== "essenceoffire" &&
+          throwItemKey !== "essenceoflife" &&
+          dmg > 0
+        ) {
+          const dealt = merchantThrowDamageDealt(
+            dmg,
+            remainingHp,
+            Boolean((target as { "1hp"?: boolean })["1hp"]),
+          );
+          remainingHp = Math.max(1, remainingHp - dealt);
+          dmg = dealt;
+        }
         const outputMult = killBuffEvent.outputMult(t);
         if (outputMult !== 1) dmg *= outputMult;
         if (dmg > 0 && skill.procs && comboMult !== 1) {
@@ -499,7 +516,6 @@ export function simulateCombatTimeline(
         abilityTotals[`skill:${skill.key}`] = (abilityTotals[`skill:${skill.key}`] ?? 0) + dmg;
         nextSkillAt[skill.key] = t + skill.cooldownMs;
 
-        const { throwItemKey } = skill as SlotTimedSkill;
         if (
           throwItemKey === "essenceoffire" &&
           !target.immune &&

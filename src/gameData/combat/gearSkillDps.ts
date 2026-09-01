@@ -146,7 +146,7 @@ export function rollMerchantThrowDamage(
   itemKey: string,
   rng: () => number,
 ): number {
-  if (itemKey === "essenceoffire") return 0;
+  if (itemKey === "essenceoffire" || itemKey === "essenceoflife") return 0;
   const item = G.items[itemKey as ItemKey];
   if (!item) return 0;
   if ((item.attack ?? 0) > 0) {
@@ -156,6 +156,21 @@ export function rollMerchantThrowDamage(
     return Math.round(rng() * (item.armor as number) * 24);
   }
   return 0;
+}
+
+/**
+ * Server throw instant damage: `target.hp = max(1, target.hp - damage)` after optional
+ * `damage = 1` when target has `1hp`. Throws cannot kill.
+ */
+export function merchantThrowDamageDealt(
+  rolledDamage: number,
+  targetHp: number,
+  oneHp?: boolean,
+): number {
+  if (targetHp <= 0) return 0;
+  const raw = oneHp ? 1 : rolledDamage;
+  if (raw <= 0) return 0;
+  return Math.min(raw, Math.max(0, targetHp - 1));
 }
 
 /** Merchant throw as an event-sim timed skill (raw damage or eburn DoT on essenceoffire). */
@@ -384,7 +399,7 @@ export function estimateThrowSkillDps(
         key: "skill:throw",
         label: skill.name ?? "throw",
         dps,
-        detail: `Throw ${itemKey} · ${detailStat} · ignores mitigation · ${(
+        detail: `Throw ${itemKey} · ${detailStat} · ignores mitigation · non-lethal (min 1 HP) · ${(
           cooldownMs / 1000
         ).toFixed(2)}s cd`,
       },

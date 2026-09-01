@@ -8,6 +8,7 @@ import {
   monsterToCombatEntity,
   resolveCombatStatsFromLoadout,
 } from "../index";
+import { merchantThrowDamageDealt } from "../gearSkillDps";
 import { matrixItemAtLevel } from "../resolveCombatStats";
 
 describe("zapperzap slot skill", () => {
@@ -252,6 +253,48 @@ describe("merchant throw", () => {
         playerAttackMpCost: stats.mp_cost,
         throwItem: "dagger",
       }).totalDps,
+    );
+  });
+
+  it("merchantThrowDamageDealt caps throw at leaving 1 HP (server max(1, hp - damage))", () => {
+    expect(merchantThrowDamageDealt(500, 100)).toBe(99);
+    expect(merchantThrowDamageDealt(10, 5)).toBe(4);
+    expect(merchantThrowDamageDealt(10, 1)).toBe(0);
+    expect(merchantThrowDamageDealt(50, 10, true)).toBe(1);
+    expect(merchantThrowDamageDealt(50, 1, true)).toBe(0);
+  });
+
+  it("event sim caps throw damage when target HP is low", () => {
+    const merchant = { className: "merchant", ...data.classes.merchant };
+    const gear = { mainhand: matrixItemAtLevel("dartgun", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: merchant,
+      level: 80,
+      gear,
+      G,
+    });
+    const lowHp = { ...data.monsters.goo, hp: 3, armor: 0, resistance: 0 };
+    const event = estimateTotalDps(stats, lowHp, G, gear, {
+      classKey: "merchant",
+      useSkillRotation: true,
+      mode: "event",
+      durationMs: 10_000,
+      playerLevel: 80,
+      playerMp: stats.mp,
+      playerAttackMpCost: stats.mp_cost,
+      throwItem: "dagger",
+      rng: () => 0.99,
+    });
+    const throwLine = event.abilityLines?.find((l) => l.key === "skill:throw");
+    expect(throwLine).toBeDefined();
+    expect(throwLine!.dps).toBeLessThan(
+      estimateThrowSkillDps(G, {
+        classKey: "merchant",
+        playerLevel: 80,
+        playerMp: stats.mp,
+        playerAttackMpCost: stats.mp_cost,
+        throwItem: "dagger",
+      }).skillDps,
     );
   });
 });
