@@ -1,0 +1,87 @@
+import type { ItemInfo, SlotType } from "typed-adventureland";
+
+import type { CustomGData } from "../../GDataContext";
+import type { ResolvedAutoSwing } from "./attackShareDps";
+import type { ChargeBuffEventSim } from "./chargeBuffEventSim";
+import type { TimelineTickContext, TimelineTickState } from "./combatTimelineTickState";
+import type { collectGearAbilities, collectSplashIntensities } from "./estimateAbilityDps";
+import type { HitDamageTarget } from "./estimateHitDamage";
+import type { KillBuffEventState } from "./killBuffEventSim";
+import type { PlayerOutgoingEventSim } from "./playerOutgoingEventSim";
+import type { PotionDef, PotionSimConfig } from "./potionsAndElixirs";
+import type { TargetIncDmgAmpEventSim } from "./targetIncDmgAmpEventSim";
+import type { CombatEntity, DpsBreakdown } from "./types";
+import type { TotalDpsOptions } from "./totalDpsTypes";
+
+/** Scalar combat values derived once before the event loop. */
+export type CombatTimelineSimScalars = {
+  durationMs: number;
+  baseFreq: number;
+  attackFreq: number;
+  scaledBaseHit: number;
+  mitigationMult: number;
+  comboMult: number;
+  attackMultiplier: number;
+  fearMult: number;
+  baseHit: number;
+  splashIntensities: ReturnType<typeof collectSplashIntensities>;
+  splashTargetCount: number;
+  splashFactorPerPrimaryHit: number;
+  restoreMpAttr0: number;
+  autoSwing?: ResolvedAutoSwing;
+  fearInfo: { targetCount: number; courageBudget: number; fear: number };
+  classBaseOutput: number;
+  sneakMult: number;
+};
+
+/** Totals accumulated during the event loop for breakdown assembly. */
+export type CombatTimelineSimTotals = {
+  potionHpTotal: number;
+  monsterHealTotal: number;
+  goldStolenTotal: number;
+  chargeBuffFreqIntegral: number;
+};
+
+/** Mutable loop scheduling state (time, potions, goldsteal, poisonous buff). */
+export type CombatTimelineLoopSched = {
+  t: number;
+  rng: () => number;
+  sugarrushDuration: number;
+  poisonousSchedule: { durationMs: number; cooldownMs: number } | null;
+  poisonousUntil: number;
+  nextPcoatAt: number;
+  mpPotionDef: PotionDef | null;
+  hpPotionDef: PotionDef | null;
+  nextPotionAt: number;
+  nextHpPotionAt: number;
+  mpState?: { current: number; max: number };
+  monsterGoldsteal: boolean;
+  effectiveMonsterGoldstealFreq: number;
+  nextMonsterGoldstealAt: number;
+};
+
+/** Full event timeline run: setup → loop → breakdown. */
+export type CombatTimelineSimResult = {
+  G: CustomGData;
+  source: CombatEntity;
+  target: HitDamageTarget;
+  combatTarget: CombatEntity;
+  gear: { [slot in SlotType]?: ItemInfo };
+  options?: TotalDpsOptions;
+  abilities: ReturnType<typeof collectGearAbilities>;
+  scalars: CombatTimelineSimScalars;
+  totals: CombatTimelineSimTotals;
+  tickState: TimelineTickState;
+  tickCtx: TimelineTickContext;
+  loop: CombatTimelineLoopSched;
+  potionConfig: PotionSimConfig;
+  playerOutgoingEvent: PlayerOutgoingEventSim | null;
+  targetIncDmgAmp: TargetIncDmgAmpEventSim;
+  chargeBuffEvent: ChargeBuffEventSim | null;
+  killBuffEvent: KillBuffEventState;
+};
+
+export type CombatTimelineRun = {
+  earlyBreakdown: DpsBreakdown | null;
+  sim: CombatTimelineSimResult | null;
+};

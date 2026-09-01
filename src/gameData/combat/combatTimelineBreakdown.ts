@@ -2,13 +2,10 @@ import type { ItemInfo, SlotType } from "typed-adventureland";
 
 import type { CustomGData } from "../../GDataContext";
 import { collectSplashHitStats } from "./abilityProc";
-import type { ResolvedAutoSwing } from "./attackShareDps";
-import type { ChargeBuffEventSim } from "./chargeBuffEventSim";
 import { withEventDebuffProcCounts } from "./combatTimelineHitProcs";
-import type { TimelineTickState } from "./combatTimelineTickState";
+import type { CombatTimelineSimResult, CombatTimelineSimScalars } from "./combatTimelineSimResult";
 import {
   collectGearAbilities,
-  collectSplashIntensities,
   collectUnsimulatedOnHitEffects,
   estimateAbilityDps,
 } from "./estimateAbilityDps";
@@ -18,57 +15,59 @@ import { playerReflectionReturnDps, stunDebuffLine } from "./hitModifiers";
 import { playerDreturnReturnDps } from "./fearAndSneak";
 import { conditionDebuffLine, playerPoisonedFrequencyMultiplier } from "./gConditions";
 import { gSkill } from "./gIndexTypes";
-import type { KillBuffEventState } from "./killBuffEventSim";
 import { mapProcMultipliers } from "./mapProcMultipliers";
 import {
   collectEscapistTargetEffects,
   collectSkippedMonsterAbilityEffects,
 } from "./monsterAbilityIncoming";
 import { resolveOutgoingPlayerReflection } from "./outgoingPlayerReflection";
-import type { PlayerOutgoingEventSim } from "./playerOutgoingEventSim";
-import { potionSustainLines, type PotionSimConfig } from "./potionsAndElixirs";
+import { potionSustainLines } from "./potionsAndElixirs";
 import { mentalburstSustainLine } from "./skillSustain";
 import { collectRotationDebuffLines } from "./targetDebuffs";
-import type { TargetIncDmgAmpEventSim } from "./targetIncDmgAmpEventSim";
+import { buildSplashBreakdown } from "./totalDpsSplash";
 import type { CombatEntity, DpsBreakdown } from "./types";
 import type { TotalDpsOptions } from "./totalDpsTypes";
 
-export type CombatTimelineBreakdownArgs = {
+type DegenerateTimelineBreakdownInput = {
   G: CustomGData;
   source: CombatEntity;
   target: HitDamageTarget;
-  combatTarget: CombatEntity;
   gear: { [slot in SlotType]?: ItemInfo };
   options?: TotalDpsOptions;
   abilities: ReturnType<typeof collectGearAbilities>;
-  durationMs: number;
-  tickState: TimelineTickState;
-  potionHpTotal: number;
-  potionConfig: PotionSimConfig;
-  restoreMpAttr0: number;
-  scaledBaseHit: number;
-  mitigationMult: number;
-  comboMult: number;
-  attackMultiplier: number;
-  fearMult: number;
-  baseHit: number;
-  splashIntensities: ReturnType<typeof collectSplashIntensities>;
-  splashTargetCount: number;
-  playerOutgoingEvent: PlayerOutgoingEventSim | null;
-  targetIncDmgAmp: TargetIncDmgAmpEventSim;
-  chargeBuffEvent: ChargeBuffEventSim | null;
-  chargeBuffFreqIntegral: number;
-  killBuffEvent: KillBuffEventState;
-  autoSwing?: ResolvedAutoSwing;
-  fearInfo: { targetCount: number; courageBudget: number; fear: number };
-  classBaseOutput: number;
-  sneakMult: number;
-  monsterHealTotal: number;
-  goldStolenTotal: number;
+  scalars: CombatTimelineSimScalars;
 };
 
+/** Breakdown when frequency, hit damage, or duration cannot run the event loop. */
+export function buildDegenerateTimelineBreakdown(
+  input: DegenerateTimelineBreakdownInput,
+): DpsBreakdown {
+  const { G, source, target, gear, options, abilities, scalars } = input;
+  const { durationMs, scaledBaseHit, mitigationMult, attackFreq } = scalars;
+  const splash = buildSplashBreakdown(source, target, gear, G, options, attackFreq, scaledBaseHit);
+  const { debuffLines } = estimateAbilityDps(source, target, abilities, {
+    simDurationMs: durationMs,
+    G,
+    mapProc: mapProcMultipliers(G, options?.mapKey),
+  });
+  return {
+    hitDamage: scaledBaseHit,
+    mitigationMult,
+    autoAttackDps: 0,
+    abilityDps: 0,
+    splashDps: splash.splashDps,
+    splashLines: splash.splashLines,
+    debuffLines: debuffLines.length > 0 ? debuffLines : undefined,
+    totalDps: 0,
+    hitsToKill: null,
+    unsimulatedEffects: splash.unsimulatedEffects,
+    simDurationMs: durationMs,
+    simIterations: 0,
+  };
+}
+
 /** Assemble DpsBreakdown from event timeline tick totals. */
-export function buildCombatTimelineBreakdown(args: CombatTimelineBreakdownArgs): DpsBreakdown {
+export function buildCombatTimelineBreakdown(sim: CombatTimelineSimResult): DpsBreakdown {
   const {
     G,
     source,
@@ -77,11 +76,17 @@ export function buildCombatTimelineBreakdown(args: CombatTimelineBreakdownArgs):
     gear,
     options,
     abilities,
-    durationMs,
+    scalars,
+    totals,
     tickState,
-    potionHpTotal,
     potionConfig,
-    restoreMpAttr0,
+    playerOutgoingEvent,
+    targetIncDmgAmp,
+    chargeBuffEvent,
+    killBuffEvent,
+  } = sim;
+  const {
+    durationMs,
     scaledBaseHit,
     mitigationMult,
     comboMult,
@@ -90,18 +95,13 @@ export function buildCombatTimelineBreakdown(args: CombatTimelineBreakdownArgs):
     baseHit,
     splashIntensities,
     splashTargetCount,
-    playerOutgoingEvent,
-    targetIncDmgAmp,
-    chargeBuffEvent,
-    chargeBuffFreqIntegral,
-    killBuffEvent,
+    restoreMpAttr0,
     autoSwing,
     fearInfo,
     classBaseOutput,
     sneakMult,
-    monsterHealTotal,
-    goldStolenTotal,
-  } = args;
+  } = scalars;
+  const { potionHpTotal, monsterHealTotal, goldStolenTotal, chargeBuffFreqIntegral } = totals;
 
   const seconds = durationMs / 1000;
   const {
