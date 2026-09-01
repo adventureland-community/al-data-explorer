@@ -208,11 +208,7 @@ export function outgoingReflectionRiskBlended(
       const cooldownMs = skill.cooldown;
       if (!cooldownMs || cooldownMs <= 0) continue;
       const channelMp =
-        skillKey === "cburst" && playerMp != null
-          ? channelMpForSkillCast("cburst", playerMp)
-          : skillKey === "burst" && playerMp != null
-          ? channelMpForSkillCast("burst", playerMp)
-          : undefined;
+        playerMp != null ? channelMpForSkillCast(skillKey, playerMp) : undefined;
       const commence = skillReflectionCommenceAttack(
         G,
         skillKey,

@@ -193,6 +193,7 @@ describe("buildCombatTimelineBreakdown", () => {
     );
     expect(bd.splashDps).toBeCloseTo(12, 5);
     expect(bd.splashLines?.[0]?.dps).toBeCloseTo(12, 5);
+    expect(bd.splashLines?.reduce((sum, line) => sum + line.dps, 0) ?? 0).toBeCloseTo(12, 5);
     expect(bd.splashLines?.[0]?.detail).toContain("measured splash");
   });
 

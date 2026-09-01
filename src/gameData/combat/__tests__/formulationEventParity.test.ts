@@ -1,11 +1,21 @@
 import { estimateTotalDps, monsterToCombatEntity, resolveCombatStatsFromLoadout } from "../index";
 import { matrixItemAtLevel } from "../resolveCombatStats";
+import { splashSecondaryAvoidFactor } from "../splashSecondary";
 import { loadCombatTestG } from "../testing/combatTestFixtures";
+
+/** Deterministic RNG for parity tests (not midpoint-always). */
+function seededRng(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (state * 1664525 + 1013904223) >>> 0;
+    return state / 0x100000000;
+  };
+}
 
 describe("formulation vs event sim parity", () => {
   const G = loadCombatTestG();
   const simMs = 60_000;
-  const rng = () => 0.5;
+  const rng = seededRng(0xdecaf);
 
   it("warrior mobbing: combo and cleave dreturn risk align", () => {
     const warrior = { className: "warrior", ...G.classes.warrior };
@@ -34,12 +44,12 @@ describe("formulation vs event sim parity", () => {
       mode: "event",
       rng,
     });
-    expect(event.totalDps / formulation.totalDps).toBeCloseTo(1, 0);
+    expect(event.totalDps / formulation.totalDps).toBeCloseTo(1, 1);
     expect(event.abilityLines?.some((l) => l.key === "combo")).toBe(true);
     const formDreturn = formulation.riskLines?.find((l) => l.key === "dreturn")?.perSecond ?? 0;
     const eventDreturn = event.riskLines?.find((l) => l.key === "dreturn")?.perSecond ?? 0;
     expect(eventDreturn).toBeGreaterThan(0);
-    expect(eventDreturn / formDreturn).toBeCloseTo(1, 0);
+    expect(eventDreturn / formDreturn).toBeCloseTo(1, 1);
   });
 
   it("mage pack fear overlay and DPS align", () => {
@@ -61,11 +71,11 @@ describe("formulation vs event sim parity", () => {
     const event = estimateTotalDps(stats, ent, G, gear, {
       ...base,
       mode: "event",
-      rng,
+      rng: seededRng(0xbeef),
     });
     expect(formulation.abilityLines?.some((l) => l.key === "fear")).toBe(true);
     expect(event.abilityLines?.some((l) => l.key === "fear")).toBe(true);
-    expect(event.totalDps / formulation.totalDps).toBeCloseTo(1, 0);
+    expect(event.totalDps / formulation.totalDps).toBeCloseTo(1, 1);
   });
 
   it("mage vs reflective tiger: zero hit DPS and reflection risk align", () => {
@@ -89,14 +99,14 @@ describe("formulation vs event sim parity", () => {
     const event = estimateTotalDps(stats, tiger, G, gear, {
       ...base,
       mode: "event",
-      rng,
+      rng: seededRng(0xcafe),
     });
     expect(formulation.hitDamage).toBe(0);
     expect(event.autoAttackDps).toBe(0);
     const formReflect = formulation.riskLines?.find((l) => l.key === "reflection")?.perSecond ?? 0;
     const eventReflect = event.riskLines?.find((l) => l.key === "reflection")?.perSecond ?? 0;
     expect(formReflect).toBeGreaterThan(0);
-    expect(eventReflect / formReflect).toBeCloseTo(1, 0);
+    expect(eventReflect / formReflect).toBeCloseTo(1, 1);
   });
 
   it("sparkstaff splash formulation matches event sim with nearby targets", () => {
@@ -118,9 +128,41 @@ describe("formulation vs event sim parity", () => {
     const event = estimateTotalDps(stats, ent, G, gear, {
       ...base,
       mode: "event",
-      rng,
+      rng: seededRng(0xface),
     });
     expect(formulation.splashDps ?? 0).toBeGreaterThan(0);
-    expect((event.splashDps ?? 0) / (formulation.splashDps ?? 1)).toBeCloseTo(1, 0);
+    expect((event.splashDps ?? 0) / (formulation.splashDps ?? 1)).toBeCloseTo(1, 1);
+  });
+
+  it("sparkstaff splash with avoidance matches formulation avoid factor", () => {
+    const mage = { className: "mage", ...G.classes.mage };
+    const gear = { mainhand: matrixItemAtLevel("sparkstaff", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: mage,
+      level: 80,
+      gear,
+      G,
+    });
+    const dodgeTarget = { ...monsterToCombatEntity(G.monsters.ent), avoidance: 50 };
+    const longBase = {
+      classKey: "mage" as const,
+      splashTargetCount: 3,
+      durationMs: 300_000,
+    };
+    const formulation = estimateTotalDps(stats, dodgeTarget, G, gear, longBase);
+    const plain = estimateTotalDps(stats, monsterToCombatEntity(G.monsters.ent), G, gear, longBase);
+    const avoidFactor = splashSecondaryAvoidFactor(dodgeTarget);
+    // Primary hitDamage and each secondary both scale with the same target avoidance.
+    expect((formulation.splashDps ?? 0) / (plain.splashDps ?? 1)).toBeCloseTo(
+      avoidFactor * avoidFactor,
+      1,
+    );
+
+    const event = estimateTotalDps(stats, dodgeTarget, G, gear, {
+      ...longBase,
+      mode: "event",
+      rng: seededRng(0xabad),
+    });
+    expect((event.splashDps ?? 0) / (formulation.splashDps ?? 1)).toBeCloseTo(1, 1);
   });
 });

@@ -16,6 +16,11 @@ export function rollReflectionSelfDamage(commenceAttack: number, rng: () => numb
   return Math.ceil(commenceAttack * (0.9 + rng() * 0.2));
 }
 
+/** Server avoidance roll shared by primary hits and splash secondaries. */
+export function rollAvoidanceLanded(ctx: Pick<HitGateCtx, "rng" | "avoidChance">): boolean {
+  return !(ctx.avoidChance > 0 && ctx.rng() * 100 < ctx.avoidChance);
+}
+
 /** Server complete_attack early returns: reflection (magical), evasion (physical), miss/avoid. */
 export function rollOutgoingHitOutcome(
   ctx: HitGateCtx,
@@ -35,18 +40,18 @@ export function rollOutgoingHitOutcome(
   if (damageType === "physical" && ctx.evasionChance > 0 && ctx.rng() * 100 < ctx.evasionChance) {
     return { landed: false, reflectionSelfDamage: 0 };
   }
-  if (
-    (ctx.missChance > 0 && ctx.rng() * 100 < ctx.missChance) ||
-    (ctx.avoidChance > 0 && ctx.rng() * 100 < ctx.avoidChance)
-  ) {
+  if (ctx.missChance > 0 && ctx.rng() * 100 < ctx.missChance) {
+    return { landed: false, reflectionSelfDamage: 0 };
+  }
+  if (!rollAvoidanceLanded(ctx)) {
     return { landed: false, reflectionSelfDamage: 0 };
   }
   return { landed: true, reflectionSelfDamage: 0 };
 }
 
-/** Server splash secondaries: avoidance only (reuses o_attack; no evasion/miss/reflection). */
+/** @deprecated Use rollAvoidanceLanded — splash secondaries use the same avoidance gate. */
 export function rollSplashSecondaryLanded(ctx: Pick<HitGateCtx, "rng" | "avoidChance">): boolean {
-  return !(ctx.avoidChance > 0 && ctx.rng() * 100 < ctx.avoidChance);
+  return rollAvoidanceLanded(ctx);
 }
 
 /** @deprecated Prefer rollOutgoingHitOutcome when reflection self-damage matters. */

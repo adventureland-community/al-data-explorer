@@ -3,7 +3,7 @@ import type { ItemInfo, SlotType } from "typed-adventureland";
 import type { CustomGData } from "../../GDataContext";
 import { collectSplashIntensities, collectUnsimulatedOnHitEffects } from "./estimateAbilityDps";
 import { collectSplashHitStats, totalSplashPerHit } from "./abilityProc";
-import { avoidanceHitFactor } from "./hitModifiers";
+import { expectedSplashDps, splashSecondaryAvoidFactor } from "./splashSecondary";
 import type { CombatEntity, DpsBreakdown } from "./types";
 import type { TotalDpsOptions } from "./totalDpsTypes";
 
@@ -41,12 +41,22 @@ export function buildSplashBreakdown(
     };
   }
 
-  const splashAvoidFactor = avoidanceHitFactor(target);
-  const splashDps = freq * splashTargetCount * perHit * splashAvoidFactor;
+  const splashAvoidFactor = splashSecondaryAvoidFactor(target);
+  const splashDps = expectedSplashDps({
+    freq,
+    splashTargetCount,
+    perPrimarySplashTotal: perHit,
+    avoidFactor: splashAvoidFactor,
+  });
   const splashLines = splashStats.map((row) => ({
     key: row.key,
     label: row.label,
-    dps: freq * splashTargetCount * row.damagePerTarget * splashAvoidFactor,
+    dps: expectedSplashDps({
+      freq,
+      splashTargetCount,
+      perPrimarySplashTotal: row.damagePerTarget,
+      avoidFactor: splashAvoidFactor,
+    }),
     detail: `${splashTargetCount} nearby · radius ${row.radius.toFixed(
       1,
     )} · ${row.damagePerTarget.toFixed(1)} dmg/hit/target`,

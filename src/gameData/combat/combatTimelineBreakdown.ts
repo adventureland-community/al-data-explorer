@@ -1,7 +1,8 @@
 import type { ItemInfo, SlotType } from "typed-adventureland";
 
 import type { CustomGData } from "../../GDataContext";
-import { collectSplashHitStats, totalSplashPerHit } from "./abilityProc";
+import { collectSplashHitStats } from "./abilityProc";
+import { allocateSplashLines } from "./splashSecondary";
 import { withEventDebuffProcCounts } from "./combatTimelineHitProcs";
 import type { CombatTimelineSimResult, CombatTimelineSimScalars } from "./combatTimelineSimResult";
 import {
@@ -234,15 +235,13 @@ export function buildCombatTimelineBreakdown(sim: CombatTimelineSimResult): DpsB
 
   const avgPrimaryHit = hits > 0 ? autoDamage / hits : scaledBaseHit;
   const eventSplashStats = collectSplashHitStats(source, target, splashIntensities, avgPrimaryHit);
-  const splashPerHitTotal = totalSplashPerHit(eventSplashStats);
   const splashLines =
-    splashDps > 0 && splashPerHitTotal > 0
-      ? eventSplashStats.map((row) => ({
-          key: row.key,
-          label: row.label,
-          dps: (row.damagePerTarget / splashPerHitTotal) * splashDps,
-          detail: `${splashTargetCount} nearby · ${hits} primary hits · measured splash (event sim)`,
-        }))
+    splashDps > 0
+      ? allocateSplashLines(
+          splashDps,
+          eventSplashStats,
+          ` · ${splashTargetCount} nearby · ${hits} primary hits`,
+        )
       : undefined;
 
   let hitsToKill: number | null = null;
