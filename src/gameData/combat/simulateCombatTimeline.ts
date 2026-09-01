@@ -1,31 +1,19 @@
 import { ItemInfo, SlotType, ClassKey } from "typed-adventureland";
 
 import { CustomGData } from "../../GDataContext";
-import {
-  collectSplashHitStats,
-  totalSplashPerHit,
-  tryRollBurnProcOnHit,
-  tryRollStunStatProc,
-  type ActiveBurn,
-} from "./abilityProc";
+import { collectSplashHitStats, totalSplashPerHit, type ActiveBurn } from "./abilityProc";
 import {
   chargeBuffAttackMpCostDelta,
   chargeBuffFrequencyBonus,
   sugarrushAttackMpCostDeltaWeighted,
   tickBurnDoTs,
-  applyFixedConditionDot,
   tickFixedDoTs,
-  recordSkillConditionProc,
   type ActiveFixedDot,
 } from "./conditionModel";
 import { createChargeBuffEventSim } from "./chargeBuffEventSim";
 import { processDueTimelineAutoAttacks } from "./combatTimelineAutoAttacks";
-import {
-  mergeEventHitProcs,
-  rollEventHitProcs,
-  targetAtHp,
-  withEventDebuffProcCounts,
-} from "./combatTimelineHitProcs";
+import { withEventDebuffProcCounts } from "./combatTimelineHitProcs";
+import { processTimelineSkillCasts } from "./combatTimelineSkillCasts";
 import { timelineStepMs } from "./combatTimelineSchedule";
 import { estimateHitDamage, type HitDamageTarget } from "./estimateHitDamage";
 import { resolveSimAttackMpCost } from "./skillMpCost";
@@ -35,7 +23,7 @@ import {
   collectUnsimulatedOnHitEffects,
   estimateAbilityDps,
 } from "./estimateAbilityDps";
-import { applySkillKillMpGain, mentalburstSustainLine } from "./skillSustain";
+import { mentalburstSustainLine } from "./skillSustain";
 import {
   potionDefByKey,
   potionSustainLines,
@@ -55,9 +43,7 @@ import { estimateClassBuffUplift, poisonousBuffSchedule } from "./classBuffDps";
 import {
   incDmgAmpMult,
   playerReflectionReturnDps,
-  rogueStackBonusAtHit,
   stunDebuffLine,
-  rogueStackMaxFromG,
   targetHasOneHp,
 } from "./hitModifiers";
 import { createKillBuffEventState } from "./killBuffEventSim";
@@ -76,7 +62,6 @@ import {
   INVIS_SNEAK_MULTIPLIER,
   playerDreturnReturnDps,
 } from "./fearAndSneak";
-import { type SlotTimedSkill } from "./gearSkillDps";
 import { collectMergedTimedSkills } from "./mergedTimedSkills";
 import {
   collectEscapistTargetEffects,
@@ -441,122 +426,57 @@ export function simulateCombatTimeline(
 
     const forcePoison = poisonousSchedule != null && t < poisonousUntil;
 
-    for (const skill of timedSkills) {
-      if (t >= (nextSkillAt[skill.key] ?? 0)) {
-        if (playerOutgoingMultAt(t).skillBlockMultiplier <= 0) {
-          nextSkillAt[skill.key] = t + 50;
-          continue;
-        }
-        if ("conditionOnly" in skill && skill.conditionOnly) {
-          const castMp = skill.castMp ?? 0;
-          if (mpState && castMp > mpState.current) {
-            continue;
-          }
-          const hpBeforeUtility = remainingHp;
-          skill.rollDamage(skillSource, target, options, rng);
-          const procTarget = targetAtHp(target, hpBeforeUtility);
-          recordSkillConditionProc(
-            G,
-            skill.key,
-            0,
-            procTarget,
-            debuffProcCounts,
-            "utility",
-            onTargetCondition,
-          );
-          nextSkillAt[skill.key] = t + skill.cooldownMs;
-          continue;
-        }
-
-        const castMp = "castMp" in skill ? skill.castMp ?? 0 : 0;
-        if (mpState && castMp > 0 && castMp > mpState.current) {
-          continue;
-        }
-        const mpBeforeSkillCast = mpState?.current;
-        let dmg = skill.rollDamage(skillSource, target, options, rng);
-        if (mpState && castMp > 0 && mpBeforeSkillCast != null) {
-          const baseline = Math.max(0, mpBeforeSkillCast - castMp);
-          restoreMpSkillTotal += Math.max(0, mpState.current - baseline);
-        }
-        if (options?.classKey === "rogue" && !oneHp && dmg > 0) {
-          rogueHitIndex += 1;
-          const stackBonus = rogueStackBonusAtHit(rogueHitIndex, rogueStackMaxFromG(G)) * hitMult;
-          rogueStackBonusDamage += stackBonus;
-          dmg += stackBonus;
-        }
-        const hpBeforeSkill = remainingHp;
-        if (dmg > 0 && skill.capDealtDamage) {
-          dmg = skill.capDealtDamage(dmg, { remainingHp, oneHp });
-        }
-        const outputMult = killBuffEvent.outputMult(t);
-        if (outputMult !== 1) dmg *= outputMult;
-        dmg *= playerOutgoingMultAt(t).attackMultiplier;
-        dmg *= targetAmpMultAt(t);
-        if (dmg > 0 && skill.procs && comboMult !== 1) {
-          dmg *= comboMult;
-        }
-        if (oneHp && dmg > 0) {
-          dmg = 1;
-        }
-        if (dmg > 0) {
-          remainingHp = skill.capDealtDamage
-            ? Math.max(1, remainingHp - dmg)
-            : Math.max(0, remainingHp - dmg);
-        }
-        abilityDamage += dmg;
-        abilityTotals[`skill:${skill.key}`] = (abilityTotals[`skill:${skill.key}`] ?? 0) + dmg;
-        nextSkillAt[skill.key] = t + skill.cooldownMs;
-
-        const { throwItemKey } = skill as SlotTimedSkill;
-        if (throwItemKey === "essenceoffire" && !target.immune) {
-          fixedDots = applyFixedConditionDot(fixedDots, G, "eburn");
-        }
-        if (throwItemKey === "essenceoflife" && !target.immune) {
-          fixedDots = applyFixedConditionDot(fixedDots, G, "eheal");
-        }
-
-        const mpGain = skill.killMpGain?.(dmg, hpBeforeSkill) ?? null;
-        if (mpGain != null) {
-          skillKillMpTotal += mpGain;
-          applySkillKillMpGain(mpGain, mpState);
-        }
-
-        killBuffEvent.onSkillHit(skill.key, dmg, hpBeforeSkill, t);
-
-        if (dmg > 0) {
-          const procTarget = targetAtHp(target, hpBeforeSkill);
-          recordSkillConditionProc(
-            G,
-            skill.key,
-            dmg,
-            procTarget,
-            debuffProcCounts,
-            "onHit",
-            onTargetCondition,
-          );
-          if (skill.procs) {
-            burns = tryRollBurnProcOnHit(burns, dmg, burnAbility, procTarget, G, rng);
-            const procResult = rollEventHitProcs(dmg, abilities, rng, {
-              forcePoison,
-              G,
-              mapKey: options?.mapKey,
-              target: procTarget,
-            });
-            tryRollStunStatProc(dmg, source, procTarget, procResult.debuffProcs, rng);
-            abilityDamage += mergeEventHitProcs(
-              procResult,
-              abilityTotals,
-              debuffProcCounts,
-              onTargetCondition,
-            );
-            if (procResult.sugarrushProc) {
-              sugarrushUntil = Math.max(sugarrushUntil, t + sugarrushDuration);
-            }
-          }
-          playerOutgoingEvent?.onProcHit(t, Boolean(skill.procs));
-        }
-      }
-    }
+    const skillCastState = processTimelineSkillCasts(
+      t,
+      {
+        nextSkillAt,
+        abilityDamage,
+        remainingHp,
+        rogueHitIndex,
+        rogueStackBonusDamage,
+        restoreMpSkillTotal,
+        skillKillMpTotal,
+        burns,
+        fixedDots,
+        sugarrushUntil,
+        abilityTotals,
+        debuffProcCounts,
+      },
+      {
+        G,
+        source,
+        skillSource,
+        target,
+        options,
+        abilities,
+        rng,
+        timedSkills,
+        mpState,
+        oneHp,
+        hitMult,
+        comboMult,
+        killBuffEvent,
+        playerOutgoingMultAt,
+        targetAmpMultAt,
+        burnAbility,
+        forcePoison,
+        sugarrushDuration,
+        onTargetCondition,
+        playerOutgoingEvent: playerOutgoingEvent ?? undefined,
+      },
+    );
+    Object.assign(nextSkillAt, skillCastState.nextSkillAt);
+    abilityDamage = skillCastState.abilityDamage;
+    remainingHp = skillCastState.remainingHp;
+    rogueHitIndex = skillCastState.rogueHitIndex;
+    rogueStackBonusDamage = skillCastState.rogueStackBonusDamage;
+    restoreMpSkillTotal = skillCastState.restoreMpSkillTotal;
+    skillKillMpTotal = skillCastState.skillKillMpTotal;
+    burns = skillCastState.burns;
+    fixedDots = skillCastState.fixedDots;
+    sugarrushUntil = skillCastState.sugarrushUntil;
+    Object.assign(abilityTotals, skillCastState.abilityTotals);
+    Object.assign(debuffProcCounts, skillCastState.debuffProcCounts);
 
     const autoAttackState = processDueTimelineAutoAttacks(
       t,
