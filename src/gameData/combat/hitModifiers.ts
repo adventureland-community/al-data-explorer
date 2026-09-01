@@ -9,7 +9,12 @@ export type HitTarget = Pick<
 > & {
   /** Remaining HP for lethal-hit condition guards (complete_attack). */
   hp?: number;
+  "1hp"?: boolean;
 };
+
+export function targetHasOneHp(target: { "1hp"?: boolean }): boolean {
+  return Boolean(target["1hp"]);
+}
 
 /**
  * Physical hit chance after target evasion.

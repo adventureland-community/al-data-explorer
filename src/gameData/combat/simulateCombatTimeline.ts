@@ -25,6 +25,7 @@ import {
   stunDebuffLine,
   rogueStackMaxFromG,
   onHitSustain,
+  targetHasOneHp,
 } from "./hitModifiers";
 import {
   collectGearAbilities,
@@ -67,7 +68,6 @@ import {
 import {
   collectSlotGatedTimedSkills,
   collectMerchantThrowTimedSkill,
-  merchantThrowDamageDealt,
   type SlotTimedSkill,
 } from "./gearSkillDps";
 import { collectTimedClassSkills } from "./timedSkillRotation";
@@ -301,6 +301,7 @@ export function simulateCombatTimeline(
             : []),
         ]
       : [];
+  timedSkills.sort((a, b) => (a.killMpGain ? 0 : 1) - (b.killMpGain ? 0 : 1));
   const nextSkillAt: Record<string, number> = {};
   for (const skill of timedSkills) {
     nextSkillAt[skill.key] = 0;
@@ -387,6 +388,7 @@ export function simulateCombatTimeline(
   const debuffProcCounts: Record<string, number> = {};
   let goldRemaining = options?.playerGold;
   let remainingHp = target.hp ?? Number.POSITIVE_INFINITY;
+  const oneHp = targetHasOneHp(target);
   const monsterAttackFrequency = options?.monsterAttackFrequency ?? target.frequency ?? 0;
   const monsterGoldsteal =
     goldRemaining != null && monsterGoldstealEnabled(G, options?.targetMonsterKey);
@@ -455,6 +457,7 @@ export function simulateCombatTimeline(
     abilityDamage += burnTick.damage;
     if (burnTick.damage > 0) {
       abilityTotals.burn = (abilityTotals.burn ?? 0) + burnTick.damage;
+      remainingHp = Math.max(0, remainingHp - burnTick.damage);
     }
 
     const fixedDotTick = tickFixedDoTs(fixedDots, stepMs);
@@ -462,10 +465,13 @@ export function simulateCombatTimeline(
     if (fixedDotTick.damage > 0) {
       abilityDamage += fixedDotTick.damage;
       abilityTotals.eburn = (abilityTotals.eburn ?? 0) + fixedDotTick.damage;
+      remainingHp = Math.max(0, remainingHp - fixedDotTick.damage);
     }
     if (fixedDotTick.heal > 0) {
       monsterHealTotal += fixedDotTick.heal;
       abilityTotals.eheal = (abilityTotals.eheal ?? 0) + fixedDotTick.heal;
+      const maxHp = target.hp ?? remainingHp;
+      remainingHp = Math.min(maxHp, remainingHp + fixedDotTick.heal);
     }
 
     if (poisonousSchedule && t >= nextPcoatAt) {
@@ -492,52 +498,50 @@ export function simulateCombatTimeline(
     for (const skill of timedSkills) {
       if (t >= (nextSkillAt[skill.key] ?? 0)) {
         let dmg = skill.rollDamage(skillSource, target, options, rng);
-        const { throwItemKey } = skill as SlotTimedSkill;
-        if (
-          throwItemKey &&
-          throwItemKey !== "essenceoffire" &&
-          throwItemKey !== "essenceoflife" &&
-          dmg > 0
-        ) {
-          const dealt = merchantThrowDamageDealt(
-            dmg,
-            remainingHp,
-            Boolean((target as { "1hp"?: boolean })["1hp"]),
-          );
-          remainingHp = Math.max(1, remainingHp - dealt);
-          dmg = dealt;
+        const hpBeforeSkill = remainingHp;
+        if (dmg > 0 && skill.capDealtDamage) {
+          dmg = skill.capDealtDamage(dmg, { remainingHp, oneHp });
         }
         const outputMult = killBuffEvent.outputMult(t);
         if (outputMult !== 1) dmg *= outputMult;
         if (dmg > 0 && skill.procs && comboMult !== 1) {
           dmg *= comboMult;
         }
+        if (oneHp && dmg > 0) {
+          dmg = 1;
+        }
+        if (dmg > 0) {
+          remainingHp = skill.capDealtDamage
+            ? Math.max(1, remainingHp - dmg)
+            : Math.max(0, remainingHp - dmg);
+        }
         abilityDamage += dmg;
         abilityTotals[`skill:${skill.key}`] = (abilityTotals[`skill:${skill.key}`] ?? 0) + dmg;
         nextSkillAt[skill.key] = t + skill.cooldownMs;
 
+        const { throwItemKey } = skill as SlotTimedSkill;
         if (
           throwItemKey === "essenceoffire" &&
           !target.immune &&
-          !(target as { "1hp"?: boolean })["1hp"]
+          !oneHp
         ) {
           fixedDots = applyFixedConditionDot(fixedDots, G, "eburn");
         }
         if (
           throwItemKey === "essenceoflife" &&
           !target.immune &&
-          !(target as { "1hp"?: boolean })["1hp"]
+          !oneHp
         ) {
           fixedDots = applyFixedConditionDot(fixedDots, G, "eheal");
         }
 
-        const mpGain = skill.killMpGain?.(dmg, target.hp ?? 0) ?? null;
+        const mpGain = skill.killMpGain?.(dmg, hpBeforeSkill) ?? null;
         if (mpGain != null) {
           skillKillMpTotal += mpGain;
           applySkillKillMpGain(mpGain, mpState);
         }
 
-        killBuffEvent.onSkillHit(skill.key, dmg, target.hp ?? 0, t);
+        killBuffEvent.onSkillHit(skill.key, dmg, hpBeforeSkill, t);
 
         if (dmg > 0 && skill.procs) {
           const procResult = rollEventHitProcs(dmg, abilities, rng, {
@@ -598,6 +602,9 @@ export function simulateCombatTimeline(
         }
 
         autoDamage += hit;
+        if (hit > 0) {
+          remainingHp = Math.max(0, remainingHp - hit);
+        }
         killBuffEvent.recordAutoHit(hit, outputMult);
         hits += 1;
 

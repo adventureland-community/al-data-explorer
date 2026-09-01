@@ -73,6 +73,8 @@ export function estimateSkillSustainLines(
     inventory?: string[];
     mainhandWtype?: string;
     simOptions?: CombatSimOptions;
+    /** Average window for one-shot kill MP refund (single-target, no respawn). */
+    sustainWindowSeconds?: number;
   },
 ): SkillSustainLine[] {
   if (!options.useSkillRotation || !options.classKey) return [];
@@ -112,9 +114,14 @@ export function estimateSkillSustainLines(
           }).damage * mult;
         const mpGain = mentalburstKillMpGain(perCast, targetHp);
         if (mpGain != null && skill.cooldown) {
+          const sustainWindowSec = options.sustainWindowSeconds ?? 60;
+          const mpPerSecond =
+            perCast >= targetHp
+              ? mpGain / sustainWindowSec
+              : (mpGain * 1000) / skill.cooldown;
           lines.push(
             mentalburstSustainLine({
-              mpPerSecond: (mpGain * 1000) / skill.cooldown,
+              mpPerSecond,
               mpPerKill: mpGain,
               cooldownMs: skill.cooldown,
               mode: "formulation",

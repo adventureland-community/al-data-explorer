@@ -23,17 +23,6 @@ function uniqueOverlayKey(seen: Set<string>, key: string): string {
   }
 }
 
-/** Attribution row: uplift already baked into auto/ability totals; show detail only. */
-function attributionLine(
-  key: string,
-  label: string,
-  upliftDps: number,
-  detail: string,
-): EventAbilityLine {
-  const upliftNote = upliftDps > 0 ? ` (~${upliftDps.toFixed(1)} DPS in totals)` : "";
-  return { key, label, dps: 0, detail: `${detail}${upliftNote}` };
-}
-
 /** Merge rolled ability lines with informational overlays; keys stay unique for React. */
 export function mergeEventAbilityLines(
   base: EventAbilityLine[],
@@ -131,12 +120,12 @@ export function buildEventSimOverlayLines(args: {
     }).lines;
     for (const line of classBuffLines) {
       overlays.push(
-        attributionLine(
-          line.key,
-          line.label,
-          line.dps,
-          line.detail ? `${line.detail}${suffix}` : "event sim",
-        ),
+        eventAttributionLine({
+          key: line.key,
+          label: line.label,
+          upliftDps: line.dps,
+          detail: line.detail ? `${line.detail}${suffix}` : "event sim",
+        }),
       );
     }
   }
@@ -148,7 +137,14 @@ export function buildEventSimOverlayLines(args: {
     seconds,
     detailSuffix: suffix,
   })) {
-    overlays.push(attributionLine(line.key, line.label, line.dps, line.detail));
+    overlays.push(
+      eventAttributionLine({
+        key: line.key,
+        label: line.label,
+        upliftDps: line.dps,
+        detail: line.detail,
+      }),
+    );
   }
   if (eventReflectReturn) {
     overlays.push({
@@ -168,22 +164,22 @@ export function buildEventSimOverlayLines(args: {
   }
   if (sneakBonusDamage > 0 && options?.useSkillRotation && options.classKey === "rogue") {
     overlays.push(
-      attributionLine(
-        "skill:invis",
-        gSkill(G, "invis")?.name ?? "Assassin's Smoke",
-        sneakBonusDamage / seconds,
-        `${sneakMult}× sneak hits${suffix}`,
-      ),
+      eventAttributionLine({
+        key: "skill:invis",
+        label: gSkill(G, "invis")?.name ?? "Assassin's Smoke",
+        upliftDps: sneakBonusDamage / seconds,
+        detail: `${sneakMult}× sneak hits${suffix}`,
+      }),
     );
   }
   if (rogueStackBonusDamage > 0 && options?.classKey === "rogue") {
     overlays.push(
-      attributionLine(
-        "stack",
-        "Rogue stack",
-        rogueStackBonusDamage / seconds,
-        `+stack per hit (cap ${rogueStackMaxFromG(G)})${suffix}`,
-      ),
+      eventAttributionLine({
+        key: "stack",
+        label: "Rogue stack",
+        upliftDps: rogueStackBonusDamage / seconds,
+        detail: `+stack per hit (cap ${rogueStackMaxFromG(G)})${suffix}`,
+      }),
     );
   }
 

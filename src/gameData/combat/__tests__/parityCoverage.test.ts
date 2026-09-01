@@ -207,7 +207,7 @@ describe("mentalburst MP on kill", () => {
     const eventLine = event.sustainLines?.find((l) => l.key === "mentalburst");
     expect(formLine).toBeDefined();
     expect(eventLine).toBeDefined();
-    expect(formLine!.perSecond).toBeCloseTo(eventLine!.perSecond, 0);
+    expect(formLine!.perSecond).toBeCloseTo(eventLine!.perSecond, 1);
   });
 
   it("formulation caps mentalburst MP refund at target HP on overkill", () => {

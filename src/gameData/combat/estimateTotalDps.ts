@@ -606,6 +606,7 @@ export function estimateTotalDps(
     inventory: options?.inventory,
     mainhandWtype: options?.mainhandWtype,
     simOptions: options,
+    sustainWindowSeconds: simDurationMs / 1000,
   });
   const mergedSustain = [...sustainLines, ...potionLines, ...skillSustain];
   const restoreMp = abilities.restore_mp;

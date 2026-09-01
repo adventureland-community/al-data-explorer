@@ -37,6 +37,11 @@ export type TimedClassSkill = {
   ) => number;
   /** MP refunded on kill (e.g. mentalburst). */
   killMpGain?: (hitDamage: number, targetHpBeforeHit: number) => number | null;
+  /** Optional post-roll damage cap (e.g. merchant throw non-lethal). */
+  capDealtDamage?: (
+    rolledDamage: number,
+    ctx: { remainingHp: number; oneHp: boolean },
+  ) => number;
 };
 
 function skillSourceFor(source: CombatEntity, skill: SkillEntry): CombatEntity {

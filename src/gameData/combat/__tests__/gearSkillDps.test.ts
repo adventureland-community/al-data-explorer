@@ -8,7 +8,10 @@ import {
   monsterToCombatEntity,
   resolveCombatStatsFromLoadout,
 } from "../index";
-import { merchantThrowDamageDealt } from "../gearSkillDps";
+import {
+  collectMerchantThrowTimedSkill,
+  merchantThrowDamageDealt,
+} from "../gearSkillDps";
 import { matrixItemAtLevel } from "../resolveCombatStats";
 
 describe("zapperzap slot skill", () => {
@@ -264,6 +267,17 @@ describe("merchant throw", () => {
     expect(merchantThrowDamageDealt(50, 1, true)).toBe(0);
   });
 
+  it("collectMerchantThrowTimedSkill wires capDealtDamage for instant throws", () => {
+    const skill = collectMerchantThrowTimedSkill(G, {
+      classKey: "merchant",
+      playerLevel: 80,
+      playerMp: 500,
+      throwItem: "dagger",
+    });
+    expect(skill?.capDealtDamage?.(500, { remainingHp: 5, oneHp: false })).toBe(4);
+    expect(skill?.capDealtDamage?.(500, { remainingHp: 5, oneHp: true })).toBe(1);
+  });
+
   it("event sim caps throw damage when target HP is low", () => {
     const merchant = { className: "merchant", ...data.classes.merchant };
     const gear = { mainhand: matrixItemAtLevel("dartgun", 0) };
@@ -296,6 +310,31 @@ describe("merchant throw", () => {
         throwItem: "dagger",
       }).skillDps,
     );
+  });
+
+  it("event sim throw DPS drops once target is left at 1 HP", () => {
+    const merchant = { className: "merchant", ...data.classes.merchant };
+    const gear = { mainhand: matrixItemAtLevel("dartgun", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: merchant,
+      level: 80,
+      gear,
+      G,
+    });
+    const lowHp = { ...data.monsters.goo, hp: 2, armor: 0, resistance: 0 };
+    const event = estimateTotalDps(stats, lowHp, G, gear, {
+      classKey: "merchant",
+      useSkillRotation: true,
+      mode: "event",
+      durationMs: 10_000,
+      playerLevel: 80,
+      playerMp: stats.mp,
+      playerAttackMpCost: stats.mp_cost,
+      throwItem: "dagger",
+      rng: () => 0.99,
+    });
+    const throwLine = event.abilityLines?.find((l) => l.key === "skill:throw");
+    expect(throwLine?.dps ?? 0).toBeLessThan(1);
   });
 });
 
