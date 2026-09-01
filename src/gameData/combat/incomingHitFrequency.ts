@@ -2,8 +2,7 @@ import type { ItemInfo, SlotType } from "typed-adventureland";
 
 import type { CustomGData } from "../../GDataContext";
 import type { HitDamageTarget } from "./estimateHitDamage";
-import { proccingPlayerHitFrequency } from "./hitModifiers";
-import { collectTimedClassSkills } from "./timedSkillRotation";
+import { rotationProccingHitFrequency } from "./rotationProccingHits";
 import type { CombatEntity } from "./types";
 
 /** Player hit rate that can proc gear/putrid (autos + G.skills[key].procs only). */
@@ -23,28 +22,25 @@ export function incomingProccingHitFrequency(
     assumeConsumables?: boolean;
     inventory?: string[];
     gear?: { [slot in SlotType]?: ItemInfo };
+    throwItem?: string;
+    targetImmune?: boolean;
   },
 ): number {
   if (!options?.useSkillRotation || !options.classKey || autoFrequency <= 0) {
     return autoFrequency;
   }
 
-  const timed = collectTimedClassSkills(player, monster, G, {
+  return rotationProccingHitFrequency(G, player, monster, autoFrequency, {
     classKey: options.classKey,
-    playerLevel: options.playerLevel ?? 80,
+    playerLevel: options.playerLevel,
     mainhandWtype: options.mainhandWtype,
     playerMp: options.playerMp,
     playerAttackMpCost: options.playerAttackMpCost,
     mpReduction: options.mpReduction,
-    splashTargetCount: 0,
     assumeConsumables: options.assumeConsumables,
     inventory: options.inventory,
     gear: options.gear,
+    throwItem: options.throwItem,
+    targetImmune: options.targetImmune,
   });
-
-  const skillLines = timed
-    .filter((skill) => !("conditionOnly" in skill && skill.conditionOnly))
-    .map((skill) => ({ key: `skill:${skill.key}`, dps: 1 }));
-
-  return proccingPlayerHitFrequency(G, autoFrequency, skillLines);
 }
