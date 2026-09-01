@@ -34,6 +34,7 @@ describe("timeline tick state", () => {
       sugarrushUntil: 0,
       abilityTotals: {},
       debuffProcCounts: {},
+      dreturnSelfDamageTotal: 0,
     };
 
     const skillSource = { attack: 500, frequency: 1, damage_type: "physical" as const };
@@ -58,6 +59,7 @@ describe("timeline tick state", () => {
       hitMult: 1,
       comboMult: 1,
       scaledBaseHit: 50,
+      attackBeforeMitigation: 500,
       evasionChance: 0,
       reflectionChance: 0,
       missChance: 0,

@@ -1,4 +1,5 @@
-import type { SkillEntry } from "./gIndexTypes";
+import type { CustomGData } from "../../GDataContext";
+import { gSkill, type SkillEntry } from "./gIndexTypes";
 
 /** Server damage multiplier for skills with custom variance (complete_attack). */
 export function rollSkillDamageMultiplier(
@@ -24,4 +25,22 @@ export function expectedSkillDamageMultiplier(skillKey: string, skill: SkillEntr
   if (skillKey === "shadowstrike") return 0.8 * (0.95 + 0.05 * 12);
   if (skill.damage_multiplier) return skill.damage_multiplier;
   return null;
+}
+
+/**
+ * commence_attack i_attack base for a skill (pre-defense; complete_attack dreturn).
+ * Returns 0 when the skill does not deal weapon-scaled physical damage.
+ */
+export function skillCommenceIAttack(
+  G: CustomGData,
+  skillKey: string,
+  sourceAttack: number,
+): number {
+  const skill = gSkill(G, skillKey);
+  if (!skill) return sourceAttack;
+  const expected = expectedSkillDamageMultiplier(skillKey, skill);
+  if (expected != null) return sourceAttack * expected;
+  if (skill.damage_multiplier) return sourceAttack * skill.damage_multiplier;
+  if (skill.damage && skill.damage > 0) return skill.damage;
+  return sourceAttack;
 }

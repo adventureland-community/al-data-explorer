@@ -33,6 +33,7 @@ function baseTickState(overrides: Partial<TimelineTickState> = {}): TimelineTick
     sugarrushUntil: 0,
     abilityTotals: {},
     debuffProcCounts: {},
+    dreturnSelfDamageTotal: 0,
     ...overrides,
   };
 }

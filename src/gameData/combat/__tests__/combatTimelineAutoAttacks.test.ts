@@ -20,6 +20,7 @@ function makeCtx(
     hitMult: 1,
     comboMult: 1,
     scaledBaseHit: 100,
+    attackBeforeMitigation: 100,
     evasionChance: 0,
     reflectionChance: 0,
     missChance: 0,
@@ -73,6 +74,7 @@ function baseTickState(): TimelineTickState {
     sugarrushUntil: 0,
     abilityTotals: {},
     debuffProcCounts: {},
+    dreturnSelfDamageTotal: 0,
   };
 }
 

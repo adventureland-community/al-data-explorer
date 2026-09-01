@@ -1,5 +1,6 @@
-import { outgoingDreturnRisk } from "./fearAndSneak";
+import { outgoingDreturnRisk, outgoingDreturnRiskBlended } from "./fearAndSneak";
 import { outgoingReflectionRisk } from "./hitModifiers";
+import type { CustomGData } from "../../GDataContext";
 import type { CombatEntity, DpsBreakdown } from "./types";
 
 export type OutgoingCombatRiskArgs = {
@@ -10,6 +11,13 @@ export type OutgoingCombatRiskArgs = {
   reflectionHitFrequency?: number;
   /** Physical melee hits for dreturn; defaults to hitFrequency. */
   dreturnHitFrequency?: number;
+  /** Per-skill commence_attack i_attack for dreturn (cleave, quickstab, …). */
+  G?: CustomGData;
+  skillLines?: { key: string; dps: number }[];
+  splashTargetCount?: number;
+  autoHitFrequency?: number;
+  /** Event sim measured dreturn self-damage (overrides blended estimate). */
+  measuredDreturnPerSecond?: number;
 };
 
 /** Self-damage risk from hitting reflective / dreturn monsters (complete_attack). */
@@ -33,14 +41,25 @@ export function buildOutgoingCombatRiskLines(
       detail: reflection.detail,
     });
   }
-  const dreturn = outgoingDreturnRisk(
-    source,
-    target,
-    args.dreturnHitFrequency ?? args.hitFrequency,
-    {
-      attackBeforeMitigation: args.attackBeforeMitigation,
-    },
-  );
+  const dreturn =
+    args.measuredDreturnPerSecond != null && args.measuredDreturnPerSecond > 0
+      ? {
+          perSecond: args.measuredDreturnPerSecond,
+          detail: `${target.dreturn ?? 0}% dreturn · measured (event sim)`,
+        }
+      : args.G
+      ? outgoingDreturnRiskBlended(
+          args.G,
+          source,
+          target,
+          args.attackBeforeMitigation,
+          args.autoHitFrequency ?? args.hitFrequency,
+          args.skillLines,
+          args.splashTargetCount ?? 0,
+        )
+      : outgoingDreturnRisk(source, target, args.dreturnHitFrequency ?? args.hitFrequency, {
+          attackBeforeMitigation: args.attackBeforeMitigation,
+        });
   if (dreturn) {
     lines.push({
       key: "dreturn",

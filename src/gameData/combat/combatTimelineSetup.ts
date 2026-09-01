@@ -287,6 +287,7 @@ export function buildCombatTimelineRun(
     attackBeforeMitigation,
     dreturnHitFrequency,
     reflectionHitFrequency,
+    riskSkillLines: rotationSkillLines,
   };
 
   if (baseFreq <= 0 || durationMs <= 0) {
@@ -350,6 +351,7 @@ export function buildCombatTimelineRun(
     sugarrushUntil: 0,
     abilityTotals: {},
     debuffProcCounts: {},
+    dreturnSelfDamageTotal: 0,
   };
 
   const potionConfig = resolvePotionSimConfig({
@@ -431,6 +433,7 @@ export function buildCombatTimelineRun(
     hitMult,
     comboMult,
     scaledBaseHit,
+    attackBeforeMitigation,
     evasionChance,
     reflectionChance,
     missChance,

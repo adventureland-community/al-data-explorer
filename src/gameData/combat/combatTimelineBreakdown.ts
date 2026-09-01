@@ -107,6 +107,7 @@ export function buildCombatTimelineBreakdown(sim: CombatTimelineSimResult): DpsB
     attackBeforeMitigation,
     dreturnHitFrequency,
     reflectionHitFrequency,
+    riskSkillLines,
   } = scalars;
   const { potionHpTotal, monsterHealTotal, goldStolenTotal, chargeBuffFreqIntegral } = totals;
 
@@ -282,6 +283,14 @@ export function buildCombatTimelineBreakdown(sim: CombatTimelineSimResult): DpsB
     hitFrequency: measuredHitFreq,
     reflectionHitFrequency: measuredReflectionFreq,
     dreturnHitFrequency: measuredDreturnFreq,
+    G,
+    skillLines: riskSkillLines,
+    splashTargetCount,
+    autoHitFrequency: seconds > 0 && hits > 0 ? hits / seconds : attackFreq,
+    measuredDreturnPerSecond:
+      seconds > 0 && tickState.dreturnSelfDamageTotal > 0
+        ? tickState.dreturnSelfDamageTotal / seconds
+        : undefined,
   });
   const goldRiskLines =
     goldSpentTotal > 0 || goldStolenTotal > 0

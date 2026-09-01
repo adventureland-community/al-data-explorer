@@ -40,6 +40,8 @@ export type TimelineTickState = {
   sugarrushUntil: number;
   abilityTotals: Record<string, number>;
   debuffProcCounts: Record<string, number>;
+  /** Accumulated self-damage from dreturn (complete_attack i_attack × dreturn%). */
+  dreturnSelfDamageTotal: number;
 };
 
 /** Read-only timeline context built once before the main loop. */
@@ -57,6 +59,8 @@ export type TimelineTickContext = {
   hitMult: number;
   comboMult: number;
   scaledBaseHit: number;
+  /** Pre-mitigation auto i_attack for dreturn (combo × fear × buff). */
+  attackBeforeMitigation: number;
   evasionChance: number;
   reflectionChance: number;
   missChance: number;

@@ -6,6 +6,7 @@ import { applySkillKillMpGain } from "./skillSustain";
 import { onHitSustain, rogueStackBonusAtHit, rogueStackMaxFromG } from "./hitModifiers";
 import { skillHitsPerCast } from "./skillMpCost";
 import { gSkill } from "./gIndexTypes";
+import { dreturnSelfDamagePerHit, skillDreturnIAttack } from "./fearAndSneak";
 import { landedMultiTargetSkillHits } from "./outgoingHitBlockRoll";
 import { invincibleBlocksHit } from "./targetInvincible";
 
@@ -62,6 +63,14 @@ export function processTimelineSkillCasts(
     if (landedHits > 0) {
       if (skillDamageType === "physical") {
         tickState.physicalSkillHits += landedHits;
+        const skillIAttack = skillDreturnIAttack(
+          ctx.G,
+          skill.key,
+          ctx.attackBeforeMitigation,
+          ctx.skillSource.attack,
+        );
+        tickState.dreturnSelfDamageTotal +=
+          dreturnSelfDamagePerHit(ctx.source, ctx.target, skillIAttack) * landedHits;
       } else if (skillDamageType === "magical") {
         tickState.magicalSkillHits += landedHits;
       }

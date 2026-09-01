@@ -1,7 +1,7 @@
 import { nextAutoAttackAt } from "./combatTimelineSchedule";
 import { applyTimelineOnHitProcs, targetAtHp } from "./combatTimelineHitProcs";
 import type { TimelineTickContext, TimelineTickState } from "./combatTimelineTickState";
-import { INVIS_SNEAK_MULTIPLIER } from "./fearAndSneak";
+import { INVIS_SNEAK_MULTIPLIER, dreturnSelfDamagePerHit } from "./fearAndSneak";
 import { onHitSustain, rogueStackBonusAtHit, rogueStackMaxFromG } from "./hitModifiers";
 import { merchantHitWithGold } from "./merchantCombat";
 import { outgoingHitBlocked } from "./outgoingHitBlockRoll";
@@ -74,6 +74,11 @@ export function processDueTimelineAutoAttacks(
       }
       ctx.killBuffEvent.recordAutoHit(hit, outputMult);
       tickState.hits += 1;
+      tickState.dreturnSelfDamageTotal += dreturnSelfDamagePerHit(
+        ctx.source,
+        ctx.target,
+        ctx.attackBeforeMitigation,
+      );
 
       const { mpState } = ctx;
       if (mpState && ctx.attackMpCostAt(attackT) > 0) {

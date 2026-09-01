@@ -40,6 +40,8 @@ export type CombatTimelineSimScalars = {
   dreturnHitFrequency: number;
   /** Formulation magical hit rate for reflection (autos + magical skills). */
   reflectionHitFrequency: number;
+  /** Rotation skill lines for per-skill risk (dreturn i_attack). */
+  riskSkillLines?: { key: string; dps: number }[];
 };
 
 /** Totals accumulated during the event loop for breakdown assembly. */

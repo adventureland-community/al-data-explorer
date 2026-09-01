@@ -121,6 +121,10 @@ function collectOutgoingSelfDamageRisk(
     hitFrequency: playerHitFrequency,
     reflectionHitFrequency,
     dreturnHitFrequency,
+    G: dreturnOptions?.G,
+    skillLines: dreturnOptions?.skillLines,
+    splashTargetCount: dreturnOptions?.splashTargetCount ?? 0,
+    autoHitFrequency: attacker.damage_type === "physical" ? playerHitFrequency : 0,
   });
 }
 

@@ -1,5 +1,8 @@
 import { physicalSkillLineHitFrequency } from "./hitModifiers";
 import type { CustomGData } from "../../GDataContext";
+import { gSkill } from "./gIndexTypes";
+import { skillCommenceIAttack } from "./skillDamageMultipliers";
+import { skillHitsPerCast } from "./skillMpCost";
 import type { CombatEntity, DamageType } from "./types";
 
 /** Server fear attack multipliers (calculate_player_stats). */
@@ -90,6 +93,78 @@ export function outgoingDreturnHitFrequency(
   }
   freq += physicalSkillLineHitFrequency(G, skillLines, splashTargetCount);
   return freq;
+}
+
+/** Self-damage from one physical melee hit vs dreturn (complete_attack i_attack × dreturn%). */
+export function dreturnSelfDamagePerHit(
+  source: Pick<CombatEntity, "range"> & { "1hp"?: boolean },
+  target: { dreturn?: number },
+  iAttack: number,
+): number {
+  if (source["1hp"]) return 0;
+  if ((source.range ?? 0) >= DRETURN_MELEE_RANGE) return 0;
+  const dreturn = target.dreturn ?? 0;
+  if (dreturn <= 0 || iAttack <= 0) return 0;
+  return Math.ceil((iAttack * dreturn) / 100);
+}
+
+/** Scale auto i_attack to a timed skill's commence_attack base. */
+export function skillDreturnIAttack(
+  G: CustomGData,
+  skillKey: string,
+  attackBeforeMitigation: number,
+  sourceAttack: number,
+): number {
+  if (sourceAttack <= 0 || attackBeforeMitigation <= 0) return 0;
+  const commence = skillCommenceIAttack(G, skillKey, sourceAttack);
+  return attackBeforeMitigation * (commence / sourceAttack);
+}
+
+/**
+ * Dreturn risk with per-skill commence_attack i_attack (cleave 0.45×, quickstab mult, …).
+ */
+export function outgoingDreturnRiskBlended(
+  G: CustomGData,
+  source: Pick<CombatEntity, "damage_type" | "attack" | "range">,
+  target: { dreturn?: number },
+  attackBeforeMitigation: number,
+  autoFrequency: number,
+  skillLines?: { key: string; dps: number }[],
+  splashTargetCount = 0,
+): { perSecond: number; detail: string } | null {
+  if (source.damage_type !== "physical") return null;
+  if ((source.range ?? 0) >= DRETURN_MELEE_RANGE) return null;
+  const dreturn = target.dreturn ?? 0;
+  if (dreturn <= 0) return null;
+
+  let perSecond = 0;
+  if (autoFrequency > 0) {
+    perSecond += dreturnSelfDamagePerHit(source, target, attackBeforeMitigation) * autoFrequency;
+  }
+
+  if (skillLines) {
+    for (const line of skillLines) {
+      if (!line.key.startsWith("skill:") || line.dps <= 0) continue;
+      const skillKey = line.key.slice("skill:".length);
+      const skill = gSkill(G, skillKey);
+      if (!skill || skill.share === "attack" || skill.share === "quickpunch") continue;
+      if ((skill.damage_type ?? "physical") !== "physical") continue;
+      const cooldownMs = skill.cooldown;
+      if (!cooldownMs || cooldownMs <= 0) continue;
+      const skillIAttack = skillDreturnIAttack(G, skillKey, attackBeforeMitigation, source.attack);
+      const perHit = dreturnSelfDamagePerHit(source, target, skillIAttack);
+      if (perHit <= 0) continue;
+      const freq = (1000 / cooldownMs) * skillHitsPerCast(G, skillKey, splashTargetCount);
+      perSecond += perHit * freq;
+    }
+  }
+
+  if (perSecond <= 0) return null;
+  const samplePerHit = dreturnSelfDamagePerHit(source, target, attackBeforeMitigation);
+  return {
+    perSecond,
+    detail: `${dreturn}% dreturn · auto ~${samplePerHit}/hit + skill i_attack (range < ${DRETURN_MELEE_RANGE})`,
+  };
 }
 
 /**

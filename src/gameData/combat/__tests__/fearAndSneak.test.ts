@@ -7,6 +7,7 @@ import {
   fearFromTargetPack,
   outgoingDreturnHitFrequency,
   outgoingDreturnRisk,
+  outgoingDreturnRiskBlended,
   playerDreturnReturnDps,
 } from "../fearAndSneak";
 import { estimateTotalDps, monsterToCombatEntity, resolveCombatStatsFromLoadout } from "../index";
@@ -290,6 +291,20 @@ describe("fear and sneak in total DPS", () => {
     const soloFreq = outgoingDreturnHitFrequency(G, melee, 0, lines, 0);
     const mobFreq = outgoingDreturnHitFrequency(G, melee, 0, lines, 3);
     expect(mobFreq / soloFreq).toBeCloseTo(4, 5);
+  });
+
+  it("cleave commence i_attack lowers per-hit dreturn vs autos", () => {
+    const lines = [{ key: "skill:cleave", dps: 100 }];
+    const source = { damage_type: "physical" as const, attack: 1000, range: 32 };
+    const target = { dreturn: 30 };
+    const cleaveOnly = outgoingDreturnRiskBlended(G, source, target, 1000, 0, lines, 0);
+    const cleavePerHit = Math.ceil(1000 * 0.45 * 0.3);
+    const autoPerHit = Math.ceil(1000 * 0.3);
+    expect(cleavePerHit).toBeLessThan(autoPerHit);
+    expect(cleaveOnly?.perSecond).toBeCloseTo(
+      cleavePerHit * (1000 / (G.skills.cleave.cooldown ?? 1000)),
+      5,
+    );
   });
 
   it("playerDreturnReturnDps credits melee physical only", () => {
