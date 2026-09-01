@@ -55,6 +55,7 @@ import { estimateClassBuffUplift, poisonousBuffSchedule } from "./classBuffDps";
 import { rollMpAfterConsume } from "./restoreMp";
 import { createKillBuffEventState } from "./killBuffEventSim";
 import { createPutridEventSim } from "./putridEventSim";
+import { createMonsterAbilityOutgoingEventSim } from "./monsterAbilityOutgoingEventSim";
 import { buildEventSimOverlayLines, mergeEventAbilityLines } from "./eventSimOverlayLines";
 import { purifyKillBuffConfig } from "./killBuffDps";
 import { merchantHitWithGold } from "./merchantCombat";
@@ -459,19 +460,39 @@ export function simulateCombatTimeline(
   }
 
   const putridEvent = createPutridEventSim(G, options?.targetMonsterKey, options?.monsterAbilities);
+  const monsterAbilityOutgoing = createMonsterAbilityOutgoingEventSim(
+    G,
+    options?.monsterAbilities,
+    { monster: combatTarget, player: source },
+  );
+
+  const playerOutgoingMultAt = (time: number) => {
+    const putridFreq = putridEvent?.frequencyMultiplier(time) ?? 1;
+    const putridAttack = putridEvent?.attackMultiplier(time) ?? 1;
+    const monster = monsterAbilityOutgoing?.multipliersAt(time) ?? {
+      frequencyMultiplier: 1,
+      attackMultiplier: 1,
+      skillBlockMultiplier: 1,
+    };
+    return {
+      frequencyMultiplier: putridFreq * monster.frequencyMultiplier,
+      attackMultiplier: putridAttack * monster.attackMultiplier,
+      skillBlockMultiplier: monster.skillBlockMultiplier,
+    };
+  };
 
   const currentFreq = () => {
     let freq = attackFreq;
-    if (putridEvent) freq *= putridEvent.frequencyMultiplier(t);
+    freq *= playerOutgoingMultAt(t).frequencyMultiplier;
     if (t < sugarrushUntil) freq += sugarrushFreqBonus;
     freq += killBuffEvent.freqBonus(t);
     return freq;
   };
 
-  const putridAttackMultAt = () => (putridEvent ? putridEvent.attackMultiplier(t) : 1);
-
   while (t < durationMs) {
     const stepMs = Math.min(50, durationMs - t, nextAttackAt > t ? nextAttackAt - t : 50);
+
+    monsterAbilityOutgoing?.tick(t);
 
     while (
       monsterGoldsteal &&
@@ -532,6 +553,10 @@ export function simulateCombatTimeline(
 
     for (const skill of timedSkills) {
       if (t >= (nextSkillAt[skill.key] ?? 0)) {
+        if (playerOutgoingMultAt(t).skillBlockMultiplier <= 0) {
+          nextSkillAt[skill.key] = t + 50;
+          continue;
+        }
         if ("conditionOnly" in skill && skill.conditionOnly) {
           const castMp = skill.castMp ?? 0;
           if (mpState && castMp > mpState.current) {
@@ -567,7 +592,7 @@ export function simulateCombatTimeline(
         }
         const outputMult = killBuffEvent.outputMult(t);
         if (outputMult !== 1) dmg *= outputMult;
-        dmg *= putridAttackMultAt();
+        dmg *= playerOutgoingMultAt(t).attackMultiplier;
         if (dmg > 0 && skill.procs && comboMult !== 1) {
           dmg *= comboMult;
         }
@@ -625,6 +650,9 @@ export function simulateCombatTimeline(
 
     if (t >= nextAttackAt) {
       const freq = currentFreq();
+      if (freq <= 0) {
+        nextAttackAt = t + 50;
+      } else {
       const evaded = evasionChance > 0 && rng() * 100 < evasionChance;
       const reflected = reflectionChance > 0 && rng() * 100 < reflectionChance;
       const missed =
@@ -642,7 +670,7 @@ export function simulateCombatTimeline(
         }
         const outputMult = killBuffEvent.outputMult(t);
         let hit = scaledBaseHit * variance * hitScale * outputMult;
-        hit *= putridAttackMultAt();
+        hit *= playerOutgoingMultAt(t).attackMultiplier;
 
         if (sneakCooldownMs > 0 && t >= nextSneakAt) {
           sneakBonusDamage += hit * (sneakMult - 1);
@@ -729,6 +757,7 @@ export function simulateCombatTimeline(
       }
 
       nextAttackAt = t + 1000 / freq;
+      }
     }
 
     t += stepMs;
@@ -794,6 +823,9 @@ export function simulateCombatTimeline(
   }
   if (putridEvent) {
     debuffLines.push(...putridEvent.debuffLines(G));
+  }
+  if (monsterAbilityOutgoing) {
+    debuffLines.push(...monsterAbilityOutgoing.debuffLines(G));
   }
 
   const sustainLines: DpsBreakdown["sustainLines"] = [];

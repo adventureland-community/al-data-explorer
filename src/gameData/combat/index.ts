@@ -95,6 +95,11 @@ export {
 export { invincibleTargetDebuffLine, targetIsInvincible } from "./targetInvincible";
 export { createPutridEventSim, type PutridEventSim } from "./putridEventSim";
 export {
+  activePlayerOutgoingMultipliersAt,
+  createMonsterAbilityOutgoingEventSim,
+  type MonsterAbilityOutgoingEventSim,
+} from "./monsterAbilityOutgoingEventSim";
+export {
   mergeMonsterAbilities,
   serverConditionDef,
   serverSkillDef,

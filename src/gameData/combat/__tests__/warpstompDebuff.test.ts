@@ -69,4 +69,36 @@ describe("warpstomp stunned debuff", () => {
     // 1500ms / 4000ms cd → 62.5% outgoing
     expect(vsMage.totalDps / vsEnt.totalDps).toBeCloseTo(0.625, 2);
   });
+
+  it("event sim warpstomp reduces DPS vs gpurplepro", () => {
+    const simMs = 60_000;
+    const formulation = estimateTotalDps(stats, ent, G, gear, {
+      classKey: "warrior",
+      playerLevel: 80,
+      durationMs: simMs,
+      monsterAbilities: G.monsters.gpurplepro.abilities,
+      targetMonsterKey: "gpurplepro",
+    });
+    const event = estimateTotalDps(stats, ent, G, gear, {
+      classKey: "warrior",
+      playerLevel: 80,
+      mode: "event",
+      durationMs: simMs,
+      monsterAbilities: G.monsters.gpurplepro.abilities,
+      targetMonsterKey: "gpurplepro",
+      rng: () => 0.5,
+    });
+    const vsEntEvent = estimateTotalDps(stats, ent, G, gear, {
+      classKey: "warrior",
+      playerLevel: 80,
+      mode: "event",
+      durationMs: simMs,
+      rng: () => 0.5,
+    });
+    expect(event.debuffLines?.some((l) => l.key === "stunned")).toBe(true);
+    expect(event.totalDps / vsEntEvent.totalDps).toBeCloseTo(
+      formulation.totalDps / vsEntEvent.totalDps,
+      1,
+    );
+  });
 });

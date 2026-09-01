@@ -1,0 +1,102 @@
+import type { CustomGData } from "../../GDataContext";
+import {
+  conditionActiveFrequencyFactor,
+  conditionBlocksAttacks,
+  conditionDebuffLine,
+  conditionOutputFactor,
+} from "./gConditions";
+import type { HitDamageTarget } from "./estimateHitDamage";
+import {
+  collectMonsterAbilityPlayerDebuffSchedules,
+  type MonsterAbilityDef,
+} from "./monsterAbilityIncoming";
+import type { CombatEntity } from "./types";
+
+export type PlayerOutgoingDebuffMultipliers = {
+  frequencyMultiplier: number;
+  attackMultiplier: number;
+  skillBlockMultiplier: number;
+};
+
+/** Combine fully-active player outgoing debuffs at time t. */
+export function activePlayerOutgoingMultipliersAt(
+  G: CustomGData,
+  activeUntilByKey: Record<string, number>,
+  t: number,
+): PlayerOutgoingDebuffMultipliers {
+  let frequencyMultiplier = 1;
+  let attackMultiplier = 1;
+  let skillBlockMultiplier = 1;
+
+  for (const [key, until] of Object.entries(activeUntilByKey)) {
+    if (t >= until) continue;
+    const freqFactor = conditionActiveFrequencyFactor(G, key);
+    frequencyMultiplier *= freqFactor;
+    attackMultiplier *= conditionOutputFactor(G, key);
+    if (conditionBlocksAttacks(G, key)) {
+      skillBlockMultiplier = 0;
+    }
+  }
+
+  return { frequencyMultiplier, attackMultiplier, skillBlockMultiplier };
+}
+
+export type MonsterAbilityOutgoingEventSim = {
+  tick: (t: number) => void;
+  multipliersAt: (t: number) => PlayerOutgoingDebuffMultipliers;
+  debuffLines: (G: CustomGData) => { key: string; label: string; detail: string }[];
+};
+
+/**
+ * Event-sim cooldown casts that debuff the player (warpstomp → stunned, etc.).
+ * Formulation uses uptime-weighted schedules; event sim applies discrete cast windows.
+ */
+export function createMonsterAbilityOutgoingEventSim(
+  G: CustomGData,
+  abilities: Record<string, MonsterAbilityDef> | undefined,
+  context?: {
+    monster?: CombatEntity;
+    player?: HitDamageTarget & { hp?: number };
+  },
+): MonsterAbilityOutgoingEventSim | null {
+  const schedules = collectMonsterAbilityPlayerDebuffSchedules(G, abilities, context);
+  if (schedules.length === 0) return null;
+
+  const activeUntil: Record<string, number> = {};
+  const nextCastAt = new Map(schedules.map((schedule) => [schedule.key, 0]));
+  const castCounts: Record<string, number> = {};
+
+  return {
+    tick(t) {
+      for (const schedule of schedules) {
+        const next = nextCastAt.get(schedule.key) ?? 0;
+        if (t < next) continue;
+        activeUntil[schedule.key] = Math.max(
+          activeUntil[schedule.key] ?? 0,
+          t + schedule.durationMs,
+        );
+        nextCastAt.set(schedule.key, t + schedule.cooldownMs);
+        castCounts[schedule.key] = (castCounts[schedule.key] ?? 0) + 1;
+      }
+    },
+    multipliersAt(t) {
+      return activePlayerOutgoingMultipliersAt(G, activeUntil, t);
+    },
+    debuffLines(simG) {
+      const lines: { key: string; label: string; detail: string }[] = [];
+      for (const schedule of schedules) {
+        const count = castCounts[schedule.key];
+        if (!count) continue;
+        const cdSec = (schedule.cooldownMs / 1000).toFixed(1);
+        lines.push(
+          conditionDebuffLine(
+            simG,
+            schedule.key,
+            `monster ability · ${count} casts · ${cdSec}s cd (event sim)`,
+          ),
+        );
+      }
+      return lines;
+    },
+  };
+}

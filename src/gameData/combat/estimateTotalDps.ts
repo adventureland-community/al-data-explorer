@@ -111,18 +111,20 @@ function sourceWithMonsterPlayerDebuffs(
     }
     attackMultiplier *= aura.attackMultiplier;
 
-    const abilityDebuff = monsterAbilityPlayerOutgoingImpact(
-      G,
-      monsterAbilities,
-      source,
-      monster as CombatEntity,
-    );
-    if (abilityDebuff.lines.length > 0) {
-      lines.push(...abilityDebuff.lines);
+    if (!options?.skipMonsterAbilityDebuffs) {
+      const abilityDebuff = monsterAbilityPlayerOutgoingImpact(
+        G,
+        monsterAbilities,
+        source,
+        monster as CombatEntity,
+      );
+      if (abilityDebuff.lines.length > 0) {
+        lines.push(...abilityDebuff.lines);
+      }
+      monsterAbilityFrequencyMultiplier *= abilityDebuff.frequencyMultiplier;
+      attackMultiplier *= abilityDebuff.attackMultiplier;
+      skillBlockMultiplier *= abilityDebuff.skillBlockMultiplier;
     }
-    monsterAbilityFrequencyMultiplier *= abilityDebuff.frequencyMultiplier;
-    attackMultiplier *= abilityDebuff.attackMultiplier;
-    skillBlockMultiplier *= abilityDebuff.skillBlockMultiplier;
   }
 
   const poisonousAttack = monsterPoisonousAttackOutgoingImpact(
@@ -201,6 +203,7 @@ export function estimateTotalDps(
     monsterAbilityFrequencyMultiplier,
   } = sourceWithMonsterPlayerDebuffs(source, target, G, {
     ...options,
+    skipMonsterAbilityDebuffs: options?.mode === "event",
     monsterAttackFrequency:
       options?.monsterAttackFrequency ?? (target as CombatEntity).frequency ?? 0,
   });
