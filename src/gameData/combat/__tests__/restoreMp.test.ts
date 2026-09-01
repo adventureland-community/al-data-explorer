@@ -59,6 +59,53 @@ describe("restore_mp", () => {
     expect(unsim.some((u) => u.key === "ability-restore_mp")).toBe(false);
   });
 
+  it("event sim credits restore_mp sustain from auto attack consume_mp", () => {
+    const mage = { className: "mage", ...G.classes.mage };
+    const gear = {
+      mainhand: matrixItemAtLevel("staff", 0),
+      gloves: matrixItemAtLevel("mpxgloves", 0),
+    };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: mage,
+      level: 80,
+      gear,
+      G,
+    });
+    const ent = monsterToCombatEntity(G.monsters.ent);
+    const formulation = estimateTotalDps(stats, ent, G, gear, {
+      classKey: "mage",
+      playerMp: stats.mp,
+      playerAttackMpCost: stats.mp_cost,
+      mpReduction: stats.mp_reduction,
+    });
+    const event = estimateTotalDps(stats, ent, G, gear, {
+      classKey: "mage",
+      mode: "event",
+      durationMs: 60_000,
+      playerMp: stats.mp,
+      playerAttackMpCost: stats.mp_cost,
+      mpReduction: stats.mp_reduction,
+      rng: () => 0.01,
+    });
+    const formLine = formulation.sustainLines?.find((l) => l.key === "ability-restore_mp");
+    const eventLine = event.sustainLines?.find((l) => l.key === "ability-restore_mp");
+    expect(formLine).toBeDefined();
+    expect(eventLine).toBeDefined();
+    expect(eventLine!.perSecond).toBeGreaterThan(0);
+
+    const withoutGloves = estimateTotalDps(stats, ent, G, { mainhand: gear.mainhand }, {
+      classKey: "mage",
+      mode: "event",
+      durationMs: 60_000,
+      playerMp: stats.mp,
+      playerAttackMpCost: stats.mp_cost,
+      rng: () => 0.01,
+    });
+    expect(
+      withoutGloves.sustainLines?.some((l) => l.key === "ability-restore_mp"),
+    ).toBeFalsy();
+  });
+
   it("marks humanoid on vampire monsters from G", () => {
     expect(monsterToCombatEntity(G.monsters.fvampire).humanoid).toBe(true);
     expect(monsterToCombatEntity(G.monsters.ent).humanoid).toBeUndefined();

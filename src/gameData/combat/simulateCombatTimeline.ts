@@ -50,6 +50,7 @@ import { resolveBestAutoSwing, type ResolvedAutoSwing } from "./attackShareDps";
 import { comboDamageMultiplier } from "./comboMultiplier";
 import { collectRotationDebuffLines } from "./targetDebuffs";
 import { estimateClassBuffUplift, poisonousBuffSchedule } from "./classBuffDps";
+import { rollMpAfterConsume } from "./restoreMp";
 import { createKillBuffEventState } from "./killBuffEventSim";
 import { buildEventSimOverlayLines, mergeEventAbilityLines } from "./eventSimOverlayLines";
 import { purifyKillBuffConfig } from "./killBuffDps";
@@ -374,6 +375,8 @@ export function simulateCombatTimeline(
   let manastealMpTotal = 0;
   let potionHpTotal = 0;
   let skillKillMpTotal = 0;
+  let restoreMpAutoTotal = 0;
+  const restoreMpAttr0 = abilities.restore_mp?.attr0 ?? 0;
   let hits = 0;
   let rogueHitIndex = 0;
   let t = 0;
@@ -608,6 +611,26 @@ export function simulateCombatTimeline(
         killBuffEvent.recordAutoHit(hit, outputMult);
         hits += 1;
 
+        if (mpState && effectiveAttackMpCost > 0) {
+          const mpReduction =
+            options?.mpReduction ?? (source as OutgoingCombatSource).mp_reduction ?? 0;
+          const before = mpState.current;
+          const spent = (effectiveAttackMpCost * (100 - mpReduction)) / 100;
+          const baseline = Math.max(0, before - spent);
+          mpState.current = rollMpAfterConsume(
+            {
+              currentMp: before,
+              rawMp: effectiveAttackMpCost,
+              maxMp: mpState.max,
+              attr0: restoreMpAttr0,
+              mpReduction,
+              humanoidSkillTarget: false,
+            },
+            rng,
+          );
+          restoreMpAutoTotal += Math.max(0, mpState.current - baseline);
+        }
+
         const sustain = onHitSustain(source, hit, target.hp, targetMpRemaining);
         sustainHp += sustain.lifestealHp;
         manastealMpTotal += sustain.manastealMp;
@@ -735,6 +758,14 @@ export function simulateCombatTimeline(
         mode: "event",
       }),
     );
+  }
+  if (restoreMpAutoTotal > 0) {
+    sustainLines.push({
+      key: "ability-restore_mp",
+      label: "Restore MP",
+      perSecond: restoreMpAutoTotal / seconds,
+      detail: `${restoreMpAttr0}% proc on auto MP cost · event sim`,
+    });
   }
   for (const line of potionSustainLines(G, potionConfig)) {
     sustainLines.push(line);
