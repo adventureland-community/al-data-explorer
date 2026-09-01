@@ -73,12 +73,8 @@ import {
   INVIS_SNEAK_MULTIPLIER,
   playerDreturnReturnDps,
 } from "./fearAndSneak";
-import {
-  collectSlotGatedTimedSkills,
-  collectMerchantThrowTimedSkill,
-  type SlotTimedSkill,
-} from "./gearSkillDps";
-import { collectTimedClassSkills } from "./timedSkillRotation";
+import { type SlotTimedSkill } from "./gearSkillDps";
+import { collectMergedTimedSkills } from "./mergedTimedSkills";
 import {
   collectEscapistTargetEffects,
   collectSkippedMonsterAbilityEffects,
@@ -288,66 +284,30 @@ export function simulateCombatTimeline(
 
   const timedSkills =
     options?.useSkillRotation && options.classKey
-      ? [
-          ...collectTimedClassSkills(skillSource, target, G, {
-            classKey: options.classKey,
-            playerLevel: options.playerLevel ?? 80,
-            mainhandWtype: options.mainhandWtype,
-            playerMp: options.playerMp,
-            playerAttackMpCost: skillCollectionAttackMpCost,
-            mpReduction: options.mpReduction,
-            splashTargetCount: options.splashTargetCount ?? 0,
-            mpState,
-            manasteal: source.manasteal,
-            autoHitDamage: scaledBaseHit,
-            autoFrequency: attackFreq,
-            targetHp: target.hp,
-            targetMp: target.mp,
-            simDurationMs: durationMs,
-            assumeConsumables: options?.assumeConsumables,
-            inventory: options?.inventory,
-            simOptions: options,
-            gear,
-            restoreMpAttr0: collectGearAbilities(gear, G, options.classKey).restore_mp?.attr0,
-            humanoidSkillTarget: Boolean(target.humanoid),
-          }),
-          ...collectSlotGatedTimedSkills(
-            G,
-            gear,
-            {
-              playerMp: options.playerMp,
-              playerAttackMpCost: skillCollectionAttackMpCost,
-              mpReduction: options.mpReduction,
-            },
-            target,
-          ),
-          ...(options.classKey === "merchant"
-            ? [
-                collectMerchantThrowTimedSkill(
-                  G,
-                  {
-                    classKey: options.classKey,
-                    playerLevel: options.playerLevel,
-                    playerMp: options.playerMp,
-                    playerAttackMpCost: skillCollectionAttackMpCost,
-                    mpReduction: options.mpReduction,
-                    inventory: options.inventory,
-                    assumeConsumables: options.assumeConsumables,
-                    throwItem: options.throwItem,
-                    targetImmune: Boolean(target.immune),
-                  },
-                  target,
-                ),
-              ].filter((skill): skill is NonNullable<typeof skill> => skill != null)
-            : []),
-        ]
+      ? collectMergedTimedSkills(G, skillSource, target, gear, {
+          classKey: options.classKey,
+          playerLevel: options.playerLevel,
+          mainhandWtype: options.mainhandWtype,
+          playerMp: options.playerMp,
+          playerAttackMpCost: skillCollectionAttackMpCost,
+          mpReduction: options.mpReduction,
+          splashTargetCount: options.splashTargetCount,
+          mpState,
+          manasteal: source.manasteal,
+          autoHitDamage: scaledBaseHit,
+          autoFrequency: attackFreq,
+          targetHp: target.hp,
+          targetMp: target.mp,
+          simDurationMs: durationMs,
+          assumeConsumables: options?.assumeConsumables,
+          inventory: options?.inventory,
+          simOptions: options,
+          restoreMpAttr0: collectGearAbilities(gear, G, options.classKey).restore_mp?.attr0,
+          humanoidSkillTarget: Boolean(target.humanoid),
+          throwItem: options.throwItem,
+          targetImmune: Boolean(target.immune),
+        })
       : [];
-  timedSkills.sort((a, b) => {
-    const aUtil = "conditionOnly" in a && a.conditionOnly ? 0 : 1;
-    const bUtil = "conditionOnly" in b && b.conditionOnly ? 0 : 1;
-    if (aUtil !== bUtil) return aUtil - bUtil;
-    return (a.killMpGain ? 0 : 1) - (b.killMpGain ? 0 : 1);
-  });
   const nextSkillAt: Record<string, number> = {};
   for (const skill of timedSkills) {
     nextSkillAt[skill.key] = 0;

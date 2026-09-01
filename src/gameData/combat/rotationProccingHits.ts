@@ -2,9 +2,8 @@ import type { ItemInfo, SlotType } from "typed-adventureland";
 
 import type { CustomGData } from "../../GDataContext";
 import type { HitDamageTarget } from "./estimateHitDamage";
-import { collectMerchantThrowTimedSkill, collectSlotGatedTimedSkills } from "./gearSkillDps";
+import { collectMergedTimedSkills } from "./mergedTimedSkills";
 import { proccingPlayerHitFrequency } from "./hitModifiers";
-import { collectTimedClassSkills } from "./timedSkillRotation";
 import type { CombatEntity } from "./types";
 
 export type RotationProccingHitOptions = {
@@ -38,53 +37,20 @@ export function collectRotationProccingSkillLines(
   target: HitDamageTarget,
   options: RotationProccingHitOptions,
 ): ProccingSkillLine[] {
-  const classSkills = collectTimedClassSkills(source, target, G, {
+  const gear = options.gear ?? {};
+  const merged = collectMergedTimedSkills(G, source, target, gear, {
     classKey: options.classKey,
-    playerLevel: options.playerLevel ?? 80,
+    playerLevel: options.playerLevel,
     mainhandWtype: options.mainhandWtype,
     playerMp: options.playerMp,
     playerAttackMpCost: options.playerAttackMpCost,
     mpReduction: options.mpReduction,
-    splashTargetCount: 0,
     assumeConsumables: options.assumeConsumables,
     inventory: options.inventory,
-    gear: options.gear,
+    throwItem: options.throwItem,
+    targetImmune: options.targetImmune,
   });
-
-  const slotSkills = options.gear
-    ? collectSlotGatedTimedSkills(
-        G,
-        options.gear,
-        {
-          playerMp: options.playerMp,
-          playerAttackMpCost: options.playerAttackMpCost,
-          mpReduction: options.mpReduction,
-        },
-        target,
-      )
-    : [];
-
-  const throwSkills: Array<{ key: string; conditionOnly?: boolean }> = [];
-  if (options.classKey === "merchant") {
-    const throwSkill = collectMerchantThrowTimedSkill(
-      G,
-      {
-        classKey: options.classKey,
-        playerLevel: options.playerLevel,
-        playerMp: options.playerMp,
-        playerAttackMpCost: options.playerAttackMpCost,
-        mpReduction: options.mpReduction,
-        inventory: options.inventory,
-        assumeConsumables: options.assumeConsumables,
-        throwItem: options.throwItem,
-        targetImmune: options.targetImmune,
-      },
-      target,
-    );
-    if (throwSkill) throwSkills.push(throwSkill);
-  }
-
-  return timedSkillsToProccingLines([...classSkills, ...slotSkills, ...throwSkills]);
+  return timedSkillsToProccingLines(merged);
 }
 
 export function rotationProccingHitFrequency(
