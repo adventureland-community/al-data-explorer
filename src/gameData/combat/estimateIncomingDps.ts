@@ -6,7 +6,11 @@ import { collectGearAbilities } from "./estimateAbilityDps";
 import { estimateHitDamage } from "./estimateHitDamage";
 import { outgoingDreturnRisk } from "./fearAndSneak";
 import { monsterIncomingDebuffImpact, type SkillUtilityDebuffSchedule } from "./gConditions";
-import { createMonsterIncomingDebuffEventSim } from "./monsterIncomingDebuffEventSim";
+import {
+  createMonsterIncomingDebuffEventSim,
+  createNoopMonsterIncomingDebuffEventSim,
+} from "./monsterIncomingDebuffEventSim";
+import { createPoisonousPlayerIncomingEventSim } from "./poisonousPlayerIncomingEventSim";
 import { simulateIncomingAutoAttackTimeline } from "./simulateIncomingAutoTimeline";
 import { outgoingReflectionRisk } from "./hitModifiers";
 import {
@@ -222,7 +226,7 @@ export function estimateIncomingDps(
     }
   }
 
-  if (options?.G && options.targetMonsterKey) {
+  if (options?.G && options.targetMonsterKey && options?.mode !== "event") {
     poisonousAttackDebuffs = monsterPoisonousAttackIncomingImpact(
       options.G,
       options.targetMonsterKey,
@@ -258,6 +262,8 @@ export function estimateIncomingDps(
 
   let targetDebuffLines: DpsBreakdown["debuffLines"];
   let eventAutoAttackDps: number | undefined;
+  let eventPoisonedUptime: number | undefined;
+  let eventPoisonedDebuffLines: DpsBreakdown["debuffLines"];
   const useEventDebuffs =
     options?.mode === "event" &&
     options?.G &&
@@ -267,39 +273,48 @@ export function estimateIncomingDps(
   if (useEventDebuffs) {
     const simG = options.G!;
     const playerHitFrequency = options.playerHitFrequency!;
-    const debuffSim = createMonsterIncomingDebuffEventSim(simG, {
-      playerAbilities: options.playerAbilities,
-      playerStun: options.playerStun,
-      playerDamageType: options.playerDamageType,
-      skillUtilityDebuffs: options.useSkillRotation ? options.skillUtilityDebuffs : undefined,
-      targetImmune: monster.immune,
-      targetResist: monster,
-      mapProc: options.mapKey ? mapProcMultipliers(simG, options.mapKey) : undefined,
+    const debuffSim =
+      createMonsterIncomingDebuffEventSim(simG, {
+        playerAbilities: options.playerAbilities,
+        playerStun: options.playerStun,
+        playerDamageType: options.playerDamageType,
+        skillUtilityDebuffs: options.useSkillRotation ? options.skillUtilityDebuffs : undefined,
+        targetImmune: monster.immune,
+        targetResist: monster,
+        mapProc: options.mapKey ? mapProcMultipliers(simG, options.mapKey) : undefined,
+        rng: options.rng,
+      }) ?? createNoopMonsterIncomingDebuffEventSim();
+    const poisonousPlayerSim = createPoisonousPlayerIncomingEventSim(
+      simG,
+      options.targetMonsterKey,
+    );
+    const playerOutgoingHit = estimateHitDamage(
+      {
+        attack: player.attack ?? 0,
+        frequency: playerHitFrequency,
+        damage_type:
+          (options.playerDamageType as CombatEntity["damage_type"]) ?? player.damage_type,
+      },
+      monster,
+    ).damage;
+    const timeline = simulateIncomingAutoAttackTimeline({
+      durationMs: options.durationMs ?? INCOMING_EVENT_SIM_MS,
+      hitDamage,
+      baseFrequency: freq,
+      playerHitFrequency,
+      debuffSim,
+      poisonousPlayerSim,
+      playerHitDamage: playerOutgoingHit,
+      targetHp: monster.hp,
       rng: options.rng,
     });
-    if (debuffSim) {
-      const playerOutgoingHit = estimateHitDamage(
-        {
-          attack: player.attack ?? 0,
-          frequency: playerHitFrequency,
-          damage_type:
-            (options.playerDamageType as CombatEntity["damage_type"]) ?? player.damage_type,
-        },
-        monster,
-      ).damage;
-      const timeline = simulateIncomingAutoAttackTimeline({
-        durationMs: options.durationMs ?? INCOMING_EVENT_SIM_MS,
-        hitDamage,
-        baseFrequency: freq,
-        playerHitFrequency,
-        debuffSim,
-        playerHitDamage: playerOutgoingHit,
-        targetHp: monster.hp,
-        rng: options.rng,
-      });
-      const seconds = (options.durationMs ?? INCOMING_EVENT_SIM_MS) / 1000;
-      eventAutoAttackDps = timeline.totalDamage / seconds;
-      targetDebuffLines = debuffSim.debuffLines(simG);
+    const seconds = (options.durationMs ?? INCOMING_EVENT_SIM_MS) / 1000;
+    eventAutoAttackDps = timeline.totalDamage / seconds;
+    eventPoisonedUptime = timeline.poisonedUptimeFraction;
+    const debuffLinesFromSim = debuffSim.debuffLines(simG);
+    targetDebuffLines = debuffLinesFromSim.length > 0 ? debuffLinesFromSim : undefined;
+    if (poisonousPlayerSim) {
+      eventPoisonedDebuffLines = poisonousPlayerSim.debuffLines(simG);
     }
   }
 
@@ -379,7 +394,7 @@ export function estimateIncomingDps(
   });
   const onHitPoisonedUptime = Math.max(
     onHitPlayerDebuffs?.poisonedUptime ?? 0,
-    poisonousAttackDebuffs?.poisonedUptime ?? 0,
+    eventPoisonedUptime ?? poisonousAttackDebuffs?.poisonedUptime ?? 0,
   );
   const effectivePoisoned = potionConfig.poisoned || onHitPoisonedUptime >= 0.5;
   const mpPotionDef =
@@ -570,6 +585,7 @@ export function estimateIncomingDps(
   const mergedDebuffLines = dedupeDebuffLines([
     ...(debuffLines ?? []),
     ...(targetDebuffLines ?? []),
+    ...(eventPoisonedDebuffLines ?? []),
     ...(playerBuffLines ?? []),
     ...(incomingBuffLines ?? []),
   ]);

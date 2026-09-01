@@ -53,6 +53,26 @@ export type MonsterIncomingDebuffEventSim = {
   debuffLines: (G: CustomGData) => { key: string; label: string; detail: string }[];
 };
 
+const NOOP_INCOMING_MULTIPLIERS: MonsterIncomingDebuffMultipliers = {
+  frequencyMultiplier: 1,
+  outputMultiplier: 1,
+  blocksAttacks: false,
+};
+
+/** No-op debuff sim for poisonous-only incoming timelines. */
+export function createNoopMonsterIncomingDebuffEventSim(): MonsterIncomingDebuffEventSim {
+  return {
+    tick() {},
+    onPlayerHit() {},
+    multipliersAt() {
+      return NOOP_INCOMING_MULTIPLIERS;
+    },
+    debuffLines() {
+      return [];
+    },
+  };
+}
+
 type MonsterIncomingDebuffEventSimOptions = {
   playerAbilities?: Record<string, GearAbility>;
   playerStun?: number;

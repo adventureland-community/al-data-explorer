@@ -1,4 +1,5 @@
 import type { MonsterIncomingDebuffEventSim } from "./monsterIncomingDebuffEventSim";
+import type { PoisonousPlayerIncomingEventSim } from "./poisonousPlayerIncomingEventSim";
 
 /** Event-sim monster auto-attack DPS with dynamic incoming debuff windows. */
 export function simulateIncomingAutoAttackTimeline(options: {
@@ -7,6 +8,7 @@ export function simulateIncomingAutoAttackTimeline(options: {
   baseFrequency: number;
   playerHitFrequency: number;
   debuffSim: MonsterIncomingDebuffEventSim;
+  poisonousPlayerSim?: PoisonousPlayerIncomingEventSim | null;
   /** Expected player hit damage for lethal proc guard (gear freeze/stun). */
   playerHitDamage?: number;
   targetHp?: number;
@@ -15,6 +17,7 @@ export function simulateIncomingAutoAttackTimeline(options: {
   totalDamage: number;
   attackCount: number;
   blockedCount: number;
+  poisonedUptimeFraction: number;
 } {
   const {
     durationMs,
@@ -22,20 +25,27 @@ export function simulateIncomingAutoAttackTimeline(options: {
     baseFrequency,
     playerHitFrequency,
     debuffSim,
+    poisonousPlayerSim,
     playerHitDamage = hitDamage,
     targetHp,
   } = options;
 
   if (baseFrequency <= 0 || durationMs <= 0) {
-    return { totalDamage: 0, attackCount: 0, blockedCount: 0 };
+    return { totalDamage: 0, attackCount: 0, blockedCount: 0, poisonedUptimeFraction: 0 };
   }
 
   let t = 0;
+  let prevT = 0;
   let nextMonsterAt = 0;
   let nextPlayerAt = playerHitFrequency > 0 ? 0 : Number.POSITIVE_INFINITY;
   let totalDamage = 0;
   let attackCount = 0;
   let blockedCount = 0;
+
+  const samplePoisoned = (toMs: number) => {
+    poisonousPlayerSim?.accumulatePoisonedMs(prevT, toMs);
+    prevT = toMs;
+  };
 
   while (t < durationMs) {
     debuffSim.tick(t);
@@ -52,14 +62,18 @@ export function simulateIncomingAutoAttackTimeline(options: {
       } else {
         totalDamage += hitDamage * mult.outputMultiplier;
         attackCount += 1;
+        poisonousPlayerSim?.onMonsterAttack(t);
       }
       const effFreq = baseFrequency * mult.frequencyMultiplier;
       nextMonsterAt += effFreq > 0 ? 1000 / effFreq : 50;
     }
 
     const nextEvent = Math.min(nextMonsterAt, nextPlayerAt, durationMs);
+    samplePoisoned(nextEvent);
     t = nextEvent;
   }
 
-  return { totalDamage, attackCount, blockedCount };
+  const poisonedUptimeFraction = poisonousPlayerSim?.poisonedUptimeFraction(durationMs) ?? 0;
+
+  return { totalDamage, attackCount, blockedCount, poisonedUptimeFraction };
 }

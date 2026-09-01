@@ -1,4 +1,5 @@
 import { estimateIncomingDps } from "../estimateIncomingDps";
+import { monsterToCombatEntityFromG } from "../index";
 import { loadCombatTestG } from "../testing/combatTestFixtures";
 
 describe("monster incoming debuff event sim", () => {
@@ -61,5 +62,44 @@ describe("monster incoming debuff event sim", () => {
     expect(event.debuffLines?.some((l) => l.key === "stunned")).toBe(true);
     expect(event.totalDps).toBeLessThan(plain.totalDps);
     expect(event.totalDps / plain.totalDps).toBeCloseTo(formulation.totalDps / plain.totalDps, 1);
+  });
+
+  it("event sim poisonous monster tracks poisoned for incoming sustain", () => {
+    const G = loadCombatTestG();
+    const scorpio = monsterToCombatEntityFromG(G, G.monsters.bscorpion);
+    const player = {
+      attack: 100,
+      frequency: 2,
+      damage_type: "physical" as const,
+      armor: 200,
+      hp: 5000,
+      mp: 500,
+    };
+    const simMs = 60_000;
+    const formulation = estimateIncomingDps(scorpio, player, {
+      G,
+      targetMonsterKey: "bscorpion",
+      playerHitFrequency: 2,
+      potionSim: { enabled: true, mpPotion: "mp", hpPotion: null },
+      durationMs: simMs,
+    });
+    const event = estimateIncomingDps(scorpio, player, {
+      G,
+      targetMonsterKey: "bscorpion",
+      playerHitFrequency: 2,
+      potionSim: { enabled: true, mpPotion: "mp", hpPotion: null },
+      mode: "event",
+      durationMs: simMs,
+      rng: () => 0.5,
+    });
+    expect(formulation.debuffLines?.some((l) => l.key === "poisoned")).toBe(true);
+    expect(
+      event.debuffLines?.some((l) => l.key === "poisoned" && l.detail?.includes("event sim")),
+    ).toBe(true);
+    const formulationMp = formulation.sustainLines?.find((l) => l.key.startsWith("potion:"));
+    const eventMp = event.sustainLines?.find((l) => l.key.startsWith("potion:"));
+    if (formulationMp && eventMp) {
+      expect(eventMp.perSecond / formulationMp.perSecond).toBeCloseTo(1, 1);
+    }
   });
 });
