@@ -50,6 +50,7 @@ import { comboDamageMultiplier } from "./comboMultiplier";
 import { collectRotationDebuffLines } from "./targetDebuffs";
 import { estimateClassBuffUplift, poisonousBuffSchedule } from "./classBuffDps";
 import { createKillBuffEventState } from "./killBuffEventSim";
+import { buildEventSimOverlayLines, mergeEventAbilityLines } from "./eventSimOverlayLines";
 import { purifyKillBuffConfig } from "./killBuffDps";
 import { merchantHitWithGold } from "./merchantCombat";
 import {
@@ -768,99 +769,34 @@ export function simulateCombatTimeline(
   const eventReflectDps = eventReflectReturn?.dps ?? 0;
   const eventDreturnReturn = playerDreturnReturnDps({ dreturn: source.dreturn }, combatTarget);
   const eventDreturnDps = eventDreturnReturn?.dps ?? 0;
-  const eventAbilityLines = [...abilityLines];
-  if (comboMult > 1) {
-    eventAbilityLines.push({
-      key: "combo",
-      label: "Mobbing combo",
-      dps: 0,
-      detail: `${options?.comboStacks ?? 1} stacks · ${comboMult.toFixed(2)}× attack · event sim`,
-    });
-  }
-  if (fearMult < 1) {
-    eventAbilityLines.push({
-      key: "fear",
-      label: "Fear",
-      dps: 0,
-      detail: `${fearInfo.targetCount} targets − ${fearInfo.courageBudget} courage → fear ${fearInfo.fear} · ${fearMult}× attack · event sim`,
-    });
-  }
-  if (
-    autoSwing?.skillKey &&
-    autoSwing.perSwingDamage > baseHit &&
-    !eventAbilityLines.some((line) => line.key === `skill:${autoSwing?.skillKey}`)
-  ) {
-    eventAbilityLines.push({
-      key: `skill:${autoSwing.skillKey}`,
-      label: autoSwing.skillLabel ?? autoSwing.skillKey,
-      dps: 0,
-      detail: `${autoSwing.skillDetail ?? "attack-share"} · event sim`,
-    });
-  }
-  if (options?.useSkillRotation && options.classKey) {
-    const buffDisplayHit =
-      hits > 0 ? autoDamage / hits / comboMult / attackMultiplier / fearMult : baseHit;
-    const classBuffLines = estimateClassBuffUplift(G, {
-      classKey: options.classKey,
-      playerLevel: options.playerLevel ?? 80,
-      playerMp: options.playerMp,
-      playerAttackMpCost: options.playerAttackMpCost,
-      mpReduction: options.mpReduction,
-      assumeConsumables: options.assumeConsumables,
-      inventory: options.inventory,
-      baseOutput: classBaseOutput,
-      autoAttackDps: autoDamage / seconds,
-      hitDamage: buffDisplayHit,
-    }).lines;
-    for (const line of classBuffLines) {
-      eventAbilityLines.push({
-        ...line,
-        detail: line.detail ? `${line.detail} · event sim` : "event sim",
-      });
-    }
-  }
-  eventAbilityLines.push(
-    ...killBuffEvent.abilityLines({
-      durationMs,
-      autoDamageTotal: autoDamage,
+  const buffDisplayHit =
+    hits > 0 ? autoDamage / hits / comboMult / attackMultiplier / fearMult : baseHit;
+  const eventAbilityLines = mergeEventAbilityLines(
+    abilityLines,
+    buildEventSimOverlayLines({
+      G,
+      comboMult,
+      comboStacks: options?.comboStacks ?? 1,
+      fearMult,
+      fearInfo,
+      autoSwing,
+      baseHit,
+      options,
+      classBaseOutput,
+      autoDamage,
       hits,
-      scaledBaseHit,
       seconds,
-      detailSuffix: " · event sim",
+      buffDisplayHit,
+      killBuffEvent,
+      durationMs,
+      scaledBaseHit,
+      sneakBonusDamage,
+      rogueStackBonusDamage,
+      sneakMult,
+      eventReflectReturn,
+      eventDreturnReturn,
     }),
   );
-  if (eventReflectReturn) {
-    eventAbilityLines.push({
-      key: "reflection_return",
-      label: "Reflection return",
-      dps: eventReflectDps,
-      detail: eventReflectReturn.detail,
-    });
-  }
-  if (eventDreturnReturn) {
-    eventAbilityLines.push({
-      key: "dreturn_return",
-      label: "Damage return",
-      dps: eventDreturnDps,
-      detail: eventDreturnReturn.detail,
-    });
-  }
-  if (sneakBonusDamage > 0 && options?.useSkillRotation && options?.classKey === "rogue") {
-    eventAbilityLines.push({
-      key: "skill:invis",
-      label: gSkill(G, "invis")?.name ?? "Assassin's Smoke",
-      dps: sneakBonusDamage / seconds,
-      detail: `${sneakMult}× sneak hits · event sim`,
-    });
-  }
-  if (rogueStackBonusDamage > 0 && options?.classKey === "rogue") {
-    eventAbilityLines.push({
-      key: "stack",
-      label: "Rogue stack",
-      dps: rogueStackBonusDamage / seconds,
-      detail: `+stack per hit (cap ${rogueStackMaxFromG(G)}) · event sim`,
-    });
-  }
   const eventReturnDps = eventReflectDps + eventDreturnDps;
 
   return {
