@@ -16,7 +16,7 @@ export function SkillConsumablePicker({
       <Typography variant="caption" color="text.secondary">
         Skill consumables in inventory
       </Typography>
-      <Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap>
+      <Stack direction="row" spacing={0.5} flexWrap="wrap" sx={{ gap: 0.5 }}>
         {SKILL_CONSUMABLE_ITEMS.map((item) => {
           const selected = inventory.includes(item.key);
           return (

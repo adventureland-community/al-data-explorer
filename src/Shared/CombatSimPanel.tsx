@@ -26,7 +26,7 @@ import {
   Switch,
 } from "@mui/material";
 import { ItemInfo, MonsterKey, SlotType } from "typed-adventureland";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 
 import { CustomGData } from "../GDataContext";
 import {
@@ -492,7 +492,19 @@ export function CombatSimPanel({
     potionSim: potionSimProp ?? internalPotionSim,
     assumeMpPotions: potionSimProp ? undefined : assumeMpPotions,
   });
-  const setPotionSim = onPotionSimChange ?? onAssumeMpPotionsChange ?? setInternalPotionSim;
+  const setPotionSim = useCallback(
+    (next: PotionSimConfig) => {
+      if (onPotionSimChange) {
+        onPotionSimChange(next);
+      } else {
+        setInternalPotionSim(next);
+      }
+      if (onAssumeMpPotionsChange) {
+        onAssumeMpPotionsChange(next.enabled && next.mpPotion === SHORTCUT_MP_POTION_KEY);
+      }
+    },
+    [onPotionSimChange, onAssumeMpPotionsChange],
+  );
   const [internalWithdrawal, setInternalWithdrawal] = useState(false);
   const assumeWithdrawal = withdrawalProp ?? internalWithdrawal;
   const setAssumeWithdrawal = onAssumeWithdrawalChange ?? setInternalWithdrawal;

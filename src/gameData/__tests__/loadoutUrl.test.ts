@@ -4,7 +4,7 @@ import { parseCombatSimParams, writeCombatSimParams } from "../combatSimUrl";
 describe("loadoutUrl", () => {
   it("roundtrips gear class level target and splash", () => {
     const state = {
-      gear: { mainhand: { name: "harbringer", level: 8 } },
+      gear: { mainhand: { name: "harbringer" as const, level: 8 } },
       classKey: "priest" as const,
       level: 80,
       target: "ent",
