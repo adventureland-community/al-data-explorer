@@ -24,6 +24,7 @@ import { resolveOutgoingPlayerReflection } from "./outgoingPlayerReflection";
 import { potionSustainLines } from "./potionsAndElixirs";
 import { mentalburstSustainLine } from "./skillSustain";
 import { collectRotationDebuffLines } from "./targetDebuffs";
+import { collapseInvincibleBreakdown } from "./targetInvincible";
 import { buildSplashBreakdown } from "./totalDpsSplash";
 import type { CombatEntity, DpsBreakdown } from "./types";
 import type { TotalDpsOptions } from "./totalDpsTypes";
@@ -334,7 +335,7 @@ export function buildCombatTimelineBreakdown(sim: CombatTimelineSimResult): DpsB
   const eventReturnDps = eventReflectDps + eventDreturnDps;
   const monsterHealDps = monsterHealTotal / seconds;
 
-  return {
+  return collapseInvincibleBreakdown(G, target, {
     hitDamage: scaledBaseHit,
     mitigationMult,
     autoAttackDps: scaledEventAutoDps,
@@ -356,5 +357,5 @@ export function buildCombatTimelineBreakdown(sim: CombatTimelineSimResult): DpsB
     unsimulatedEffects: eventUnsimulated.length ? eventUnsimulated : undefined,
     simDurationMs: durationMs,
     simIterations: hits,
-  };
+  });
 }

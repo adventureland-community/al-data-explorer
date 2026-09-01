@@ -33,7 +33,7 @@ import {
 import { applyComboMultiplierToSkillLines, comboDamageMultiplier } from "./comboMultiplier";
 import { collectRotationDebuffLines, withAssumedTargetDebuffs } from "./targetDebuffs";
 import { immuneTargetDebuffLine, targetIsImmune } from "./targetImmunity";
-import { invincibleTargetDebuffLine, targetIsInvincible } from "./targetInvincible";
+import { collapseInvincibleBreakdown, targetIsInvincible } from "./targetInvincible";
 import { estimateClassBuffUplift } from "./classBuffDps";
 import { estimateKillBuffUplift } from "./killBuffDps";
 import { averageMerchantPreCapAttack } from "./merchantCombat";
@@ -67,7 +67,6 @@ import { mergeMonsterAbilities } from "./serverCombatOverrides";
 import { resolveOutgoingPlayerReflection } from "./outgoingPlayerReflection";
 import { buildSplashBreakdown } from "./totalDpsSplash";
 import { simulateCombatTimeline } from "./simulateCombatTimeline";
-import { gSkill } from "./gIndexTypes";
 import type { CombatEntity, DpsBreakdown } from "./types";
 import type { OutgoingCombatSource, TotalDpsOptions } from "./totalDpsTypes";
 
@@ -582,9 +581,6 @@ export function estimateTotalDps(
   if (targetIsImmune(effectiveTarget) && options?.useSkillRotation) {
     allDebuffs.push(immuneTargetDebuffLine());
   }
-  if (targetIsInvincible(effectiveTarget)) {
-    allDebuffs.push(invincibleTargetDebuffLine(G));
-  }
   if (potionConfig.poisoned) {
     allDebuffs.push(
       conditionDebuffLine(
@@ -733,27 +729,6 @@ export function estimateTotalDps(
     totalDps += dreturnReturnDps;
   }
 
-  if (targetIsInvincible(effectiveTarget)) {
-    const pureSkillDps = skillLines
-      .filter((line) => {
-        if (!line.key.startsWith("skill:")) return false;
-        const skillKey = line.key.slice("skill:".length);
-        return gSkill(G, skillKey)?.damage_type === "pure";
-      })
-      .reduce((sum, line) => sum + line.dps, 0);
-    hitDamage = 0;
-    totalDps = pureSkillDps;
-    scaledAutoAttackDps = 0;
-    scaledAbilityDps = 0;
-    scaledSkillDps = pureSkillDps;
-    scaledSplashDps = 0;
-    // Reflection / dreturn return lines do not apply when we collapse to pure skills only.
-    for (const key of ["reflection_return", "dreturn_return"]) {
-      const idx = lines.findIndex((l) => l.key === key);
-      if (idx >= 0) lines.splice(idx, 1);
-    }
-  }
-
   let hitsToKill: number | null = null;
   if (effectiveTarget.hp != null && effectiveTarget.hp > 0 && hitDamage > 0) {
     hitsToKill = Math.ceil(effectiveTarget.hp / hitDamage);
@@ -811,7 +786,7 @@ export function estimateTotalDps(
     ...collectEscapistTargetEffects(G, options?.targetMonsterKey),
   ];
 
-  return {
+  return collapseInvincibleBreakdown(G, effectiveTarget, {
     hitDamage,
     mitigationMult,
     autoAttackDps: scaledAutoAttackDps,
@@ -831,5 +806,5 @@ export function estimateTotalDps(
     hitsToKill,
     secondsToKill,
     monsterHealPerSecond: monsterHealTotal > 0 ? monsterHealTotal : undefined,
-  };
+  });
 }

@@ -71,6 +71,8 @@ export function estimateHitDamage(
     attackerIsPlayer?: boolean;
     /** Skill bonus pierce subtracted once (piercingshot +500), not doubled. */
     extraPiercing?: number;
+    /** Event timeline setup — keep nominal hit for display; invincible zeroes dealt damage in loop. */
+    ignoreInvincible?: boolean;
   },
 ): HitDamageEstimate {
   if (source.damage_type === "pure") {
@@ -116,7 +118,7 @@ export function estimateHitDamage(
     damage = useCrit && source.crit ? 1 + critChance : 1;
   }
 
-  if (targetIsInvincible(target)) {
+  if (!options?.ignoreInvincible && targetIsInvincible(target)) {
     damage = 0;
   }
 

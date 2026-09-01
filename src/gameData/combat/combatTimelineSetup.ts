@@ -118,6 +118,7 @@ export function buildCombatTimelineRun(
     ...options,
     expectedCrit: false,
     expectedEvasion: false,
+    ignoreInvincible: true,
   });
   const hitMult = baseHit / Math.max(1, source.attack);
   const evasionChance = source.damage_type === "physical" ? target.evasion ?? 0 : 0;
@@ -238,7 +239,7 @@ export function buildCombatTimelineRun(
     sneakMult,
   };
 
-  if (baseFreq <= 0 || baseHit <= 0 || durationMs <= 0) {
+  if (baseFreq <= 0 || durationMs <= 0) {
     return {
       earlyBreakdown: buildDegenerateTimelineBreakdown({
         G,

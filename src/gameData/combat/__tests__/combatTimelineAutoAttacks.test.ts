@@ -125,4 +125,15 @@ describe("processDueTimelineAutoAttacks", () => {
     expect(tickState.autoDamage).toBeLessThan(1000);
     expect(tickState.goldSpentTotal).toBeGreaterThan(0);
   });
+
+  it("zeros hit damage vs invincible target", () => {
+    const ctx = makeCtx({
+      target: { armor: 0, resistance: 0, hp: 10_000, invincible: true },
+      rng: () => 0.95,
+    });
+    const tickState = baseTickState();
+    processDueTimelineAutoAttacks(0, tickState, ctx);
+    expect(tickState.hits).toBe(1);
+    expect(tickState.autoDamage).toBe(0);
+  });
 });

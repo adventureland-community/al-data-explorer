@@ -5,6 +5,7 @@ import { INVIS_SNEAK_MULTIPLIER } from "./fearAndSneak";
 import { onHitSustain, rogueStackBonusAtHit, rogueStackMaxFromG } from "./hitModifiers";
 import { merchantHitWithGold } from "./merchantCombat";
 import { rollMpAfterConsume } from "./restoreMp";
+import { invincibleBlocksHit } from "./targetInvincible";
 import type { OutgoingCombatSource } from "./totalDpsTypes";
 
 /** Process all auto-attacks due at timeline time t (mutates tickState). */
@@ -63,6 +64,10 @@ export function processDueTimelineAutoAttacks(
           rogueStackBonusAtHit(tickState.rogueHitIndex, rogueStackMaxFromG(ctx.G)) * ctx.hitMult;
         tickState.rogueStackBonusDamage += stackBonus;
         hit += stackBonus;
+      }
+
+      if (invincibleBlocksHit(ctx.target, ctx.source.damage_type)) {
+        hit = 0;
       }
 
       const hpBeforeAuto = tickState.remainingHp;

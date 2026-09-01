@@ -74,4 +74,42 @@ describe("target invincible condition", () => {
     });
     expect(targetIsInvincible(spawned)).toBe(true);
   });
+
+  it("event sim zeros auto DPS vs invincible target", () => {
+    const normal = estimateTotalDps(stats, ent, G, gear, {
+      classKey: "mage",
+      playerLevel: 80,
+      mode: "event",
+      durationMs: 5000,
+      rng: () => 0.5,
+    });
+    const invincible = estimateTotalDps(stats, { ...ent, invincible: true }, G, gear, {
+      classKey: "mage",
+      playerLevel: 80,
+      mode: "event",
+      durationMs: 5000,
+      rng: () => 0.5,
+    });
+    expect(normal.totalDps).toBeGreaterThan(0);
+    expect(invincible.totalDps).toBe(0);
+    expect(invincible.hitDamage).toBe(0);
+    expect(invincible.debuffLines?.some((l) => l.key === "invincible")).toBe(true);
+  });
+
+  it("event sim keeps pure burst DPS vs invincible target", () => {
+    const invincible = estimateTotalDps(stats, { ...ent, invincible: true }, G, gear, {
+      classKey: "mage",
+      playerLevel: 80,
+      mode: "event",
+      durationMs: 60_000,
+      useSkillRotation: true,
+      playerMp: stats.mp,
+      playerAttackMpCost: stats.mp_cost,
+      rng: () => 0,
+    });
+    expect(invincible.hitDamage).toBe(0);
+    expect(invincible.autoAttackDps).toBe(0);
+    expect(invincible.abilityLines?.some((l) => l.key === "skill:burst" && l.dps > 0)).toBe(true);
+    expect(invincible.totalDps).toBeGreaterThan(0);
+  });
 });

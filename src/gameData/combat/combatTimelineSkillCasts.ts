@@ -4,6 +4,8 @@ import type { TimelineTickContext, TimelineTickState } from "./combatTimelineTic
 import type { SlotTimedSkill } from "./gearSkillDps";
 import { applySkillKillMpGain } from "./skillSustain";
 import { rogueStackBonusAtHit, rogueStackMaxFromG } from "./hitModifiers";
+import { gSkill } from "./gIndexTypes";
+import { invincibleBlocksHit } from "./targetInvincible";
 
 /** Process due skill casts at timeline time t (mutates tickState). */
 export function processTimelineSkillCasts(
@@ -47,6 +49,10 @@ export function processTimelineSkillCasts(
     }
     const mpBeforeSkillCast = mpState?.current;
     let dmg = skill.rollDamage(ctx.skillSource, ctx.target, ctx.options, ctx.rng);
+    const skillDamageType = gSkill(ctx.G, skill.key)?.damage_type;
+    if (invincibleBlocksHit(ctx.target, skillDamageType)) {
+      dmg = 0;
+    }
     if (mpState && castMp > 0 && mpBeforeSkillCast != null) {
       const baseline = Math.max(0, mpBeforeSkillCast - castMp);
       tickState.restoreMpSkillTotal += Math.max(0, mpState.current - baseline);
