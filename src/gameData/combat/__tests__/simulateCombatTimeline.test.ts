@@ -1,8 +1,4 @@
-import {
-  estimateTotalDps,
-  monsterToCombatEntity,
-  resolveCombatStatsFromLoadout,
-} from "../index";
+import { estimateTotalDps, monsterToCombatEntity, resolveCombatStatsFromLoadout } from "../index";
 import { matrixItemAtLevel } from "../resolveCombatStats";
 import {
   combatTestClass,
@@ -10,10 +6,7 @@ import {
   loadCombatTestG,
 } from "../testing/combatTestFixtures";
 
-function debuffProcCount(
-  breakdown: ReturnType<typeof estimateTotalDps>,
-  key: string,
-): number {
+function debuffProcCount(breakdown: ReturnType<typeof estimateTotalDps>, key: string): number {
   const line = breakdown.debuffLines?.find((l) => l.key === key);
   const match = line?.detail?.match(/(\d+) procs rolled/);
   return match ? Number(match[1]) : 0;
@@ -72,5 +65,34 @@ describe("simulateCombatTimeline live HP", () => {
     });
 
     expect(bd.abilityLines?.some((l) => l.key === "eburn")).toBe(true);
+  });
+
+  it("poisonarrow applies G.skills.poisonarrow.condition in event sim", () => {
+    const ranger = combatTestClass(G, "ranger");
+    const gear = { mainhand: matrixItemAtLevel("bow", 0) };
+    const rangerStats = resolveCombatStatsFromLoadout({
+      characterClass: ranger,
+      level: 80,
+      gear,
+      G,
+    });
+    const target = { ...baseEnt, hp: DEFAULT_COMBAT_TEST_HP };
+
+    const bd = estimateTotalDps(rangerStats, target, G, gear, {
+      classKey: "ranger",
+      mode: "event",
+      durationMs: 10_000,
+      mainhandWtype: "bow",
+      useSkillRotation: true,
+      playerLevel: 80,
+      playerMp: rangerStats.mp,
+      playerAttackMpCost: rangerStats.mp_cost,
+      assumeConsumables: false,
+      inventory: ["poison"],
+      rng: () => 0.5,
+    });
+
+    expect(bd.abilityLines?.some((l) => l.key === "skill:poisonarrow")).toBe(true);
+    expect(debuffProcCount(bd, "poisoned")).toBeGreaterThan(0);
   });
 });

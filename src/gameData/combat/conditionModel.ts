@@ -17,6 +17,8 @@ import {
   WOVEN_SPEED_PER_STACK_SERVER,
 } from "./gConditions";
 import { burnResistanceScale, type HitTarget } from "./hitModifiers";
+import type { HitDamageTarget } from "./estimateHitDamage";
+import { gConditionEntry, gSkill } from "./gIndexTypes";
 
 /** @deprecated Use burnTickIntervalMs(G) — default matches G.conditions.burned.interval. */
 export const BURN_TICK_MS = 210;
@@ -87,6 +89,27 @@ export function onHitConditionAppliesForKey(
 ): boolean {
   if (conditionKey === "woven") return true;
   return conditionAppliesBeforeKill(hitDamage, targetHp);
+}
+
+/**
+ * Server commence_attack / complete_attack: hostile skills with G.skills[key].condition
+ * (poisonarrow → poisoned, snowball → frozen, etc.).
+ */
+export function recordSkillConditionProc(
+  G: CustomGData,
+  skillKey: string,
+  hitDamage: number,
+  procTarget: HitDamageTarget,
+  debuffProcCounts: Record<string, number>,
+): void {
+  if (procTarget.immune) return;
+  const skill = gSkill(G, skillKey);
+  const condKey = skill?.condition;
+  if (!condKey) return;
+  const cond = gConditionEntry(G, condKey);
+  if (cond?.buff) return;
+  if (!onHitConditionAppliesForKey(condKey, hitDamage, procTarget.hp)) return;
+  debuffProcCounts[condKey] = (debuffProcCounts[condKey] ?? 0) + 1;
 }
 
 export function burnTicksInDuration(durationMs: number, tickMs = BURN_TICK_MS): number {

@@ -118,6 +118,22 @@ export function tryRollBurnProcOnHit(
   return applyBurnProc(burns, hitDamage, burnAbility.unlimited, target, G, rng);
 }
 
+/** Server commence_attack: attacker.stun on proccing physical hits. */
+export function tryRollStunStatProc(
+  hitDamage: number,
+  source: Pick<CombatEntity, "stun" | "damage_type">,
+  procTarget: HitDamageTarget,
+  debuffProcCounts: Record<string, number>,
+  rng: () => number,
+): void {
+  if (!source.stun || source.stun <= 0 || source.damage_type !== "physical" || hitDamage <= 0) {
+    return;
+  }
+  if (rng() >= source.stun / 100) return;
+  if (!onHitConditionAppliesForKey("stunned", hitDamage, procTarget.hp)) return;
+  debuffProcCounts.stunned = (debuffProcCounts.stunned ?? 0) + 1;
+}
+
 export type SplashHitStats = {
   key: string;
   label: string;

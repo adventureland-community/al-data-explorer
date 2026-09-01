@@ -1,4 +1,4 @@
-import { tryRollBurnProcOnHit } from "../abilityProc";
+import { tryRollBurnProcOnHit, tryRollStunStatProc } from "../abilityProc";
 import { loadCombatTestG } from "../testing/combatTestFixtures";
 
 describe("tryRollBurnProcOnHit", () => {
@@ -19,5 +19,37 @@ describe("tryRollBurnProcOnHit", () => {
   it("skips burn when proc roll fails", () => {
     const burns = tryRollBurnProcOnHit([], 500, burnAbility, { hp: 10_000, armor: 0 }, G, () => 1);
     expect(burns).toHaveLength(0);
+  });
+});
+
+describe("tryRollStunStatProc", () => {
+  const debuffProcs: Record<string, number> = {};
+
+  beforeEach(() => {
+    for (const key of Object.keys(debuffProcs)) {
+      delete debuffProcs[key];
+    }
+  });
+
+  it("records stunned when stun stat procs on a non-lethal hit", () => {
+    tryRollStunStatProc(
+      50,
+      { stun: 100, damage_type: "physical" },
+      { hp: 10_000, armor: 0 },
+      debuffProcs,
+      () => 0,
+    );
+    expect(debuffProcs.stunned).toBe(1);
+  });
+
+  it("skips stunned on lethal hits", () => {
+    tryRollStunStatProc(
+      500,
+      { stun: 100, damage_type: "physical" },
+      { hp: 100, armor: 0 },
+      debuffProcs,
+      () => 0,
+    );
+    expect(debuffProcs.stunned).toBeUndefined();
   });
 });

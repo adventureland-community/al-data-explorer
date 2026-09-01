@@ -6,6 +6,7 @@ import {
   collectSplashHitStats,
   totalSplashPerHit,
   tryRollBurnProcOnHit,
+  tryRollStunStatProc,
   type ActiveBurn,
 } from "./abilityProc";
 import {
@@ -15,6 +16,7 @@ import {
   tickBurnDoTs,
   applyFixedConditionDot,
   tickFixedDoTs,
+  recordSkillConditionProc,
   type ActiveFixedDot,
 } from "./conditionModel";
 import { estimateHitDamage, type HitDamageTarget } from "./estimateHitDamage";
@@ -136,6 +138,19 @@ function mergeEventHitProcs(
     debuffProcCounts[key] = (debuffProcCounts[key] ?? 0) + count;
   }
   return result.extraDamage;
+}
+
+function withEventDebuffProcCounts(
+  lines: { key: string; label: string; detail: string }[],
+  debuffProcCounts: Record<string, number>,
+): { key: string; label: string; detail: string }[] {
+  return lines.map((line) => ({
+    ...line,
+    detail:
+      debuffProcCounts[line.key] != null
+        ? `${line.detail} · ${debuffProcCounts[line.key]} procs rolled`
+        : line.detail,
+  }));
 }
 
 /** Event-driven combat timeline with burn DoT ticks and sugarrush frequency buffs. */
@@ -543,18 +558,22 @@ export function simulateCombatTimeline(
 
         killBuffEvent.onSkillHit(skill.key, dmg, hpBeforeSkill, t);
 
-        if (dmg > 0 && skill.procs) {
+        if (dmg > 0) {
           const procTarget = targetAtHp(target, hpBeforeSkill);
-          burns = tryRollBurnProcOnHit(burns, dmg, burnAbility, procTarget, G, rng);
-          const procResult = rollEventHitProcs(dmg, abilities, rng, {
-            forcePoison,
-            G,
-            mapKey: options?.mapKey,
-            target: procTarget,
-          });
-          abilityDamage += mergeEventHitProcs(procResult, abilityTotals, debuffProcCounts);
-          if (procResult.sugarrushProc) {
-            sugarrushUntil = Math.max(sugarrushUntil, t + sugarrushDuration);
+          recordSkillConditionProc(G, skill.key, dmg, procTarget, debuffProcCounts);
+          if (skill.procs) {
+            burns = tryRollBurnProcOnHit(burns, dmg, burnAbility, procTarget, G, rng);
+            const procResult = rollEventHitProcs(dmg, abilities, rng, {
+              forcePoison,
+              G,
+              mapKey: options?.mapKey,
+              target: procTarget,
+            });
+            tryRollStunStatProc(dmg, source, procTarget, procResult.debuffProcs, rng);
+            abilityDamage += mergeEventHitProcs(procResult, abilityTotals, debuffProcCounts);
+            if (procResult.sugarrushProc) {
+              sugarrushUntil = Math.max(sugarrushUntil, t + sugarrushDuration);
+            }
           }
         }
       }
@@ -650,6 +669,7 @@ export function simulateCombatTimeline(
           mapKey: options?.mapKey,
           target: procTarget,
         });
+        tryRollStunStatProc(hit, source, procTarget, procResult.debuffProcs, rng);
         abilityDamage += mergeEventHitProcs(procResult, abilityTotals, debuffProcCounts);
         if (procResult.sugarrushProc) {
           sugarrushUntil = Math.max(sugarrushUntil, t + sugarrushDuration);
@@ -707,14 +727,8 @@ export function simulateCombatTimeline(
     stunDebuffLine,
   );
   const debuffLines = [
-    ...rotationDebuffs,
-    ...staticDebuffs.map((line) => ({
-      ...line,
-      detail:
-        debuffProcCounts[line.key] != null
-          ? `${line.detail} · ${debuffProcCounts[line.key]} procs rolled`
-          : line.detail,
-    })),
+    ...withEventDebuffProcCounts(rotationDebuffs, debuffProcCounts),
+    ...withEventDebuffProcCounts(staticDebuffs, debuffProcCounts),
   ];
   if (potionConfig.poisoned) {
     debuffLines.push(
