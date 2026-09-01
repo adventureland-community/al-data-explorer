@@ -281,3 +281,9 @@ export {
   type GConditionEntry,
   type SkillUtilityDebuffSchedule,
 } from "./gConditions";
+export {
+  konamiBlocksSkills,
+  konamiDamageAllowed,
+  effectiveUseSkillRotation,
+  konamiOverlayLine,
+} from "./konamiCombat";

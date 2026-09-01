@@ -1,0 +1,102 @@
+import { estimateTotalDps, monsterToCombatEntity, resolveCombatStatsFromLoadout } from "../index";
+import { matrixItemAtLevel } from "../resolveCombatStats";
+import {
+  effectiveUseSkillRotation,
+  konamiBlocksSkills,
+  konamiDamageAllowed,
+  konamiOverlayLine,
+} from "../konamiCombat";
+import { loadCombatTestG } from "../testing/combatTestFixtures";
+
+describe("konamiCombat", () => {
+  const G = loadCombatTestG();
+
+  it("blocks skills and attack-share when konami skin is active", () => {
+    expect(konamiBlocksSkills({ konamiSkin: true })).toBe(true);
+    expect(
+      effectiveUseSkillRotation({
+        konamiSkin: true,
+        useSkillRotation: true,
+        classKey: "warrior",
+      }),
+    ).toBe(false);
+  });
+
+  it("allows damage only vs target lock monster type", () => {
+    expect(konamiDamageAllowed({ konamiSkin: true, konamiTargetLock: "ent" }, "goo")).toBe(false);
+    expect(konamiDamageAllowed({ konamiSkin: true, konamiTargetLock: "ent" }, "ent")).toBe(true);
+  });
+});
+
+describe("konami skin in estimateTotalDps", () => {
+  const G = loadCombatTestG();
+  const warrior = { className: "warrior", ...G.classes.warrior };
+  const gear = { mainhand: matrixItemAtLevel("axe", 0) };
+  const stats = resolveCombatStatsFromLoadout({
+    characterClass: warrior,
+    level: 80,
+    gear,
+    G,
+  });
+  const ent = monsterToCombatEntity(G.monsters.ent);
+  const goo = monsterToCombatEntity(G.monsters.goo);
+
+  it("zeros DPS vs non-lock target and blocks skill rotation", () => {
+    const locked = estimateTotalDps(stats, ent, G, gear, {
+      classKey: "warrior",
+      useSkillRotation: true,
+      konamiSkin: true,
+      konamiTargetLock: "ent",
+      targetMonsterKey: "goo",
+      playerLevel: 80,
+      mainhandWtype: "axe",
+      playerMp: stats.mp,
+      playerAttackMpCost: stats.mp_cost,
+    });
+    expect(locked.totalDps).toBe(0);
+    expect(locked.abilityLines?.some((l) => l.key === "konami")).toBe(true);
+    expect(locked.abilityLines?.some((l) => l.key === "skill:cleave")).toBeFalsy();
+  });
+
+  it("allows auto DPS vs lock target without skill lines", () => {
+    const onLock = estimateTotalDps(stats, ent, G, gear, {
+      classKey: "warrior",
+      useSkillRotation: true,
+      konamiSkin: true,
+      konamiTargetLock: "ent",
+      targetMonsterKey: "ent",
+      playerLevel: 80,
+      mainhandWtype: "axe",
+      playerMp: stats.mp,
+      playerAttackMpCost: stats.mp_cost,
+    });
+    const plain = estimateTotalDps(stats, ent, G, gear, {
+      classKey: "warrior",
+      useSkillRotation: false,
+      targetMonsterKey: "ent",
+    });
+    expect(onLock.autoAttackDps).toBeCloseTo(plain.autoAttackDps, 5);
+    expect(onLock.abilityLines?.some((l) => l.key === "skill:cleave")).toBeFalsy();
+    expect(konamiOverlayLine({ konamiSkin: true, konamiTargetLock: "ent" }, "ent")).toBeTruthy();
+  });
+
+  it("event sim respects konami lock", () => {
+    const event = estimateTotalDps(stats, goo, G, gear, {
+      classKey: "warrior",
+      useSkillRotation: true,
+      konamiSkin: true,
+      konamiTargetLock: "ent",
+      targetMonsterKey: "goo",
+      mode: "event",
+      durationMs: 10_000,
+      playerLevel: 80,
+      mainhandWtype: "axe",
+      playerMp: stats.mp,
+      playerAttackMpCost: stats.mp_cost,
+      rng: () => 0.5,
+    });
+    expect(event.totalDps).toBe(0);
+    expect(event.autoAttackDps).toBe(0);
+    expect((event.simIterations ?? 0) > 0).toBe(true);
+  });
+});

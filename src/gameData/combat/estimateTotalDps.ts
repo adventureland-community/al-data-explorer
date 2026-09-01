@@ -64,6 +64,11 @@ import {
   monsterPoisonousAttackOutgoingImpact,
 } from "./monsterOnHitPlayerDebuffs";
 import { isHealAttackWeapon } from "./healAttack";
+import {
+  effectiveUseSkillRotation,
+  konamiDamageAllowed,
+  konamiOverlayLine,
+} from "./konamiCombat";
 import { mergeMonsterAbilities } from "./serverCombatOverrides";
 import { resolveOutgoingPlayerReflection } from "./outgoingPlayerReflection";
 import { buildSplashBreakdown } from "./totalDpsSplash";
@@ -228,6 +233,11 @@ export function estimateTotalDps(
   source = auraAdjustedSource;
 
   const simDurationMs = options?.durationMs ?? 30_000;
+  const rotationClassKey = effectiveUseSkillRotation(options) ? options?.classKey : undefined;
+  const skillRotationOn = rotationClassKey != null;
+  const rotationOptions = skillRotationOn ? options! : undefined;
+  const konamiLocked =
+    Boolean(options?.konamiSkin) && !konamiDamageAllowed(options, options?.targetMonsterKey);
   const abilities = collectGearAbilities(gear, G, options?.classKey);
   let freq = source.frequency ?? 0;
   if (options?.assumeChargeBuffs) {
@@ -244,12 +254,13 @@ export function estimateTotalDps(
   let mitigationMult = plainMitigation;
   const abilityLinesExtra: { key: string; label: string; dps: number; detail?: string }[] = [];
 
-  if (options?.useSkillRotation && options.classKey) {
+  if (skillRotationOn) {
+    const rot = rotationOptions!;
     const swing = resolveBestAutoSwing(source, effectiveTarget, G, {
-      classKey: options.classKey,
-      playerLevel: options.playerLevel ?? 80,
-      mainhandWtype: options.mainhandWtype,
-      splashTargetCount: options.splashTargetCount ?? 0,
+      classKey: rotationClassKey,
+      playerLevel: rot.playerLevel ?? 80,
+      mainhandWtype: rot.mainhandWtype,
+      splashTargetCount: rot.splashTargetCount ?? 0,
       gear,
       simOptions: options,
     });
@@ -271,18 +282,19 @@ export function estimateTotalDps(
   }
 
   let classBuffForFear: ReturnType<typeof estimateClassBuffUplift> | undefined;
-  if (options?.useSkillRotation && options.classKey) {
+  if (skillRotationOn) {
+    const rot = rotationOptions!;
     const baseOutput =
-      (G.classes?.[options.classKey as ClassKey] as { output?: number } | undefined)?.output ?? 100;
+      (G.classes?.[rotationClassKey as ClassKey] as { output?: number } | undefined)?.output ?? 100;
     // Courage bonuses must land before fear; freq/output applied after hit damage is finalized.
     classBuffForFear = estimateClassBuffUplift(G, {
-      classKey: options.classKey,
-      playerLevel: options.playerLevel ?? 80,
-      playerMp: options.playerMp,
-      playerAttackMpCost: options.playerAttackMpCost,
-      mpReduction: options.mpReduction,
-      assumeConsumables: options.assumeConsumables,
-      inventory: options.inventory,
+      classKey: rotationClassKey,
+      playerLevel: rot.playerLevel ?? 80,
+      playerMp: rot.playerMp,
+      playerAttackMpCost: rot.playerAttackMpCost,
+      mpReduction: rot.mpReduction,
+      assumeConsumables: rot.assumeConsumables,
+      inventory: rot.inventory,
       baseOutput,
       autoAttackDps: 0,
       hitDamage: 0,
@@ -311,6 +323,13 @@ export function estimateTotalDps(
     hitDamageBeforeReflection = 0;
   }
 
+  const konamiLine = konamiOverlayLine(options, options?.targetMonsterKey);
+  if (konamiLine) abilityLinesExtra.push(konamiLine);
+  if (konamiLocked) {
+    hitDamage = 0;
+    hitDamageBeforeReflection = 0;
+  }
+
   let autoAttackDps = hitDamage * freq;
   let attackMultFromBuff = 1;
   let effectiveAttackMpCost =
@@ -328,17 +347,18 @@ export function estimateTotalDps(
     );
   }
 
-  if (options?.useSkillRotation && options.classKey) {
+  if (skillRotationOn) {
+    const rot = rotationOptions!;
     const baseOutput =
-      (G.classes?.[options.classKey as ClassKey] as { output?: number } | undefined)?.output ?? 100;
+      (G.classes?.[rotationClassKey as ClassKey] as { output?: number } | undefined)?.output ?? 100;
     const classBuff = estimateClassBuffUplift(G, {
-      classKey: options.classKey,
-      playerLevel: options.playerLevel ?? 80,
-      playerMp: options.playerMp,
-      playerAttackMpCost: options.playerAttackMpCost,
-      mpReduction: options.mpReduction,
-      assumeConsumables: options.assumeConsumables,
-      inventory: options.inventory,
+      classKey: rotationClassKey,
+      playerLevel: rot.playerLevel ?? 80,
+      playerMp: rot.playerMp,
+      playerAttackMpCost: rot.playerAttackMpCost,
+      mpReduction: rot.mpReduction,
+      assumeConsumables: rot.assumeConsumables,
+      inventory: rot.inventory,
       baseOutput,
       autoAttackDps,
       hitDamage,
@@ -362,12 +382,12 @@ export function estimateTotalDps(
     }
 
     const killBuff = estimateKillBuffUplift(G, {
-      classKey: options.classKey,
-      playerLevel: options.playerLevel ?? 80,
-      playerMp: options.playerMp,
+      classKey: rotationClassKey,
+      playerLevel: rot.playerLevel ?? 80,
+      playerMp: rot.playerMp,
       playerAttackMpCost: effectiveAttackMpCost,
-      mpReduction: options.mpReduction,
-      useSkillRotation: options.useSkillRotation,
+      mpReduction: rot.mpReduction,
+      useSkillRotation: skillRotationOn,
       targetHp: effectiveTarget.hp,
       baseOutput,
       autoAttackDps,
@@ -442,7 +462,7 @@ export function estimateTotalDps(
 
   const sneak = estimateInvisSneakDps({
     classKey: options?.classKey,
-    useSkillRotation: options?.useSkillRotation,
+    useSkillRotation: skillRotationOn,
     hitDamage: (effectiveTarget as { "1hp"?: boolean })["1hp"] ? 0 : hitDamage,
     reuseCooldownMs: G.skills.invis?.reuse_cooldown,
   });
@@ -477,18 +497,19 @@ export function estimateTotalDps(
   let skillLines: DpsBreakdown["abilityLines"] = [];
   let throwMonsterHeal = 0;
   let skillUnsimulated: DpsBreakdown["unsimulatedEffects"];
-  if (options?.useSkillRotation && options.classKey) {
+  if (skillRotationOn) {
+    const rot = rotationOptions!;
     // Server calculate_player_stats bakes output + fear into attacker.attack before skills.
     const skillSource =
       attackStatMult !== 1 ? { ...source, attack: source.attack * attackStatMult } : source;
     const rotation = estimateSkillRotationDps(skillSource, effectiveTarget, G, {
-      classKey: options.classKey,
-      playerLevel: options.playerLevel ?? 80,
-      mainhandWtype: options.mainhandWtype,
-      playerMp: options.playerMp,
+      classKey: rotationClassKey,
+      playerLevel: rot.playerLevel ?? 80,
+      mainhandWtype: rot.mainhandWtype,
+      playerMp: rot.playerMp,
       playerAttackMpCost: effectiveAttackMpCost,
-      mpReduction: options.mpReduction,
-      splashTargetCount: options.splashTargetCount ?? 0,
+      mpReduction: rot.mpReduction,
+      splashTargetCount: rot.splashTargetCount ?? 0,
       manasteal: source.manasteal,
       autoHitDamage: hitDamage * attackMultFromBuff,
       autoFrequency: freq,
@@ -496,8 +517,8 @@ export function estimateTotalDps(
       targetMp: effectiveTarget.mp,
       simDurationMs,
       simOptions: options,
-      assumeConsumables: options?.assumeConsumables,
-      inventory: options?.inventory,
+      assumeConsumables: rot.assumeConsumables,
+      inventory: rot.inventory,
       gear,
       restoreMpAttr0: abilities.restore_mp?.attr0,
       humanoidSkillTarget: Boolean(effectiveTarget.humanoid),
@@ -509,23 +530,23 @@ export function estimateTotalDps(
     }
 
     const slotSkills = estimateSlotGatedSkillDps(effectiveTarget, G, gear, {
-      playerMp: options.playerMp,
+      playerMp: rot.playerMp,
       playerAttackMpCost: effectiveAttackMpCost,
-      mpReduction: options.mpReduction,
+      mpReduction: rot.mpReduction,
       simOptions: options,
     });
     skillDps += slotSkills.skillDps;
     skillLines = [...skillLines, ...slotSkills.lines];
 
     const throwSkills = estimateThrowSkillDps(G, {
-      classKey: options.classKey,
-      playerLevel: options.playerLevel ?? 80,
-      playerMp: options.playerMp,
+      classKey: rotationClassKey,
+      playerLevel: rot.playerLevel ?? 80,
+      playerMp: rot.playerMp,
       playerAttackMpCost: effectiveAttackMpCost,
-      mpReduction: options.mpReduction,
-      inventory: options.inventory,
-      assumeConsumables: options.assumeConsumables,
-      throwItem: options.throwItem,
+      mpReduction: rot.mpReduction,
+      inventory: rot.inventory,
+      assumeConsumables: rot.assumeConsumables,
+      throwItem: rot.throwItem,
       targetImmune: Boolean(effectiveTarget.immune),
     });
     skillDps += throwSkills.skillDps;
@@ -583,7 +604,7 @@ export function estimateTotalDps(
   if (auraPlayerDebuffLines?.length) {
     allDebuffs.push(...auraPlayerDebuffLines);
   }
-  if (targetIsImmune(effectiveTarget) && options?.useSkillRotation) {
+  if (targetIsImmune(effectiveTarget) && skillRotationOn) {
     allDebuffs.push(immuneTargetDebuffLine());
   }
   if (potionConfig.poisoned) {
@@ -616,7 +637,7 @@ export function estimateTotalDps(
     playerMp: options?.playerMp,
     playerAttackMpCost: effectiveAttackMpCost,
     mpReduction: options?.mpReduction,
-    useSkillRotation: options?.useSkillRotation,
+    useSkillRotation: skillRotationOn,
     assumeConsumables: options?.assumeConsumables,
     inventory: options?.inventory,
     mainhandWtype: options?.mainhandWtype,

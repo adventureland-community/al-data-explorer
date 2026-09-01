@@ -98,6 +98,10 @@ export type CombatSimPanelProps = {
   onPlayerGoldChange?: (gold: number) => void;
   comboStacks?: number;
   onComboStacksChange?: (count: number) => void;
+  konamiSkin?: boolean;
+  onKonamiSkinChange?: (value: boolean) => void;
+  konamiTargetLock?: MonsterKey;
+  onKonamiTargetLockChange?: (key: MonsterKey) => void;
   /** undefined = auto (paladin + rotation); true/false = explicit override */
   assumeMshield?: boolean;
   onAssumeMshieldChange?: (value: boolean) => void;
@@ -321,6 +325,8 @@ function computeBreakdown(args: {
   assumeChargeBuffs: boolean;
   useSkillRotation: boolean;
   comboStacks: number;
+  konamiSkin: boolean;
+  konamiTargetLock?: MonsterKey;
   assumeMarked: boolean;
   assumeConsumables: boolean;
   potionSim: PotionSimConfig;
@@ -354,6 +360,8 @@ function computeBreakdown(args: {
     targetStripConditionCount,
     playerGold,
     comboStacks,
+    konamiSkin,
+    konamiTargetLock,
     monsterAbilities,
     targetMonsterKey,
     mapKey,
@@ -387,6 +395,8 @@ function computeBreakdown(args: {
     playerMp: stats.mp,
     playerAttackMpCost: stats.mp_cost,
     mpReduction: stats.mp_reduction,
+    konamiSkin: konamiSkin || undefined,
+    konamiTargetLock: konamiSkin ? konamiTargetLock ?? targetMonsterKey : undefined,
   };
   const simOpts =
     simMode === "event"
@@ -450,6 +460,10 @@ export function CombatSimPanel({
   onPlayerGoldChange,
   comboStacks: comboProp,
   onComboStacksChange,
+  konamiSkin: konamiSkinProp,
+  onKonamiSkinChange,
+  konamiTargetLock: konamiTargetLockProp,
+  onKonamiTargetLockChange,
   assumeMshield: mshieldProp,
   onAssumeMshieldChange,
   mapKey: mapKeyProp,
@@ -528,6 +542,15 @@ export function CombatSimPanel({
   const [internalCombo, setInternalCombo] = useState(1);
   const comboStacks = comboProp ?? internalCombo;
   const setComboStacks = onComboStacksChange ?? setInternalCombo;
+  const [internalKonamiSkin, setInternalKonamiSkin] = useState(false);
+  const konamiSkin = konamiSkinProp ?? internalKonamiSkin;
+  const setKonamiSkin = onKonamiSkinChange ?? setInternalKonamiSkin;
+  const [internalKonamiTargetLock, setInternalKonamiTargetLock] = useState<MonsterKey | undefined>(
+    undefined,
+  );
+  const konamiTargetLock = konamiTargetLockProp ?? internalKonamiTargetLock;
+  const setKonamiTargetLock = onKonamiTargetLockChange ?? setInternalKonamiTargetLock;
+  const effectiveKonamiTargetLock = konamiSkin ? konamiTargetLock ?? targetMonster : undefined;
   const [internalMshieldOverride, setInternalMshieldOverride] = useState<boolean | undefined>(
     undefined,
   );
@@ -599,6 +622,8 @@ export function CombatSimPanel({
       targetStripConditionCount,
       playerGold,
       comboStacks,
+      konamiSkin,
+      konamiTargetLock: effectiveKonamiTargetLock,
       monsterAbilities: monster.abilities as Record<string, MonsterAbilityDef> | undefined,
       targetMonsterKey: targetMonster,
       mapKey,
@@ -625,6 +650,8 @@ export function CombatSimPanel({
     targetStripConditionCount,
     playerGold,
     comboStacks,
+    konamiSkin,
+    effectiveKonamiTargetLock,
     targetEntity,
     targetMonster,
     mapKey,
@@ -741,6 +768,8 @@ export function CombatSimPanel({
         targetStripConditionCount,
         playerGold,
         comboStacks,
+        konamiSkin,
+        konamiTargetLock: effectiveKonamiTargetLock,
         monsterAbilities: monster.abilities as Record<string, MonsterAbilityDef> | undefined,
         targetMonsterKey: targetMonster,
         mapKey,
@@ -951,6 +980,38 @@ export function CombatSimPanel({
                 </Typography>
               }
             />
+            <FormControlLabel
+              control={
+                <Checkbox
+                  size="small"
+                  checked={konamiSkin}
+                  onChange={(_, v) => setKonamiSkin(v)}
+                />
+              }
+              label={
+                <Typography variant="caption" color="text.secondary">
+                  Konami skin (auto-attack only, target lock)
+                </Typography>
+              }
+            />
+            {konamiSkin && (
+              <FormControl size="small" fullWidth sx={{ mb: 1 }}>
+                <InputLabel id="combat-sim-konami-lock-label">Konami target lock</InputLabel>
+                <Select
+                  labelId="combat-sim-konami-lock-label"
+                  label="Konami target lock"
+                  value={effectiveKonamiTargetLock ?? targetMonster}
+                  onChange={(e) => setKonamiTargetLock(e.target.value as MonsterKey)}
+                >
+                  {Object.keys(G.monsters).map((key) => (
+                    <MenuItem key={key} value={key}>
+                      {G.monsters[key as MonsterKey]?.name ?? key}
+                      {key === targetMonster ? " (current target)" : ""}
+                    </MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+            )}
             <FormControlLabel
               control={
                 <Checkbox

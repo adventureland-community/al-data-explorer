@@ -124,6 +124,10 @@ export type CombatSimOptions = {
   potionSim?: import("./potionsAndElixirs").PotionSimConfig;
   /** Model elixir withdrawal debuff on player stats (post-elixir crash). */
   assumeWithdrawal?: boolean;
+  /** Konami tskin: only plain auto-attacks; damage only vs target lock monster type. */
+  konamiSkin?: boolean;
+  /** G.monsters key for konami target_lock (defaults to current target in UI). */
+  konamiTargetLock?: string;
   /** G.maps key for freeze/poison/burn proc multipliers (winterland, desertland). */
   mapKey?: string;
 };
