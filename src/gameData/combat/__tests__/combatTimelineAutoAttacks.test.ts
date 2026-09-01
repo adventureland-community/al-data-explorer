@@ -4,15 +4,30 @@ import { createKillBuffEventState } from "../killBuffEventSim";
 import type { TimelineTickContext, TimelineTickState } from "../combatTimelineTickState";
 import { loadCombatTestG } from "../testing/combatTestFixtures";
 
+function splashArraysFromCtx(partial: Partial<TimelineTickContext>): {
+  splashFactorsPerTarget: number[];
+  splashAvoidChancesPerTarget: number[];
+} {
+  const count = partial.splashTargetCount ?? 0;
+  const factor = partial.splashFactorPerPrimaryHit ?? 0;
+  const avoid = partial.avoidChance ?? partial.target?.avoidance ?? 0;
+  return {
+    splashFactorsPerTarget:
+      partial.splashFactorsPerTarget ?? Array.from({ length: count }, () => factor),
+    splashAvoidChancesPerTarget:
+      partial.splashAvoidChancesPerTarget ?? Array.from({ length: count }, () => avoid),
+  };
+}
+
 function makeCtx(
   overrides: Partial<TimelineTickContext> & { rng?: () => number },
 ): TimelineTickContext {
   const G = loadCombatTestG();
   const rng = overrides.rng ?? (() => 0.5);
-  return {
+  const base = {
     G,
-    source: { attack: 100, frequency: 10, damage_type: "physical" },
-    skillSource: { attack: 100, frequency: 10, damage_type: "physical" },
+    source: { attack: 100, frequency: 10, damage_type: "physical" as const },
+    skillSource: { attack: 100, frequency: 10, damage_type: "physical" as const },
     target: { armor: 0, resistance: 0, hp: 10_000 },
     abilities: {},
     rng,
@@ -47,6 +62,10 @@ function makeCtx(
     forcePoison: false,
     sugarrushDuration: 0,
     onTargetCondition: () => {},
+  };
+  return {
+    ...base,
+    ...splashArraysFromCtx({ ...base, ...overrides }),
     ...overrides,
   };
 }

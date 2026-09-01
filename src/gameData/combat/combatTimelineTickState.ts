@@ -78,6 +78,8 @@ export type TimelineTickContext = {
   sneakCooldownMs: number;
   splashTargetCount: number;
   splashFactorPerPrimaryHit: number;
+  splashFactorsPerTarget: number[];
+  splashAvoidChancesPerTarget: number[];
   burnAbility: GearAbility | undefined;
   restoreMpAttr0: number;
   attackMpCostAt: (time: number) => number;

@@ -1,4 +1,4 @@
-export type { CombatEntity, CombatSimOptions, DamageType, DpsBreakdown } from "./types";
+export type { CombatEntity, CombatSimOptions, DamageType, DpsBreakdown, SplashSecondaryTarget } from "./types";
 export { applyItemStats, type PlayerStatBucket } from "./applyItemStats";
 export { damageMultiplier, mitigationMultiplier } from "./damageMultiplier";
 export { estimateHitDamage, pureFirstAttackDamage } from "./estimateHitDamage";

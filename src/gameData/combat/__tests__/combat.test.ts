@@ -230,6 +230,31 @@ describe("estimateTotalDps abilities", () => {
     expect(bd.totalDps).toBeGreaterThan(bd.autoAttackDps);
   });
 
+  it("splash DPS accounts for per-target defense when secondary targets differ", () => {
+    const gear = { mainhand: matrixItemAtLevel("sparkstaff", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: mage,
+      level: 80,
+      gear,
+      G,
+    });
+    const softTarget = { armor: 0, resistance: 0, hp: 1_000_000 };
+    const uniform = estimateTotalDps(stats, softTarget, G, gear, {
+      classKey: "mage",
+      splashTargetCount: 2,
+    });
+    const mixed = estimateTotalDps(stats, softTarget, G, gear, {
+      classKey: "mage",
+      splashTargetCount: 2,
+      splashSecondaryTargets: [
+        { armor: 0, resistance: 0 },
+        { armor: 0, resistance: 200 },
+      ],
+    });
+    expect((mixed.splashDps ?? 0) < (uniform.splashDps ?? 0)).toBe(true);
+    expect(mixed.splashLines?.[0]?.detail).toContain("mixed defenses");
+  });
+
   it("splash DPS equals primary hit × freq × targets × server splash factor", () => {
     const gear = { mainhand: matrixItemAtLevel("sparkstaff", 0) };
     const stats = resolveCombatStatsFromLoadout({

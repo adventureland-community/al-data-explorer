@@ -1,12 +1,19 @@
 import type { SplashHitStats } from "./abilityProc";
-import { totalSplashPerHit } from "./abilityProc";
+import { collectSplashHitStats, totalSplashPerHit } from "./abilityProc";
 import { avoidanceHitFactor } from "./hitModifiers";
 import { rollAvoidanceLanded } from "./outgoingHitBlockRoll";
-import type { CombatEntity } from "./types";
+import type { CombatEntity, SplashSecondaryTarget } from "./types";
+
+export type { SplashSecondaryTarget };
 
 export type SplashSecondaryRollCtx = {
   rng: () => number;
   avoidChance: number;
+};
+
+export type SplashSecondaryPerTargetRollCtx = {
+  rng: () => number;
+  avoidChances: number[];
 };
 
 /**
@@ -31,6 +38,51 @@ export function expectedSplashDps(args: {
   return freq * splashTargetCount * perPrimarySplashTotal * avoidFactor;
 }
 
+/** One row per nearby target; defaults to primary target stats when overrides are shorter. */
+export function resolveSplashSecondaryTargets(
+  primaryTarget: SplashSecondaryTarget,
+  splashTargetCount: number,
+  overrides?: SplashSecondaryTarget[],
+): SplashSecondaryTarget[] {
+  if (splashTargetCount <= 0) return [];
+  return Array.from({ length: splashTargetCount }, (_, index) => overrides?.[index] ?? primaryTarget);
+}
+
+/** Server splash factor per target: Σ intensity × damage_multiplier(target defense) / 100 at primaryHit=1. */
+export function splashFactorPerPrimaryHitForTarget(
+  source: Pick<CombatEntity, "damage_type">,
+  target: SplashSecondaryTarget,
+  intensities: { key: string; label: string; intensity: number }[],
+): number {
+  return totalSplashPerHit(collectSplashHitStats(source, target, intensities, 1));
+}
+
+export function splashFactorsPerTarget(
+  source: Pick<CombatEntity, "damage_type">,
+  targets: SplashSecondaryTarget[],
+  intensities: { key: string; label: string; intensity: number }[],
+): number[] {
+  return targets.map((target) => splashFactorPerPrimaryHitForTarget(source, target, intensities));
+}
+
+/** Formulation splash DPS when nearby targets have different defenses. */
+export function expectedSplashDpsPerTargets(args: {
+  freq: number;
+  primaryHit: number;
+  factorsPerTarget: number[];
+  targets: SplashSecondaryTarget[];
+}): number {
+  const { freq, primaryHit, factorsPerTarget, targets } = args;
+  if (freq <= 0 || primaryHit <= 0 || targets.length === 0) return 0;
+  let total = 0;
+  for (let i = 0; i < targets.length; i++) {
+    const factor = factorsPerTarget[i] ?? 0;
+    if (factor <= 0) continue;
+    total += freq * primaryHit * factor * splashSecondaryAvoidFactor(targets[i]);
+  }
+  return total;
+}
+
 /** Event sim: roll avoidance independently per nearby secondary target. */
 export function rollSplashSecondariesDamage(args: {
   primaryHit: number;
@@ -46,6 +98,31 @@ export function rollSplashSecondariesDamage(args: {
   for (let i = 0; i < splashTargetCount; i++) {
     if (rollAvoidanceLanded(ctx)) {
       total += splashPerTarget;
+    }
+  }
+  return total;
+}
+
+/** Event sim with per-target splash factors and avoidance. */
+export function rollSplashSecondariesDamagePerTarget(args: {
+  primaryHit: number;
+  factorsPerTarget: number[];
+  ctx: SplashSecondaryPerTargetRollCtx;
+}): number {
+  const { primaryHit, factorsPerTarget, ctx } = args;
+  if (primaryHit <= 0 || factorsPerTarget.length === 0) return 0;
+
+  let total = 0;
+  for (let i = 0; i < factorsPerTarget.length; i++) {
+    const factor = factorsPerTarget[i] ?? 0;
+    if (factor <= 0) continue;
+    if (
+      rollAvoidanceLanded({
+        rng: ctx.rng,
+        avoidChance: ctx.avoidChances[i] ?? 0,
+      })
+    ) {
+      total += primaryHit * factor;
     }
   }
   return total;

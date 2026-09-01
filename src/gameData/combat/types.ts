@@ -43,6 +43,8 @@ export type CombatEntity = {
   mp?: number;
 };
 
+export type SplashSecondaryTarget = Pick<CombatEntity, "armor" | "resistance" | "avoidance">;
+
 export type DpsBreakdown = {
   /** Expected damage per auto-attack before frequency. */
   hitDamage: number;
@@ -86,6 +88,8 @@ export type CombatSimOptions = {
   durationMs?: number;
   /** Extra nearby targets hit by explosion/blast splash (0 = primary only). */
   splashTargetCount?: number;
+  /** Per-nearby-target armor/resistance/avoidance when mobs differ (defaults to primary target). */
+  splashSecondaryTargets?: SplashSecondaryTarget[];
   /** Include expected evasion (default true). Event sim sets false to roll per hit. */
   expectedEvasion?: boolean;
   /** Model power/xpower glove buff as always active (charge ability). */

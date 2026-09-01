@@ -74,6 +74,8 @@ describe("timeline tick state", () => {
       sneakCooldownMs: 0,
       splashTargetCount: 0,
       splashFactorPerPrimaryHit: 0,
+      splashFactorsPerTarget: [],
+      splashAvoidChancesPerTarget: [],
       burnAbility: undefined,
       restoreMpAttr0: 0,
       attackMpCostAt: () => 0,

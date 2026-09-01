@@ -6,7 +6,7 @@ import { comboMultiplierForMobbingHit } from "./comboMobbing";
 import { onHitSustain, rogueStackBonusAtHit, rogueStackMaxFromG } from "./hitModifiers";
 import { merchantHitWithGold } from "./merchantCombat";
 import { rollOutgoingHitOutcome } from "./outgoingHitBlockRoll";
-import { rollSplashSecondariesDamage } from "./splashSecondary";
+import { rollSplashSecondariesDamagePerTarget } from "./splashSecondary";
 import { rollMpAfterConsume } from "./restoreMp";
 import { invincibleBlocksHit } from "./targetInvincible";
 import type { OutgoingCombatSource } from "./totalDpsTypes";
@@ -150,12 +150,11 @@ export function processDueTimelineAutoAttacks(
       ctx.playerOutgoingEvent?.onProcHit(attackT, true);
     }
 
-    if (ctx.splashTargetCount > 0 && ctx.splashFactorPerPrimaryHit > 0 && hit > 0) {
-      tickState.splashDamage += rollSplashSecondariesDamage({
+    if (ctx.splashTargetCount > 0 && hit > 0 && ctx.splashFactorsPerTarget.length > 0) {
+      tickState.splashDamage += rollSplashSecondariesDamagePerTarget({
         primaryHit: hit,
-        splashFactorPerPrimaryHit: ctx.splashFactorPerPrimaryHit,
-        splashTargetCount: ctx.splashTargetCount,
-        ctx,
+        factorsPerTarget: ctx.splashFactorsPerTarget,
+        ctx: { rng: ctx.rng, avoidChances: ctx.splashAvoidChancesPerTarget },
       });
     }
 

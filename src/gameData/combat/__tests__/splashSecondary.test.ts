@@ -2,7 +2,10 @@ import { collectSplashHitStats } from "../abilityProc";
 import {
   allocateSplashLines,
   expectedSplashDps,
+  expectedSplashDpsPerTargets,
   rollSplashSecondariesDamage,
+  rollSplashSecondariesDamagePerTarget,
+  splashFactorPerPrimaryHitForTarget,
   splashSecondaryAvoidFactor,
 } from "../splashSecondary";
 
@@ -49,6 +52,40 @@ describe("splashSecondary", () => {
       },
     });
     expect(noneLand).toBe(0);
+  });
+
+  it("expectedSplashDpsPerTargets uses each target defense", () => {
+    const soft = { armor: 0, resistance: 0 };
+    const tough = { armor: 200, resistance: 0 };
+    const intensities = [{ key: "explosion-a", label: "Explosion", intensity: 36 }];
+    const softFactor = splashFactorPerPrimaryHitForTarget({ damage_type: "physical" }, soft, intensities);
+    const toughFactor = splashFactorPerPrimaryHitForTarget({ damage_type: "physical" }, tough, intensities);
+    expect(toughFactor).toBeLessThan(softFactor);
+    const mixed = expectedSplashDpsPerTargets({
+      freq: 2,
+      primaryHit: 100,
+      factorsPerTarget: [softFactor, toughFactor],
+      targets: [soft, tough],
+    });
+    const uniform = expectedSplashDps({
+      freq: 2,
+      splashTargetCount: 2,
+      perPrimarySplashTotal: 100 * softFactor,
+      avoidFactor: 1,
+    });
+    expect(mixed).toBeLessThan(uniform);
+  });
+
+  it("rollSplashSecondariesDamagePerTarget applies per-target factors", () => {
+    const total = rollSplashSecondariesDamagePerTarget({
+      primaryHit: 100,
+      factorsPerTarget: [0.5, 0.25],
+      ctx: {
+        avoidChances: [0, 0],
+        rng: () => 0.9,
+      },
+    });
+    expect(total).toBeCloseTo(75, 5);
   });
 
   it("allocateSplashLines sums to measured splash DPS", () => {

@@ -3,6 +3,10 @@ import { ItemInfo, SlotType, ClassKey } from "typed-adventureland";
 import { CustomGData } from "../../GDataContext";
 import { collectSplashHitStats, totalSplashPerHit } from "./abilityProc";
 import {
+  resolveSplashSecondaryTargets,
+  splashFactorsPerTarget as computeSplashFactorsPerTarget,
+} from "./splashSecondary";
+import {
   chargeBuffAttackMpCostDelta,
   chargeBuffFrequencyBonus,
   sugarrushAttackMpCostDeltaWeighted,
@@ -280,7 +284,18 @@ export function buildCombatTimelineRun(
     source.damage_type,
   );
   const splashTargetCount = options?.splashTargetCount ?? 0;
-  const splashFactorPerPrimaryHit = totalSplashPerHit(
+  const splashSecondaryTargets = resolveSplashSecondaryTargets(
+    target,
+    splashTargetCount,
+    options?.splashSecondaryTargets,
+  );
+  const splashFactorsPerTarget = computeSplashFactorsPerTarget(
+    source,
+    splashSecondaryTargets,
+    splashIntensities,
+  );
+  const splashAvoidChancesPerTarget = splashSecondaryTargets.map((row) => row.avoidance ?? 0);
+  const splashFactorPerPrimaryHit = splashFactorsPerTarget[0] ?? totalSplashPerHit(
     collectSplashHitStats(source, target, splashIntensities, 1),
   );
   const restoreMpAttr0 = abilities.restore_mp?.attr0 ?? 0;
@@ -468,6 +483,8 @@ export function buildCombatTimelineRun(
     sneakCooldownMs,
     splashTargetCount,
     splashFactorPerPrimaryHit,
+    splashFactorsPerTarget,
+    splashAvoidChancesPerTarget,
     burnAbility,
     restoreMpAttr0,
     attackMpCostAt,
