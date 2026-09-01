@@ -57,7 +57,12 @@ import {
   monsterGoldstealEnabled,
   monsterGoldstealHitLandFactor,
 } from "./monsterGoldsteal";
-import { fearAttackMultiplier, fearFromTargetPack, playerDreturnReturnDps } from "./fearAndSneak";
+import {
+  fearAttackMultiplier,
+  fearFromTargetPack,
+  INVIS_SNEAK_MULTIPLIER,
+  playerDreturnReturnDps,
+} from "./fearAndSneak";
 import {
   collectSlotGatedTimedSkills,
   collectMerchantThrowTimedSkill,
@@ -396,7 +401,9 @@ export function simulateCombatTimeline(
       ? G.skills.invis?.reuse_cooldown ?? 12_000
       : 0;
   let nextSneakAt = 0;
-  const sneakMult = 1.25;
+  let sneakBonusDamage = 0;
+  let rogueStackBonusDamage = 0;
+  const sneakMult = INVIS_SNEAK_MULTIPLIER;
   let nextPotionAt = 0;
   const potionConfig = resolvePotionSimConfig({
     potionSim: options?.potionSim,
@@ -537,6 +544,7 @@ export function simulateCombatTimeline(
         let hit = scaledBaseHit * variance * hitScale * outputMult;
 
         if (sneakCooldownMs > 0 && t >= nextSneakAt) {
+          sneakBonusDamage += hit * (sneakMult - 1);
           hit *= sneakMult;
           nextSneakAt = t + sneakCooldownMs;
         }
@@ -553,7 +561,9 @@ export function simulateCombatTimeline(
 
         if (options?.classKey === "rogue" && !(target as { "1hp"?: boolean })["1hp"]) {
           rogueHitIndex += 1;
-          hit += rogueStackBonusAtHit(rogueHitIndex, rogueStackMaxFromG(G)) * hitMult;
+          const stackBonus = rogueStackBonusAtHit(rogueHitIndex, rogueStackMaxFromG(G)) * hitMult;
+          rogueStackBonusDamage += stackBonus;
+          hit += stackBonus;
         }
 
         autoDamage += hit;
@@ -781,6 +791,22 @@ export function simulateCombatTimeline(
       label: "Damage return",
       dps: eventDreturnDps,
       detail: eventDreturnReturn.detail,
+    });
+  }
+  if (sneakBonusDamage > 0 && options?.useSkillRotation && options?.classKey === "rogue") {
+    eventAbilityLines.push({
+      key: "skill:invis",
+      label: gSkill(G, "invis")?.name ?? "Assassin's Smoke",
+      dps: sneakBonusDamage / seconds,
+      detail: `${sneakMult}× sneak hits · event sim`,
+    });
+  }
+  if (rogueStackBonusDamage > 0 && options?.classKey === "rogue") {
+    eventAbilityLines.push({
+      key: "stack",
+      label: "Rogue stack",
+      dps: rogueStackBonusDamage / seconds,
+      detail: `+stack per hit (cap ${rogueStackMaxFromG(G)}) · event sim`,
     });
   }
   const eventReturnDps = eventReflectDps + eventDreturnDps;

@@ -81,6 +81,32 @@ describe("fear and sneak in total DPS", () => {
     expect(bd.abilityLines?.some((l) => l.key === "skill:invis")).toBe(true);
   });
 
+  it("event sim shows invis sneak and rogue stack breakdown lines", () => {
+    const rogue = { className: "rogue", ...data.classes.rogue };
+    const gear = { mainhand: matrixItemAtLevel("dagger", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: rogue,
+      level: 80,
+      gear,
+      G,
+    });
+    const event = estimateTotalDps(stats, ent, G, gear, {
+      classKey: "rogue",
+      useSkillRotation: true,
+      mode: "event",
+      durationMs: 30_000,
+      playerLevel: 80,
+      mainhandWtype: "dagger",
+      playerMp: stats.mp,
+      playerAttackMpCost: stats.mp_cost,
+      rng: () => 0.5,
+    });
+    expect(event.abilityLines?.some((l) => l.key === "skill:invis")).toBe(true);
+    expect(event.abilityLines?.some((l) => l.key === "stack")).toBe(true);
+    const invis = event.abilityLines?.find((l) => l.key === "skill:invis");
+    expect(invis?.detail).toContain("event sim");
+  });
+
   it("fear from oversized pack reduces DPS vs courage budget", () => {
     const mage = { className: "mage", ...data.classes.mage };
     const gear = { mainhand: matrixItemAtLevel("staff", 0) };
