@@ -679,6 +679,9 @@ export function CombatSimPanel({
         gear,
         targetMonsterKey: targetMonster,
         mapKey,
+        mode: simMode,
+        durationMs: simMode === "event" ? 30_000 : undefined,
+        rng: simMode === "event" ? () => 0.5 : undefined,
       },
     );
   }, [
@@ -698,6 +701,7 @@ export function CombatSimPanel({
     mapKey,
     monsterLevel,
     monsterGrow,
+    simMode,
   ]);
 
   const statWeights = useMemo(() => {
