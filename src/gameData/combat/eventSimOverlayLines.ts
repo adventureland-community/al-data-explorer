@@ -1,5 +1,11 @@
 import type { CustomGData } from "../../GDataContext";
 import type { ResolvedAutoSwing } from "./attackShareDps";
+import {
+  attackShareOverlayDescriptor,
+  comboOverlayDescriptor,
+  eventAttributionLine,
+  fearOverlayDescriptor,
+} from "./combatOverlayDescriptors";
 import { estimateClassBuffUplift } from "./classBuffDps";
 import type { KillBuffEventState } from "./killBuffEventSim";
 import { gSkill } from "./gIndexTypes";
@@ -104,30 +110,12 @@ export function buildEventSimOverlayLines(args: {
   const suffix = " · event sim";
   const overlays: EventAbilityLine[] = [];
 
-  if (comboMult > 1) {
-    overlays.push({
-      key: "combo",
-      label: "Mobbing combo",
-      dps: 0,
-      detail: `${comboStacks} stacks · ${comboMult.toFixed(2)}× attack${suffix}`,
-    });
-  }
-  if (fearMult < 1) {
-    overlays.push({
-      key: "fear",
-      label: "Fear",
-      dps: 0,
-      detail: `${fearInfo.targetCount} targets − ${fearInfo.courageBudget} courage → fear ${fearInfo.fear} · ${fearMult}× attack${suffix}`,
-    });
-  }
-  if (autoSwing?.skillKey && autoSwing.perSwingDamage > baseHit) {
-    overlays.push({
-      key: `skill:${autoSwing.skillKey}`,
-      label: autoSwing.skillLabel ?? autoSwing.skillKey,
-      dps: 0,
-      detail: `${autoSwing.skillDetail ?? "attack-share"}${suffix}`,
-    });
-  }
+  const comboOverlay = comboOverlayDescriptor(comboStacks, comboMult, suffix);
+  if (comboOverlay) overlays.push(eventAttributionLine(comboOverlay));
+  const fearOverlay = fearOverlayDescriptor(fearInfo, fearMult, suffix);
+  if (fearOverlay) overlays.push(eventAttributionLine(fearOverlay));
+  const swingOverlay = attackShareOverlayDescriptor(autoSwing, baseHit, suffix);
+  if (swingOverlay) overlays.push(eventAttributionLine(swingOverlay));
   if (options?.useSkillRotation && options.classKey) {
     const classBuffLines = estimateClassBuffUplift(G, {
       classKey: options.classKey,

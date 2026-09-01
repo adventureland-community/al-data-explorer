@@ -22,6 +22,12 @@ import { estimateSkillSustainLines } from "./skillSustain";
 import { potionSustainLines, resolvePotionSimConfig } from "./potionsAndElixirs";
 import { conditionDebuffLine, playerPoisonedFrequencyMultiplier } from "./gConditions";
 import { resolveBestAutoSwing } from "./attackShareDps";
+import {
+  attackShareOverlayDescriptor,
+  comboOverlayDescriptor,
+  fearOverlayDescriptor,
+  formulationAbilityLine,
+} from "./combatOverlayDescriptors";
 import { applyComboMultiplierToSkillLines, comboDamageMultiplier } from "./comboMultiplier";
 import { collectRotationDebuffLines, withAssumedTargetDebuffs } from "./targetDebuffs";
 import { immuneTargetDebuffLine, targetIsImmune } from "./targetImmunity";
@@ -253,12 +259,8 @@ export function estimateTotalDps(
     hitDamageBeforeReflection = swing.damageBeforeReflection;
     mitigationMult = swing.mitigationMult;
     if (swing.skillKey && swing.perSwingDamage > plainHitDamage) {
-      abilityLinesExtra.push({
-        key: `skill:${swing.skillKey}`,
-        label: swing.skillLabel ?? swing.skillKey,
-        dps: 0,
-        detail: swing.skillDetail,
-      });
+      const overlay = attackShareOverlayDescriptor(swing, plainHitDamage);
+      if (overlay) abilityLinesExtra.push(formulationAbilityLine(overlay));
     }
   }
 
@@ -266,12 +268,8 @@ export function estimateTotalDps(
   if (comboMult > 1) {
     hitDamage *= comboMult;
     hitDamageBeforeReflection *= comboMult;
-    abilityLinesExtra.push({
-      key: "combo",
-      label: "Mobbing combo",
-      dps: 0,
-      detail: `${options?.comboStacks ?? 1} stacks · ${comboMult.toFixed(2)}× attack`,
-    });
+    const overlay = comboOverlayDescriptor(options?.comboStacks ?? 1, comboMult);
+    if (overlay) abilityLinesExtra.push(formulationAbilityLine(overlay));
   }
 
   let classBuffForFear: ReturnType<typeof estimateClassBuffUplift> | undefined;
@@ -306,12 +304,8 @@ export function estimateTotalDps(
   if (fearMult < 1) {
     hitDamage *= fearMult;
     hitDamageBeforeReflection *= fearMult;
-    abilityLinesExtra.push({
-      key: "fear",
-      label: "Fear",
-      dps: 0,
-      detail: `${fearInfo.targetCount} targets − ${fearInfo.courageBudget} courage → fear ${fearInfo.fear} · ${fearMult}× attack`,
-    });
+    const overlay = fearOverlayDescriptor(fearInfo, fearMult);
+    if (overlay) abilityLinesExtra.push(formulationAbilityLine(overlay));
   }
 
   if (targetIsInvincible(effectiveTarget)) {
