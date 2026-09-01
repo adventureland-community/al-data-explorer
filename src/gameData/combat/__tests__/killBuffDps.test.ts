@@ -86,4 +86,27 @@ describe("purify kill_buff purifier", () => {
     const expectedMult = 1 + ((cond.output ?? 0) / baseOutput) * uptime;
     expect(smashWith / smashWithout).toBeCloseTo(expectedMult, 2);
   });
+
+  it("event sim applies purifier killbuff when purify one-shots goo", () => {
+    const paladin = { className: "paladin", ...data.classes.paladin };
+    const gear = { mainhand: matrixItemAtLevel("mace", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: paladin,
+      level: 80,
+      gear,
+      G,
+    });
+    const event = estimateTotalDps(stats, goo, G, gear, {
+      classKey: "paladin",
+      useSkillRotation: true,
+      mode: "event",
+      durationMs: 60_000,
+      playerLevel: 80,
+      mainhandWtype: "mace",
+      playerMp: stats.mp,
+      playerAttackMpCost: stats.mp_cost,
+      rng: () => 0.01,
+    });
+    expect(event.abilityLines?.some((l) => l.key.startsWith("killbuff:purifier"))).toBe(true);
+  });
 });

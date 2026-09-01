@@ -30,6 +30,87 @@ function purifyDamagePerCast(
   ).damage;
 }
 
+export type KillBuffOnKillConfig = {
+  skillKey: string;
+  conditionKey: string;
+  label: string;
+  durationMs: number;
+  cooldownMs: number;
+  frequencyBonus: number;
+  outputAdd: number;
+};
+
+/** Paladin purify → purifier when the skill is available in rotation. */
+export function purifyKillBuffConfig(
+  G: CustomGData,
+  classKey: string | undefined,
+  playerLevel: number,
+): KillBuffOnKillConfig | null {
+  if (classKey !== "paladin") return null;
+  const skill = gSkill(G, "purify");
+  if (!skill?.kill_buff || !skill.cooldown || skill.cooldown <= 0) return null;
+  if (skill.level != null && skill.level > playerLevel) return null;
+  const cond = gConditionEntry(G, skill.kill_buff);
+  if (!cond?.buff) return null;
+  return {
+    skillKey: "purify",
+    conditionKey: skill.kill_buff,
+    label: cond.name ?? skill.kill_buff,
+    durationMs: cond.duration ?? 8000,
+    cooldownMs: skill.cooldown,
+    frequencyBonus: typeof cond.frequency === "number" ? cond.frequency : 0,
+    outputAdd: typeof cond.output === "number" ? cond.output : 0,
+  };
+}
+
+export function purifyOneShotDamage(
+  G: CustomGData,
+  target: HitDamageTarget,
+  simOptions?: CombatSimOptions,
+): number {
+  return purifyDamagePerCast(G, target, simOptions);
+}
+
+export function killBuffAbilityLines(args: {
+  config: KillBuffOnKillConfig;
+  uptime: number;
+  hitDamage: number;
+  autoAttackDps: number;
+  baseOutput: number;
+  detailSuffix: string;
+}): ClassBuffUplift["lines"] {
+  const { config, uptime, hitDamage, autoAttackDps, baseOutput, detailSuffix } = args;
+  if (uptime <= 0) return [];
+  const lines: ClassBuffUplift["lines"] = [];
+  if (config.frequencyBonus > 0 && hitDamage > 0) {
+    const sustained = config.frequencyBonus * uptime;
+    const dps = hitDamage * sustained;
+    if (dps > 0) {
+      lines.push({
+        key: `killbuff:${config.conditionKey}`,
+        label: config.label,
+        dps,
+        detail: `+${config.frequencyBonus} frequency · ${(uptime * 100).toFixed(
+          0,
+        )}% uptime${detailSuffix}`,
+      });
+    }
+  }
+  if (config.outputAdd > 0 && baseOutput > 0 && autoAttackDps > 0) {
+    const mult = 1 + (config.outputAdd / baseOutput) * uptime;
+    const dps = autoAttackDps * (mult - 1);
+    if (dps > 0) {
+      lines.push({
+        key: `killbuff:${config.conditionKey}:output`,
+        label: `${config.label} output`,
+        dps,
+        detail: `+${config.outputAdd} output · ${(uptime * 100).toFixed(0)}% uptime${detailSuffix}`,
+      });
+    }
+  }
+  return lines;
+}
+
 /**
  * Kill-triggered buff uplift (e.g. paladin purify → purifier on kill).
  * Models sustained uptime when the skill one-shots the target each cast.
@@ -62,9 +143,11 @@ export function estimateKillBuffUplift(
   };
   if (!options.useSkillRotation || options.classKey !== "paladin") return empty;
 
+  const config = purifyKillBuffConfig(G, options.classKey, options.playerLevel);
+  if (!config) return empty;
+
   const skill = gSkill(G, "purify");
-  if (!skill?.kill_buff || !skill.cooldown || skill.cooldown <= 0) return empty;
-  if (skill.level != null && skill.level > options.playerLevel) return empty;
+  if (!skill) return empty;
 
   const castMp = resolveSkillCastMpCost(
     "purify",
@@ -80,50 +163,33 @@ export function estimateKillBuffUplift(
   const perCast = purifyDamagePerCast(G, options.target, options.simOptions);
   if (perCast < targetHp) return empty;
 
-  const condKey = skill.kill_buff;
-  const cond = gConditionEntry(G, condKey);
-  if (!cond?.buff) return empty;
-
-  const durationMs = cond.duration ?? 8000;
-  const uptime = buffUptime(durationMs, skill.cooldown);
+  const uptime = buffUptime(config.durationMs, config.cooldownMs);
   if (uptime <= 0) return empty;
 
   let frequencyBonus = 0;
   let attackMultiplier = 1;
   const lines: ClassBuffUplift["lines"] = [];
 
-  const freqAdd = typeof cond.frequency === "number" ? cond.frequency : 0;
-  const outputAdd = typeof cond.output === "number" ? cond.output : 0;
-
-  if (freqAdd > 0) {
-    const sustained = freqAdd * uptime;
-    frequencyBonus += sustained;
-    const dps = options.hitDamage * sustained;
-    if (dps > 0) {
-      lines.push({
-        key: `killbuff:${condKey}`,
-        label: cond.name ?? condKey,
-        dps,
-        detail: `+${freqAdd} frequency · ${(uptime * 100).toFixed(0)}% uptime on purify kill (${(
-          durationMs / 1000
-        ).toFixed(0)}s / ${(skill.cooldown / 1000).toFixed(0)}s)`,
-      });
-    }
+  if (config.frequencyBonus > 0) {
+    frequencyBonus = config.frequencyBonus * uptime;
+  }
+  if (config.outputAdd > 0 && options.baseOutput > 0) {
+    attackMultiplier = 1 + (config.outputAdd / options.baseOutput) * uptime;
   }
 
-  if (outputAdd > 0 && options.baseOutput > 0) {
-    const mult = 1 + (outputAdd / options.baseOutput) * uptime;
-    attackMultiplier *= mult;
-    const dps = options.autoAttackDps * (mult - 1);
-    if (dps > 0) {
-      lines.push({
-        key: `killbuff:${condKey}:output`,
-        label: `${cond.name ?? condKey} output`,
-        dps,
-        detail: `+${outputAdd} output · ${(uptime * 100).toFixed(0)}% uptime on purify kill`,
-      });
-    }
-  }
+  const detailSuffix = ` on purify kill (${(config.durationMs / 1000).toFixed(0)}s / ${(
+    config.cooldownMs / 1000
+  ).toFixed(0)}s)`;
+  lines.push(
+    ...killBuffAbilityLines({
+      config,
+      uptime,
+      hitDamage: options.hitDamage,
+      autoAttackDps: options.autoAttackDps,
+      baseOutput: options.baseOutput,
+      detailSuffix,
+    }),
+  );
 
   return {
     frequencyBonus,

@@ -49,6 +49,7 @@ import { resolveBestAutoSwing } from "./attackShareDps";
 import { comboDamageMultiplier } from "./comboMultiplier";
 import { collectRotationDebuffLines } from "./targetDebuffs";
 import { estimateClassBuffUplift, poisonousBuffSchedule } from "./classBuffDps";
+import { killBuffAbilityLines, purifyKillBuffConfig } from "./killBuffDps";
 import { merchantHitWithGold } from "./merchantCombat";
 import {
   applyMonsterGoldstealHit,
@@ -179,6 +180,13 @@ export function simulateCombatTimeline(
       );
     }
   }
+
+  const purifyKillBuff =
+    options?.useSkillRotation && options.classKey
+      ? purifyKillBuffConfig(G, options.classKey, options.playerLevel ?? 80)
+      : null;
+  const classBaseOutput =
+    (G.classes?.[options?.classKey as ClassKey] as { output?: number } | undefined)?.output ?? 100;
 
   const { damage: baseHit, mitigationMult } = estimateHitDamage(source, target, {
     ...options,
@@ -337,6 +345,9 @@ export function simulateCombatTimeline(
   let nextAttackAt = 0;
   let burns: ActiveBurn[] = [];
   let sugarrushUntil = 0;
+  let purifierUntil = 0;
+  let purifierActiveMs = 0;
+  let autoDamageNoPurifier = 0;
   let targetMpRemaining = target.mp;
   const sugarrushDuration = sugarrushDurationMs(G);
   const sugarrushFreqBonus = sugarrushFrequencyBonus(G);
@@ -380,7 +391,17 @@ export function simulateCombatTimeline(
     attackFreq *= poisonFreqMult;
   }
 
-  const currentFreq = () => (t < sugarrushUntil ? attackFreq + sugarrushFreqBonus : attackFreq);
+  const purifierOutputMult = () => {
+    if (!purifyKillBuff || t >= purifierUntil || purifyKillBuff.outputAdd <= 0) return 1;
+    return 1 + purifyKillBuff.outputAdd / classBaseOutput;
+  };
+
+  const currentFreq = () => {
+    let freq = attackFreq;
+    if (t < sugarrushUntil) freq += sugarrushFreqBonus;
+    if (purifyKillBuff && t < purifierUntil) freq += purifyKillBuff.frequencyBonus;
+    return freq;
+  };
 
   while (t < durationMs) {
     const stepMs = Math.min(50, durationMs - t, nextAttackAt > t ? nextAttackAt - t : 50);
@@ -425,9 +446,15 @@ export function simulateCombatTimeline(
 
     const forcePoison = poisonousSchedule != null && t < poisonousUntil;
 
+    if (purifyKillBuff && t < purifierUntil) {
+      purifierActiveMs += stepMs;
+    }
+
     for (const skill of timedSkills) {
       if (t >= (nextSkillAt[skill.key] ?? 0)) {
         let dmg = skill.rollDamage(skillSource, target, options, rng);
+        const outputMult = purifierOutputMult();
+        if (outputMult !== 1) dmg *= outputMult;
         if (dmg > 0 && skill.procs && comboMult !== 1) {
           dmg *= comboMult;
         }
@@ -439,6 +466,15 @@ export function simulateCombatTimeline(
         if (mpGain != null) {
           skillKillMpTotal += mpGain;
           applySkillKillMpGain(mpGain, mpState);
+        }
+
+        if (
+          purifyKillBuff &&
+          skill.key === purifyKillBuff.skillKey &&
+          dmg > 0 &&
+          dmg >= (target.hp ?? 0)
+        ) {
+          purifierUntil = Math.max(purifierUntil, t + purifyKillBuff.durationMs);
         }
 
         if (dmg > 0 && skill.procs) {
@@ -473,7 +509,7 @@ export function simulateCombatTimeline(
           goldSpentTotal += merchantHit.goldSpent;
           goldRemaining = merchantHit.goldRemaining;
         }
-        let hit = scaledBaseHit * variance * hitScale;
+        let hit = scaledBaseHit * variance * hitScale * purifierOutputMult();
 
         if (sneakCooldownMs > 0 && t >= nextSneakAt) {
           hit *= sneakMult;
@@ -496,6 +532,11 @@ export function simulateCombatTimeline(
         }
 
         autoDamage += hit;
+        if (purifierOutputMult() <= 1) {
+          autoDamageNoPurifier += hit;
+        } else {
+          autoDamageNoPurifier += hit / purifierOutputMult();
+        }
         hits += 1;
 
         const sustain = onHitSustain(source, hit, target.hp, targetMpRemaining);
@@ -693,6 +734,21 @@ export function simulateCombatTimeline(
   const eventDreturnReturn = playerDreturnReturnDps({ dreturn: source.dreturn }, combatTarget);
   const eventDreturnDps = eventDreturnReturn?.dps ?? 0;
   const eventAbilityLines = [...abilityLines];
+  if (purifyKillBuff && purifierActiveMs > 0) {
+    const purifierUptime = purifierActiveMs / durationMs;
+    const baseAutoDps = autoDamageNoPurifier / seconds;
+    const avgHit = hits > 0 ? autoDamage / hits : scaledBaseHit;
+    eventAbilityLines.push(
+      ...killBuffAbilityLines({
+        config: purifyKillBuff,
+        uptime: purifierUptime,
+        hitDamage: avgHit,
+        autoAttackDps: baseAutoDps,
+        baseOutput: classBaseOutput,
+        detailSuffix: " · event sim",
+      }).map((line) => ({ ...line, detail: line.detail ?? "" })),
+    );
+  }
   if (eventReflectReturn) {
     eventAbilityLines.push({
       key: "reflection_return",
