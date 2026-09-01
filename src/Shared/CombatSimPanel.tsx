@@ -1049,10 +1049,10 @@ export function CombatSimPanel({
                 size="small"
                 fullWidth
                 label="Throw item"
-                placeholder="dagger, essenceoffire, …"
+                placeholder="dagger, essenceoffire, essenceoflife, …"
                 value={throwItem}
                 onChange={(e) => setThrowItem(e.target.value.trim())}
-                helperText="Merchant throw: attack/armor item (raw) or essenceoffire (eburn DoT)"
+                helperText="Merchant throw: attack/armor (raw), essenceoffire (eburn DoT), essenceoflife (eheal HoT — heals target)"
               />
             )}
             <FormControlLabel
