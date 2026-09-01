@@ -2,7 +2,9 @@ import { CustomGData } from "../../GDataContext";
 import { resolveSkillCastMpCost } from "./skillMpCost";
 import { skillConsumeRequirementsMet } from "./skillRequirements";
 
-type SkillEntry = CustomGData["skills"][string];
+type SkillKey = keyof CustomGData["skills"];
+type SkillEntry = CustomGData["skills"][SkillKey];
+type ConditionKey = keyof CustomGData["conditions"];
 
 export type ClassBuffUplift = {
   /** Sustained frequency bonus from buffs (e.g. warcry). */
@@ -69,9 +71,9 @@ export function estimateClassBuffUplift(
   let attackMpCostDelta = 0;
   const lines: ClassBuffUplift["lines"] = [];
 
-  for (const [key, skill] of Object.entries(G.skills) as [string, SkillEntry][]) {
+  for (const [key, skill] of Object.entries(G.skills) as [SkillKey, SkillEntry][]) {
     if (skill.type !== "skill") continue;
-    if (!skill.class?.includes(classKey)) continue;
+    if (!(skill.class as readonly string[] | undefined)?.includes(classKey)) continue;
     if (skill.hostile) continue;
     if (skill.heal) continue;
     if (skill.level != null && skill.level > playerLevel) continue;
@@ -88,7 +90,7 @@ export function estimateClassBuffUplift(
     const castMp = resolveSkillCastMpCost(key, skill, playerAttackMpCost, mpReduction);
     if (castMp > 0 && playerMp != null && castMp > playerMp) continue;
 
-    const cond = G.conditions?.[skill.condition];
+    const cond = G.conditions?.[skill.condition as ConditionKey];
     if (!cond || !cond.buff) continue;
 
     const durationMs = skill.duration ?? cond.duration ?? 0;

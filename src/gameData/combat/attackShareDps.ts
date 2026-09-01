@@ -5,7 +5,8 @@ import { skillSlotRequirementsMet, skillWtypeMatches } from "./skillRequirements
 import { hostileSkillBlockedByImmunity } from "./targetImmunity";
 import type { CombatEntity, CombatSimOptions } from "./types";
 
-type SkillEntry = CustomGData["skills"][string];
+type SkillKey = keyof CustomGData["skills"];
+type SkillEntry = CustomGData["skills"][SkillKey] & { max_targets?: number };
 
 function multiTargetCount(skillKey: string, skill: SkillEntry, splashTargetCount: number): number {
   const maxTargets = skill.max_targets ?? (skillKey === "3shot" ? 3 : skillKey === "5shot" ? 5 : 1);
@@ -87,10 +88,10 @@ export function resolveBestAutoSwing(
     mitigationMult: plain.mitigationMult,
   };
 
-  for (const [key, skill] of Object.entries(G.skills)) {
+  for (const [key, skill] of Object.entries(G.skills) as [SkillKey, SkillEntry][]) {
     if (skill.share !== "attack") continue;
     if (skill.heal) continue;
-    if (!skill.class?.includes(classKey)) continue;
+    if (!(skill.class as readonly string[] | undefined)?.includes(classKey)) continue;
     if (skill.level != null && skill.level > playerLevel) continue;
     if (!skillWtypeMatches(skill.wtype, mainhandWtype)) continue;
     if (!skillSlotRequirementsMet(skill, gear)) continue;
