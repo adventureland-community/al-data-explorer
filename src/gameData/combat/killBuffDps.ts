@@ -63,13 +63,7 @@ export function purifyKillBuffConfig(
   };
 }
 
-export function purifyOneShotDamage(
-  G: CustomGData,
-  target: HitDamageTarget,
-  simOptions?: CombatSimOptions,
-): number {
-  return purifyDamagePerCast(G, target, simOptions);
-}
+export type KillBuffAbilityLine = { key: string; label: string; dps: number; detail: string };
 
 export function killBuffAbilityLines(args: {
   config: KillBuffOnKillConfig;
@@ -78,10 +72,10 @@ export function killBuffAbilityLines(args: {
   autoAttackDps: number;
   baseOutput: number;
   detailSuffix: string;
-}): ClassBuffUplift["lines"] {
+}): KillBuffAbilityLine[] {
   const { config, uptime, hitDamage, autoAttackDps, baseOutput, detailSuffix } = args;
   if (uptime <= 0) return [];
-  const lines: ClassBuffUplift["lines"] = [];
+  const lines: KillBuffAbilityLine[] = [];
   if (config.frequencyBonus > 0 && hitDamage > 0) {
     const sustained = config.frequencyBonus * uptime;
     const dps = hitDamage * sustained;
@@ -146,11 +140,11 @@ export function estimateKillBuffUplift(
   const config = purifyKillBuffConfig(G, options.classKey, options.playerLevel);
   if (!config) return empty;
 
-  const skill = gSkill(G, "purify");
+  const skill = gSkill(G, config.skillKey);
   if (!skill) return empty;
 
   const castMp = resolveSkillCastMpCost(
-    "purify",
+    config.skillKey,
     skill,
     options.playerAttackMpCost ?? 1,
     options.mpReduction ?? 0,

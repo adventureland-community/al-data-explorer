@@ -11,7 +11,7 @@ import { resolveCombatStatsFromLoadout } from "./resolveCombatStats";
 import type { CombatEntity } from "./types";
 import { sustainedPlayerReflection } from "./reflectionCap";
 import { SERVER_EVASION_CAP } from "./serverCombatOverrides";
-import { gConditionEntry, gSkill, type ConditionKey, type SkillEntry, type SkillKey } from "./gIndexTypes";
+import { gConditionEntry, gSkill, type SkillEntry, type SkillKey } from "./gIndexTypes";
 
 function buffUptime(durationMs: number, cooldownMs: number): number {
   if (cooldownMs <= 0 || durationMs <= 0) return 0;
