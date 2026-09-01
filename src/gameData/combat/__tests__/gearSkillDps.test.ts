@@ -133,6 +133,79 @@ describe("merchant throw", () => {
     });
     expect(withThrow.abilityLines?.some((l) => l.key === "skill:throw")).toBe(true);
   });
+
+  it("event sim rolls merchant throw damage with dagger", () => {
+    const merchant = { className: "merchant", ...data.classes.merchant };
+    const gear = { mainhand: matrixItemAtLevel("dartgun", 0) };
+    const ent = monsterToCombatEntity(data.monsters.ent);
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: merchant,
+      level: 80,
+      gear,
+      G,
+    });
+    const formulation = estimateTotalDps(stats, ent, G, gear, {
+      classKey: "merchant",
+      useSkillRotation: true,
+      playerLevel: 80,
+      playerMp: stats.mp,
+      playerAttackMpCost: stats.mp_cost,
+      throwItem: "dagger",
+    });
+    const event = estimateTotalDps(stats, ent, G, gear, {
+      classKey: "merchant",
+      useSkillRotation: true,
+      mode: "event",
+      durationMs: 30_000,
+      playerLevel: 80,
+      playerMp: stats.mp,
+      playerAttackMpCost: stats.mp_cost,
+      throwItem: "dagger",
+      rng: () => 0.5,
+    });
+    const formThrow = formulation.abilityLines?.find((l) => l.key === "skill:throw")?.dps ?? 0;
+    const eventThrow = event.abilityLines?.find((l) => l.key === "skill:throw")?.dps ?? 0;
+    expect(formThrow).toBeGreaterThan(0);
+    expect(eventThrow).toBeGreaterThan(0);
+    expect(eventThrow / formThrow).toBeCloseTo(1, 1);
+  });
+
+  it("event sim applies eburn DoT ticks from essenceoffire throw", () => {
+    const merchant = { className: "merchant", ...data.classes.merchant };
+    const gear = { mainhand: matrixItemAtLevel("dartgun", 0) };
+    const ent = monsterToCombatEntity(data.monsters.ent);
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: merchant,
+      level: 80,
+      gear,
+      G,
+    });
+    const formulation = estimateTotalDps(stats, ent, G, gear, {
+      classKey: "merchant",
+      useSkillRotation: true,
+      playerLevel: 80,
+      playerMp: stats.mp,
+      playerAttackMpCost: stats.mp_cost,
+      throwItem: "essenceoffire",
+    });
+    const event = estimateTotalDps(stats, ent, G, gear, {
+      classKey: "merchant",
+      useSkillRotation: true,
+      mode: "event",
+      durationMs: 60_000,
+      playerLevel: 80,
+      playerMp: stats.mp,
+      playerAttackMpCost: stats.mp_cost,
+      throwItem: "essenceoffire",
+      rng: () => 0.5,
+    });
+    const formThrow = formulation.abilityLines?.find((l) => l.key === "skill:throw")?.dps ?? 0;
+    const eventEburn = event.abilityLines?.find((l) => l.key === "eburn")?.dps ?? 0;
+    expect(formThrow).toBeGreaterThan(0);
+    expect(eventEburn).toBeGreaterThan(0);
+    expect(eventEburn / formThrow).toBeGreaterThan(0.9);
+    expect(eventEburn / formThrow).toBeLessThanOrEqual(1.01);
+  });
 });
 
 describe("class buff coverage", () => {

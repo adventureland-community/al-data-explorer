@@ -193,6 +193,69 @@ export function tickBurnDoTs(
   return { damage, burns: next };
 }
 
+/** G.conditions.* DoT with flat damage per tick (eburn from essenceoffire throw). */
+export type ActiveFixedDot = {
+  damagePerTick: number;
+  msRemaining: number;
+  msUntilNextTick: number;
+  tickIntervalMs: number;
+};
+
+export function applyFixedConditionDot(
+  dots: ActiveFixedDot[],
+  G: CustomGData,
+  conditionKey: string,
+): ActiveFixedDot[] {
+  const cond = G.conditions?.[conditionKey as keyof CustomGData["conditions"]] as
+    | { damage?: number; interval?: number; duration?: number }
+    | undefined;
+  const damagePerTick = cond?.damage ?? 0;
+  const tickIntervalMs = cond?.interval ?? 0;
+  const durationMs = cond?.duration ?? 0;
+  if (damagePerTick <= 0 || tickIntervalMs <= 0 || durationMs <= 0) return dots;
+  return [
+    {
+      damagePerTick,
+      msRemaining: durationMs,
+      msUntilNextTick: tickIntervalMs,
+      tickIntervalMs,
+    },
+  ];
+}
+
+export function tickFixedDoTs(
+  dots: ActiveFixedDot[],
+  deltaMs: number,
+): { damage: number; dots: ActiveFixedDot[] } {
+  if (dots.length === 0 || deltaMs <= 0) {
+    return { damage: 0, dots };
+  }
+
+  let damage = 0;
+  const next: ActiveFixedDot[] = [];
+
+  for (const dot of dots) {
+    const msRemaining = dot.msRemaining - deltaMs;
+    let msUntilTick = dot.msUntilNextTick - deltaMs;
+
+    while (msRemaining > 0 && msUntilTick <= 0) {
+      damage += dot.damagePerTick;
+      msUntilTick += dot.tickIntervalMs;
+    }
+
+    if (msRemaining > 0) {
+      next.push({
+        damagePerTick: dot.damagePerTick,
+        msRemaining,
+        msUntilNextTick: msUntilTick,
+        tickIntervalMs: dot.tickIntervalMs,
+      });
+    }
+  }
+
+  return { damage, dots: next };
+}
+
 /** Expected sugarrush uptime fraction over a window (independent procs). */
 export function sugarrushUptimeFactor(
   procRate: number,

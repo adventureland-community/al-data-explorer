@@ -13,6 +13,9 @@ import {
   chargeBuffFrequencyBonus,
   sugarrushAttackMpCostDeltaWeighted,
   tickBurnDoTs,
+  applyFixedConditionDot,
+  tickFixedDoTs,
+  type ActiveFixedDot,
 } from "./conditionModel";
 import { estimateHitDamage, type HitDamageTarget } from "./estimateHitDamage";
 import { resolveSimAttackMpCost } from "./skillMpCost";
@@ -55,7 +58,11 @@ import {
   monsterGoldstealHitLandFactor,
 } from "./monsterGoldsteal";
 import { fearAttackMultiplier, fearFromTargetPack, playerDreturnReturnDps } from "./fearAndSneak";
-import { collectSlotGatedTimedSkills } from "./gearSkillDps";
+import {
+  collectSlotGatedTimedSkills,
+  collectMerchantThrowTimedSkill,
+  type SlotTimedSkill,
+} from "./gearSkillDps";
 import { collectTimedClassSkills } from "./timedSkillRotation";
 import {
   collectEscapistTargetEffects,
@@ -264,6 +271,25 @@ export function simulateCombatTimeline(
             },
             target,
           ),
+          ...(options.classKey === "merchant"
+            ? [
+                collectMerchantThrowTimedSkill(
+                  G,
+                  {
+                    classKey: options.classKey,
+                    playerLevel: options.playerLevel,
+                    playerMp: options.playerMp,
+                    playerAttackMpCost: effectiveAttackMpCost,
+                    mpReduction: options.mpReduction,
+                    inventory: options.inventory,
+                    assumeConsumables: options.assumeConsumables,
+                    throwItem: options.throwItem,
+                    targetImmune: Boolean(target.immune),
+                  },
+                  target,
+                ),
+              ].filter((skill): skill is NonNullable<typeof skill> => skill != null)
+            : []),
         ]
       : [];
   const nextSkillAt: Record<string, number> = {};
@@ -342,6 +368,7 @@ export function simulateCombatTimeline(
   let t = 0;
   let nextAttackAt = 0;
   let burns: ActiveBurn[] = [];
+  let fixedDots: ActiveFixedDot[] = [];
   let sugarrushUntil = 0;
   let targetMpRemaining = target.mp;
   const sugarrushDuration = sugarrushDurationMs(G);
@@ -417,6 +444,13 @@ export function simulateCombatTimeline(
       abilityTotals.burn = (abilityTotals.burn ?? 0) + burnTick.damage;
     }
 
+    const fixedDotTick = tickFixedDoTs(fixedDots, stepMs);
+    fixedDots = fixedDotTick.dots;
+    if (fixedDotTick.damage > 0) {
+      abilityDamage += fixedDotTick.damage;
+      abilityTotals.eburn = (abilityTotals.eburn ?? 0) + fixedDotTick.damage;
+    }
+
     if (poisonousSchedule && t >= nextPcoatAt) {
       poisonousUntil = t + poisonousSchedule.durationMs;
       nextPcoatAt = t + poisonousSchedule.cooldownMs;
@@ -449,6 +483,15 @@ export function simulateCombatTimeline(
         abilityDamage += dmg;
         abilityTotals[`skill:${skill.key}`] = (abilityTotals[`skill:${skill.key}`] ?? 0) + dmg;
         nextSkillAt[skill.key] = t + skill.cooldownMs;
+
+        const { throwItemKey } = skill as SlotTimedSkill;
+        if (
+          throwItemKey === "essenceoffire" &&
+          !target.immune &&
+          !(target as { "1hp"?: boolean })["1hp"]
+        ) {
+          fixedDots = applyFixedConditionDot(fixedDots, G, "eburn");
+        }
 
         const mpGain = skill.killMpGain?.(dmg, target.hp ?? 0) ?? null;
         if (mpGain != null) {
@@ -568,6 +611,8 @@ export function simulateCombatTimeline(
       detail:
         key === "burn"
           ? "Event sim DoT ticks"
+          : key === "eburn"
+          ? "Event sim eburn DoT ticks"
           : skillKey
           ? "Event sim skill cast"
           : "Event sim proc rolls",

@@ -20,6 +20,8 @@ export type SlotTimedSkill = {
     rng: () => number,
   ) => number;
   killMpGain?: (hitDamage: number, targetHpBeforeHit: number) => number | null;
+  /** Merchant throw — item key for post-cast eburn DoT. */
+  throwItemKey?: string;
 };
 
 /** Build timed skills for slot-gated casts (zapperzap). */
@@ -111,6 +113,93 @@ export function estimateSlotGatedSkillDps(
   return { skillDps, lines };
 }
 
+export type MerchantThrowOptions = {
+  classKey?: string;
+  playerLevel?: number;
+  playerMp?: number;
+  playerAttackMpCost?: number;
+  mpReduction?: number;
+  inventory?: string[];
+  assumeConsumables?: boolean;
+  throwItem?: string;
+  targetImmune?: boolean;
+};
+
+/** Resolve thrown item key from explicit choice or inventory (matches estimateThrowSkillDps). */
+export function resolveMerchantThrowItemKey(
+  G: CustomGData,
+  options: Pick<MerchantThrowOptions, "throwItem" | "inventory" | "assumeConsumables">,
+): string | null {
+  const itemKey =
+    options.throwItem ??
+    options.inventory?.find((name) => {
+      if (name === "essenceoffire") return true;
+      const item = G.items[name as ItemKey];
+      return item && ((item.attack ?? 0) > 0 || (item.armor ?? 0) > 0);
+    });
+  return itemKey ?? null;
+}
+
+/** Server throw: round(random * attack * 15) or round(random * armor * 24). */
+export function rollMerchantThrowDamage(
+  G: CustomGData,
+  itemKey: string,
+  rng: () => number,
+): number {
+  if (itemKey === "essenceoffire") return 0;
+  const item = G.items[itemKey as ItemKey];
+  if (!item) return 0;
+  if ((item.attack ?? 0) > 0) {
+    return Math.round(rng() * (item.attack as number) * 15);
+  }
+  if ((item.armor ?? 0) > 0) {
+    return Math.round(rng() * (item.armor as number) * 24);
+  }
+  return 0;
+}
+
+/** Merchant throw as an event-sim timed skill (raw damage or eburn DoT on essenceoffire). */
+export function collectMerchantThrowTimedSkill(
+  G: CustomGData,
+  options: MerchantThrowOptions,
+  target?: HitDamageTarget,
+): SlotTimedSkill | null {
+  if (options.classKey !== "merchant") return null;
+  const skill = G.skills.throw;
+  if (!skill || (skill.level != null && (options.playerLevel ?? 80) < skill.level)) {
+    return null;
+  }
+
+  const castMp = resolveSkillCastMpCost(
+    "throw",
+    skill,
+    options.playerAttackMpCost ?? 1,
+    options.mpReduction ?? 0,
+  );
+  if (castMp > 0 && options.playerMp != null && castMp > options.playerMp) {
+    return null;
+  }
+
+  const itemKey = resolveMerchantThrowItemKey(G, options);
+  if (!itemKey) return null;
+
+  const cooldownMs = skill.cooldown ?? 400;
+  const immune = Boolean(options.targetImmune ?? target?.immune);
+
+  return {
+    key: "throw",
+    label: skill.name ?? "throw",
+    cooldownMs,
+    procs: false,
+    throwItemKey: itemKey,
+    rollDamage: (_src, tgt, _opts, rng) => {
+      if (immune || tgt.immune) return 0;
+      if (itemKey === "essenceoffire") return 0;
+      return rollMerchantThrowDamage(G, itemKey, rng);
+    },
+  };
+}
+
 /**
  * Throw essenceoffire → add_condition(eburn). Sustained DPS is tick rate while refreshed
  * (cd ≪ duration → ~full uptime); immune targets take 0 from the conditions loop.
@@ -200,13 +289,7 @@ export function estimateThrowSkillDps(
     return { skillDps: 0, lines: [] };
   }
 
-  const itemKey =
-    options.throwItem ??
-    options.inventory?.find((name) => {
-      if (name === "essenceoffire") return true;
-      const item = G.items[name as ItemKey];
-      return item && ((item.attack ?? 0) > 0 || (item.armor ?? 0) > 0);
-    });
+  const itemKey = resolveMerchantThrowItemKey(G, options);
 
   if (!itemKey) {
     return { skillDps: 0, lines: [] };
