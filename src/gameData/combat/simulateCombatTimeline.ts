@@ -549,6 +549,12 @@ export function simulateCombatTimeline(
           const baseline = Math.max(0, mpBeforeSkillCast - castMp);
           restoreMpSkillTotal += Math.max(0, mpState.current - baseline);
         }
+        if (options?.classKey === "rogue" && !oneHp && dmg > 0) {
+          rogueHitIndex += 1;
+          const stackBonus = rogueStackBonusAtHit(rogueHitIndex, rogueStackMaxFromG(G)) * hitMult;
+          rogueStackBonusDamage += stackBonus;
+          dmg += stackBonus;
+        }
         const hpBeforeSkill = remainingHp;
         if (dmg > 0 && skill.capDealtDamage) {
           dmg = skill.capDealtDamage(dmg, { remainingHp, oneHp });

@@ -107,6 +107,43 @@ describe("fear and sneak in total DPS", () => {
     expect(invis?.detail).toContain("event sim");
   });
 
+  it("event sim applies rogue stack on skill hits", () => {
+    const rogue = { className: "rogue", ...data.classes.rogue };
+    const gear = { mainhand: matrixItemAtLevel("dagger", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: rogue,
+      level: 80,
+      gear,
+      G,
+    });
+    const withSkills = estimateTotalDps(stats, ent, G, gear, {
+      classKey: "rogue",
+      useSkillRotation: true,
+      mode: "event",
+      durationMs: 30_000,
+      playerLevel: 80,
+      mainhandWtype: "dagger",
+      playerMp: stats.mp,
+      playerAttackMpCost: stats.mp_cost,
+      rng: () => 0.5,
+    });
+    const autosOnly = estimateTotalDps(stats, ent, G, gear, {
+      classKey: "rogue",
+      useSkillRotation: false,
+      mode: "event",
+      durationMs: 30_000,
+      playerLevel: 80,
+      rng: () => 0.5,
+    });
+    const stackLine = (bd: ReturnType<typeof estimateTotalDps>) =>
+      bd.abilityLines?.find((l) => l.key === "stack")?.detail;
+    const stackUplift = (detail?: string) => {
+      const match = detail?.match(/\(~([\d.]+) DPS in totals\)/);
+      return match ? Number(match[1]) : 0;
+    };
+    expect(stackUplift(stackLine(withSkills))).toBeGreaterThan(stackUplift(stackLine(autosOnly)));
+  });
+
   it("fear from oversized pack reduces DPS vs courage budget", () => {
     const mage = { className: "mage", ...data.classes.mage };
     const gear = { mainhand: matrixItemAtLevel("staff", 0) };
