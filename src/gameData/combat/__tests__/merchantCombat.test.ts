@@ -51,6 +51,20 @@ describe("merchant gold combat", () => {
     expect(withSteal.avgPreCapAttack).toBeLessThan(without.avgPreCapAttack);
     expect(withSteal.merchantGoldSpent + withSteal.goldStolenTotal).toBeLessThanOrEqual(5000);
   });
+
+  it("formulation goldsteal uses independent monster clock vs merchant swings", () => {
+    const windowAligned = averageMerchantPreCapAttack(400, 0.5, 8000, 30_000, {
+      monsterAttackFrequency: 0.5,
+      monsterGoldsteal: true,
+    });
+    const mismatchedFreq = averageMerchantPreCapAttack(400, 2, 8000, 30_000, {
+      monsterAttackFrequency: 0.5,
+      monsterGoldsteal: true,
+    });
+    expect(windowAligned.goldStolenTotal).toBeGreaterThan(0);
+    expect(mismatchedFreq.goldStolenTotal).toBeGreaterThan(0);
+    expect(mismatchedFreq.avgPreCapAttack).not.toBe(windowAligned.avgPreCapAttack);
+  });
 });
 
 describe("merchant damage_type from G mainhand", () => {

@@ -54,7 +54,7 @@ import { invincibleTargetDebuffLine, targetIsInvincible } from "./targetInvincib
 import { estimateClassBuffUplift, poisonousBuffSchedule } from "./classBuffDps";
 import { estimateKillBuffUplift } from "./killBuffDps";
 import { averageMerchantPreCapAttack, merchantHitWithGold } from "./merchantCombat";
-import { monsterGoldstealAmount, monsterGoldstealEnabled } from "./monsterGoldsteal";
+import { monsterGoldstealEnabled, applyMonsterGoldstealHit } from "./monsterGoldsteal";
 import { restoreMpAutoUpliftPerSecond } from "./restoreMp";
 import {
   estimateInvisSneakDps,
@@ -551,9 +551,9 @@ export function simulateCombatTimeline(
       t >= nextMonsterGoldstealAt
     ) {
       if (goldRemaining > 0) {
-        const stolen = Math.min(goldRemaining, monsterGoldstealAmount(rng));
-        goldRemaining -= stolen;
-        goldStolenTotal += stolen;
+        const stolen = applyMonsterGoldstealHit(goldRemaining, rng);
+        goldRemaining = stolen.gold;
+        goldStolenTotal += stolen.stolen;
       }
       nextMonsterGoldstealAt += 1000 / monsterAttackFrequency;
     }

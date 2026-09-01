@@ -1,4 +1,4 @@
-import { drainGoldFromMonsterHits } from "./monsterGoldsteal";
+import { applyMonsterGoldstealHit } from "./monsterGoldsteal";
 
 /** Gold spent per merchant hit (server uses pre-cap attack × 2). */
 export function merchantGoldCostPerHit(preCapAttack: number): number {
@@ -33,6 +33,33 @@ export type MerchantGoldPoolIncoming = {
   rng?: () => number;
 };
 
+function averageMerchantPreCapAttackNoSteal(
+  preCapAttack: number,
+  frequency: number,
+  initialGold: number,
+  durationMs: number,
+): { avgPreCapAttack: number; merchantGoldSpent: number; goldStolenTotal: number } {
+  let gold = initialGold;
+  let totalDamage = 0;
+  let hits = 0;
+  let merchantGoldSpent = 0;
+  const intervalMs = 1000 / frequency;
+
+  for (let t = 0; t < durationMs; t += intervalMs) {
+    const { damage, goldRemaining, goldSpent } = merchantHitWithGold(preCapAttack, gold);
+    totalDamage += damage;
+    merchantGoldSpent += goldSpent;
+    gold = goldRemaining;
+    hits += 1;
+  }
+
+  return {
+    avgPreCapAttack: hits > 0 ? totalDamage / hits : 0,
+    merchantGoldSpent,
+    goldStolenTotal: 0,
+  };
+}
+
 /**
  * Average pre-mitigation attack over a fight window when gold depletes.
  * Server caps attack before mitigation; cost uses uncapped attack.
@@ -48,31 +75,45 @@ export function averageMerchantPreCapAttack(
     return { avgPreCapAttack: preCapAttack, merchantGoldSpent: 0, goldStolenTotal: 0 };
   }
 
+  const monsterGoldsteal = incoming?.monsterGoldsteal && (incoming.monsterAttackFrequency ?? 0) > 0;
+  if (!monsterGoldsteal) {
+    return averageMerchantPreCapAttackNoSteal(preCapAttack, frequency, initialGold, durationMs);
+  }
+
   let gold = initialGold;
   let totalDamage = 0;
   let hits = 0;
   let merchantGoldSpent = 0;
   let goldStolenTotal = 0;
-  const intervalMs = 1000 / frequency;
-  const monsterGoldsteal = incoming?.monsterGoldsteal && (incoming.monsterAttackFrequency ?? 0) > 0;
+  const merchantIntervalMs = 1000 / frequency;
+  const monsterIntervalMs = 1000 / incoming!.monsterAttackFrequency;
+  let nextMerchantAt = 0;
+  let nextMonsterAt = 0;
 
-  for (let t = 0; t < durationMs; t += intervalMs) {
-    if (monsterGoldsteal) {
-      const drained = drainGoldFromMonsterHits(
-        gold,
-        intervalMs,
-        incoming!.monsterAttackFrequency,
-        incoming?.rng,
-      );
-      gold = drained.gold;
-      goldStolenTotal += drained.stolen;
+  while (nextMerchantAt < durationMs || nextMonsterAt < durationMs) {
+    const nextEventAt = Math.min(
+      nextMerchantAt < durationMs ? nextMerchantAt : Number.POSITIVE_INFINITY,
+      nextMonsterAt < durationMs ? nextMonsterAt : Number.POSITIVE_INFINITY,
+    );
+    if (!Number.isFinite(nextEventAt)) {
+      break;
     }
 
-    const { damage, goldRemaining, goldSpent } = merchantHitWithGold(preCapAttack, gold);
-    totalDamage += damage;
-    merchantGoldSpent += goldSpent;
-    gold = goldRemaining;
-    hits += 1;
+    if (nextMonsterAt === nextEventAt) {
+      const stolen = applyMonsterGoldstealHit(gold, incoming?.rng);
+      gold = stolen.gold;
+      goldStolenTotal += stolen.stolen;
+      nextMonsterAt += monsterIntervalMs;
+    }
+
+    if (nextMerchantAt === nextEventAt) {
+      const { damage, goldRemaining, goldSpent } = merchantHitWithGold(preCapAttack, gold);
+      totalDamage += damage;
+      merchantGoldSpent += goldSpent;
+      gold = goldRemaining;
+      hits += 1;
+      nextMerchantAt += merchantIntervalMs;
+    }
   }
 
   return {

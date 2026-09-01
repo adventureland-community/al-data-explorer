@@ -21,6 +21,18 @@ export function monsterGoldstealAmount(rng?: () => number): number {
   return EXPECTED_MONSTER_GOLDSTEAL_PER_HIT;
 }
 
+/** Apply one monster goldsteal hit (capped at remaining gold). */
+export function applyMonsterGoldstealHit(
+  gold: number,
+  rng?: () => number,
+): { gold: number; stolen: number } {
+  if (gold <= 0) {
+    return { gold, stolen: 0 };
+  }
+  const stolen = Math.min(gold, monsterGoldstealAmount(rng));
+  return { gold: gold - stolen, stolen };
+}
+
 /** Drain gold from monster hits in a time window (expected value or RNG). */
 export function drainGoldFromMonsterHits(
   gold: number,
