@@ -1,5 +1,6 @@
 import type { CustomGData } from "../../GDataContext";
 import type { GearAbility } from "./estimateAbilityDps";
+import type { MapKey } from "./gIndexTypes";
 
 /** Server commence_attack: attr0 × G.maps[map].*_multiplier / 100. */
 export type MapProcMultipliers = {
@@ -17,7 +18,7 @@ const DEFAULT_MAP_PROC: MapProcMultipliers = {
 /** Read freeze/poison/burn proc multipliers from G.maps (default 1×). */
 export function mapProcMultipliers(G: CustomGData, mapKey?: string): MapProcMultipliers {
   if (!mapKey) return { ...DEFAULT_MAP_PROC };
-  const map = G.maps?.[mapKey] as
+  const map = G.maps?.[mapKey as MapKey] as
     | {
         freeze_multiplier?: number;
         poison_multiplier?: number;

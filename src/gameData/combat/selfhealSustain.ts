@@ -1,6 +1,7 @@
 import type { CustomGData } from "../../GDataContext";
 import { estimateHealHitAmount } from "./healAttack";
 import type { CombatEntity } from "./types";
+import type { SkillKey } from "./gIndexTypes";
 
 type LevelTier = [number, number];
 
@@ -12,7 +13,7 @@ export function resolveLevelTierHealBase(
   skillKey: string,
   playerLevel: number,
 ): number {
-  const skill = G.skills?.[skillKey];
+  const skill = G.skills?.[skillKey as SkillKey];
   const levels = skill?.levels as LevelTier[] | undefined;
   if (levels?.length) {
     let amount = levels[0][1];
@@ -93,7 +94,7 @@ export function estimateLevelTierHealHpPerSecond(
   player: Pick<CombatEntity, "armor" | "apiercing">,
   options?: { targetPoisoned?: boolean; mpRegenPerSec?: number },
 ): LevelTierHealSustain | null {
-  const skill = G.skills?.[skillKey];
+  const skill = G.skills?.[skillKey as SkillKey];
   if (!skill?.heal || !skill.cooldown || skill.cooldown <= 0) return null;
 
   const perCast = estimateLevelTierHealPerCast(G, skillKey, playerLevel, player, options);

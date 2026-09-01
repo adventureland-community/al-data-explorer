@@ -11,6 +11,7 @@ import {
 } from "./gConditions";
 import type { MonsterAbilityDef } from "./monsterAbilityIncoming";
 import { mergeMonsterAbilities } from "./serverCombatOverrides";
+import type { MonsterKey } from "./gIndexTypes";
 
 /** G.monsters.abilities.putrid shape (server target.a.putrid). */
 export type PutridAbilityDef = {
@@ -41,12 +42,9 @@ export function collectMonsterOnHitPlayerConditionKeys(
  * G.monsters.*.poisonous — server sets permanent `s.poisonous` on spawn;
  * every monster attack pushes `poisoned` onto the player (server prepare_attack).
  */
-export function monsterAppliesPoisonOnAttack(
-  G: CustomGData,
-  monsterKey?: string,
-): boolean {
+export function monsterAppliesPoisonOnAttack(G: CustomGData, monsterKey?: string): boolean {
   if (!monsterKey) return false;
-  const def = G.monsters?.[monsterKey] as { poisonous?: boolean } | undefined;
+  const def = G.monsters?.[monsterKey as MonsterKey] as { poisonous?: boolean } | undefined;
   return Boolean(def?.poisonous);
 }
 
@@ -160,8 +158,7 @@ export function monsterPoisonousAttackOutgoingImpact(
   return playerOutgoingDebuffFromSchedules(
     G,
     schedules,
-    (_schedule, uptime) =>
-      `poisonous monster attacks · ~${(uptime * 100).toFixed(0)}% uptime`,
+    (_schedule, uptime) => `poisonous monster attacks · ~${(uptime * 100).toFixed(0)}% uptime`,
     targetResist,
   );
 }
@@ -181,10 +178,5 @@ export function monsterPoisonousAttackIncomingImpact(
     return { incdmgampBonus: 0, poisonedUptime: 0, lines: [] };
   }
   const schedules = hitProcDebuffSchedules(G, ["poisoned"], monsterAttackFrequency);
-  return schedulesIncomingImpact(
-    G,
-    schedules,
-    "poisonous monster attacks",
-    targetResist,
-  );
+  return schedulesIncomingImpact(G, schedules, "poisonous monster attacks", targetResist);
 }

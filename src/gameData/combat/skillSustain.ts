@@ -4,8 +4,7 @@ import { expectedSkillDamageMultiplier } from "./timedSkillRotation";
 import { skillConsumeRequirementsMet } from "./skillRequirements";
 import { resolveSkillCastMpCost } from "./skillMpCost";
 import type { CombatEntity, CombatSimOptions } from "./types";
-
-type SkillEntry = CustomGData["skills"][string];
+import type { SkillEntry } from "./gIndexTypes";
 
 /** Sustain from skills (mentalburst MP on kill, etc.) — not counted in DPS. */
 export function estimateSkillSustainLines(
@@ -48,16 +47,18 @@ export function estimateSkillSustainLines(
         options.mpReduction ?? 0,
       );
       if (!(castMp > 0 && options.playerMp != null && castMp > options.playerMp)) {
-        const mult = expectedSkillDamageMultiplier("mentalburst", skill) ?? skill.damage_multiplier ?? 1;
+        const mult =
+          expectedSkillDamageMultiplier("mentalburst", skill) ?? skill.damage_multiplier ?? 1;
         const skillSource: CombatEntity = {
           ...source,
           damage_type: (skill.damage_type ?? source.damage_type) as CombatEntity["damage_type"],
         };
-        const perCast = estimateHitDamage(skillSource, target, {
-          ...options.simOptions,
-          expectedCrit: false,
-          expectedEvasion: false,
-        }).damage * mult;
+        const perCast =
+          estimateHitDamage(skillSource, target, {
+            ...options.simOptions,
+            expectedCrit: false,
+            expectedEvasion: false,
+          }).damage * mult;
         if (perCast >= targetHp && skill.cooldown) {
           const mpPerSecond = (perCast * 1000) / skill.cooldown;
           lines.push({

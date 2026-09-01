@@ -1,7 +1,5 @@
-import type { CustomGData } from "../../GDataContext";
+import type { SkillEntry } from "./gIndexTypes";
 import type { DamageType } from "./types";
-
-type SkillEntry = CustomGData["skills"][string];
 
 /** Mirrors server calculate_player_stats mp_cost block. */
 export function calculateAttackMpCost(args: {

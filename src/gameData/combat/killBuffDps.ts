@@ -3,8 +3,7 @@ import { estimateHitDamage, type HitDamageTarget } from "./estimateHitDamage";
 import { resolveSkillCastMpCost } from "./skillMpCost";
 import type { ClassBuffUplift } from "./classBuffDps";
 import type { CombatSimOptions } from "./types";
-
-type SkillEntry = CustomGData["skills"][string];
+import type { ConditionKey, SkillEntry } from "./gIndexTypes";
 
 function buffUptime(durationMs: number, cooldownMs: number): number {
   if (cooldownMs <= 0 || durationMs <= 0) return 0;
@@ -82,7 +81,7 @@ export function estimateKillBuffUplift(
   if (perCast < targetHp) return empty;
 
   const condKey = skill.kill_buff;
-  const cond = G.conditions?.[condKey];
+  const cond = G.conditions?.[condKey as ConditionKey];
   if (!cond?.buff) return empty;
 
   const durationMs = cond.duration ?? 8000;

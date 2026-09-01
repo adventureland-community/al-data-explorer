@@ -5,6 +5,7 @@ import { getItemClassList } from "../itemMeta";
 import { resolveItemInstanceStats } from "../itemProperties";
 import { applyItemStats, type PlayerStatBucket } from "./applyItemStats";
 import { elixirWithdrawalKey } from "./potionsAndElixirs";
+import type { ConditionKey, MonsterKey } from "./gIndexTypes";
 
 /** Apply G.conditions stat modifiers (withdrawal, etc.) before derived stat formulas. */
 export function applyPlayerConditionStats(
@@ -13,7 +14,9 @@ export function applyPlayerConditionStats(
   conditionKeys: string[],
 ): void {
   for (const key of conditionKeys) {
-    const cond = G.conditions?.[key] as Partial<Record<string, number>> | undefined;
+    const cond = G.conditions?.[key as ConditionKey] as unknown as
+      | Partial<Record<string, number>>
+      | undefined;
     if (!cond) continue;
     applyItemStats(stats, cond);
   }
@@ -39,7 +42,7 @@ export function applyGearAuraConditionStats(
     if (allowed.length > 0 && classKey && !allowed.includes(classKey)) continue;
 
     const condKey = gItem.aura;
-    const cond = G.conditions?.[condKey] as
+    const cond = G.conditions?.[condKey as ConditionKey] as unknown as
       | (Partial<Record<string, number | string>> & { attr0?: string })
       | undefined;
     if (!cond) continue;
@@ -69,8 +72,8 @@ export function resolveMonsterRbuffConditionKey(
   monsterKey?: string,
 ): string | null {
   if (!monsterKey) return null;
-  const rbuff = (G.monsters?.[monsterKey] as { rbuff?: string } | undefined)?.rbuff;
-  if (!rbuff || !G.conditions?.[rbuff]) return null;
+  const rbuff = (G.monsters?.[monsterKey as MonsterKey] as { rbuff?: string } | undefined)?.rbuff;
+  if (!rbuff || !G.conditions?.[rbuff as ConditionKey]) return null;
   return rbuff;
 }
 

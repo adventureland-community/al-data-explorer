@@ -1,4 +1,4 @@
-import type { ItemInfo, SlotType } from "typed-adventureland";
+import type { ItemInfo, ItemKey, SlotType } from "typed-adventureland";
 
 import { CustomGData } from "../../GDataContext";
 import { estimateHitDamage, type HitDamageTarget } from "./estimateHitDamage";
@@ -6,8 +6,7 @@ import { resolveSkillCastMpCost } from "./skillMpCost";
 import { skillSlotRequirementsMet } from "./skillRequirements";
 import { hostileSkillBlockedByImmunity } from "./targetImmunity";
 import type { CombatEntity, CombatSimOptions, DamageType } from "./types";
-
-type SkillEntry = CustomGData["skills"][string];
+import type { SkillEntry, SkillKey } from "./gIndexTypes";
 
 export type SlotTimedSkill = {
   key: string;
@@ -34,7 +33,7 @@ export function collectSlotGatedTimedSkills(
   target?: HitDamageTarget,
 ): SlotTimedSkill[] {
   const skills: SlotTimedSkill[] = [];
-  for (const [key, skill] of Object.entries(G.skills) as [string, SkillEntry][]) {
+  for (const [key, skill] of Object.entries(G.skills) as [SkillKey, SkillEntry][]) {
     if (skill.type !== "skill" || !skill.hostile) continue;
     if (!skill.slot || (skill.slot as unknown[]).length === 0) continue;
     if (skill.class && skill.class.length > 0) continue;
@@ -59,11 +58,11 @@ export function collectSlotGatedTimedSkills(
       cooldownMs: skill.cooldown,
       procs: Boolean(skill.procs),
       rollDamage: (_src, tgt, opts) =>
-        estimateHitDamage(
-          { attack: fixedAttack, frequency: 0, damage_type: damageType },
-          tgt,
-          { ...opts, expectedCrit: false, expectedEvasion: false },
-        ).damage,
+        estimateHitDamage({ attack: fixedAttack, frequency: 0, damage_type: damageType }, tgt, {
+          ...opts,
+          expectedCrit: false,
+          expectedEvasion: false,
+        }).damage,
     });
   }
   return skills;
@@ -88,7 +87,7 @@ export function estimateSlotGatedSkillDps(
   let skillDps = 0;
 
   for (const skill of collectSlotGatedTimedSkills(G, gear, options, target)) {
-    const entry = G.skills[skill.key];
+    const entry = G.skills[skill.key as SkillKey];
     const perHit = skill.rollDamage(
       { attack: 0, frequency: 0, damage_type: "physical" },
       target,
@@ -152,7 +151,7 @@ export function estimateThrowSkillDps(
     options.throwItem ??
     options.inventory?.find((name) => {
       if (name === "essenceoffire") return true;
-      const item = G.items[name];
+      const item = G.items[name as ItemKey];
       return item && ((item.attack ?? 0) > 0 || (item.armor ?? 0) > 0);
     });
 
@@ -166,7 +165,7 @@ export function estimateThrowSkillDps(
     return estimateEssenceOfFireThrowDps(G, skill, cooldownMs, options.targetImmune);
   }
 
-  const item = G.items[itemKey];
+  const item = G.items[itemKey as ItemKey];
   if (!item) return { skillDps: 0, lines: [] };
 
   let expectedRaw = 0;
@@ -188,9 +187,9 @@ export function estimateThrowSkillDps(
         key: "skill:throw",
         label: skill.name ?? "throw",
         dps,
-        detail: `Throw ${itemKey} · ${detailStat} · ignores mitigation · ${(cooldownMs / 1000).toFixed(
-          2,
-        )}s cd`,
+        detail: `Throw ${itemKey} · ${detailStat} · ignores mitigation · ${(
+          cooldownMs / 1000
+        ).toFixed(2)}s cd`,
       },
     ],
   };
@@ -240,9 +239,9 @@ function estimateEssenceOfFireThrowDps(
         key: "skill:throw",
         label: skill.name ?? "throw",
         dps,
-        detail: `Throw essenceoffire · ${eburn?.name ?? "eburn"} ${damage}/${
-          intervalMs
-        }ms · ~${(uptime * 100).toFixed(0)}% uptime · ${(cooldownMs / 1000).toFixed(2)}s cd`,
+        detail: `Throw essenceoffire · ${eburn?.name ?? "eburn"} ${damage}/${intervalMs}ms · ~${(
+          uptime * 100
+        ).toFixed(0)}% uptime · ${(cooldownMs / 1000).toFixed(2)}s cd`,
       },
     ],
   };

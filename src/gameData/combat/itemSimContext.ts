@@ -18,6 +18,7 @@ import {
   resolveCombatStatsWithSwap,
 } from "./resolveCombatStats";
 import type { DpsBreakdown } from "./types";
+import type { MonsterKey } from "./gIndexTypes";
 
 export type MatrixSimScope = "mainhand" | "loadout";
 
@@ -184,8 +185,11 @@ export function computeMatrixItemSim(args: {
           itemInfo,
         });
 
-  const targetEntity = monsterToCombatEntityFromG(G, G.monsters[args.targetMonsterKey as never]);
-  const monsterDef = G.monsters[args.targetMonsterKey as never];
+  const targetEntity = monsterToCombatEntityFromG(
+    G,
+    G.monsters[args.targetMonsterKey as MonsterKey],
+  );
+  const monsterDef = G.monsters[args.targetMonsterKey as MonsterKey];
   const breakdown = estimateTotalDps(combatStats, targetEntity, G, gear, {
     classKey: className,
     splashTargetCount,

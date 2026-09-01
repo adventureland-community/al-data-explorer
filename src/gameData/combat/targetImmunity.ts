@@ -1,5 +1,6 @@
 import type { CustomGData } from "../../GDataContext";
 import { targetIsInvincible } from "./targetInvincible";
+import type { SkillKey } from "./gIndexTypes";
 
 /** Server target.immune — blocks hostile skills unless pierces_immunity; autos still land. */
 export function targetIsImmune(target: { immune?: boolean }): boolean {
@@ -17,7 +18,7 @@ export function hostileSkillBlockedByImmunity(
 ): boolean {
   if (!targetIsImmune(target)) return false;
   if (skillKey === "attack") return false;
-  const skill = G.skills[skillKey];
+  const skill = G.skills[skillKey as SkillKey];
   if (!skill) return true;
   return !skill.pierces_immunity;
 }

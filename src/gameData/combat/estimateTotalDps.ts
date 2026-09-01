@@ -1,4 +1,4 @@
-import { ItemInfo, SlotType } from "typed-adventureland";
+import { ItemInfo, SlotType, ClassKey } from "typed-adventureland";
 
 import { CustomGData } from "../../GDataContext";
 import {
@@ -98,6 +98,10 @@ import { mergeMonsterAbilities } from "./serverCombatOverrides";
 import { capPlayerReflectionDefault, sustainedPlayerReflection } from "./reflectionCap";
 import type { CombatEntity, CombatSimOptions, DpsBreakdown } from "./types";
 import type { PlayerStatBucket } from "./applyItemStats";
+import type { SkillKey } from "./gIndexTypes";
+
+/** Player combat stats passed as the outgoing attack source (includes MP fields). */
+type OutgoingCombatSource = CombatEntity & { mp_cost?: number; mp_reduction?: number };
 
 export type TotalDpsMode = "formulation" | "event";
 
@@ -138,7 +142,7 @@ function resolveOutgoingPlayerReflection(
       assumeConsumables: options.assumeConsumables,
       inventory: options.inventory,
       gear,
-      playerStats: source as PlayerStatBucket,
+      playerStats: source as unknown as PlayerStatBucket,
     });
     if (mods.reflectionBuffUptime > 0) {
       return sustainedPlayerReflection(base, mods.reflectionBuffUptime, G);
@@ -149,7 +153,7 @@ function resolveOutgoingPlayerReflection(
 
 function sourceWithMonsterPlayerDebuffs(
   source: CombatEntity,
-  monster: CombatEntity,
+  monster: HitDamageTarget & Pick<CombatEntity, "hp">,
   G: CustomGData,
   options?: TotalDpsOptions,
 ): {
@@ -169,20 +173,27 @@ function sourceWithMonsterPlayerDebuffs(
   );
 
   if (monsterAbilities) {
+    const classKey = options?.classKey as ClassKey | undefined;
     const baseOutput =
-      (G.classes?.[options.classKey ?? ""] as { output?: number } | undefined)?.output ?? 100;
+      (classKey ? (G.classes?.[classKey] as { output?: number } | undefined) : undefined)?.output ??
+      100;
     const aura = monsterAuraPlayerOutgoingImpact(
       G,
       monsterAbilities,
       baseOutput,
-      options.playerAuraResolveContext,
+      options?.playerAuraResolveContext,
     );
     if (aura.lines.length > 0) {
       lines.push(...aura.lines);
     }
     attackMultiplier *= aura.attackMultiplier;
 
-    const abilityDebuff = monsterAbilityPlayerOutgoingImpact(G, monsterAbilities, source, monster);
+    const abilityDebuff = monsterAbilityPlayerOutgoingImpact(
+      G,
+      monsterAbilities,
+      source,
+      monster as CombatEntity,
+    );
     if (abilityDebuff.lines.length > 0) {
       lines.push(...abilityDebuff.lines);
     }
@@ -195,7 +206,7 @@ function sourceWithMonsterPlayerDebuffs(
       G,
       monsterAbilities,
       hitFreq,
-      options.targetMonsterKey,
+      options?.targetMonsterKey,
       source,
     );
     if (onHitDebuff.lines.length > 0) {
@@ -294,11 +305,12 @@ function buildSplashBreakdown(
 /** Event-driven combat timeline with burn DoT ticks and sugarrush frequency buffs. */
 export function simulateCombatTimeline(
   source: CombatEntity,
-  target: CombatEntity,
+  target: HitDamageTarget & Pick<CombatEntity, "hp" | "mp" | "humanoid" | "frequency">,
   gear: { [slot in SlotType]?: ItemInfo },
   G: CustomGData,
   options?: TotalDpsOptions,
 ): DpsBreakdown {
+  const combatTarget = target as CombatEntity;
   const durationMs = options?.durationMs ?? 30_000;
   const baseFreq = source.frequency ?? 0;
   const rng = options?.rng ?? Math.random;
@@ -306,7 +318,8 @@ export function simulateCombatTimeline(
   let attackFreq = baseFreq;
   let attackMultiplier = 1;
   let classBuffCourage = { courage: 0, mcourage: 0, pcourage: 0 };
-  let effectiveAttackMpCost = options?.playerAttackMpCost ?? source.mp_cost ?? 1;
+  let effectiveAttackMpCost =
+    options?.playerAttackMpCost ?? (source as OutgoingCombatSource).mp_cost ?? 1;
   if (options?.assumeChargeBuffs) {
     attackFreq += chargeBuffFrequencyBonus(abilities, G);
     effectiveAttackMpCost = resolveSimAttackMpCost(
@@ -329,7 +342,9 @@ export function simulateCombatTimeline(
       mpReduction: options.mpReduction,
       assumeConsumables: options.assumeConsumables,
       inventory: options.inventory,
-      baseOutput: (G.classes?.[options.classKey] as { output?: number } | undefined)?.output ?? 100,
+      baseOutput:
+        (G.classes?.[options.classKey as ClassKey] as { output?: number } | undefined)?.output ??
+        100,
       autoAttackDps: 0,
       hitDamage: 0,
     });
@@ -516,7 +531,7 @@ export function simulateCombatTimeline(
     goldRemaining != null && monsterGoldstealEnabled(G, options?.targetMonsterKey);
   const monsterGoldstealLandFactor =
     monsterGoldsteal && monsterAttackFrequency > 0
-      ? monsterGoldstealHitLandFactor(target, source)
+      ? monsterGoldstealHitLandFactor(combatTarget, source)
       : 0;
   const effectiveMonsterGoldstealFreq = monsterAttackFrequency * monsterGoldstealLandFactor;
   const merchantPreCapAttack =
@@ -721,7 +736,7 @@ export function simulateCombatTimeline(
 
   const abilityLines = Object.entries(abilityTotals).map(([key, total]) => {
     const skillKey = key.startsWith("skill:") ? key.slice("skill:".length) : null;
-    const skillName = skillKey ? G.skills[skillKey]?.name ?? skillKey : key;
+    const skillName = skillKey ? G.skills[skillKey as SkillKey]?.name ?? skillKey : key;
     return {
       key,
       label: skillName,
@@ -859,10 +874,10 @@ export function simulateCombatTimeline(
   const eventReflectReflection = resolveOutgoingPlayerReflection(source, G, gear, options);
   const eventReflectReturn = playerReflectionReturnDps(
     { reflection: eventReflectReflection, rpiercing: source.rpiercing },
-    target,
+    combatTarget,
   );
   const eventReflectDps = eventReflectReturn?.dps ?? 0;
-  const eventDreturnReturn = playerDreturnReturnDps({ dreturn: source.dreturn }, target);
+  const eventDreturnReturn = playerDreturnReturnDps({ dreturn: source.dreturn }, combatTarget);
   const eventDreturnDps = eventDreturnReturn?.dps ?? 0;
   const eventAbilityLines = [...abilityLines];
   if (eventReflectReturn) {
@@ -908,7 +923,13 @@ export function simulateAutoAttackTimeline(
   target: Pick<CombatEntity, "armor" | "resistance" | "hp">,
   options?: CombatSimOptions,
 ): DpsBreakdown {
-  return simulateCombatTimeline(source, target, {}, {} as CustomGData, options);
+  return simulateCombatTimeline(
+    source,
+    target as HitDamageTarget & Pick<CombatEntity, "hp" | "mp" | "humanoid" | "frequency">,
+    {},
+    {} as CustomGData,
+    options,
+  );
 }
 
 /** Formulation + ability uplift + optional splash targets. */
@@ -921,7 +942,7 @@ export function estimateTotalDps(
 ): DpsBreakdown {
   if (isHealAttackWeapon(G, gear)) {
     const mainName = gear.mainhand?.name ?? "heal weapon";
-    const gItem = G.items[mainName];
+    const gItem = G.items[mainName as keyof CustomGData["items"]];
     return {
       hitDamage: 0,
       mitigationMult: 1,
@@ -942,7 +963,7 @@ export function estimateTotalDps(
     };
   }
 
-  const effectiveTarget = withAssumedTargetDebuffs(target, G, options);
+  const effectiveTarget = withAssumedTargetDebuffs(target, G, options) as CombatEntity;
   const {
     source: auraAdjustedSource,
     playerDebuffLines: auraPlayerDebuffLines,
@@ -950,7 +971,8 @@ export function estimateTotalDps(
     monsterAbilityFrequencyMultiplier,
   } = sourceWithMonsterPlayerDebuffs(source, target, G, {
     ...options,
-    monsterAttackFrequency: options?.monsterAttackFrequency ?? target.frequency ?? 0,
+    monsterAttackFrequency:
+      options?.monsterAttackFrequency ?? (target as CombatEntity).frequency ?? 0,
   });
 
   if (options?.mode === "event") {
@@ -1018,7 +1040,7 @@ export function estimateTotalDps(
   let classBuffForFear: ReturnType<typeof estimateClassBuffUplift> | undefined;
   if (options?.useSkillRotation && options.classKey) {
     const baseOutput =
-      (G.classes?.[options.classKey] as { output?: number } | undefined)?.output ?? 100;
+      (G.classes?.[options.classKey as ClassKey] as { output?: number } | undefined)?.output ?? 100;
     // Courage bonuses must land before fear; freq/output applied after hit damage is finalized.
     classBuffForFear = estimateClassBuffUplift(G, {
       classKey: options.classKey,
@@ -1062,7 +1084,8 @@ export function estimateTotalDps(
 
   let autoAttackDps = hitDamage * freq;
   let attackMultFromBuff = 1;
-  let effectiveAttackMpCost = options?.playerAttackMpCost ?? source.mp_cost ?? 1;
+  let effectiveAttackMpCost =
+    options?.playerAttackMpCost ?? (source as OutgoingCombatSource).mp_cost ?? 1;
   if (options?.assumeChargeBuffs) {
     effectiveAttackMpCost = resolveSimAttackMpCost(
       effectiveAttackMpCost,
@@ -1078,7 +1101,7 @@ export function estimateTotalDps(
 
   if (options?.useSkillRotation && options.classKey) {
     const baseOutput =
-      (G.classes?.[options.classKey] as { output?: number } | undefined)?.output ?? 100;
+      (G.classes?.[options.classKey as ClassKey] as { output?: number } | undefined)?.output ?? 100;
     const classBuff = estimateClassBuffUplift(G, {
       classKey: options.classKey,
       playerLevel: options.playerLevel ?? 80,
@@ -1359,7 +1382,7 @@ export function estimateTotalDps(
       attr0: restoreMp.attr0,
       attackMpCost: attackMp,
       frequency: freq,
-      mpReduction: options?.mpReduction ?? source.mp_reduction,
+      mpReduction: options?.mpReduction ?? (source as OutgoingCombatSource).mp_reduction,
     });
     if (uplift) {
       mergedSustain.push({
@@ -1466,7 +1489,7 @@ export function estimateTotalDps(
       .filter((line) => {
         if (!line.key.startsWith("skill:")) return false;
         const skillKey = line.key.slice("skill:".length);
-        return G.skills[skillKey]?.damage_type === "pure";
+        return G.skills[skillKey as SkillKey]?.damage_type === "pure";
       })
       .reduce((sum, line) => sum + line.dps, 0);
     hitDamage = 0;

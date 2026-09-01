@@ -1,3 +1,4 @@
+import type { ItemKey } from "typed-adventureland";
 import type { CustomGData } from "../../GDataContext";
 
 import { poisonedPotionMultiplier } from "./gConditions";
@@ -77,7 +78,7 @@ function potionFromGives(
   const resource = entry[0] as PotionResource;
   const restore = entry[1];
   if (restore <= 0) return null;
-  const name = (G.items[key] as { name?: string } | undefined)?.name ?? key;
+  const name = (G.items[key as ItemKey] as { name?: string } | undefined)?.name ?? key;
   return {
     key,
     label: name,
@@ -118,7 +119,9 @@ export function potionDefByKey(G: CustomGData, key: string | null | undefined): 
   if (!key) return null;
   if (key === SHORTCUT_MP_POTION_KEY) return SHORTCUT_MP;
   if (key === SHORTCUT_HP_POTION_KEY) return SHORTCUT_HP;
-  const item = G.items[key] as { gives?: [string, number][]; cooldown?: number } | undefined;
+  const item = G.items[key as ItemKey] as
+    | { gives?: [string, number][]; cooldown?: number }
+    | undefined;
   if (!item?.gives) return null;
   return potionFromGives(key, item.gives, item.cooldown ?? 2000, G);
 }
@@ -196,7 +199,7 @@ export function elixirWithdrawalKey(
   elixirItemKey: string | undefined,
 ): string | null {
   if (!elixirItemKey) return null;
-  const def = G.items[elixirItemKey] as { withdrawal?: string } | undefined;
+  const def = G.items[elixirItemKey as ItemKey] as { withdrawal?: string } | undefined;
   return def?.withdrawal ?? null;
 }
 

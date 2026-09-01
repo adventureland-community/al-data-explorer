@@ -1,6 +1,7 @@
 import type { CustomGData } from "../../GDataContext";
 import type { GearAbility } from "./estimateAbilityDps";
 import { abilityProcRateOnMap, type MapProcMultipliers } from "./mapProcMultipliers";
+import type { ConditionKey } from "./gIndexTypes";
 
 function gearAbilityProcRate(ability: GearAbility, mapProc?: MapProcMultipliers): number {
   return abilityProcRateOnMap(ability, mapProc);
@@ -13,6 +14,8 @@ export type GConditionEntry = {
   interval?: number;
   /** Multiplier applied to frequency while active (server: calculate_common_stats). */
   frequencym?: number;
+  /** While active, blocks auto-attacks (stunned, frozen, etc.). */
+  blocked?: boolean;
   /** Potion restore multiplier while active. */
   potionsm?: number;
   healm?: number;
@@ -83,7 +86,7 @@ export const WOVEN_MAX_STACKS_MONSTER = 20;
 export const WOVEN_MAX_STACKS_PLAYER = 5;
 
 export function gCondition(G: CustomGData, key: string): GConditionEntry | undefined {
-  return G.conditions?.[key] as GConditionEntry | undefined;
+  return G.conditions?.[key as ConditionKey] as GConditionEntry | undefined;
 }
 
 export function conditionLabel(G: CustomGData, key: string): string {

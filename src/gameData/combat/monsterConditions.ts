@@ -4,6 +4,7 @@ import type { PlayerStatBucket } from "./applyItemStats";
 import { conditionDebuffLine } from "./gConditions";
 import { monsterToCombatEntity } from "./resolveCombatStats";
 import type { CombatEntity } from "./types";
+import type { ConditionKey, MapKey } from "./gIndexTypes";
 
 export type MonsterSpawnDef = {
   attack?: number;
@@ -41,7 +42,7 @@ export function collectMonsterSpawnConditionKeys(
   monsterDef: MonsterSpawnDef,
 ): string[] {
   if (!monsterDef.s) return [];
-  return Object.keys(monsterDef.s).filter((key) => Boolean(G.conditions?.[key]));
+  return Object.keys(monsterDef.s).filter((key) => Boolean(G.conditions?.[key as ConditionKey]));
 }
 
 function mergeConditionStatsOntoEntity(
@@ -68,7 +69,12 @@ export function monsterToCombatEntityFromG(
   monsterDef: MonsterSpawnDef,
   options?: { level?: number; mapKey?: string; grow?: boolean },
 ): CombatEntity & { "1hp"?: boolean } {
-  const grow = options?.grow ?? Boolean(options?.mapKey && G.maps?.[options.mapKey]?.grow);
+  const grow =
+    options?.grow ??
+    Boolean(
+      options?.mapKey &&
+        (G.maps?.[options.mapKey as MapKey] as { grow?: boolean } | undefined)?.grow,
+    );
   const entity = monsterToCombatEntity(monsterDef, {
     level: options?.level ?? 1,
     grow,
@@ -76,7 +82,7 @@ export function monsterToCombatEntityFromG(
   const keys = collectMonsterSpawnConditionKeys(G, monsterDef);
   if (keys.length === 0) return entity;
 
-  const bucket: PlayerStatBucket = { ...entity, a_attack: 0 };
+  const bucket = { ...entity, a_attack: 0 } as unknown as PlayerStatBucket;
   applyPlayerConditionStats(bucket, G, keys);
   const merged = mergeConditionStatsOntoEntity(entity, bucket);
   if (keys.includes("invincible")) {

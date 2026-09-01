@@ -1,8 +1,6 @@
 import { ItemInfo, SlotType } from "typed-adventureland";
 
-import { CustomGData } from "../../GDataContext";
-
-type SkillEntry = CustomGData["skills"][string];
+import type { SkillEntry } from "./gIndexTypes";
 
 /** Whether a hostile skill's wtype constraint matches the equipped weapon. */
 export function skillWtypeMatches(

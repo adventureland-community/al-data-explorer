@@ -2,7 +2,8 @@ import type { CustomGData } from "../../GDataContext";
 import { conditionIncDmgAmp } from "./gConditions";
 import { estimatePoisonousBuffUptime } from "./classBuffDps";
 import { collectHostileDebuffSchedules, collectUtilitySkillDebuffs } from "./timedSkillRotation";
-import type { CombatSimOptions } from "./types";
+import type { CombatEntity, CombatSimOptions } from "./types";
+import type { ConditionKey, SkillKey } from "./gIndexTypes";
 
 type TargetWithAmp = { incdmgamp?: number };
 
@@ -61,11 +62,11 @@ export function collectSkillConditionDebuffs(
   for (const line of skillLines) {
     if (!line.key.startsWith("skill:")) continue;
     const skillKey = line.key.slice("skill:".length);
-    const skill = G.skills[skillKey];
+    const skill = G.skills[skillKey as SkillKey];
     const condKey = skill?.condition;
     if (!condKey || seen.has(condKey)) continue;
     seen.add(condKey);
-    const cond = G.conditions?.[condKey];
+    const cond = G.conditions?.[condKey as ConditionKey];
     const label = cond?.name ?? condKey;
     const explanation = cond?.explanation ?? `Applied by ${skill?.name ?? skillKey}`;
     out.push({ key: condKey, label, detail: `${explanation} (skill rotation)` });
@@ -132,10 +133,12 @@ export function withAssumedTargetDebuffs<T extends TargetWithAmp>(
 
 export function collectRotationDebuffLines(
   G: CustomGData,
-  source: { stun?: number },
+  source: Pick<CombatEntity, "stun" | "damage_type">,
   options: TargetDebuffOptions | undefined,
   skillLines: { key: string }[] | undefined,
-  stunDebuffLine: (source: { stun?: number }) => { key: string; label: string; detail: string } | null,
+  stunDebuffLine: (
+    source: Pick<CombatEntity, "stun" | "damage_type">,
+  ) => { key: string; label: string; detail: string } | null,
 ): { key: string; label: string; detail: string }[] {
   const stunLine = stunDebuffLine(source);
   const markedAmp = conditionIncDmgAmp(G, "marked") || 10;

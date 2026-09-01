@@ -2,6 +2,7 @@ import type { CustomGData } from "../../GDataContext";
 import { estimateHitDamage } from "./estimateHitDamage";
 import { avoidanceHitFactor, missHitFactor } from "./hitModifiers";
 import type { CombatEntity } from "./types";
+import type { MonsterKey } from "./gIndexTypes";
 
 /** Server: parseInt(Math.random() * 12) + 1 per goldsteal hit (complete_attack). */
 export const MONSTER_GOLDSTEAL_MIN = 1;
@@ -12,7 +13,7 @@ export const EXPECTED_MONSTER_GOLDSTEAL_PER_HIT =
 /** Whether G.monsters[type] steals gold on hit (e.g. grinch). */
 export function monsterGoldstealEnabled(G: CustomGData, targetMonsterKey?: string): boolean {
   if (!targetMonsterKey) return false;
-  const def = G.monsters?.[targetMonsterKey] as { goldsteal?: number } | undefined;
+  const def = G.monsters?.[targetMonsterKey as MonsterKey] as { goldsteal?: number } | undefined;
   return Boolean(def?.goldsteal);
 }
 

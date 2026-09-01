@@ -11,8 +11,7 @@ import { isAttackShareMultiTargetSkill } from "./attackShareDps";
 import { skillConsumeRequirementsMet, skillWtypeMatches } from "./skillRequirements";
 import { markedFromSkillRotation } from "./targetDebuffs";
 import type { CombatEntity, CombatSimOptions } from "./types";
-
-type SkillEntry = CustomGData["skills"][string];
+import type { SkillEntry } from "./gIndexTypes";
 
 /** Expected DPS from class skills (quickstab, cleave, shadowstrike, burst, etc.). */
 export function estimateSkillRotationDps(
@@ -73,7 +72,7 @@ export function estimateSkillRotationDps(
   const classSkills = Object.entries(G.skills).filter(
     ([, skill]) =>
       skill.type === "skill" &&
-      skill.class?.includes(classKey) &&
+      (skill.class as readonly string[] | undefined)?.includes(classKey) &&
       skill.hostile &&
       (skill.level == null || skill.level <= playerLevel),
   ) as [string, SkillEntry][];
@@ -101,7 +100,7 @@ export function estimateSkillRotationDps(
       continue;
     }
 
-    if (skill.apiercing && skill.share !== "attack") {
+    if (skill.apiercing && (skill.share as string | undefined) !== "attack") {
       unsimulated.push({
         key: `skill:${key}`,
         label: skill.name ?? key,

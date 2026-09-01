@@ -13,6 +13,7 @@ import { onHitSustain } from "./hitModifiers";
 import type { PeriodicIncomingHit } from "./mshieldModel";
 import { serverSkillDef, serverConditionDef, SERVER_DEGEN_DAMAGE } from "./serverCombatOverrides";
 import type { CombatEntity, DamageType } from "./types";
+import type { ConditionKey, MonsterKey, SkillKey } from "./gIndexTypes";
 
 export type MonsterAbilityDef = {
   cooldown?: number;
@@ -60,7 +61,7 @@ export function resolveMonsterAbilityConditionKey(
   return (
     MONSTER_ABILITY_CONDITION[abilityKey] ??
     abilityDef?.condition ??
-    G.skills[abilityKey]?.condition
+    G.skills[abilityKey as SkillKey]?.condition
   );
 }
 
@@ -86,7 +87,7 @@ export function collectSkippedMonsterAbilityEffects(
   const rows: { key: string; label: string; reason: string }[] = [];
   for (const key of Object.keys(abilities)) {
     if (!SKIP_ABILITIES.has(key)) continue;
-    const skill = G.skills[key];
+    const skill = G.skills[key as SkillKey];
     rows.push({
       key: `mability:${key}`,
       label: skill?.name ?? key,
@@ -105,7 +106,9 @@ export function collectEscapistTargetEffects(
   targetMonsterKey?: string,
 ): { key: string; label: string; reason: string }[] {
   if (!targetMonsterKey) return [];
-  const def = G.monsters?.[targetMonsterKey] as { escapist?: boolean; name?: string } | undefined;
+  const def = G.monsters?.[targetMonsterKey as MonsterKey] as
+    | { escapist?: boolean; name?: string }
+    | undefined;
   if (!def?.escapist) return [];
   return [
     {
@@ -260,7 +263,7 @@ export function monsterAbilityDebuffDurationMs(
   condKey: string,
 ): number {
   if (def.stun != null && def.stun > 0) return def.stun;
-  const skillDuration = G.skills[abilityKey]?.duration;
+  const skillDuration = G.skills[abilityKey as SkillKey]?.duration;
   if (typeof skillDuration === "number" && skillDuration > 0) return skillDuration;
   return conditionDurationMs(G, condKey);
 }
@@ -312,7 +315,7 @@ function resolveAbilityHit(
   fallbackDamageType: DamageType,
 ): { rawDamage: number; damageType: DamageType; label: string } | null {
   const skillKey = ATTACK_PROXY[abilityKey] ?? abilityKey;
-  const gSkill = G.skills[skillKey];
+  const gSkill = G.skills[skillKey as SkillKey];
   const fallbackSkill = serverSkillDef(skillKey);
 
   const rawDamage =
@@ -402,7 +405,7 @@ export function estimateMonsterAbilityIncoming(
     if (HEAL_ABILITIES.has(key) && def.heal && def.cooldown) {
       monsterSustainLines.push({
         key,
-        label: G.skills[key]?.name ?? key,
+        label: G.skills[key as SkillKey]?.name ?? key,
         perSecond: def.heal / (def.cooldown / 1000),
         detail: `${def.heal} heal / ${(def.cooldown / 1000).toFixed(1)}s cd`,
       });
@@ -417,7 +420,7 @@ export function estimateMonsterAbilityIncoming(
           : "monster ability";
         debuffLines.push(conditionDebuffLine(G, condKey, cdNote));
       } else {
-        const skill = G.skills[key];
+        const skill = G.skills[key as SkillKey];
         debuffLines.push({
           key,
           label: skill?.name ?? key,
@@ -443,7 +446,7 @@ export function estimateMonsterAbilityIncoming(
         : "assign_conditions";
       for (const condKey of def.assign_conditions) {
         const serverCond = serverConditionDef(condKey);
-        const gCond = G.conditions?.[condKey];
+        const gCond = G.conditions?.[condKey as ConditionKey];
         const label = gCond?.name ?? serverCond?.name ?? condKey;
         const explanation = gCond?.explanation ?? serverCond?.explanation ?? condKey;
         debuffLines.push({
@@ -455,9 +458,10 @@ export function estimateMonsterAbilityIncoming(
       continue;
     }
 
-    const auraCond = def.condition ?? G.skills[key]?.condition;
-    if ((def.aura || G.skills[key]?.aura) && auraCond) {
-      const radius = def.radius ?? G.skills[key]?.range;
+    const skillDef = G.skills[key as SkillKey];
+    const auraCond = def.condition ?? skillDef?.condition;
+    if ((def.aura || skillDef?.aura) && auraCond) {
+      const radius = def.radius ?? skillDef?.range;
       const radiusNote = radius != null ? `${radius} range` : "aura";
       debuffLines.push(conditionDebuffLine(G, auraCond, radiusNote));
       continue;
@@ -535,8 +539,9 @@ export function collectMonsterAbilityPlayerDebuffSchedules(
     if (def.unlimited) continue;
     if (SKIP_ABILITIES.has(key)) continue;
 
-    const auraCond = def.condition ?? G.skills[key]?.condition;
-    if ((def.aura || G.skills[key]?.aura) && auraCond) continue;
+    const skillDef = G.skills[key as SkillKey];
+    const auraCond = def.condition ?? skillDef?.condition;
+    if ((def.aura || skillDef?.aura) && auraCond) continue;
 
     if (!def.cooldown || def.cooldown <= 0) continue;
 

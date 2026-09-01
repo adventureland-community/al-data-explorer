@@ -13,11 +13,14 @@ import {
 } from "./mpPoolModel";
 import { rollMpAfterConsume } from "./restoreMp";
 import { cleaveAoeTargetMultiplier, isRangeAoeSkill, resolveSkillCastMpCost } from "./skillMpCost";
-import { skillConsumeRequirementsMet, skillSlotRequirementsMet, skillWtypeMatches } from "./skillRequirements";
+import {
+  skillConsumeRequirementsMet,
+  skillSlotRequirementsMet,
+  skillWtypeMatches,
+} from "./skillRequirements";
 import { hostileSkillBlockedByImmunity } from "./targetImmunity";
 import type { CombatEntity, CombatSimOptions, DamageType } from "./types";
-
-type SkillEntry = CustomGData["skills"][string];
+import type { ConditionKey, SkillEntry, SkillKey } from "./gIndexTypes";
 
 /** Server damage multiplier for skills with custom variance (complete_attack). */
 export function rollSkillDamageMultiplier(
@@ -88,7 +91,7 @@ function listClassSkills(
   return Object.entries(G.skills).filter(
     ([, skill]) =>
       skill.type === "skill" &&
-      skill.class?.includes(classKey) &&
+      (skill.class as readonly string[] | undefined)?.includes(classKey) &&
       skill.hostile &&
       (skill.level == null || skill.level <= playerLevel),
   ) as [string, SkillEntry][];
@@ -496,7 +499,7 @@ function tryPushConditionSchedule(
 
   const condKey = skill.condition as string;
   if (!condKey || options.seen.has(condKey) || options.skipConditions?.has(condKey)) return;
-  const cond = G.conditions?.[condKey];
+  const cond = G.conditions?.[condKey as ConditionKey];
   if (cond?.buff) return;
   options.seen.add(condKey);
 
@@ -601,7 +604,7 @@ export function collectUtilitySkillDebuffs(
 
     const condKey = skill.condition as string;
     if (!condKey || seen.has(condKey) || skipConditions?.has(condKey)) continue;
-    const cond = G.conditions?.[condKey];
+    const cond = G.conditions?.[condKey as ConditionKey];
     if (cond?.buff) continue;
     seen.add(condKey);
 
@@ -664,7 +667,7 @@ export function estimateTimedSkillsDps(
   const lines: { key: string; label: string; dps: number; detail?: string }[] = [];
 
   for (const skill of timed) {
-    const entry = G.skills[skill.key];
+    const entry = G.skills[skill.key as SkillKey];
     const mult = expectedSkillDamageMultiplier(skill.key, entry) ?? 1;
     const aoeMult = isRangeAoeSkill(skill.key) ? cleaveAoeTargetMultiplier(splashTargetCount) : 1;
     let perHit = 0;
