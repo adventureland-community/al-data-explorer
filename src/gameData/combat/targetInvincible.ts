@@ -25,11 +25,21 @@ export function invincibleTargetDebuffLine(G: CustomGData): {
     key: "invincible",
     label: cond?.name ?? "Invincible",
     detail:
-      cond?.explanation ?? "Cannot receive damage — auto-attacks and skills deal 0 to this target",
+      cond?.explanation ??
+      "Direct hits deal 0 — pure skills and burn DoT still apply",
   };
 }
 
-/** Collapse event/formulation breakdown to pure-skill DPS only vs invincible targets. */
+/** Ability line keys that still contribute DPS vs invincible (pure skills + condition DoT ticks). */
+export function invincibleKeepsAbilityLine(G: CustomGData, key: string): boolean {
+  if (key === "burn" || key === "eburn") return true;
+  if (key === "reflection_return" || key === "dreturn_return") return false;
+  if (!key.startsWith("skill:")) return false;
+  const skillKey = key.slice("skill:".length);
+  return gSkill(G, skillKey)?.damage_type === "pure";
+}
+
+/** Collapse breakdown vs invincible: zero direct hit/auto/splash; keep pure skills + DoT. */
 export function collapseInvincibleBreakdown(
   G: CustomGData,
   target: { invincible?: boolean },
@@ -39,27 +49,26 @@ export function collapseInvincibleBreakdown(
     return breakdown;
   }
 
-  const pureSkillLines = (breakdown.abilityLines ?? []).filter((line) => {
-    if (line.key === "reflection_return" || line.key === "dreturn_return") return false;
-    if (!line.key.startsWith("skill:")) return false;
-    const skillKey = line.key.slice("skill:".length);
-    return gSkill(G, skillKey)?.damage_type === "pure";
-  });
-  const pureSkillDps = pureSkillLines.reduce((sum, line) => sum + line.dps, 0);
+  const keptAbilityLines = (breakdown.abilityLines ?? []).filter((line) =>
+    invincibleKeepsAbilityLine(G, line.key),
+  );
+  const keptAbilityDps = keptAbilityLines.reduce((sum, line) => sum + line.dps, 0);
   const debuffLines = [...(breakdown.debuffLines ?? [])];
   if (!debuffLines.some((line) => line.key === "invincible")) {
     debuffLines.push(invincibleTargetDebuffLine(G));
   }
 
+  const monsterHeal = breakdown.monsterHealPerSecond ?? 0;
+
   return {
     ...breakdown,
     hitDamage: 0,
     autoAttackDps: 0,
-    abilityDps: pureSkillDps,
-    abilityLines: pureSkillLines.length > 0 ? pureSkillLines : undefined,
+    abilityDps: keptAbilityDps,
+    abilityLines: keptAbilityLines.length > 0 ? keptAbilityLines : undefined,
     splashDps: undefined,
     splashLines: undefined,
-    totalDps: pureSkillDps,
+    totalDps: keptAbilityDps - monsterHeal,
     hitsToKill: null,
     debuffLines: debuffLines.length > 0 ? debuffLines : undefined,
   };
