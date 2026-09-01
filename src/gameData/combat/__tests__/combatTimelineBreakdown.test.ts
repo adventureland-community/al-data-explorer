@@ -177,6 +177,25 @@ describe("buildCombatTimelineBreakdown", () => {
     expect(bd.hitsToKill).toBe(40);
   });
 
+  it("allocates event splash lines from measured splash damage", () => {
+    const bd = buildCombatTimelineBreakdown(
+      makeSim({
+        tickState: baseTickState({
+          autoDamage: 1000,
+          splashDamage: 120,
+          hits: 10,
+        }),
+        scalars: {
+          splashTargetCount: 3,
+          splashIntensities: [{ key: "blast-test", label: "Blast", intensity: 40 }],
+        },
+      }),
+    );
+    expect(bd.splashDps).toBeCloseTo(12, 5);
+    expect(bd.splashLines?.[0]?.dps).toBeCloseTo(12, 5);
+    expect(bd.splashLines?.[0]?.detail).toContain("measured splash");
+  });
+
   it("adds gold risk line when gold spent or stolen", () => {
     const bd = buildCombatTimelineBreakdown(
       makeSim({
