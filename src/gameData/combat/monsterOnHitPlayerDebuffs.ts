@@ -134,6 +134,46 @@ export function applyPutridOnProcHit(
   }
 }
 
+export type PoisonousAttackState = {
+  poisonedUntil: number;
+};
+
+/** Event-sim state for G.monsters.*.poisonous auto-attacks → player poisoned. */
+export function createPoisonousAttackState(
+  G: CustomGData,
+  monsterKey: string | undefined,
+): PoisonousAttackState | null {
+  if (!monsterAppliesPoisonOnAttack(G, monsterKey)) return null;
+  return { poisonedUntil: 0 };
+}
+
+/** Server prepare_attack: poisonous monster hits refresh player poisoned. */
+export function applyPoisonousMonsterHit(
+  G: CustomGData,
+  state: PoisonousAttackState,
+  t: number,
+  hitCounts?: Record<string, number>,
+): void {
+  state.poisonedUntil = Math.max(state.poisonedUntil, t + conditionDurationMs(G, "poisoned"));
+  if (hitCounts) {
+    hitCounts.poisoned = (hitCounts.poisoned ?? 0) + 1;
+  }
+}
+
+export function poisonousAttackOutgoingMultipliersAt(
+  G: CustomGData,
+  state: PoisonousAttackState | null,
+  t: number,
+): { frequencyMultiplier: number; attackMultiplier: number } {
+  if (!state || t >= state.poisonedUntil) {
+    return { frequencyMultiplier: 1, attackMultiplier: 1 };
+  }
+  return {
+    frequencyMultiplier: conditionFrequencyMultiplier(G, "poisoned"),
+    attackMultiplier: 1,
+  };
+}
+
 export function putridOutgoingMultipliersAt(
   G: CustomGData,
   state: PutridOnHitState | null,

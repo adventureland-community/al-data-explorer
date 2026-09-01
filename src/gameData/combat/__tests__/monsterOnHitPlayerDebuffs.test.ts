@@ -186,4 +186,39 @@ describe("monster poisonous attack → player poisoned", () => {
       withPoison.debuffLines?.find((l) => l.key === "poisoned")?.detail,
     ).toMatch(/poisonous monster attacks/);
   });
+
+  it("event sim poisonous attacks match formulation DPS ratio vs pppompom", () => {
+    const simMs = 60_000;
+    const pomp = monsterToCombatEntityFromG(G, G.monsters.pppompom);
+    const formulation = estimateTotalDps(stats, pomp, G, gear, {
+      classKey: "warrior",
+      playerLevel: 80,
+      targetMonsterKey: "pppompom",
+      durationMs: simMs,
+    });
+    const event = estimateTotalDps(stats, pomp, G, gear, {
+      classKey: "warrior",
+      playerLevel: 80,
+      mode: "event",
+      targetMonsterKey: "pppompom",
+      durationMs: simMs,
+      rng: () => 0.5,
+    });
+    const ent = monsterToCombatEntityFromG(G, G.monsters.ent);
+    const vsEntEvent = estimateTotalDps(stats, ent, G, gear, {
+      classKey: "warrior",
+      playerLevel: 80,
+      mode: "event",
+      durationMs: simMs,
+      rng: () => 0.5,
+    });
+    expect(event.debuffLines?.some((l) => l.key === "poisoned")).toBe(true);
+    expect(event.debuffLines?.find((l) => l.key === "poisoned")?.detail).toMatch(
+      /poisonous monster attacks/,
+    );
+    expect(event.totalDps / vsEntEvent.totalDps).toBeCloseTo(
+      formulation.totalDps / vsEntEvent.totalDps,
+      1,
+    );
+  });
 });

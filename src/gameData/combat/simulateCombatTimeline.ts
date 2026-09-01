@@ -55,6 +55,7 @@ import { estimateClassBuffUplift, poisonousBuffSchedule } from "./classBuffDps";
 import { rollMpAfterConsume } from "./restoreMp";
 import { createKillBuffEventState } from "./killBuffEventSim";
 import { createPutridEventSim } from "./putridEventSim";
+import { createPoisonousAttackEventSim } from "./poisonousAttackEventSim";
 import { createMonsterAbilityOutgoingEventSim } from "./monsterAbilityOutgoingEventSim";
 import { buildEventSimOverlayLines, mergeEventAbilityLines } from "./eventSimOverlayLines";
 import { purifyKillBuffConfig } from "./killBuffDps";
@@ -460,6 +461,11 @@ export function simulateCombatTimeline(
   }
 
   const putridEvent = createPutridEventSim(G, options?.targetMonsterKey, options?.monsterAbilities);
+  const poisonousAttackEvent = createPoisonousAttackEventSim(
+    G,
+    options?.targetMonsterKey,
+    monsterAttackFrequency,
+  );
   const monsterAbilityOutgoing = createMonsterAbilityOutgoingEventSim(
     G,
     options?.monsterAbilities,
@@ -469,14 +475,16 @@ export function simulateCombatTimeline(
   const playerOutgoingMultAt = (time: number) => {
     const putridFreq = putridEvent?.frequencyMultiplier(time) ?? 1;
     const putridAttack = putridEvent?.attackMultiplier(time) ?? 1;
+    const poisonousFreq = poisonousAttackEvent?.frequencyMultiplier(time) ?? 1;
+    const poisonousAttack = poisonousAttackEvent?.attackMultiplier(time) ?? 1;
     const monster = monsterAbilityOutgoing?.multipliersAt(time) ?? {
       frequencyMultiplier: 1,
       attackMultiplier: 1,
       skillBlockMultiplier: 1,
     };
     return {
-      frequencyMultiplier: putridFreq * monster.frequencyMultiplier,
-      attackMultiplier: putridAttack * monster.attackMultiplier,
+      frequencyMultiplier: putridFreq * poisonousFreq * monster.frequencyMultiplier,
+      attackMultiplier: putridAttack * poisonousAttack * monster.attackMultiplier,
       skillBlockMultiplier: monster.skillBlockMultiplier,
     };
   };
@@ -493,6 +501,7 @@ export function simulateCombatTimeline(
     const stepMs = Math.min(50, durationMs - t, nextAttackAt > t ? nextAttackAt - t : 50);
 
     monsterAbilityOutgoing?.tick(t);
+    poisonousAttackEvent?.tick(t);
 
     while (
       monsterGoldsteal &&
@@ -826,6 +835,9 @@ export function simulateCombatTimeline(
   }
   if (monsterAbilityOutgoing) {
     debuffLines.push(...monsterAbilityOutgoing.debuffLines(G));
+  }
+  if (poisonousAttackEvent) {
+    debuffLines.push(...poisonousAttackEvent.debuffLines(G));
   }
 
   const sustainLines: DpsBreakdown["sustainLines"] = [];

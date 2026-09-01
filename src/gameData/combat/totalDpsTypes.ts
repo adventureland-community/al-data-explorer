@@ -8,6 +8,8 @@ export type TotalDpsOptions = CombatSimOptions & {
   mode?: TotalDpsMode;
   /** Event sim applies monster cooldown debuffs dynamically — skip static uptime bake. */
   skipMonsterAbilityDebuffs?: boolean;
+  /** Event sim applies poisonous monster attacks dynamically — skip static uptime bake. */
+  skipPoisonousAttackDebuffs?: boolean;
   classKey?: string;
   /** Monster abilities that apply aura debuffs on the player (curse_aura, weakness_aura). */
   monsterAbilities?: Record<string, MonsterAbilityDef>;

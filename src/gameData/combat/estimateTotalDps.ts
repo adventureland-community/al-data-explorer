@@ -127,12 +127,19 @@ function sourceWithMonsterPlayerDebuffs(
     }
   }
 
-  const poisonousAttack = monsterPoisonousAttackOutgoingImpact(
-    G,
-    options?.targetMonsterKey,
-    options?.monsterAttackFrequency ?? 0,
-    source,
-  );
+  const poisonousAttack = options?.skipPoisonousAttackDebuffs
+    ? {
+        frequencyMultiplier: 1,
+        attackMultiplier: 1,
+        skillBlockMultiplier: 1,
+        lines: [] as NonNullable<DpsBreakdown["debuffLines"]>,
+      }
+    : monsterPoisonousAttackOutgoingImpact(
+        G,
+        options?.targetMonsterKey,
+        options?.monsterAttackFrequency ?? 0,
+        source,
+      );
   if (poisonousAttack.lines.length > 0) {
     lines.push(...poisonousAttack.lines);
   }
@@ -204,6 +211,7 @@ export function estimateTotalDps(
   } = sourceWithMonsterPlayerDebuffs(source, target, G, {
     ...options,
     skipMonsterAbilityDebuffs: options?.mode === "event",
+    skipPoisonousAttackDebuffs: options?.mode === "event",
     monsterAttackFrequency:
       options?.monsterAttackFrequency ?? (target as CombatEntity).frequency ?? 0,
   });
