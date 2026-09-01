@@ -19,6 +19,7 @@ import {
   skillWtypeMatches,
 } from "./skillRequirements";
 import { hostileSkillBlockedByImmunity } from "./targetImmunity";
+import { mentalburstKillMpGain } from "./skillSustain";
 import type { CombatEntity, CombatSimOptions, DamageType } from "./types";
 import type { ConditionKey, SkillEntry, SkillKey } from "./gIndexTypes";
 
@@ -59,6 +60,8 @@ export type TimedClassSkill = {
     simOptions: CombatSimOptions | undefined,
     rng: () => number,
   ) => number;
+  /** MP refunded on kill (e.g. mentalburst). */
+  killMpGain?: (hitDamage: number, targetHpBeforeHit: number) => number | null;
 };
 
 function skillSourceFor(source: CombatEntity, skill: SkillEntry): CombatEntity {
@@ -286,6 +289,7 @@ function skillToTimed(
     label: skill.name ?? key,
     cooldownMs,
     procs: Boolean(skill.procs),
+    killMpGain: key === "mentalburst" ? mentalburstKillMpGain : undefined,
     rollDamage: (src, tgt, opts, rng) => {
       const rolledMult = rollSkillDamageMultiplier(key, skill, rng) ?? mult;
       let hit = mitigatedSkillHit(rolledMult, src, tgt, skill, opts, false) * aoeMult;

@@ -31,7 +31,6 @@ import {
 } from "./estimateAbilityDps";
 import {
   applySkillKillMpGain,
-  mentalburstKillMpGain,
   mentalburstSustainLine,
 } from "./skillSustain";
 import {
@@ -386,8 +385,7 @@ export function simulateCombatTimeline(
         abilityTotals[`skill:${skill.key}`] = (abilityTotals[`skill:${skill.key}`] ?? 0) + dmg;
         nextSkillAt[skill.key] = t + skill.cooldownMs;
 
-        const mpGain =
-          skill.key === "mentalburst" ? mentalburstKillMpGain(dmg, target.hp ?? 0) : null;
+        const mpGain = skill.killMpGain?.(dmg, target.hp ?? 0) ?? null;
         if (mpGain != null) {
           skillKillMpTotal += mpGain;
           applySkillKillMpGain(mpGain, mpState);
@@ -585,7 +583,7 @@ export function simulateCombatTimeline(
     sustainLines.push(
       mentalburstSustainLine({
         mpPerSecond: skillKillMpTotal / seconds,
-        mpPerKill: skillKillMpTotal,
+        mpTotal: skillKillMpTotal,
         mode: "event",
       }),
     );

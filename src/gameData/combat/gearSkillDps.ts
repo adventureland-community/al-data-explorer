@@ -19,6 +19,7 @@ export type SlotTimedSkill = {
     simOptions: CombatSimOptions | undefined,
     rng: () => number,
   ) => number;
+  killMpGain?: (hitDamage: number, targetHpBeforeHit: number) => number | null;
 };
 
 /** Build timed skills for slot-gated casts (zapperzap). */

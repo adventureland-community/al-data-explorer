@@ -4,7 +4,7 @@ import { expectedSkillDamageMultiplier } from "./timedSkillRotation";
 import { skillConsumeRequirementsMet } from "./skillRequirements";
 import { resolveSkillCastMpCost } from "./skillMpCost";
 import type { CombatEntity, CombatSimOptions } from "./types";
-import type { SkillEntry } from "./gIndexTypes";
+import { gSkill, type SkillEntry } from "./gIndexTypes";
 
 export type SkillSustainLine = {
   key: string;
@@ -25,7 +25,8 @@ export function mentalburstKillMpGain(hitDamage: number, targetHpBeforeHit: numb
 
 export function mentalburstSustainLine(args: {
   mpPerSecond: number;
-  mpPerKill: number;
+  mpPerKill?: number;
+  mpTotal?: number;
   cooldownMs?: number;
   mode: "formulation" | "event";
 }): SkillSustainLine {
@@ -35,12 +36,15 @@ export function mentalburstSustainLine(args: {
       : args.mode === "event"
       ? " · event sim"
       : "";
-  const killNote = args.mode === "event" ? "MP from kills" : "MP on kill";
+  const detail =
+    args.mode === "event"
+      ? `+${(args.mpTotal ?? args.mpPerKill ?? 0).toFixed(0)} MP total${cdNote}`
+      : `+${(args.mpPerKill ?? 0).toFixed(0)} MP on kill${cdNote}`;
   return {
     key: "mentalburst",
     label: "Mental Burst",
     perSecond: args.mpPerSecond,
-    detail: `+${args.mpPerKill.toFixed(0)} ${killNote}${cdNote}`,
+    detail,
   };
 }
 
@@ -78,7 +82,7 @@ export function estimateSkillSustainLines(
   if (targetHp <= 0) return lines;
 
   if (options.classKey === "rogue") {
-    const skill = G.skills.mentalburst as SkillEntry | undefined;
+    const skill = gSkill(G, "mentalburst");
     if (
       skill &&
       (skill.level == null || skill.level <= (options.playerLevel ?? 80)) &&

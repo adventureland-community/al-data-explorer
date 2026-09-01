@@ -36,4 +36,14 @@ describe("mentalburstSustainLine", () => {
     });
     expect(line.detail).toContain("5.0s cd");
   });
+
+  it("labels event sim total MP from kills", () => {
+    const line = mentalburstSustainLine({
+      mpPerSecond: 5,
+      mpTotal: 150,
+      mode: "event",
+    });
+    expect(line.detail).toContain("+150 MP total");
+    expect(line.detail).toContain("event sim");
+  });
 });
