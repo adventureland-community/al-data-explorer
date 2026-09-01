@@ -826,7 +826,11 @@ export function simulateCombatTimeline(
     sustainLines: sustainLines.length > 0 ? sustainLines : undefined,
     riskLines: eventRiskLines,
     totalDps:
-      scaledEventAutoDps + scaledEventAbilityDps + scaledEventSplashDps + eventReturnDps - monsterHealDps,
+      scaledEventAutoDps +
+      scaledEventAbilityDps +
+      scaledEventSplashDps +
+      eventReturnDps -
+      monsterHealDps,
     monsterHealPerSecond: monsterHealDps > 0 ? monsterHealDps : undefined,
     hitsToKill,
     unsimulatedEffects: eventUnsimulated.length ? eventUnsimulated : undefined,

@@ -246,9 +246,9 @@ function estimateEssenceOfLifeThrowDps(
         key: "skill:throw",
         label: skill.name ?? "throw",
         dps: -healPerSecond,
-        detail: `Throw essenceoflife · ${eheal?.name ?? "eheal"} ${healPerTick}/${intervalMs}ms · heals target · ${(
-          cooldownMs / 1000
-        ).toFixed(2)}s cd`,
+        detail: `Throw essenceoflife · ${
+          eheal?.name ?? "eheal"
+        } ${healPerTick}/${intervalMs}ms · heals target · ${(cooldownMs / 1000).toFixed(2)}s cd`,
       },
     ],
   };
