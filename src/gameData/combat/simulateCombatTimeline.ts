@@ -65,9 +65,59 @@ import {
 import { mapProcMultipliers } from "./mapProcMultipliers";
 import { resolveOutgoingPlayerReflection } from "./outgoingPlayerReflection";
 import { buildSplashBreakdown } from "./totalDpsSplash";
-import type { SkillKey } from "./gIndexTypes";
+import { gSkill } from "./gIndexTypes";
 import type { CombatEntity, CombatSimOptions, DpsBreakdown } from "./types";
 import type { OutgoingCombatSource, TotalDpsOptions } from "./totalDpsTypes";
+
+type GearAbilities = ReturnType<typeof collectGearAbilities>;
+
+type EventHitProcResult = {
+  extraDamage: number;
+  byKey: Record<string, number>;
+  sugarrushProc: boolean;
+  debuffProcs: Record<string, number>;
+};
+
+function rollEventHitProcs(
+  hitDamage: number,
+  abilities: GearAbilities,
+  rng: () => number,
+  args: {
+    forcePoison: boolean;
+    G: CustomGData;
+    mapKey?: string;
+    target: HitDamageTarget;
+  },
+): EventHitProcResult {
+  const otherAbilities = { ...abilities };
+  delete otherAbilities.burn;
+  const procs = rollAbilityProcsOnHit(hitDamage, otherAbilities, rng, {
+    forcePoison: args.forcePoison,
+    G: args.G,
+    mapProc: mapProcMultipliers(args.G, args.mapKey),
+    target: args.target,
+  });
+  return {
+    extraDamage: procs.total,
+    byKey: procs.byKey,
+    sugarrushProc: procs.sugarrushProcs > 0,
+    debuffProcs: procs.debuffProcs,
+  };
+}
+
+function mergeEventHitProcs(
+  result: EventHitProcResult,
+  abilityTotals: Record<string, number>,
+  debuffProcCounts: Record<string, number>,
+): number {
+  for (const [key, amount] of Object.entries(result.byKey)) {
+    abilityTotals[key] = (abilityTotals[key] ?? 0) + amount;
+  }
+  for (const [key, count] of Object.entries(result.debuffProcs)) {
+    debuffProcCounts[key] = (debuffProcCounts[key] ?? 0) + count;
+  }
+  return result.extraDamage;
+}
 
 /** Event-driven combat timeline with burn DoT ticks and sugarrush frequency buffs. */
 export function simulateCombatTimeline(
@@ -392,23 +442,15 @@ export function simulateCombatTimeline(
         }
 
         if (dmg > 0 && skill.procs) {
-          const otherAbilities = { ...abilities };
-          delete otherAbilities.burn;
-          const procs = rollAbilityProcsOnHit(dmg, otherAbilities, rng, {
+          const procResult = rollEventHitProcs(dmg, abilities, rng, {
             forcePoison,
             G,
-            mapProc: mapProcMultipliers(G, options?.mapKey),
+            mapKey: options?.mapKey,
             target,
           });
-          abilityDamage += procs.total;
-          for (const [key, amount] of Object.entries(procs.byKey)) {
-            abilityTotals[key] = (abilityTotals[key] ?? 0) + amount;
-          }
-          if (procs.sugarrushProcs > 0) {
+          abilityDamage += mergeEventHitProcs(procResult, abilityTotals, debuffProcCounts);
+          if (procResult.sugarrushProc) {
             sugarrushUntil = Math.max(sugarrushUntil, t + sugarrushDuration);
-          }
-          for (const [key, count] of Object.entries(procs.debuffProcs)) {
-            debuffProcCounts[key] = (debuffProcCounts[key] ?? 0) + count;
           }
         }
       }
@@ -470,23 +512,15 @@ export function simulateCombatTimeline(
           burns = applyBurnProc(burns, hit, burnAbility.unlimited, target, G, rng);
         }
 
-        const otherAbilities = { ...abilities };
-        delete otherAbilities.burn;
-        const procs = rollAbilityProcsOnHit(hit, otherAbilities, rng, {
+        const procResult = rollEventHitProcs(hit, abilities, rng, {
           forcePoison,
           G,
-          mapProc: mapProcMultipliers(G, options?.mapKey),
+          mapKey: options?.mapKey,
           target,
         });
-        abilityDamage += procs.total;
-        for (const [key, amount] of Object.entries(procs.byKey)) {
-          abilityTotals[key] = (abilityTotals[key] ?? 0) + amount;
-        }
-        if (procs.sugarrushProcs > 0) {
+        abilityDamage += mergeEventHitProcs(procResult, abilityTotals, debuffProcCounts);
+        if (procResult.sugarrushProc) {
           sugarrushUntil = Math.max(sugarrushUntil, t + sugarrushDuration);
-        }
-        for (const [key, count] of Object.entries(procs.debuffProcs)) {
-          debuffProcCounts[key] = (debuffProcCounts[key] ?? 0) + count;
         }
 
         if (splashTargetCount > 0 && splashFactorPerPrimaryHit > 0) {
@@ -507,7 +541,7 @@ export function simulateCombatTimeline(
 
   const abilityLines = Object.entries(abilityTotals).map(([key, total]) => {
     const skillKey = key.startsWith("skill:") ? key.slice("skill:".length) : null;
-    const skillName = skillKey ? G.skills[skillKey as SkillKey]?.name ?? skillKey : key;
+    const skillName = skillKey ? gSkill(G, skillKey)?.name ?? skillKey : key;
     return {
       key,
       label: skillName,
