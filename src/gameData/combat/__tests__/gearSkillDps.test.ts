@@ -72,7 +72,7 @@ describe("merchant throw", () => {
   const G = data;
 
   it("deals expected raw DPS from thrown item attack", () => {
-    const dagger = data.items.dagger;
+    const { dagger } = data.items;
     expect(dagger.attack).toBeGreaterThan(0);
     const result = estimateThrowSkillDps(G, {
       classKey: "merchant",
@@ -86,7 +86,7 @@ describe("merchant throw", () => {
   });
 
   it("essenceoffire throw uses G.conditions.eburn sustained tick DPS", () => {
-    const eburn = data.conditions.eburn;
+    const { eburn } = data.conditions;
     expect(eburn.damage).toBe(50);
     expect(eburn.interval).toBe(200);
     expect(eburn.duration).toBe(12000);

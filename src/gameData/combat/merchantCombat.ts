@@ -102,8 +102,7 @@ export function averageMerchantPreCapAttack(
   let hits = 0;
   let goldStolenTotal = 0;
   const intervalMs = 1000 / frequency;
-  const monsterGoldsteal =
-    incoming?.monsterGoldsteal && (incoming.monsterAttackFrequency ?? 0) > 0;
+  const monsterGoldsteal = incoming?.monsterGoldsteal && (incoming.monsterAttackFrequency ?? 0) > 0;
 
   for (let t = 0; t < durationMs; t += intervalMs) {
     if (monsterGoldsteal) {

@@ -182,12 +182,7 @@ function sourceWithMonsterPlayerDebuffs(
     }
     attackMultiplier *= aura.attackMultiplier;
 
-    const abilityDebuff = monsterAbilityPlayerOutgoingImpact(
-      G,
-      monsterAbilities,
-      source,
-      monster,
-    );
+    const abilityDebuff = monsterAbilityPlayerOutgoingImpact(G, monsterAbilities, source, monster);
     if (abilityDebuff.lines.length > 0) {
       lines.push(...abilityDebuff.lines);
     }
@@ -516,8 +511,7 @@ export function simulateCombatTimeline(
   const abilityTotals: Record<string, number> = {};
   const debuffProcCounts: Record<string, number> = {};
   let goldRemaining = options?.playerGold;
-  const monsterAttackFrequency =
-    options?.monsterAttackFrequency ?? target.frequency ?? 0;
+  const monsterAttackFrequency = options?.monsterAttackFrequency ?? target.frequency ?? 0;
   const monsterGoldsteal =
     goldRemaining != null && monsterGoldstealEnabled(G, options?.targetMonsterKey);
   const merchantPreCapAttack =
@@ -1152,8 +1146,7 @@ export function estimateTotalDps(
     source.attack > 0
   ) {
     const preCapAttack = source.attack * comboMult * attackMultFromBuff * fearMult;
-    const monsterAttackFrequency =
-      options.monsterAttackFrequency ?? effectiveTarget.frequency ?? 0;
+    const monsterAttackFrequency = options.monsterAttackFrequency ?? effectiveTarget.frequency ?? 0;
     const incomingGoldsteal = monsterGoldstealEnabled(G, options.targetMonsterKey);
     const { avgPreCapAttack, goldSpentTotal, goldStolenTotal } = averageMerchantPreCapAttack(
       preCapAttack,
@@ -1177,9 +1170,9 @@ export function estimateTotalDps(
       perSecond: goldDrainTotal / (simDurationMs / 1000),
       detail:
         goldStolenTotal > 0
-          ? `~${goldSpentTotal.toFixed(0)} spent + ~${goldStolenTotal.toFixed(
-              0,
-            )} stolen / ${(simDurationMs / 1000).toFixed(0)}s (${options.playerGold.toLocaleString()} pool)`
+          ? `~${goldSpentTotal.toFixed(0)} spent + ~${goldStolenTotal.toFixed(0)} stolen / ${(
+              simDurationMs / 1000
+            ).toFixed(0)}s (${options.playerGold.toLocaleString()} pool)`
           : `~${goldSpentTotal.toFixed(0)} gold / ${(simDurationMs / 1000).toFixed(
               0,
             )}s (${options.playerGold.toLocaleString()} pool)`,

@@ -26,12 +26,7 @@ describe("merchant gold combat", () => {
     expect(first.damage).toBe(500);
     expect(first.goldRemaining).toBe(9000);
 
-    const { avgPreCapAttack, goldSpentTotal } = averageMerchantPreCapAttack(
-      500,
-      2,
-      10_000,
-      30_000,
-    );
+    const { avgPreCapAttack, goldSpentTotal } = averageMerchantPreCapAttack(500, 2, 10_000, 30_000);
     expect(goldSpentTotal).toBeGreaterThan(0);
     expect(avgPreCapAttack).toBeLessThanOrEqual(500);
   });
