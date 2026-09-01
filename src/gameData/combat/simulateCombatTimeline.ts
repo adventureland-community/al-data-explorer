@@ -229,6 +229,12 @@ export function simulateCombatTimeline(
       ? resolveSimAttackMpCost(effectiveAttackMpCost, chargeBuffEvent.attackMpCostDeltaAt(time))
       : effectiveAttackMpCost;
 
+  // Event charge buff lowers attack mp_cost in windows — use buffed cost for skill eligibility.
+  const skillCollectionAttackMpCost =
+    chargeBuffEvent != null
+      ? resolveSimAttackMpCost(effectiveAttackMpCost, chargeBuffEvent.attackMpCostDeltaAt(0))
+      : effectiveAttackMpCost;
+
   const purifyKillBuff =
     options?.useSkillRotation && options.classKey
       ? purifyKillBuffConfig(G, options.classKey, options.playerLevel ?? 80)
@@ -288,7 +294,7 @@ export function simulateCombatTimeline(
             playerLevel: options.playerLevel ?? 80,
             mainhandWtype: options.mainhandWtype,
             playerMp: options.playerMp,
-            playerAttackMpCost: effectiveAttackMpCost,
+            playerAttackMpCost: skillCollectionAttackMpCost,
             mpReduction: options.mpReduction,
             splashTargetCount: options.splashTargetCount ?? 0,
             mpState,
@@ -310,7 +316,7 @@ export function simulateCombatTimeline(
             gear,
             {
               playerMp: options.playerMp,
-              playerAttackMpCost: effectiveAttackMpCost,
+              playerAttackMpCost: skillCollectionAttackMpCost,
               mpReduction: options.mpReduction,
             },
             target,
@@ -323,7 +329,7 @@ export function simulateCombatTimeline(
                     classKey: options.classKey,
                     playerLevel: options.playerLevel,
                     playerMp: options.playerMp,
-                    playerAttackMpCost: effectiveAttackMpCost,
+                    playerAttackMpCost: skillCollectionAttackMpCost,
                     mpReduction: options.mpReduction,
                     inventory: options.inventory,
                     assumeConsumables: options.assumeConsumables,
@@ -353,7 +359,7 @@ export function simulateCombatTimeline(
           classKey: options.classKey,
           playerLevel: options.playerLevel,
           playerMp: options.playerMp,
-          playerAttackMpCost: effectiveAttackMpCost,
+          playerAttackMpCost: skillCollectionAttackMpCost,
           mpReduction: options.mpReduction,
           assumeConsumables: options.assumeConsumables,
           inventory: options.inventory,
