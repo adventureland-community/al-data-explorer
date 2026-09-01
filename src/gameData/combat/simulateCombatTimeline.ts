@@ -401,6 +401,7 @@ export function simulateCombatTimeline(
   let potionHpTotal = 0;
   let skillKillMpTotal = 0;
   let restoreMpAutoTotal = 0;
+  let restoreMpSkillTotal = 0;
   const restoreMpAttr0 = abilities.restore_mp?.attr0 ?? 0;
   let hits = 0;
   let rogueHitIndex = 0;
@@ -538,7 +539,19 @@ export function simulateCombatTimeline(
           continue;
         }
 
+        const castMp = "castMp" in skill ? skill.castMp ?? 0 : 0;
+        if (mpState && castMp > 0 && castMp > mpState.current) {
+          continue;
+        }
+        const mpBeforeSkillCast = mpState?.current;
         let dmg = skill.rollDamage(skillSource, target, options, rng);
+        if (mpState && castMp > 0 && mpBeforeSkillCast != null) {
+          const mpReduction =
+            options?.mpReduction ?? (source as OutgoingCombatSource).mp_reduction ?? 0;
+          const spent = (castMp * (100 - mpReduction)) / 100;
+          const baseline = Math.max(0, mpBeforeSkillCast - spent);
+          restoreMpSkillTotal += Math.max(0, mpState.current - baseline);
+        }
         const hpBeforeSkill = remainingHp;
         if (dmg > 0 && skill.capDealtDamage) {
           dmg = skill.capDealtDamage(dmg, { remainingHp, oneHp });
@@ -790,12 +803,12 @@ export function simulateCombatTimeline(
       }),
     );
   }
-  if (restoreMpAutoTotal > 0) {
+  if (restoreMpAutoTotal + restoreMpSkillTotal > 0) {
     sustainLines.push({
       key: "ability-restore_mp",
       label: "Restore MP",
-      perSecond: restoreMpAutoTotal / seconds,
-      detail: `${restoreMpAttr0}% proc on auto MP cost · event sim`,
+      perSecond: (restoreMpAutoTotal + restoreMpSkillTotal) / seconds,
+      detail: `${restoreMpAttr0}% proc on MP cost (autos + skills) · event sim`,
     });
   }
   for (const line of potionSustainLines(G, potionConfig)) {

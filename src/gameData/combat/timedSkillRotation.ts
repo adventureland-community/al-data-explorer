@@ -168,22 +168,26 @@ function buildUtilityTimedSkill(
     conditionOnly: true,
     castMp,
     rollDamage: (_source, _target, _opts, rng) => {
-      if (ctx.mpState && castMp > 0) {
-        ctx.mpState.current = rollMpAfterConsume(
-          {
-            currentMp: ctx.mpState.current,
-            rawMp: castMp,
-            maxMp: ctx.mpState.max,
-            attr0: ctx.restoreMpAttr0 ?? 0,
-            mpReduction: ctx.mpReduction,
-            humanoidSkillTarget: Boolean(ctx.humanoidSkillTarget),
-          },
-          rng,
-        );
-      }
+      applyTimedSkillMpCost(castMp, ctx, rng);
       return 0;
     },
   };
+}
+
+/** Server consume_mp on skill cast (G.skills[key].mp or cleave share cost). */
+function applyTimedSkillMpCost(castMp: number, ctx: TimedSkillContext, rng: () => number): void {
+  if (!ctx.mpState || castMp <= 0) return;
+  ctx.mpState.current = rollMpAfterConsume(
+    {
+      currentMp: ctx.mpState.current,
+      rawMp: castMp,
+      maxMp: ctx.mpState.max,
+      attr0: ctx.restoreMpAttr0 ?? 0,
+      mpReduction: ctx.mpReduction,
+      humanoidSkillTarget: Boolean(ctx.humanoidSkillTarget),
+    },
+    rng,
+  );
 }
 
 function skillToTimed(
@@ -227,7 +231,9 @@ function skillToTimed(
       label: skill.name ?? key,
       cooldownMs,
       procs: Boolean(skill.procs),
-      rollDamage: (_source, tgt, opts) => {
+      castMp,
+      rollDamage: (_source, tgt, opts, rng) => {
+        applyTimedSkillMpCost(castMp, ctx, rng ?? Math.random);
         const attacker: CombatEntity = {
           attack: fixedAttack,
           frequency: 0,
@@ -321,8 +327,10 @@ function skillToTimed(
     label: skill.name ?? key,
     cooldownMs,
     procs: Boolean(skill.procs),
+    castMp,
     killMpGain: key === "mentalburst" ? mentalburstKillMpGain : undefined,
     rollDamage: (src, tgt, opts, rng) => {
+      applyTimedSkillMpCost(castMp, ctx, rng ?? Math.random);
       const rolledMult = rollSkillDamageMultiplier(key, skill, rng) ?? mult;
       let hit = mitigatedSkillHit(rolledMult, src, tgt, skill, opts, false) * aoeMult;
       // Server only copies crit onto info when G.skills[atype].procs is set.

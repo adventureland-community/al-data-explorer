@@ -92,6 +92,7 @@ describe("restore_mp", () => {
     expect(formLine).toBeDefined();
     expect(eventLine).toBeDefined();
     expect(eventLine!.perSecond).toBeGreaterThan(0);
+    expect(eventLine!.detail).toContain("autos + skills");
 
     const withoutGloves = estimateTotalDps(stats, ent, G, { mainhand: gear.mainhand }, {
       classKey: "mage",

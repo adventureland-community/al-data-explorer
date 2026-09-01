@@ -131,6 +131,43 @@ describe("cleave and shadowstrike skill lines", () => {
     });
     expect(timed.some((s) => s.key === "entangle")).toBe(true);
   });
+
+  it("event sim consumes G.skills[key].mp on timed skill casts", () => {
+    const rogue = combatTestClass(G, "rogue");
+    const gear = { mainhand: matrixItemAtLevel("dagger", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: rogue,
+      level: 80,
+      gear,
+      G,
+    });
+    const plenty = estimateTotalDps(stats, ent, G, gear, {
+      classKey: "rogue",
+      useSkillRotation: true,
+      playerLevel: 80,
+      mainhandWtype: "dagger",
+      playerMp: stats.mp,
+      playerAttackMpCost: stats.mp_cost,
+      mode: "event",
+      durationMs: 10_000,
+      rng: () => 1,
+    });
+    const starved = estimateTotalDps(stats, ent, G, gear, {
+      classKey: "rogue",
+      useSkillRotation: true,
+      playerLevel: 80,
+      mainhandWtype: "dagger",
+      playerMp: 50,
+      playerAttackMpCost: stats.mp_cost,
+      mode: "event",
+      durationMs: 10_000,
+      rng: () => 1,
+    });
+    const plentyQuickstab = plenty.abilityLines?.find((l) => l.key === "skill:quickstab")?.dps ?? 0;
+    const starvedQuickstab = starved.abilityLines?.find((l) => l.key === "skill:quickstab")?.dps ?? 0;
+    expect(plentyQuickstab).toBeGreaterThan(0);
+    expect(starvedQuickstab).toBeLessThan(plentyQuickstab);
+  });
 });
 
 describe("skill procs gate crit", () => {
