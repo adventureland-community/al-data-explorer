@@ -514,6 +514,7 @@ export function simulateCombatTimeline(
   let sustainMp = 0;
   let potionHpTotal = 0;
   let potionMpTotal = 0;
+  let mentalburstMpTotal = 0;
   let hits = 0;
   let rogueHitIndex = 0;
   let t = 0;
@@ -619,6 +620,21 @@ export function simulateCombatTimeline(
         abilityDamage += dmg;
         abilityTotals[`skill:${skill.key}`] = (abilityTotals[`skill:${skill.key}`] ?? 0) + dmg;
         nextSkillAt[skill.key] = t + skill.cooldownMs;
+
+        if (
+          skill.key === "mentalburst" &&
+          dmg > 0 &&
+          target.hp != null &&
+          target.hp > 0 &&
+          dmg >= target.hp
+        ) {
+          const mpGain = target.hp;
+          mentalburstMpTotal += mpGain;
+          sustainMp += mpGain;
+          if (mpState) {
+            mpState.current = Math.min(mpState.max, mpState.current + mpGain);
+          }
+        }
 
         if (dmg > 0 && skill.procs) {
           const otherAbilities = { ...abilities };
@@ -792,7 +808,7 @@ export function simulateCombatTimeline(
 
   const sustainLines: DpsBreakdown["sustainLines"] = [];
   const lifestealHp = sustainHp - potionHpTotal;
-  const manastealMp = sustainMp - potionMpTotal;
+  const manastealMp = sustainMp - potionMpTotal - mentalburstMpTotal;
   if (lifestealHp > 0) {
     sustainLines.push({
       key: "lifesteal",
@@ -807,6 +823,14 @@ export function simulateCombatTimeline(
       label: "Manasteal",
       perSecond: manastealMp / seconds,
       detail: `${source.manasteal ?? 0}% · event sim`,
+    });
+  }
+  if (mentalburstMpTotal > 0) {
+    sustainLines.push({
+      key: "mentalburst",
+      label: "Mental Burst",
+      perSecond: mentalburstMpTotal / seconds,
+      detail: `+${mentalburstMpTotal.toFixed(0)} MP on kill · event sim`,
     });
   }
   for (const line of potionSustainLines(G, potionConfig)) {

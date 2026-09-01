@@ -12,27 +12,13 @@ import { combatTestClass, loadCombatTestG } from "../testing/combatTestFixtures"
 import type { CustomGData } from "../../../GDataContext";
 
 /** Hostile skills with no DPS value in single-target monster sim. */
-const NON_DPS_HOSTILE_SKILLS = new Set([
-  "taunt",
-  "agitate",
-  "light",
-  "4fingers",
-  "huntersmark",
-]);
+const NON_DPS_HOSTILE_SKILLS = new Set(["taunt", "agitate", "light", "4fingers", "huntersmark"]);
 
 describe("hostile skill parity coverage", () => {
   const G = loadCombatTestG();
   const ent = monsterToCombatEntity(G.monsters.ent);
 
-  const classes = [
-    "warrior",
-    "mage",
-    "ranger",
-    "rogue",
-    "priest",
-    "paladin",
-    "merchant",
-  ] as const;
+  const classes = ["warrior", "mage", "ranger", "rogue", "priest", "paladin", "merchant"] as const;
 
   it.each(classes)("class %s has no unexpected unsimulated hostile skills", (classKey) => {
     const characterClass = combatTestClass(G, classKey);
@@ -184,6 +170,30 @@ describe("mentalburst MP on kill", () => {
       mainhandWtype: "dagger",
       playerMp: stats.mp,
       playerAttackMpCost: stats.mp_cost,
+    });
+    expect(bd.sustainLines?.some((l) => l.key === "mentalburst")).toBe(true);
+  });
+
+  it("event sim credits mentalburst MP on one-shot kill", () => {
+    const rogue = combatTestClass(G, "rogue");
+    const gear = { mainhand: matrixItemAtLevel("dagger", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: rogue,
+      level: 80,
+      gear,
+      G,
+    });
+    const weakTarget = { ...goo, hp: 1, armor: 0, resistance: 0 };
+    const bd = estimateTotalDps(stats, weakTarget, G, gear, {
+      classKey: "rogue",
+      useSkillRotation: true,
+      mode: "event",
+      durationMs: 60_000,
+      playerLevel: 80,
+      mainhandWtype: "dagger",
+      playerMp: stats.mp,
+      playerAttackMpCost: stats.mp_cost,
+      rng: () => 0.01,
     });
     expect(bd.sustainLines?.some((l) => l.key === "mentalburst")).toBe(true);
   });
