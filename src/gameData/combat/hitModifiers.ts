@@ -1,7 +1,9 @@
 import { damageMultiplier } from "./damageMultiplier";
 import type { CustomGData } from "../../GDataContext";
 import { gSkill } from "./gIndexTypes";
+import { cburstChannelMp } from "./mpPoolModel";
 import { skillHitsPerCast } from "./skillMpCost";
+import { skillReflectionCommenceAttack } from "./skillDamageMultipliers";
 import type { CombatEntity } from "./types";
 import { SERVER_EVASION_CAP } from "./serverCombatOverrides";
 import { targetIsInvincible } from "./targetInvincible";
@@ -171,6 +173,63 @@ export function outgoingReflectionRisk(
   return {
     perSecond,
     detail: `${target.reflection}% of magical hits reflect (~${hitDamage.toFixed(0)} dmg)`,
+  };
+}
+
+/**
+ * Reflection risk with per-skill commence_attack (cburst channel MP, weapon magical skills, …).
+ */
+export function outgoingReflectionRiskBlended(
+  G: CustomGData,
+  source: Pick<CombatEntity, "damage_type" | "attack">,
+  target: { reflection?: number },
+  attackBeforeMitigation: number,
+  autoFrequency: number,
+  skillLines?: { key: string; dps: number }[],
+  splashTargetCount = 0,
+  playerMp?: number,
+): { perSecond: number; detail: string } | null {
+  if (source.damage_type !== "magical" || !target.reflection || target.reflection <= 0) {
+    return null;
+  }
+  const chance = Math.min(100, target.reflection) / 100;
+  let perSecond = 0;
+  if (autoFrequency > 0 && attackBeforeMitigation > 0) {
+    perSecond += attackBeforeMitigation * autoFrequency * chance;
+  }
+
+  if (skillLines) {
+    for (const line of skillLines) {
+      if (!line.key.startsWith("skill:") || line.dps <= 0) continue;
+      const skillKey = line.key.slice("skill:".length);
+      const skill = gSkill(G, skillKey);
+      if (!skill || skill.share === "attack" || skill.share === "quickpunch") continue;
+      if (skill.damage_type !== "magical") continue;
+      const cooldownMs = skill.cooldown;
+      if (!cooldownMs || cooldownMs <= 0) continue;
+      const channelMp =
+        skillKey === "cburst" && playerMp != null
+          ? cburstChannelMp(playerMp)
+          : skillKey === "burst" && playerMp != null
+          ? playerMp
+          : undefined;
+      const commence = skillReflectionCommenceAttack(
+        G,
+        skillKey,
+        attackBeforeMitigation,
+        source.attack ?? attackBeforeMitigation,
+        { channelMp, splashTargetCount },
+      );
+      if (commence <= 0) continue;
+      const freq = (1000 / cooldownMs) * skillHitsPerCast(G, skillKey, splashTargetCount);
+      perSecond += commence * freq * chance;
+    }
+  }
+
+  if (perSecond <= 0) return null;
+  return {
+    perSecond,
+    detail: `${target.reflection}% reflect · auto ~${attackBeforeMitigation.toFixed(0)}/hit + skill commence (magical)`,
   };
 }
 

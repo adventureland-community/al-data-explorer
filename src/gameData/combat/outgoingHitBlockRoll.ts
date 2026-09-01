@@ -1,47 +1,84 @@
 import type { TimelineTickContext } from "./combatTimelineTickState";
 
+type HitGateCtx = Pick<
+  TimelineTickContext,
+  "rng" | "evasionChance" | "reflectionChance" | "missChance" | "avoidChance"
+>;
+
+export type OutgoingHitOutcome = {
+  landed: boolean;
+  reflectionSelfDamage: number;
+};
+
+/** Server complete_attack reflection rewrite: ceil(attack × (0.9 + random × 0.2)). */
+export function rollReflectionSelfDamage(commenceAttack: number, rng: () => number): number {
+  if (commenceAttack <= 0) return 0;
+  return Math.ceil(commenceAttack * (0.9 + rng() * 0.2));
+}
+
 /** Server complete_attack early returns: reflection (magical), evasion (physical), miss/avoid. */
-export function outgoingHitBlocked(
-  ctx: Pick<
-    TimelineTickContext,
-    "rng" | "evasionChance" | "reflectionChance" | "missChance" | "avoidChance"
-  >,
+export function rollOutgoingHitOutcome(
+  ctx: HitGateCtx,
   damageType: string | undefined,
-): boolean {
+  commenceAttack = 0,
+): OutgoingHitOutcome {
   if (
     damageType === "magical" &&
     ctx.reflectionChance > 0 &&
     ctx.rng() * 100 < ctx.reflectionChance
   ) {
-    return true;
+    return {
+      landed: false,
+      reflectionSelfDamage: rollReflectionSelfDamage(commenceAttack, ctx.rng),
+    };
   }
   if (damageType === "physical" && ctx.evasionChance > 0 && ctx.rng() * 100 < ctx.evasionChance) {
-    return true;
+    return { landed: false, reflectionSelfDamage: 0 };
   }
   if (
     (ctx.missChance > 0 && ctx.rng() * 100 < ctx.missChance) ||
     (ctx.avoidChance > 0 && ctx.rng() * 100 < ctx.avoidChance)
   ) {
-    return true;
+    return { landed: false, reflectionSelfDamage: 0 };
   }
-  return false;
+  return { landed: true, reflectionSelfDamage: 0 };
+}
+
+/** @deprecated Prefer rollOutgoingHitOutcome when reflection self-damage matters. */
+export function outgoingHitBlocked(ctx: HitGateCtx, damageType: string | undefined): boolean {
+  return !rollOutgoingHitOutcome(ctx, damageType).landed;
+}
+
+export type MultiTargetSkillHitOutcome = {
+  landedHits: number;
+  reflectionSelfDamageTotal: number;
+};
+
+/** Independent complete_attack hit gates per target (cleave/cburst/3shot each commence_attack). */
+export function resolveMultiTargetSkillHits(
+  ctx: HitGateCtx,
+  damageType: string | undefined,
+  targetCount: number,
+  commenceAttackPerTarget = 0,
+): MultiTargetSkillHitOutcome {
+  if (targetCount <= 0) return { landedHits: 0, reflectionSelfDamageTotal: 0 };
+  let landedHits = 0;
+  let reflectionSelfDamageTotal = 0;
+  for (let i = 0; i < targetCount; i++) {
+    const outcome = rollOutgoingHitOutcome(ctx, damageType, commenceAttackPerTarget);
+    if (outcome.landed) {
+      landedHits += 1;
+    }
+    reflectionSelfDamageTotal += outcome.reflectionSelfDamage;
+  }
+  return { landedHits, reflectionSelfDamageTotal };
 }
 
 /** Independent complete_attack hit gates per target (cleave/cburst/3shot each commence_attack). */
 export function landedMultiTargetSkillHits(
-  ctx: Pick<
-    TimelineTickContext,
-    "rng" | "evasionChance" | "reflectionChance" | "missChance" | "avoidChance"
-  >,
+  ctx: HitGateCtx,
   damageType: string | undefined,
   targetCount: number,
 ): number {
-  if (targetCount <= 0) return 0;
-  let landed = 0;
-  for (let i = 0; i < targetCount; i++) {
-    if (!outgoingHitBlocked(ctx, damageType)) {
-      landed += 1;
-    }
-  }
-  return landed;
+  return resolveMultiTargetSkillHits(ctx, damageType, targetCount).landedHits;
 }

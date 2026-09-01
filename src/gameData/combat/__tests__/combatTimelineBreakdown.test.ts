@@ -34,6 +34,7 @@ function baseTickState(overrides: Partial<TimelineTickState> = {}): TimelineTick
     abilityTotals: {},
     debuffProcCounts: {},
     dreturnSelfDamageTotal: 0,
+    reflectionSelfDamageTotal: 0,
     ...overrides,
   };
 }
@@ -233,6 +234,6 @@ describe("buildCombatTimelineBreakdown", () => {
       }),
     );
     const reflection = bd.riskLines?.find((l) => l.key === "reflection");
-    expect(reflection?.perSecond).toBeCloseTo(150 * 2 * 0.3, 5);
+    expect(reflection?.perSecond).toBeCloseTo(500 * 2 * 0.3, 5);
   });
 });

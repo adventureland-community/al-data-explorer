@@ -1,5 +1,5 @@
 import { outgoingDreturnRisk, outgoingDreturnRiskBlended } from "./fearAndSneak";
-import { outgoingReflectionRisk } from "./hitModifiers";
+import { outgoingReflectionRisk, outgoingReflectionRiskBlended } from "./hitModifiers";
 import type { CustomGData } from "../../GDataContext";
 import type { CombatEntity, DpsBreakdown } from "./types";
 
@@ -11,13 +11,16 @@ export type OutgoingCombatRiskArgs = {
   reflectionHitFrequency?: number;
   /** Physical melee hits for dreturn; defaults to hitFrequency. */
   dreturnHitFrequency?: number;
-  /** Per-skill commence_attack i_attack for dreturn (cleave, quickstab, …). */
+  /** Per-skill commence_attack for dreturn (cleave, quickstab, …). */
   G?: CustomGData;
   skillLines?: { key: string; dps: number }[];
   splashTargetCount?: number;
   autoHitFrequency?: number;
+  playerMp?: number;
   /** Event sim measured dreturn self-damage (overrides blended estimate). */
   measuredDreturnPerSecond?: number;
+  /** Event sim measured reflection self-damage (overrides blended estimate). */
+  measuredReflectionPerSecond?: number;
 };
 
 /** Self-damage risk from hitting reflective / dreturn monsters (complete_attack). */
@@ -27,12 +30,29 @@ export function buildOutgoingCombatRiskLines(
   args: OutgoingCombatRiskArgs,
 ): NonNullable<DpsBreakdown["riskLines"]> {
   const lines: NonNullable<DpsBreakdown["riskLines"]> = [];
-  const reflection = outgoingReflectionRisk(
-    source,
-    target,
-    args.hitDamageBeforeReflection,
-    args.reflectionHitFrequency ?? args.hitFrequency,
-  );
+  const reflection =
+    args.measuredReflectionPerSecond != null && args.measuredReflectionPerSecond > 0
+      ? {
+          perSecond: args.measuredReflectionPerSecond,
+          detail: `${target.reflection ?? 0}% reflect · measured (event sim)`,
+        }
+      : args.G
+      ? outgoingReflectionRiskBlended(
+          args.G,
+          source,
+          target,
+          args.attackBeforeMitigation,
+          args.autoHitFrequency ?? args.hitFrequency,
+          args.skillLines,
+          args.splashTargetCount ?? 0,
+          args.playerMp,
+        )
+      : outgoingReflectionRisk(
+          source,
+          target,
+          args.hitDamageBeforeReflection,
+          args.reflectionHitFrequency ?? args.hitFrequency,
+        );
   if (reflection) {
     lines.push({
       key: "reflection",

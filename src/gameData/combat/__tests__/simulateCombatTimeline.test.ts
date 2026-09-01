@@ -190,6 +190,9 @@ describe("simulateCombatTimeline live HP", () => {
       rng: () => 0.05,
     });
     expect(vsTiger.autoAttackDps).toBe(0);
+    const reflectionRisk = vsTiger.riskLines?.find((l) => l.key === "reflection");
+    expect(reflectionRisk?.perSecond).toBeGreaterThan(0);
+    expect(reflectionRisk?.detail).toContain("measured");
   });
 
   it("event sim dreturn risk scales with cleave multi-target hits", () => {

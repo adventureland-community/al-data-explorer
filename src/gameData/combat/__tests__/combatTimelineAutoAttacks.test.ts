@@ -75,6 +75,7 @@ function baseTickState(): TimelineTickState {
     abilityTotals: {},
     debuffProcCounts: {},
     dreturnSelfDamageTotal: 0,
+    reflectionSelfDamageTotal: 0,
   };
 }
 
@@ -85,7 +86,8 @@ describe("processDueTimelineAutoAttacks", () => {
       evasionChance: 50,
       rng: () => {
         roll += 1;
-        return roll === 1 ? 0.1 : 0.9;
+        // roll 1: variance, roll 2: evasion proc
+        return roll === 2 ? 0.1 : 0.9;
       },
     });
     const tickState = baseTickState();
@@ -96,9 +98,13 @@ describe("processDueTimelineAutoAttacks", () => {
   });
 
   it("lands hit when evasion roll fails", () => {
+    let roll = 0;
     const ctx = makeCtx({
       evasionChance: 50,
-      rng: () => 0.9,
+      rng: () => {
+        roll += 1;
+        return roll === 2 ? 0.9 : 0.5;
+      },
     });
     const tickState = baseTickState();
     processDueTimelineAutoAttacks(0, tickState, ctx);
@@ -116,6 +122,7 @@ describe("processDueTimelineAutoAttacks", () => {
     processDueTimelineAutoAttacks(0, tickState, ctx);
     expect(tickState.hits).toBe(0);
     expect(tickState.autoDamage).toBe(0);
+    expect(tickState.reflectionSelfDamageTotal).toBeGreaterThan(0);
   });
 
   it("scales merchant hits by remaining gold", () => {

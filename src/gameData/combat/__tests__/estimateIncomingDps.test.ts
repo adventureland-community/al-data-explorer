@@ -575,7 +575,7 @@ describe("reflection helpers", () => {
     expect(xmagen.reflection).toBe(30);
     expect(reflected.hitDamage / plain.hitDamage).toBeCloseTo(0.7, 5);
     expect(reflected.riskLines?.find((l) => l.key === "reflection")?.perSecond).toBeCloseTo(
-      plain.hitDamage * (stats.frequency ?? 0) * 0.3,
+      stats.attack * (stats.frequency ?? 0) * 0.3,
       5,
     );
   });

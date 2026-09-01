@@ -1,4 +1,10 @@
-import { outgoingHitBlocked, landedMultiTargetSkillHits } from "../outgoingHitBlockRoll";
+import {
+  landedMultiTargetSkillHits,
+  outgoingHitBlocked,
+  resolveMultiTargetSkillHits,
+  rollOutgoingHitOutcome,
+  rollReflectionSelfDamage,
+} from "../outgoingHitBlockRoll";
 
 describe("outgoingHitBlocked", () => {
   const baseCtx = {
@@ -45,6 +51,46 @@ describe("outgoingHitBlocked", () => {
   });
 });
 
+describe("rollOutgoingHitOutcome", () => {
+  it("returns reflection self-damage when magical reflection procs", () => {
+    const outcome = rollOutgoingHitOutcome(
+      {
+        reflectionChance: 100,
+        evasionChance: 0,
+        missChance: 0,
+        avoidChance: 0,
+        rng: () => 0.5,
+      },
+      "magical",
+      100,
+    );
+    expect(outcome.landed).toBe(false);
+    expect(outcome.reflectionSelfDamage).toBeGreaterThan(0);
+  });
+
+  it("lands without reflection self-damage when reflection misses", () => {
+    const outcome = rollOutgoingHitOutcome(
+      {
+        reflectionChance: 0,
+        evasionChance: 0,
+        missChance: 0,
+        avoidChance: 0,
+        rng: () => 0.5,
+      },
+      "magical",
+      100,
+    );
+    expect(outcome).toEqual({ landed: true, reflectionSelfDamage: 0 });
+  });
+});
+
+describe("rollReflectionSelfDamage", () => {
+  it("matches server variance band ceil(attack × (0.9..1.1))", () => {
+    expect(rollReflectionSelfDamage(100, () => 0)).toBe(90);
+    expect(rollReflectionSelfDamage(100, () => 1)).toBe(111);
+  });
+});
+
 describe("landedMultiTargetSkillHits", () => {
   it("rolls hit gates independently per target", () => {
     let roll = 0;
@@ -59,5 +105,24 @@ describe("landedMultiTargetSkillHits", () => {
       },
     };
     expect(landedMultiTargetSkillHits(ctx, "magical", 2)).toBe(1);
+  });
+});
+
+describe("resolveMultiTargetSkillHits", () => {
+  it("accumulates reflection self-damage across targets", () => {
+    let roll = 0;
+    const ctx = {
+      reflectionChance: 100,
+      evasionChance: 0,
+      missChance: 0,
+      avoidChance: 0,
+      rng: () => {
+        roll += 1;
+        return 0.5;
+      },
+    };
+    const outcome = resolveMultiTargetSkillHits(ctx, "magical", 2, 100);
+    expect(outcome.landedHits).toBe(0);
+    expect(outcome.reflectionSelfDamageTotal).toBeGreaterThan(0);
   });
 });

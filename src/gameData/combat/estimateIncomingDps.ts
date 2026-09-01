@@ -87,6 +87,7 @@ function collectOutgoingSelfDamageRisk(
     G: CustomGData;
     skillLines?: { key: string; dps: number }[];
     splashTargetCount?: number;
+    playerMp?: number;
   },
 ): NonNullable<DpsBreakdown["riskLines"]> {
   if (playerHitFrequency <= 0) return [];
@@ -124,7 +125,8 @@ function collectOutgoingSelfDamageRisk(
     G: dreturnOptions?.G,
     skillLines: dreturnOptions?.skillLines,
     splashTargetCount: dreturnOptions?.splashTargetCount ?? 0,
-    autoHitFrequency: attacker.damage_type === "physical" ? playerHitFrequency : 0,
+    autoHitFrequency: playerHitFrequency,
+    playerMp: dreturnOptions?.playerMp,
   });
 }
 
@@ -562,6 +564,7 @@ export function estimateIncomingDps(
       ? {
           G: options.G,
           splashTargetCount: options.splashTargetCount ?? 0,
+          playerMp: options.playerMp,
           skillLines: collectRotationProccingSkillLines(options.G, effectivePlayer, monster, {
             classKey: options.classKey,
             playerLevel: options.playerLevel,

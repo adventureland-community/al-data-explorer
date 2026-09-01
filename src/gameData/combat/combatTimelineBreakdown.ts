@@ -291,6 +291,11 @@ export function buildCombatTimelineBreakdown(sim: CombatTimelineSimResult): DpsB
       seconds > 0 && tickState.dreturnSelfDamageTotal > 0
         ? tickState.dreturnSelfDamageTotal / seconds
         : undefined,
+    measuredReflectionPerSecond:
+      seconds > 0 && tickState.reflectionSelfDamageTotal > 0
+        ? tickState.reflectionSelfDamageTotal / seconds
+        : undefined,
+    playerMp: options?.playerMp,
   });
   const goldRiskLines =
     goldSpentTotal > 0 || goldStolenTotal > 0

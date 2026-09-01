@@ -42,6 +42,8 @@ export type TimelineTickState = {
   debuffProcCounts: Record<string, number>;
   /** Accumulated self-damage from dreturn (complete_attack i_attack × dreturn%). */
   dreturnSelfDamageTotal: number;
+  /** Accumulated self-damage from reflection procs (complete_attack reflect rewrite). */
+  reflectionSelfDamageTotal: number;
 };
 
 /** Read-only timeline context built once before the main loop. */

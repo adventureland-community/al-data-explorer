@@ -665,7 +665,8 @@ export function estimateTotalDps(
     G,
     skillLines,
     splashTargetCount: options?.splashTargetCount ?? 0,
-    autoHitFrequency: source.damage_type === "physical" ? freq : 0,
+    autoHitFrequency: freq,
+    playerMp: options?.playerMp,
   });
   const riskLines = [
     ...combatRiskLines,

@@ -1,5 +1,6 @@
 import type { CustomGData } from "../../GDataContext";
 import { gSkill, type SkillEntry } from "./gIndexTypes";
+import { skillHitsPerCast } from "./skillMpCost";
 
 /** Server damage multiplier for skills with custom variance (complete_attack). */
 export function rollSkillDamageMultiplier(
@@ -43,4 +44,34 @@ export function skillCommenceIAttack(
   if (skill.damage_multiplier) return sourceAttack * skill.damage_multiplier;
   if (skill.damage && skill.damage > 0) return skill.damage;
   return sourceAttack;
+}
+
+/**
+ * commence_attack base for reflection self-damage (complete_attack early return).
+ * MP-ratio skills use channeled MP; weapon magical skills scale from auto i_attack.
+ */
+export function skillReflectionCommenceAttack(
+  G: CustomGData,
+  skillKey: string,
+  attackBeforeMitigation: number,
+  sourceAttack: number,
+  options?: { channelMp?: number; splashTargetCount?: number },
+): number {
+  const skill = gSkill(G, skillKey);
+  if (!skill) return attackBeforeMitigation;
+  if (skillKey === "burst") {
+    const mp = options?.channelMp ?? 0;
+    return mp * (skill.ratio ?? 1);
+  }
+  if (skillKey === "cburst") {
+    const channel = options?.channelMp ?? 0;
+    const targets = skillHitsPerCast(G, skillKey, options?.splashTargetCount ?? 0);
+    const perTargetMp = targets > 0 ? channel / targets : channel;
+    return perTargetMp * (skill.ratio ?? 1);
+  }
+  if (skill.damage_type !== "magical") return 0;
+  if (skill.damage && skill.damage > 0) return skill.damage;
+  if (sourceAttack <= 0 || attackBeforeMitigation <= 0) return 0;
+  const commence = skillCommenceIAttack(G, skillKey, sourceAttack);
+  return attackBeforeMitigation * (commence / sourceAttack);
 }

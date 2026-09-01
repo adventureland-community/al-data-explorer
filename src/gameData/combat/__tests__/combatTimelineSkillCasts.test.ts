@@ -31,6 +31,7 @@ function baseTickState(): TimelineTickState {
     abilityTotals: {},
     debuffProcCounts: {},
     dreturnSelfDamageTotal: 0,
+    reflectionSelfDamageTotal: 0,
   };
 }
 

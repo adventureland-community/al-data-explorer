@@ -6,8 +6,10 @@ import { applySkillKillMpGain } from "./skillSustain";
 import { onHitSustain, rogueStackBonusAtHit, rogueStackMaxFromG } from "./hitModifiers";
 import { skillHitsPerCast } from "./skillMpCost";
 import { gSkill } from "./gIndexTypes";
+import { cburstChannelMp } from "./mpPoolModel";
+import { skillReflectionCommenceAttack } from "./skillDamageMultipliers";
 import { dreturnSelfDamagePerHit, skillDreturnIAttack } from "./fearAndSneak";
-import { landedMultiTargetSkillHits } from "./outgoingHitBlockRoll";
+import { resolveMultiTargetSkillHits } from "./outgoingHitBlockRoll";
 import { invincibleBlocksHit } from "./targetInvincible";
 
 /** Process due skill casts at timeline time t (mutates tickState). */
@@ -54,7 +56,27 @@ export function processTimelineSkillCasts(
     const skillDamageType = gSkill(ctx.G, skill.key)?.damage_type;
     let dmg = skill.rollDamage(ctx.skillSource, ctx.target, ctx.options, ctx.rng);
     const hitsPerCast = skillHitsPerCast(ctx.G, skill.key, ctx.splashTargetCount);
-    const landedHits = landedMultiTargetSkillHits(ctx, skillDamageType, hitsPerCast);
+    const channelMp =
+      skill.key === "cburst"
+        ? cburstChannelMp(mpBeforeSkillCast ?? mpState?.current ?? 0)
+        : skill.key === "burst"
+        ? mpBeforeSkillCast ?? mpState?.current ?? 0
+        : undefined;
+    const commencePerTarget = skillReflectionCommenceAttack(
+      ctx.G,
+      skill.key,
+      ctx.attackBeforeMitigation,
+      ctx.skillSource.attack,
+      { channelMp, splashTargetCount: ctx.splashTargetCount },
+    );
+    const hitOutcome = resolveMultiTargetSkillHits(
+      ctx,
+      skillDamageType,
+      hitsPerCast,
+      commencePerTarget,
+    );
+    const { landedHits, reflectionSelfDamageTotal } = hitOutcome;
+    tickState.reflectionSelfDamageTotal += reflectionSelfDamageTotal;
     if (landedHits === 0) {
       dmg = 0;
     } else if (landedHits < hitsPerCast) {

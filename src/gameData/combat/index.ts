@@ -46,6 +46,7 @@ export {
   missHitFactor,
   onHitSustain,
   outgoingReflectionRisk,
+  outgoingReflectionRiskBlended,
   incomingReflectionFactor,
   playerReflectionReturnDps,
   rogueStackDpsBoost,
