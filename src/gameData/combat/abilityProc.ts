@@ -94,10 +94,7 @@ export function rollAbilityProcsOnHit(
     }
   }
 
-  if (
-    procOptions?.forcePoison &&
-    onHitConditionAppliesForKey("poisoned", hitDamage, targetHp)
-  ) {
+  if (procOptions?.forcePoison && onHitConditionAppliesForKey("poisoned", hitDamage, targetHp)) {
     debuffProcs.poisoned = (debuffProcs.poisoned ?? 0) + 1;
   }
 
