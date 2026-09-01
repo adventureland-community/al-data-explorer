@@ -61,6 +61,7 @@ function mitigatedSkillHit(
   const skillSource = skillSourceFor(source, skill);
   const { damage } = estimateHitDamage(skillSource, target, {
     ...simOptions,
+    extraPiercing: skill.apiercing ?? 0,
     expectedCrit: useCrit,
     expectedEvasion: !useCrit ? false : simOptions?.expectedEvasion,
   });
