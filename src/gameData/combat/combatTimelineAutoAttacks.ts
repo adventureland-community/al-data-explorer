@@ -4,6 +4,7 @@ import type { TimelineTickContext, TimelineTickState } from "./combatTimelineTic
 import { INVIS_SNEAK_MULTIPLIER } from "./fearAndSneak";
 import { onHitSustain, rogueStackBonusAtHit, rogueStackMaxFromG } from "./hitModifiers";
 import { merchantHitWithGold } from "./merchantCombat";
+import { outgoingHitBlocked } from "./outgoingHitBlockRoll";
 import { rollMpAfterConsume } from "./restoreMp";
 import { invincibleBlocksHit } from "./targetInvincible";
 import type { OutgoingCombatSource } from "./totalDpsTypes";
@@ -22,13 +23,9 @@ export function processDueTimelineAutoAttacks(
       continue;
     }
 
-    const evaded = ctx.evasionChance > 0 && ctx.rng() * 100 < ctx.evasionChance;
-    const reflected = ctx.reflectionChance > 0 && ctx.rng() * 100 < ctx.reflectionChance;
-    const missed =
-      (ctx.missChance > 0 && ctx.rng() * 100 < ctx.missChance) ||
-      (ctx.avoidChance > 0 && ctx.rng() * 100 < ctx.avoidChance);
+    const blocked = outgoingHitBlocked(ctx, ctx.source.damage_type);
 
-    if (!evaded && !missed && !reflected) {
+    if (!blocked) {
       const variance = 0.9 + ctx.rng() * 0.2;
       let hitScale = 1;
       if (ctx.merchantPreCapAttack != null && tickState.goldRemaining != null) {

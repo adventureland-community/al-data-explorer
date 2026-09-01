@@ -173,4 +173,22 @@ describe("simulateCombatTimeline live HP", () => {
 
     expect(debuffProcCount(bd, "tangled")).toBeGreaterThan(0);
   });
+
+  it("event sim blocks magical skill hits on reflection proc (complete_attack)", () => {
+    const tiger = monsterToCombatEntity(G.monsters.tiger);
+    expect(tiger.reflection).toBe(100);
+
+    const vsTiger = estimateTotalDps(stats, tiger, G, gear, {
+      classKey: "mage",
+      mode: "event",
+      durationMs: 30_000,
+      useSkillRotation: true,
+      playerLevel: 80,
+      playerMp: stats.mp,
+      playerAttackMpCost: stats.mp_cost,
+      assumeConsumables: true,
+      rng: () => 0.05,
+    });
+    expect(vsTiger.autoAttackDps).toBe(0);
+  });
 });

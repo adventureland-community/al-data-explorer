@@ -104,6 +104,7 @@ describe("processDueTimelineAutoAttacks", () => {
 
   it("skips damage on magical reflection proc", () => {
     const ctx = makeCtx({
+      source: { attack: 100, frequency: 10, damage_type: "magical" },
       reflectionChance: 100,
       rng: () => 0.1,
     });
