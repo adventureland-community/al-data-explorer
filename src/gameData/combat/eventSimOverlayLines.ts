@@ -7,15 +7,14 @@ import { rogueStackMaxFromG } from "./hitModifiers";
 
 export type EventAbilityLine = { key: string; label: string; dps: number; detail: string };
 
-function uniqueOverlayKey(seen: Set<string>, key: string): string | null {
+function uniqueOverlayKey(seen: Set<string>, key: string): string {
   if (!seen.has(key)) return key;
   const overlayKey = `${key}:overlay`;
   if (!seen.has(overlayKey)) return overlayKey;
-  for (let i = 2; i < 20; i += 1) {
+  for (let i = 2; ; i += 1) {
     const candidate = `${key}:overlay${i}`;
     if (!seen.has(candidate)) return candidate;
   }
-  return null;
 }
 
 /** Attribution row: uplift already baked into auto/ability totals; show detail only. */
@@ -41,7 +40,6 @@ export function mergeEventAbilityLines(
   }));
   for (const line of overlays) {
     const key = uniqueOverlayKey(seen, line.key);
-    if (!key) continue;
     seen.add(key);
     out.push({ ...line, key });
   }
