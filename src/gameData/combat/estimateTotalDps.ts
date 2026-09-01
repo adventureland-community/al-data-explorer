@@ -59,7 +59,7 @@ import { mergeMonsterAbilities } from "./serverCombatOverrides";
 import { resolveOutgoingPlayerReflection } from "./outgoingPlayerReflection";
 import { buildSplashBreakdown } from "./totalDpsSplash";
 import { simulateCombatTimeline } from "./simulateCombatTimeline";
-import type { SkillKey } from "./gIndexTypes";
+import { gSkill } from "./gIndexTypes";
 import type { CombatEntity, DpsBreakdown } from "./types";
 import type { OutgoingCombatSource, TotalDpsOptions } from "./totalDpsTypes";
 
@@ -726,7 +726,7 @@ export function estimateTotalDps(
       .filter((line) => {
         if (!line.key.startsWith("skill:")) return false;
         const skillKey = line.key.slice("skill:".length);
-        return G.skills[skillKey as SkillKey]?.damage_type === "pure";
+        return gSkill(G, skillKey)?.damage_type === "pure";
       })
       .reduce((sum, line) => sum + line.dps, 0);
     hitDamage = 0;

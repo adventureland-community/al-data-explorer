@@ -3,7 +3,7 @@ import { conditionIncDmgAmp } from "./gConditions";
 import { estimatePoisonousBuffUptime } from "./classBuffDps";
 import { collectHostileDebuffSchedules, collectUtilitySkillDebuffs } from "./timedSkillRotation";
 import type { CombatEntity, CombatSimOptions } from "./types";
-import type { ConditionKey, SkillKey } from "./gIndexTypes";
+import { gSkill, type ConditionKey } from "./gIndexTypes";
 
 type TargetWithAmp = { incdmgamp?: number };
 
@@ -62,7 +62,7 @@ export function collectSkillConditionDebuffs(
   for (const line of skillLines) {
     if (!line.key.startsWith("skill:")) continue;
     const skillKey = line.key.slice("skill:".length);
-    const skill = G.skills[skillKey as SkillKey];
+    const skill = gSkill(G, skillKey);
     const condKey = skill?.condition;
     if (!condKey || seen.has(condKey)) continue;
     seen.add(condKey);

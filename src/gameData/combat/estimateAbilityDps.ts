@@ -21,7 +21,7 @@ import { abilityProcRateOnMap, type MapProcMultipliers } from "./mapProcMultipli
 import { gearConditionProcsBlocked } from "./targetImmunity";
 import type { CombatEntity } from "./types";
 import type { HitDamageTarget } from "./estimateHitDamage";
-import type { ConditionKey, SkillKey } from "./gIndexTypes";
+import { gSkill, type ConditionKey } from "./gIndexTypes";
 
 export type GearAbility = {
   key: string;
@@ -264,7 +264,7 @@ export function collectUnsimulatedOnHitEffects(
     if (KNOWN_PROC_ABILITIES.has(key) || seen.has(key)) continue;
     if (key === "restore_mp") continue;
     if (assumeChargeBuffs && (key === "power" || key === "xpower")) continue;
-    const abilitySkill = G.skills[key as SkillKey];
+    const abilitySkill = gSkill(G, key);
     if (useSkillRotation && abilitySkill?.share === "attack") continue;
     // Slot-gated cast skills (zapperzap) are modeled in gearSkillDps when rotation is on.
     if (

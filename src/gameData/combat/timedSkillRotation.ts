@@ -21,7 +21,7 @@ import {
 import { hostileSkillBlockedByImmunity } from "./targetImmunity";
 import { mentalburstKillMpGain } from "./skillSustain";
 import type { CombatEntity, CombatSimOptions, DamageType } from "./types";
-import type { ConditionKey, SkillEntry, SkillKey } from "./gIndexTypes";
+import { gSkill, type ConditionKey, type SkillEntry } from "./gIndexTypes";
 
 /** Server damage multiplier for skills with custom variance (complete_attack). */
 export function rollSkillDamageMultiplier(
@@ -671,7 +671,8 @@ export function estimateTimedSkillsDps(
   const lines: { key: string; label: string; dps: number; detail?: string }[] = [];
 
   for (const skill of timed) {
-    const entry = G.skills[skill.key as SkillKey];
+    const entry = gSkill(G, skill.key);
+    if (!entry) continue;
     const mult = expectedSkillDamageMultiplier(skill.key, entry) ?? 1;
     const aoeMult = isRangeAoeSkill(skill.key) ? cleaveAoeTargetMultiplier(splashTargetCount) : 1;
     let perHit = 0;

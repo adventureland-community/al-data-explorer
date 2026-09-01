@@ -6,7 +6,7 @@ import { resolveSkillCastMpCost } from "./skillMpCost";
 import { skillSlotRequirementsMet } from "./skillRequirements";
 import { hostileSkillBlockedByImmunity } from "./targetImmunity";
 import type { CombatEntity, CombatSimOptions, DamageType } from "./types";
-import type { SkillEntry, SkillKey } from "./gIndexTypes";
+import { gSkill, type SkillEntry, type SkillKey } from "./gIndexTypes";
 
 export type SlotTimedSkill = {
   key: string;
@@ -88,7 +88,7 @@ export function estimateSlotGatedSkillDps(
   let skillDps = 0;
 
   for (const skill of collectSlotGatedTimedSkills(G, gear, options, target)) {
-    const entry = G.skills[skill.key as SkillKey];
+    const entry = gSkill(G, skill.key);
     const perHit = skill.rollDamage(
       { attack: 0, frequency: 0, damage_type: "physical" },
       target,

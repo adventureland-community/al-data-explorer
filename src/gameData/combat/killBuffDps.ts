@@ -3,7 +3,7 @@ import { estimateHitDamage, type HitDamageTarget } from "./estimateHitDamage";
 import { resolveSkillCastMpCost } from "./skillMpCost";
 import type { ClassBuffUplift } from "./classBuffDps";
 import type { CombatSimOptions } from "./types";
-import type { ConditionKey, SkillEntry } from "./gIndexTypes";
+import { gConditionEntry, gSkill } from "./gIndexTypes";
 
 function buffUptime(durationMs: number, cooldownMs: number): number {
   if (cooldownMs <= 0 || durationMs <= 0) return 0;
@@ -15,7 +15,7 @@ function purifyDamagePerCast(
   target: HitDamageTarget,
   simOptions?: CombatSimOptions,
 ): number {
-  const skill = G.skills.purify;
+  const skill = gSkill(G, "purify");
   if (!skill?.damage) return 0;
   const stripCount = simOptions?.targetStripConditionCount ?? 0;
   const fixedAttack = skill.damage + stripCount * 400;
@@ -62,7 +62,7 @@ export function estimateKillBuffUplift(
   };
   if (!options.useSkillRotation || options.classKey !== "paladin") return empty;
 
-  const skill = G.skills.purify as SkillEntry | undefined;
+  const skill = gSkill(G, "purify");
   if (!skill?.kill_buff || !skill.cooldown || skill.cooldown <= 0) return empty;
   if (skill.level != null && skill.level > options.playerLevel) return empty;
 
@@ -81,7 +81,7 @@ export function estimateKillBuffUplift(
   if (perCast < targetHp) return empty;
 
   const condKey = skill.kill_buff;
-  const cond = G.conditions?.[condKey as ConditionKey];
+  const cond = gConditionEntry(G, condKey);
   if (!cond?.buff) return empty;
 
   const durationMs = cond.duration ?? 8000;

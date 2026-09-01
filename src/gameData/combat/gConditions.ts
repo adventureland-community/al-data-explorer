@@ -30,6 +30,7 @@ export type GConditionEntry = {
   cap_reflection?: number;
   incdmgamp?: number;
   debuff?: boolean;
+  buff?: boolean;
   /** Target stat that resists application (server add_condition). */
   defense?: string;
 };
