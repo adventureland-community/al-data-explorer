@@ -6,6 +6,8 @@ import { collectGearAbilities } from "./estimateAbilityDps";
 import { estimateHitDamage } from "./estimateHitDamage";
 import { outgoingDreturnRisk } from "./fearAndSneak";
 import { monsterIncomingDebuffImpact, type SkillUtilityDebuffSchedule } from "./gConditions";
+import { createMonsterIncomingDebuffEventSim } from "./monsterIncomingDebuffEventSim";
+import { simulateIncomingAutoAttackTimeline } from "./simulateIncomingAutoTimeline";
 import { outgoingReflectionRisk } from "./hitModifiers";
 import {
   estimateIncomingClassBuffModifiers,
@@ -47,6 +49,10 @@ export type IncomingDpsBreakdown = DpsBreakdown & {
   critFactor: number;
   secondsToDeath: number | null;
 };
+
+export type IncomingDpsMode = "formulation" | "event";
+
+const INCOMING_EVENT_SIM_MS = 30_000;
 
 function dedupeDebuffLines(
   lines: { key: string; label: string; detail: string }[],
@@ -137,6 +143,9 @@ export function estimateIncomingDps(
     targetMonsterKey?: string;
     /** G.maps key for freeze/poison/burn proc multipliers. */
     mapKey?: string;
+    mode?: IncomingDpsMode;
+    durationMs?: number;
+    rng?: () => number;
   },
 ): IncomingDpsBreakdown {
   const abilities = mergeMonsterAbilities(options?.targetMonsterKey, options?.abilities);
@@ -248,7 +257,58 @@ export function estimateIncomingDps(
   const playerHp = player.hp ?? 0;
 
   let targetDebuffLines: DpsBreakdown["debuffLines"];
-  if (options?.G && options.playerHitFrequency != null && options.playerHitFrequency > 0) {
+  let eventAutoAttackDps: number | undefined;
+  const useEventDebuffs =
+    options?.mode === "event" &&
+    options?.G &&
+    options.playerHitFrequency != null &&
+    options.playerHitFrequency > 0;
+
+  if (useEventDebuffs) {
+    const simG = options.G!;
+    const playerHitFrequency = options.playerHitFrequency!;
+    const debuffSim = createMonsterIncomingDebuffEventSim(simG, {
+      playerAbilities: options.playerAbilities,
+      playerStun: options.playerStun,
+      playerDamageType: options.playerDamageType,
+      skillUtilityDebuffs: options.useSkillRotation ? options.skillUtilityDebuffs : undefined,
+      targetImmune: monster.immune,
+      targetResist: monster,
+      mapProc: options.mapKey ? mapProcMultipliers(simG, options.mapKey) : undefined,
+      rng: options.rng,
+    });
+    if (debuffSim) {
+      const playerOutgoingHit = estimateHitDamage(
+        {
+          attack: player.attack ?? 0,
+          frequency: playerHitFrequency,
+          damage_type:
+            (options.playerDamageType as CombatEntity["damage_type"]) ?? player.damage_type,
+        },
+        monster,
+      ).damage;
+      const timeline = simulateIncomingAutoAttackTimeline({
+        durationMs: options.durationMs ?? INCOMING_EVENT_SIM_MS,
+        hitDamage,
+        baseFrequency: freq,
+        playerHitFrequency,
+        debuffSim,
+        playerHitDamage: playerOutgoingHit,
+        targetHp: monster.hp,
+        rng: options.rng,
+      });
+      const seconds = (options.durationMs ?? INCOMING_EVENT_SIM_MS) / 1000;
+      eventAutoAttackDps = timeline.totalDamage / seconds;
+      targetDebuffLines = debuffSim.debuffLines(simG);
+    }
+  }
+
+  if (
+    eventAutoAttackDps == null &&
+    options?.G &&
+    options.playerHitFrequency != null &&
+    options.playerHitFrequency > 0
+  ) {
     const debuff = monsterIncomingDebuffImpact({
       G: options.G,
       playerAbilities: options.playerAbilities,
@@ -333,6 +393,10 @@ export function estimateIncomingDps(
 
   let totalDps = hitDamage * freq + abilityDps;
   let autoAttackDps = hitDamage * freq;
+  if (eventAutoAttackDps != null) {
+    autoAttackDps = eventAutoAttackDps;
+    totalDps = eventAutoAttackDps + abilityDps;
+  }
   let secondsToDeath: number | null = null;
   let playerBuffLines: DpsBreakdown["debuffLines"];
 
@@ -379,7 +443,7 @@ export function estimateIncomingDps(
         detail: `${timeline.mpDrainPerSec.toFixed(0)} MP/s while shield holds`,
       });
     }
-  } else {
+  } else if (eventAutoAttackDps == null) {
     totalDps = hitDamage * freq + abilityDps;
   }
 
