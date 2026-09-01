@@ -251,7 +251,11 @@ function DpsResults({
             <StatRow
               key={line.key}
               label={`  ${line.label}`}
-              value={`${line.perSecond.toFixed(1)}/s`}
+              value={
+                line.key === "goldsteal" || line.key === "gold"
+                  ? `${line.perSecond.toFixed(1)} gold/s`
+                  : `${line.perSecond.toFixed(1)}/s`
+              }
               hint={line.detail}
             />
           ))}
@@ -788,7 +792,7 @@ export function CombatSimPanel({
           label="Time until defeat"
           value={`${incoming.secondsToDeath.toFixed(1)}s`}
           hint={
-            incoming.riskLines?.length
+            incoming.riskLines?.some((l) => l.key === "reflection" || l.key === "dreturn")
               ? "Monster DPS + reflect/dreturn self-damage"
               : "At current monster DPS"
           }
@@ -798,7 +802,11 @@ export function CombatSimPanel({
         <StatRow
           key={line.key}
           label={line.label}
-          value={`${line.perSecond.toFixed(1)}/s`}
+          value={
+            line.key === "goldsteal"
+              ? `${line.perSecond.toFixed(1)} gold/s`
+              : `${line.perSecond.toFixed(1)}/s`
+          }
           hint={line.detail}
         />
       ))}

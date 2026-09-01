@@ -586,7 +586,7 @@ describe("reflection helpers", () => {
 
   it("grinch goldsteal shows incoming gold stolen risk", () => {
     const G = loadCombatTestG();
-    const grinch = combatTestMonsterEntityPlain(G, "grinch");
+    const target = combatTestMonsterEntityPlain(G, "ent");
     const warrior = combatTestClass(G, "warrior");
     const gear = { mainhand: matrixItemAtLevel("axe", 0) };
     const stats = resolveCombatStatsFromLoadout({
@@ -595,21 +595,21 @@ describe("reflection helpers", () => {
       gear,
       G,
     });
-    const incoming = estimateIncomingDps(grinch, stats, {
+    const incoming = estimateIncomingDps(target, stats, {
       G,
       targetMonsterKey: "grinch",
       playerHitFrequency: stats.frequency,
       playerDamageType: stats.damage_type,
     });
-    const ent = combatTestMonsterEntityPlain(G, "ent");
-    const vsEnt = estimateIncomingDps(ent, stats, {
+    const vsEnt = estimateIncomingDps(target, stats, {
       G,
       targetMonsterKey: "ent",
       playerHitFrequency: stats.frequency,
       playerDamageType: stats.damage_type,
     });
     const goldLine = incoming.riskLines?.find((l) => l.key === "goldsteal");
-    expect(goldLine?.perSecond).toBeCloseTo((grinch.frequency ?? 0) * 6.5, 5);
+    expect(goldLine?.perSecond).toBeCloseTo((target.frequency ?? 0) * 6.5, 5);
     expect(vsEnt.riskLines?.some((l) => l.key === "goldsteal")).toBeFalsy();
+    expect(incoming.secondsToDeath).toBeCloseTo(vsEnt.secondsToDeath ?? 0, 5);
   });
 });

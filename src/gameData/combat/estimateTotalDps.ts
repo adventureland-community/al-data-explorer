@@ -53,12 +53,8 @@ import { immuneTargetDebuffLine, targetIsImmune } from "./targetImmunity";
 import { invincibleTargetDebuffLine, targetIsInvincible } from "./targetInvincible";
 import { estimateClassBuffUplift, poisonousBuffSchedule } from "./classBuffDps";
 import { estimateKillBuffUplift } from "./killBuffDps";
-import {
-  averageMerchantPreCapAttack,
-  merchantHitWithGold,
-  monsterGoldstealAmount,
-  monsterGoldstealEnabled,
-} from "./merchantCombat";
+import { averageMerchantPreCapAttack, merchantHitWithGold } from "./merchantCombat";
+import { monsterGoldstealAmount, monsterGoldstealEnabled } from "./monsterGoldsteal";
 import { restoreMpAutoUpliftPerSecond } from "./restoreMp";
 import {
   estimateInvisSneakDps,
@@ -1148,7 +1144,7 @@ export function estimateTotalDps(
     const preCapAttack = source.attack * comboMult * attackMultFromBuff * fearMult;
     const monsterAttackFrequency = options.monsterAttackFrequency ?? effectiveTarget.frequency ?? 0;
     const incomingGoldsteal = monsterGoldstealEnabled(G, options.targetMonsterKey);
-    const { avgPreCapAttack, goldSpentTotal, goldStolenTotal } = averageMerchantPreCapAttack(
+    const { avgPreCapAttack, merchantGoldSpent, goldStolenTotal } = averageMerchantPreCapAttack(
       preCapAttack,
       freq,
       options.playerGold,
@@ -1165,15 +1161,15 @@ export function estimateTotalDps(
       hitDamageBeforeReflection *= avgPreCapAttack / preCapAttack;
       autoAttackDps = hitDamage * freq;
     }
-    const goldDrainTotal = goldSpentTotal;
+    const goldDrainTotal = merchantGoldSpent + goldStolenTotal;
     merchantGoldRisk = {
       perSecond: goldDrainTotal / (simDurationMs / 1000),
       detail:
         goldStolenTotal > 0
-          ? `~${goldSpentTotal.toFixed(0)} spent + ~${goldStolenTotal.toFixed(0)} stolen / ${(
+          ? `~${merchantGoldSpent.toFixed(0)} spent + ~${goldStolenTotal.toFixed(0)} stolen / ${(
               simDurationMs / 1000
             ).toFixed(0)}s (${options.playerGold.toLocaleString()} pool)`
-          : `~${goldSpentTotal.toFixed(0)} gold / ${(simDurationMs / 1000).toFixed(
+          : `~${merchantGoldSpent.toFixed(0)} gold / ${(simDurationMs / 1000).toFixed(
               0,
             )}s (${options.playerGold.toLocaleString()} pool)`,
     };
