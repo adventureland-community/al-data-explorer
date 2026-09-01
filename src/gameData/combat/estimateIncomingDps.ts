@@ -10,8 +10,7 @@ import {
   createMonsterIncomingDebuffEventSim,
   createNoopMonsterIncomingDebuffEventSim,
 } from "./monsterIncomingDebuffEventSim";
-import { createPoisonousPlayerIncomingEventSim } from "./poisonousPlayerIncomingEventSim";
-import { createPutridPlayerIncomingEventSim } from "./putridPlayerIncomingEventSim";
+import { createPlayerIncomingEventSim } from "./playerIncomingEventSim";
 import { simulateIncomingAutoAttackTimeline } from "./simulateIncomingAutoTimeline";
 import { outgoingReflectionRisk } from "./hitModifiers";
 import {
@@ -26,7 +25,6 @@ import {
   monsterAbilityPlayerOutgoingImpact,
   type MonsterAbilityDef,
 } from "./monsterAbilityIncoming";
-import { createMonsterAbilityOutgoingEventSim } from "./monsterAbilityOutgoingEventSim";
 import {
   monsterOnHitPlayerIncomingImpact,
   monsterPoisonousAttackIncomingImpact,
@@ -207,12 +205,7 @@ export function estimateIncomingDps(
 
   const basePlayerHitFrequency = options?.playerHitFrequency ?? 0;
   let effectivePlayerHitFrequency = basePlayerHitFrequency;
-  if (
-    options?.G &&
-    abilities &&
-    basePlayerHitFrequency > 0 &&
-    options?.mode !== "event"
-  ) {
+  if (options?.G && abilities && basePlayerHitFrequency > 0 && options?.mode !== "event") {
     const monsterPlayerImpact = monsterAbilityPlayerOutgoingImpact(
       options.G,
       abilities,
@@ -281,9 +274,7 @@ export function estimateIncomingDps(
   let targetDebuffLines: DpsBreakdown["debuffLines"];
   let eventAutoAttackDps: number | undefined;
   let eventPoisonedUptime: number | undefined;
-  let eventPoisonedDebuffLines: DpsBreakdown["debuffLines"];
-  let eventPutridDebuffLines: DpsBreakdown["debuffLines"];
-  let eventMonsterAbilityDebuffLines: DpsBreakdown["debuffLines"];
+  let eventPlayerDebuffLines: DpsBreakdown["debuffLines"];
   const useEventDebuffs = options?.mode === "event" && options?.G && basePlayerHitFrequency > 0;
 
   if (useEventDebuffs) {
@@ -300,16 +291,9 @@ export function estimateIncomingDps(
         mapProc: options.mapKey ? mapProcMultipliers(simG, options.mapKey) : undefined,
         rng: options.rng,
       }) ?? createNoopMonsterIncomingDebuffEventSim();
-    const poisonousPlayerSim = createPoisonousPlayerIncomingEventSim(
-      simG,
-      options.targetMonsterKey,
-    );
-    const putridPlayerSim = createPutridPlayerIncomingEventSim(
-      simG,
-      options.targetMonsterKey,
-      abilities,
-    );
-    const monsterAbilityPlayerSim = createMonsterAbilityOutgoingEventSim(simG, abilities, {
+    const playerIncomingSim = createPlayerIncomingEventSim(simG, {
+      targetMonsterKey: options.targetMonsterKey,
+      monsterAbilities: abilities,
       monster,
       player: effectivePlayer,
     });
@@ -328,9 +312,7 @@ export function estimateIncomingDps(
       baseFrequency: freq,
       playerHitFrequency,
       debuffSim,
-      poisonousPlayerSim,
-      putridPlayerSim,
-      monsterAbilityPlayerSim,
+      playerIncomingSim,
       playerHitDamage: playerOutgoingHit,
       targetHp: monster.hp,
       rng: options.rng,
@@ -340,14 +322,9 @@ export function estimateIncomingDps(
     eventPoisonedUptime = timeline.poisonedUptimeFraction;
     const debuffLinesFromSim = debuffSim.debuffLines(simG);
     targetDebuffLines = debuffLinesFromSim.length > 0 ? debuffLinesFromSim : undefined;
-    if (poisonousPlayerSim) {
-      eventPoisonedDebuffLines = poisonousPlayerSim.debuffLines(simG);
-    }
-    if (putridPlayerSim) {
-      eventPutridDebuffLines = putridPlayerSim.debuffLines(simG);
-    }
-    if (monsterAbilityPlayerSim) {
-      eventMonsterAbilityDebuffLines = monsterAbilityPlayerSim.debuffLines(simG);
+    if (playerIncomingSim) {
+      const lines = playerIncomingSim.debuffLines(simG);
+      eventPlayerDebuffLines = lines.length > 0 ? lines : undefined;
     }
   }
 
@@ -611,9 +588,7 @@ export function estimateIncomingDps(
   }
 
   const mergedDebuffLines = dedupeDebuffLines([
-    ...(eventMonsterAbilityDebuffLines ?? []),
-    ...(eventPoisonedDebuffLines ?? []),
-    ...(eventPutridDebuffLines ?? []),
+    ...(eventPlayerDebuffLines ?? []),
     ...(debuffLines ?? []),
     ...(targetDebuffLines ?? []),
     ...(playerBuffLines ?? []),

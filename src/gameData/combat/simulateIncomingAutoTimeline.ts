@@ -1,7 +1,5 @@
-import type { MonsterAbilityOutgoingEventSim } from "./monsterAbilityOutgoingEventSim";
 import type { MonsterIncomingDebuffEventSim } from "./monsterIncomingDebuffEventSim";
-import type { PoisonousPlayerIncomingEventSim } from "./poisonousPlayerIncomingEventSim";
-import type { PutridPlayerIncomingEventSim } from "./putridPlayerIncomingEventSim";
+import type { PlayerIncomingEventSim } from "./playerIncomingEventSim";
 
 /** Event-sim monster auto-attack DPS with dynamic incoming debuff windows. */
 export function simulateIncomingAutoAttackTimeline(options: {
@@ -10,11 +8,9 @@ export function simulateIncomingAutoAttackTimeline(options: {
   baseFrequency: number;
   playerHitFrequency: number;
   debuffSim: MonsterIncomingDebuffEventSim;
-  poisonousPlayerSim?: PoisonousPlayerIncomingEventSim | null;
-  putridPlayerSim?: PutridPlayerIncomingEventSim | null;
-  monsterAbilityPlayerSim?: MonsterAbilityOutgoingEventSim | null;
+  playerIncomingSim?: PlayerIncomingEventSim | null;
   /** Expected player hit damage for lethal proc guard (gear freeze/stun). */
-  playerHitDamage?: number;
+  playerHitDamage: number;
   targetHp?: number;
   rng?: () => number;
 }): {
@@ -29,10 +25,8 @@ export function simulateIncomingAutoAttackTimeline(options: {
     baseFrequency,
     playerHitFrequency,
     debuffSim,
-    poisonousPlayerSim,
-    putridPlayerSim,
-    monsterAbilityPlayerSim,
-    playerHitDamage = hitDamage,
+    playerIncomingSim,
+    playerHitDamage,
     targetHp,
   } = options;
 
@@ -49,22 +43,18 @@ export function simulateIncomingAutoAttackTimeline(options: {
   let blockedCount = 0;
 
   const samplePoisoned = (toMs: number) => {
-    poisonousPlayerSim?.accumulatePoisonedMs(prevT, toMs);
-    putridPlayerSim?.accumulatePoisonedMs(prevT, toMs);
+    playerIncomingSim?.accumulatePoisonedMs(prevT, toMs);
     prevT = toMs;
   };
 
   while (t < durationMs) {
     debuffSim.tick(t);
-    monsterAbilityPlayerSim?.tick(t);
+    playerIncomingSim?.tick(t);
 
     if (t >= nextPlayerAt) {
-      const playerMult = monsterAbilityPlayerSim?.multipliersAt(t);
-      const canHit =
-        !playerMult || (playerMult.frequencyMultiplier > 0 && playerMult.skillBlockMultiplier > 0);
-      if (canHit) {
+      if (playerIncomingSim?.canPlayerHit(t) ?? true) {
         debuffSim.onPlayerHit(t, playerHitDamage, targetHp);
-        putridPlayerSim?.onPlayerProcHit(t);
+        playerIncomingSim?.onPlayerProcHit(t);
         nextPlayerAt += 1000 / playerHitFrequency;
       } else {
         nextPlayerAt = t + 50;
@@ -73,13 +63,13 @@ export function simulateIncomingAutoAttackTimeline(options: {
 
     if (t >= nextMonsterAt) {
       const mult = debuffSim.multipliersAt(t);
-      const incDmgAmp = putridPlayerSim?.incDmgAmpMultiplierAt(t) ?? 1;
+      const incDmgAmp = playerIncomingSim?.incDmgAmpMultiplierAt(t) ?? 1;
       if (mult.blocksAttacks) {
         blockedCount += 1;
       } else {
         totalDamage += hitDamage * mult.outputMultiplier * incDmgAmp;
         attackCount += 1;
-        poisonousPlayerSim?.onMonsterAttack(t);
+        playerIncomingSim?.onMonsterAttack(t);
       }
       const effFreq = baseFrequency * mult.frequencyMultiplier;
       nextMonsterAt += effFreq > 0 ? 1000 / effFreq : 50;
@@ -90,10 +80,7 @@ export function simulateIncomingAutoAttackTimeline(options: {
     t = nextEvent;
   }
 
-  const poisonedUptimeFraction = Math.max(
-    poisonousPlayerSim?.poisonedUptimeFraction(durationMs) ?? 0,
-    putridPlayerSim?.poisonedUptimeFraction(durationMs) ?? 0,
-  );
+  const poisonedUptimeFraction = playerIncomingSim?.poisonedUptimeFraction(durationMs) ?? 0;
 
   return { totalDamage, attackCount, blockedCount, poisonedUptimeFraction };
 }
