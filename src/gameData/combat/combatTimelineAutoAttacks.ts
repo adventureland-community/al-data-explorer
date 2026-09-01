@@ -2,6 +2,7 @@ import { nextAutoAttackAt } from "./combatTimelineSchedule";
 import { applyTimelineOnHitProcs, targetAtHp } from "./combatTimelineHitProcs";
 import type { TimelineTickContext, TimelineTickState } from "./combatTimelineTickState";
 import { INVIS_SNEAK_MULTIPLIER, dreturnSelfDamagePerHit } from "./fearAndSneak";
+import { comboMultiplierForMobbingHit } from "./comboMobbing";
 import { onHitSustain, rogueStackBonusAtHit, rogueStackMaxFromG } from "./hitModifiers";
 import { merchantHitWithGold } from "./merchantCombat";
 import { rollOutgoingHitOutcome } from "./outgoingHitBlockRoll";
@@ -25,7 +26,10 @@ export function processDueTimelineAutoAttacks(
     }
 
     const variance = 0.9 + ctx.rng() * 0.2;
-    const commenceAttack = ctx.attackBeforeMitigation * variance;
+    const comboMultThisHit = ctx.dynamicMobbingCombo
+      ? comboMultiplierForMobbingHit(tickState.mobbingCombo, attackT, ctx.source.attack)
+      : ctx.comboMult;
+    const commenceAttack = ctx.attackBeforeMitigationBase * comboMultThisHit * variance;
     const outcome = rollOutgoingHitOutcome(ctx, ctx.source.damage_type, commenceAttack);
     if (!outcome.landed) {
       tickState.reflectionSelfDamageTotal += outcome.reflectionSelfDamage;
@@ -41,7 +45,10 @@ export function processDueTimelineAutoAttacks(
       tickState.goldRemaining = merchantHit.goldRemaining;
     }
     const outputMult = ctx.killBuffEvent.outputMult(attackT);
-    let hit = ctx.scaledBaseHit * variance * hitScale * outputMult;
+    let hit = (ctx.dynamicMobbingCombo ? ctx.baseAutoHit : ctx.scaledBaseHit) * variance * hitScale * outputMult;
+    if (ctx.dynamicMobbingCombo) {
+      hit *= comboMultThisHit;
+    }
     hit *= ctx.playerOutgoingMultAt(attackT).attackMultiplier;
     hit *= ctx.targetAmpMultAt(attackT);
 
@@ -83,7 +90,7 @@ export function processDueTimelineAutoAttacks(
     tickState.dreturnSelfDamageTotal += dreturnSelfDamagePerHit(
       ctx.source,
       ctx.target,
-      ctx.attackBeforeMitigation,
+      ctx.attackBeforeMitigationBase * comboMultThisHit,
     );
 
     const { mpState } = ctx;

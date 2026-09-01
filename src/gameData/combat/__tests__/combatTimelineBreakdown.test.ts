@@ -2,6 +2,7 @@ import type { CombatEntity } from "../types";
 import { buildCombatTimelineBreakdown } from "../combatTimelineBreakdown";
 import type { CombatTimelineSimResult } from "../combatTimelineSimResult";
 import { createKillBuffEventState } from "../killBuffEventSim";
+import { createMobbingComboState } from "../comboMobbing";
 import { createTargetIncDmgAmpEventSim } from "../targetIncDmgAmpEventSim";
 import { loadCombatTestG } from "../testing/combatTestFixtures";
 import type { TimelineTickState } from "../combatTimelineTickState";
@@ -35,6 +36,7 @@ function baseTickState(overrides: Partial<TimelineTickState> = {}): TimelineTick
     debuffProcCounts: {},
     dreturnSelfDamageTotal: 0,
     reflectionSelfDamageTotal: 0,
+    mobbingCombo: createMobbingComboState(),
     ...overrides,
   };
 }

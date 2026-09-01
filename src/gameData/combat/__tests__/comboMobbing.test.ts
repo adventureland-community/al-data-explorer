@@ -1,0 +1,75 @@
+import {
+  advanceMobbingCombo,
+  comboMultiplierForMobbingHit,
+  createMobbingComboState,
+  mobbingComboEligible,
+  mobPackSizeFromOptions,
+  MOBBING_COMBO_STALE_MS,
+  useDynamicMobbingCombo,
+} from "../comboMobbing";
+import { comboDamageMultiplier } from "../comboMultiplier";
+import { estimateTotalDps, monsterToCombatEntity, resolveCombatStatsFromLoadout } from "../index";
+import { matrixItemAtLevel } from "../resolveCombatStats";
+import { loadCombatTestG } from "../testing/combatTestFixtures";
+
+describe("comboMobbing", () => {
+  it("mobbing requires pack size > 3", () => {
+    expect(mobbingComboEligible(3)).toBe(false);
+    expect(mobbingComboEligible(4)).toBe(true);
+    expect(mobPackSizeFromOptions({ splashTargetCount: 3 })).toBe(4);
+  });
+
+  it("advances combo like complete_attack", () => {
+    const state = createMobbingComboState();
+    expect(advanceMobbingCombo(state, 0)).toBe(2);
+    expect(advanceMobbingCombo(state, 100)).toBe(3);
+    expect(advanceMobbingCombo(state, 100 + MOBBING_COMBO_STALE_MS + 1)).toBe(2);
+  });
+
+  it("comboMultiplierForMobbingHit matches comboDamageMultiplier table", () => {
+    const state = createMobbingComboState();
+    const mult = comboMultiplierForMobbingHit(state, 0, 100);
+    expect(mult).toBeCloseTo(comboDamageMultiplier(2, 100), 8);
+  });
+
+  it("event sim uses dynamic mobbing when pack > 3", () => {
+    expect(useDynamicMobbingCombo({ mode: "event", splashTargetCount: 3 })).toBe(true);
+    expect(useDynamicMobbingCombo({ mode: "formulation", splashTargetCount: 3 })).toBe(false);
+    expect(useDynamicMobbingCombo({ mode: "event", splashTargetCount: 2 })).toBe(false);
+  });
+});
+
+describe("dynamic mobbing combo in estimateTotalDps event sim", () => {
+  const G = loadCombatTestG();
+  const warrior = { className: "warrior", ...G.classes.warrior };
+  const gear = { mainhand: matrixItemAtLevel("axe", 0) };
+  const stats = resolveCombatStatsFromLoadout({
+    characterClass: warrior,
+    level: 80,
+    gear,
+    G,
+  });
+  const ent = monsterToCombatEntity(G.monsters.ent);
+  const base = {
+    classKey: "warrior",
+    mode: "event" as const,
+    durationMs: 30_000,
+    playerLevel: 80,
+    mainhandWtype: "axe",
+    playerMp: stats.mp,
+    playerAttackMpCost: stats.mp_cost,
+    rng: () => 0.5,
+  };
+
+  it("ramps DPS above solo but below steady max-stack mobbing", () => {
+    const solo = estimateTotalDps(stats, ent, G, gear, { ...base, splashTargetCount: 0, comboStacks: 1 });
+    const ramping = estimateTotalDps(stats, ent, G, gear, { ...base, splashTargetCount: 3, comboStacks: 5 });
+    const steadyMid = estimateTotalDps(stats, ent, G, gear, {
+      ...base,
+      splashTargetCount: 0,
+      comboStacks: 5,
+    });
+    expect(ramping.totalDps).toBeGreaterThan(solo.totalDps);
+    expect(ramping.totalDps).toBeGreaterThan(steadyMid.totalDps);
+  });
+});

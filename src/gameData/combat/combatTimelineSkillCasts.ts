@@ -9,6 +9,7 @@ import { gSkill } from "./gIndexTypes";
 import { channelMpForSkillCast } from "./skillMpChannel";
 import { skillReflectionCommenceAttack } from "./skillDamageMultipliers";
 import { dreturnSelfDamagePerHit, skillDreturnIAttack } from "./fearAndSneak";
+import { comboMultiplierForMobbingHit } from "./comboMobbing";
 import { resolveMultiTargetSkillHits } from "./outgoingHitBlockRoll";
 import { invincibleBlocksHit } from "./targetInvincible";
 
@@ -54,13 +55,20 @@ export function processTimelineSkillCasts(
     }
     const mpBeforeSkillCast = mpState?.current;
     const skillDamageType = gSkill(ctx.G, skill.key)?.damage_type;
+    const procComboMult =
+      skill.procs && (ctx.dynamicMobbingCombo || ctx.comboMult !== 1)
+        ? ctx.dynamicMobbingCombo
+          ? comboMultiplierForMobbingHit(tickState.mobbingCombo, t, ctx.source.attack)
+          : ctx.comboMult
+        : 1;
+    const skillCommenceAttack = ctx.attackBeforeMitigationBase * procComboMult;
     let dmg = skill.rollDamage(ctx.skillSource, ctx.target, ctx.options, ctx.rng);
     const hitsPerCast = skillHitsPerCast(ctx.G, skill.key, ctx.splashTargetCount);
     const channelMp = channelMpForSkillCast(skill.key, mpBeforeSkillCast ?? mpState?.current ?? 0);
     const commencePerTarget = skillReflectionCommenceAttack(
       ctx.G,
       skill.key,
-      ctx.attackBeforeMitigation,
+      skillCommenceAttack,
       ctx.skillSource.attack,
       { channelMp, splashTargetCount: ctx.splashTargetCount },
     );
@@ -83,7 +91,7 @@ export function processTimelineSkillCasts(
         const skillIAttack = skillDreturnIAttack(
           ctx.G,
           skill.key,
-          ctx.attackBeforeMitigation,
+          skillCommenceAttack,
           ctx.skillSource.attack,
         );
         tickState.dreturnSelfDamageTotal +=
@@ -114,8 +122,8 @@ export function processTimelineSkillCasts(
     if (outputMult !== 1) dmg *= outputMult;
     dmg *= ctx.playerOutgoingMultAt(t).attackMultiplier;
     dmg *= ctx.targetAmpMultAt(t);
-    if (dmg > 0 && skill.procs && ctx.comboMult !== 1) {
-      dmg *= ctx.comboMult;
+    if (dmg > 0 && skill.procs && procComboMult !== 1) {
+      dmg *= procComboMult;
     }
     if (ctx.oneHp && dmg > 0) {
       dmg = 1;

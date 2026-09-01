@@ -1,4 +1,5 @@
 import { createKillBuffEventState } from "../killBuffEventSim";
+import { createMobbingComboState } from "../comboMobbing";
 import { processDueTimelineAutoAttacks } from "../combatTimelineAutoAttacks";
 import { processTimelineSkillCasts } from "../combatTimelineSkillCasts";
 import type { TimelineTickContext, TimelineTickState } from "../combatTimelineTickState";
@@ -36,6 +37,7 @@ describe("timeline tick state", () => {
       debuffProcCounts: {},
       dreturnSelfDamageTotal: 0,
       reflectionSelfDamageTotal: 0,
+      mobbingCombo: createMobbingComboState(),
     };
 
     const skillSource = { attack: 500, frequency: 1, damage_type: "physical" as const };
@@ -59,7 +61,10 @@ describe("timeline tick state", () => {
       oneHp: false,
       hitMult: 1,
       comboMult: 1,
+      baseAutoHit: 50,
+      dynamicMobbingCombo: false,
       scaledBaseHit: 50,
+      attackBeforeMitigationBase: 500,
       attackBeforeMitigation: 500,
       evasionChance: 0,
       reflectionChance: 0,

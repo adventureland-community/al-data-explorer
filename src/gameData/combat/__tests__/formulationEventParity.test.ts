@@ -17,7 +17,7 @@ describe("formulation vs event sim parity", () => {
   const simMs = 60_000;
   const rng = seededRng(0xdecaf);
 
-  it("warrior mobbing: combo and cleave dreturn risk align", () => {
+  it("warrior cleave dreturn risk aligns when mobbing combo is static", () => {
     const warrior = { className: "warrior", ...G.classes.warrior };
     const gear = { mainhand: matrixItemAtLevel("axe", 0) };
     const stats = resolveCombatStatsFromLoadout({
@@ -30,8 +30,9 @@ describe("formulation vs event sim parity", () => {
     const base = {
       classKey: "warrior" as const,
       useSkillRotation: true,
-      comboStacks: 5,
+      comboStacks: 1,
       splashTargetCount: 4,
+      mobPackSize: 3,
       durationMs: simMs,
       playerLevel: 80,
       mainhandWtype: "axe",
@@ -45,7 +46,6 @@ describe("formulation vs event sim parity", () => {
       rng,
     });
     expect(event.totalDps / formulation.totalDps).toBeCloseTo(1, 1);
-    expect(event.abilityLines?.some((l) => l.key === "combo")).toBe(true);
     const formDreturn = formulation.riskLines?.find((l) => l.key === "dreturn")?.perSecond ?? 0;
     const eventDreturn = event.riskLines?.find((l) => l.key === "dreturn")?.perSecond ?? 0;
     expect(eventDreturn).toBeGreaterThan(0);
@@ -65,6 +65,7 @@ describe("formulation vs event sim parity", () => {
     const base = {
       classKey: "mage" as const,
       splashTargetCount: 8,
+      mobPackSize: 3,
       durationMs: simMs,
     };
     const formulation = estimateTotalDps(stats, ent, G, gear, base);
@@ -122,6 +123,7 @@ describe("formulation vs event sim parity", () => {
     const base = {
       classKey: "mage" as const,
       splashTargetCount: 3,
+      mobPackSize: 3,
       durationMs: simMs,
     };
     const formulation = estimateTotalDps(stats, ent, G, gear, base);
@@ -147,6 +149,7 @@ describe("formulation vs event sim parity", () => {
     const longBase = {
       classKey: "mage" as const,
       splashTargetCount: 3,
+      mobPackSize: 3,
       durationMs: 300_000,
     };
     const formulation = estimateTotalDps(stats, dodgeTarget, G, gear, longBase);

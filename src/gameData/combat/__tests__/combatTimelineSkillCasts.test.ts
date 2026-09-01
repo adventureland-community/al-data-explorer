@@ -1,4 +1,5 @@
 import { processTimelineSkillCasts } from "../combatTimelineSkillCasts";
+import { createMobbingComboState } from "../comboMobbing";
 import { createKillBuffEventState } from "../killBuffEventSim";
 import type { TimelineTickContext, TimelineTickState } from "../combatTimelineTickState";
 import { loadCombatTestG } from "../testing/combatTestFixtures";
@@ -32,6 +33,7 @@ function baseTickState(): TimelineTickState {
     debuffProcCounts: {},
     dreturnSelfDamageTotal: 0,
     reflectionSelfDamageTotal: 0,
+    mobbingCombo: createMobbingComboState(),
   };
 }
 
@@ -62,7 +64,10 @@ describe("processTimelineSkillCasts reflection", () => {
       oneHp: false,
       hitMult: 1,
       comboMult: 1,
+      baseAutoHit: 100,
+      dynamicMobbingCombo: false,
       scaledBaseHit: 100,
+      attackBeforeMitigationBase: 100,
       attackBeforeMitigation: 100,
       evasionChance: 0,
       reflectionChance: 100,
@@ -116,7 +121,10 @@ describe("processTimelineSkillCasts reflection", () => {
       oneHp: false,
       hitMult: 1,
       comboMult: 1,
+      baseAutoHit: 100,
+      dynamicMobbingCombo: false,
       scaledBaseHit: 100,
+      attackBeforeMitigationBase: 100,
       attackBeforeMitigation: 100,
       evasionChance: 0,
       reflectionChance: 30,
@@ -169,7 +177,10 @@ describe("processTimelineSkillCasts reflection", () => {
       oneHp: false,
       hitMult: 1,
       comboMult: 1,
+      baseAutoHit: 100,
+      dynamicMobbingCombo: false,
       scaledBaseHit: 100,
+      attackBeforeMitigationBase: 100,
       attackBeforeMitigation: 100,
       evasionChance: 0,
       reflectionChance: 0,
@@ -223,7 +234,10 @@ describe("processTimelineSkillCasts reflection", () => {
       oneHp: false,
       hitMult: 1,
       comboMult: 1,
+      baseAutoHit: 100,
+      dynamicMobbingCombo: false,
       scaledBaseHit: 100,
+      attackBeforeMitigationBase: 100,
       attackBeforeMitigation: 100,
       evasionChance: 0,
       reflectionChance: 0,
@@ -289,7 +303,10 @@ describe("processTimelineSkillCasts sustain", () => {
       oneHp: false,
       hitMult: 1,
       comboMult: 1,
+      baseAutoHit: 100,
+      dynamicMobbingCombo: false,
       scaledBaseHit: 100,
+      attackBeforeMitigationBase: 100,
       attackBeforeMitigation: 100,
       evasionChance: 0,
       reflectionChance: 0,
@@ -353,7 +370,10 @@ describe("processTimelineSkillCasts sustain", () => {
       oneHp: false,
       hitMult: 1,
       comboMult: 1,
+      baseAutoHit: 100,
+      dynamicMobbingCombo: false,
       scaledBaseHit: 100,
+      attackBeforeMitigationBase: 100,
       attackBeforeMitigation: 100,
       evasionChance: 0,
       reflectionChance: 0,

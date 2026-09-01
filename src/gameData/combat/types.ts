@@ -96,6 +96,8 @@ export type CombatSimOptions = {
   assumeMarked?: boolean;
   /** Mobbing combo stack (2+ applies server combo_m to attack damage). */
   comboStacks?: number;
+  /** Total targets in pack for mobbing combo (defaults to splashTargetCount + 1). */
+  mobPackSize?: number;
   /** Player MP pool for burst / MP-gated skills. */
   playerMp?: number;
   /** Player attack MP cost (for cleave etc.). */

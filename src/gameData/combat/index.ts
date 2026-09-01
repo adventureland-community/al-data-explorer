@@ -54,6 +54,15 @@ export {
   targetFortitudeMult,
 } from "./hitModifiers";
 export { comboDamageMultiplier } from "./comboMultiplier";
+export {
+  MOBBING_COMBO_STALE_MS,
+  advanceMobbingCombo,
+  comboMultiplierForMobbingHit,
+  createMobbingComboState,
+  mobPackSizeFromOptions,
+  mobbingComboEligible,
+  useDynamicMobbingCombo,
+} from "./comboMobbing";
 export { resolveBestAutoSwing, isAttackShareMultiTargetSkill } from "./attackShareDps";
 export {
   collectMonsterSpawnConditionKeys,

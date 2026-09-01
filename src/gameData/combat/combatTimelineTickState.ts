@@ -1,3 +1,4 @@
+import type { MobbingComboState } from "./comboMobbing";
 import type { ActiveBurn } from "./abilityProc";
 import type { ActiveFixedDot } from "./conditionModel";
 import type { GearAbilities } from "./combatTimelineHitProcs";
@@ -44,6 +45,8 @@ export type TimelineTickState = {
   dreturnSelfDamageTotal: number;
   /** Accumulated self-damage from reflection procs (complete_attack reflect rewrite). */
   reflectionSelfDamageTotal: number;
+  /** Server target.combo counter for dynamic mobbing combo in event sim. */
+  mobbingCombo: MobbingComboState;
 };
 
 /** Read-only timeline context built once before the main loop. */
@@ -60,8 +63,12 @@ export type TimelineTickContext = {
   oneHp: boolean;
   hitMult: number;
   comboMult: number;
+  /** Auto hit at comboMult=1 (dynamic mobbing applies combo per hit in event sim). */
+  baseAutoHit: number;
+  dynamicMobbingCombo: boolean;
   scaledBaseHit: number;
-  /** Pre-mitigation auto i_attack for dreturn (combo × fear × buff). */
+  /** Pre-mitigation auto i_attack without combo (combo applied per hit when dynamic). */
+  attackBeforeMitigationBase: number;
   attackBeforeMitigation: number;
   evasionChance: number;
   reflectionChance: number;

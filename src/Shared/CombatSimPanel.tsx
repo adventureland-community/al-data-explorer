@@ -956,6 +956,9 @@ export function CombatSimPanel({
             />
             <Typography variant="caption" color="text.secondary" gutterBottom display="block">
               Mobbing combo stacks: {comboStacks}
+              {simMode === "event" && splashTargetCount >= 3
+                ? " · event sim ramps combo per hit (formulation uses slider)"
+                : ""}
             </Typography>
             <Slider
               size="small"

@@ -22,6 +22,7 @@ import {
 } from "./gConditions";
 import { resolveBestAutoSwing, type ResolvedAutoSwing } from "./attackShareDps";
 import { comboDamageMultiplier } from "./comboMultiplier";
+import { createMobbingComboState, useDynamicMobbingCombo } from "./comboMobbing";
 import { estimateClassBuffUplift, poisonousBuffSchedule } from "./classBuffDps";
 import { incDmgAmpMult, outgoingReflectionHitFrequency, targetHasOneHp } from "./hitModifiers";
 import { createKillBuffEventState } from "./killBuffEventSim";
@@ -146,7 +147,9 @@ export function buildCombatTimelineRun(
     source.damage_type === "magical" ? Math.min(100, target.reflection ?? 0) : 0;
   const missChance = source.miss ?? 0;
   const avoidChance = target.avoidance ?? 0;
-  const comboMult = comboDamageMultiplier(options?.comboStacks ?? 1, source.attack);
+  const dynamicMobbingCombo = useDynamicMobbingCombo(options);
+  const comboStacksForSetup = dynamicMobbingCombo ? 1 : options?.comboStacks ?? 1;
+  const comboMult = comboDamageMultiplier(comboStacksForSetup, source.attack);
 
   let perSwingHit = baseHit;
   let perSwingReflectionHit = plainDamageBeforeReflection;
@@ -173,9 +176,10 @@ export function buildCombatTimelineRun(
     pcourage: (source.pcourage ?? 0) + classBuffCourage.pcourage,
   });
   const fearMult = (target as { "1hp"?: boolean })["1hp"] ? 1 : fearAttackMultiplier(fearInfo.fear);
-  let scaledBaseHit = (target as { "1hp"?: boolean })["1hp"]
+  const baseAutoHit = (target as { "1hp"?: boolean })["1hp"]
     ? 1
-    : perSwingHit * comboMult * attackMultiplier * fearMult;
+    : perSwingHit * attackMultiplier * fearMult;
+  let scaledBaseHit = dynamicMobbingCombo ? baseAutoHit : baseAutoHit * comboMult;
   if (konamiLocked) {
     scaledBaseHit = 0;
     perSwingHit = 0;
@@ -184,7 +188,8 @@ export function buildCombatTimelineRun(
   const reflectionRiskHit = (target as { "1hp"?: boolean })["1hp"]
     ? 0
     : perSwingReflectionHit * comboMult * fearMult;
-  const attackBeforeMitigation = source.attack * comboMult * attackMultiplier * fearMult;
+  const attackBeforeMitigationBase = source.attack * attackMultiplier * fearMult;
+  const attackBeforeMitigation = attackBeforeMitigationBase * comboMult;
   const rotationSkillLines =
     skillRotationOn
       ? collectRotationProccingSkillLines(G, source, target, {
@@ -369,6 +374,7 @@ export function buildCombatTimelineRun(
     debuffProcCounts: {},
     dreturnSelfDamageTotal: 0,
     reflectionSelfDamageTotal: 0,
+    mobbingCombo: createMobbingComboState(),
   };
 
   const potionConfig = resolvePotionSimConfig({
@@ -449,7 +455,10 @@ export function buildCombatTimelineRun(
     oneHp,
     hitMult,
     comboMult,
+    baseAutoHit,
+    dynamicMobbingCombo,
     scaledBaseHit,
+    attackBeforeMitigationBase,
     attackBeforeMitigation,
     evasionChance,
     reflectionChance,
