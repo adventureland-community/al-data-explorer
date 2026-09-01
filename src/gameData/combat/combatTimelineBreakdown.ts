@@ -10,7 +10,8 @@ import {
   estimateAbilityDps,
 } from "./estimateAbilityDps";
 import { buildEventSimOverlayLines, mergeEventAbilityLines } from "./eventSimOverlayLines";
-import type { HitDamageTarget } from "./estimateHitDamage";
+import { estimateHitDamage, type HitDamageTarget } from "./estimateHitDamage";
+import { buildOutgoingCombatRiskLines } from "./outgoingCombatRiskLines";
 import { playerReflectionReturnDps, stunDebuffLine } from "./hitModifiers";
 import { playerDreturnReturnDps } from "./fearAndSneak";
 import { conditionDebuffLine, playerPoisonedFrequencyMultiplier } from "./gConditions";
@@ -90,6 +91,7 @@ export function buildCombatTimelineBreakdown(sim: CombatTimelineSimResult): DpsB
     durationMs,
     scaledBaseHit,
     mitigationMult,
+    attackFreq,
     comboMult,
     attackMultiplier,
     fearMult,
@@ -258,7 +260,18 @@ export function buildCombatTimelineBreakdown(sim: CombatTimelineSimResult): DpsB
     ...collectEscapistTargetEffects(G, options?.targetMonsterKey),
   ];
 
-  const eventRiskLines =
+  const { damageBeforeReflection } = estimateHitDamage(source, target, {
+    ...options,
+    expectedEvasion: false,
+    ignoreInvincible: true,
+  });
+  const measuredHitFreq = seconds > 0 && hits > 0 ? hits / seconds : attackFreq;
+  const combatRiskLines = buildOutgoingCombatRiskLines(source, combatTarget, {
+    hitDamageBeforeReflection: damageBeforeReflection,
+    attackBeforeMitigation: source.attack * comboMult * attackMultiplier * fearMult,
+    hitFrequency: measuredHitFreq,
+  });
+  const goldRiskLines =
     goldSpentTotal > 0 || goldStolenTotal > 0
       ? [
           {
@@ -273,6 +286,10 @@ export function buildCombatTimelineBreakdown(sim: CombatTimelineSimResult): DpsB
                 : `~${goldSpentTotal.toFixed(0)} gold / ${seconds.toFixed(0)}s (event sim)`,
           },
         ]
+      : [];
+  const eventRiskLines =
+    combatRiskLines.length + goldRiskLines.length > 0
+      ? [...combatRiskLines, ...goldRiskLines]
       : undefined;
 
   const eventSkillMult = options?.playerMonsterAbilitySkillMultiplier ?? 1;

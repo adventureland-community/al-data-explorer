@@ -10,7 +10,6 @@ import { estimateHitDamage, type HitDamageTarget } from "./estimateHitDamage";
 import { resolveSimAttackMpCost } from "./skillMpCost";
 import {
   buildSustainLines,
-  outgoingReflectionRisk,
   playerReflectionReturnDps,
   stunDebuffLine,
   rogueStackDpsBoost,
@@ -44,9 +43,9 @@ import {
   estimateInvisSneakDps,
   fearAttackMultiplier,
   fearFromTargetPack,
-  outgoingDreturnRisk,
   playerDreturnReturnDps,
 } from "./fearAndSneak";
+import { buildOutgoingCombatRiskLines } from "./outgoingCombatRiskLines";
 import { estimateSlotGatedSkillDps, estimateThrowSkillDps } from "./gearSkillDps";
 import { monsterAuraPlayerOutgoingImpact } from "./incomingPlayerModifiers";
 import {
@@ -637,36 +636,13 @@ export function estimateTotalDps(
       });
     }
   }
-  const reflectionRisk = outgoingReflectionRisk(
-    source,
-    effectiveTarget,
+  const combatRiskLines = buildOutgoingCombatRiskLines(source, effectiveTarget, {
     hitDamageBeforeReflection,
-    freq,
-  );
-  const dreturnRisk = outgoingDreturnRisk(source, effectiveTarget, freq, {
     attackBeforeMitigation: source.attack * comboMult * attackMultFromBuff * fearMult,
+    hitFrequency: freq,
   });
   const riskLines = [
-    ...(reflectionRisk
-      ? [
-          {
-            key: "reflection",
-            label: "Reflect risk",
-            perSecond: reflectionRisk.perSecond,
-            detail: reflectionRisk.detail,
-          },
-        ]
-      : []),
-    ...(dreturnRisk
-      ? [
-          {
-            key: "dreturn",
-            label: "Damage return",
-            perSecond: dreturnRisk.perSecond,
-            detail: dreturnRisk.detail,
-          },
-        ]
-      : []),
+    ...combatRiskLines,
     ...(merchantGoldRisk
       ? [
           {
@@ -693,11 +669,11 @@ export function estimateTotalDps(
     });
   }
 
-  let scaledAutoAttackDps =
+  const scaledAutoAttackDps =
     autoAttackDps * monsterAbilityFrequencyMultiplier * putridFreqMult * putridAttackMult;
-  let scaledAbilityDps = abilityDps * skillBlockMultiplier * putridAttackMult * putridSkillBlock;
-  let scaledSkillDps = skillDps * skillBlockMultiplier * putridAttackMult * putridSkillBlock;
-  let scaledSplashDps = splashDps * skillBlockMultiplier * putridAttackMult * putridSkillBlock;
+  const scaledAbilityDps = abilityDps * skillBlockMultiplier * putridAttackMult * putridSkillBlock;
+  const scaledSkillDps = skillDps * skillBlockMultiplier * putridAttackMult * putridSkillBlock;
+  const scaledSplashDps = splashDps * skillBlockMultiplier * putridAttackMult * putridSkillBlock;
 
   let totalDps = scaledAutoAttackDps + scaledAbilityDps + scaledSkillDps + scaledSplashDps;
 

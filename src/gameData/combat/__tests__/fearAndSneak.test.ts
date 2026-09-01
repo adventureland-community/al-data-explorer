@@ -240,6 +240,23 @@ describe("fear and sneak in total DPS", () => {
     expect(bd.riskLines?.some((l) => l.key === "dreturn")).toBe(true);
   });
 
+  it("shows dreturn risk vs armadillo in event sim", () => {
+    const warrior = { className: "warrior", ...data.classes.warrior };
+    const gear = { mainhand: matrixItemAtLevel("blade", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: warrior,
+      level: 80,
+      gear,
+      G,
+    });
+    const bd = estimateTotalDps(stats, armadillo, G, gear, {
+      classKey: "warrior",
+      useSkillRotation: false,
+      mode: "event",
+    });
+    expect(bd.riskLines?.some((l) => l.key === "dreturn")).toBe(true);
+  });
+
   it("playerDreturnReturnDps credits melee physical only", () => {
     const melee = playerDreturnReturnDps(
       { dreturn: 9 },
