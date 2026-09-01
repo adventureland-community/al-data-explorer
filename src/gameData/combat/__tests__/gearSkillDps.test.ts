@@ -206,6 +206,54 @@ describe("merchant throw", () => {
     expect(eventEburn / formThrow).toBeGreaterThan(0.9);
     expect(eventEburn / formThrow).toBeLessThanOrEqual(1.01);
   });
+
+  it("essenceoflife throw heals target and reduces net DPS", () => {
+    const merchant = { className: "merchant", ...data.classes.merchant };
+    const gear = { mainhand: matrixItemAtLevel("dartgun", 0) };
+    const ent = monsterToCombatEntity(data.monsters.ent);
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: merchant,
+      level: 80,
+      gear,
+      G,
+    });
+    const formulation = estimateTotalDps(stats, ent, G, gear, {
+      classKey: "merchant",
+      useSkillRotation: true,
+      playerLevel: 80,
+      playerMp: stats.mp,
+      playerAttackMpCost: stats.mp_cost,
+      throwItem: "essenceoflife",
+    });
+    const event = estimateTotalDps(stats, ent, G, gear, {
+      classKey: "merchant",
+      useSkillRotation: true,
+      mode: "event",
+      durationMs: 60_000,
+      playerLevel: 80,
+      playerMp: stats.mp,
+      playerAttackMpCost: stats.mp_cost,
+      throwItem: "essenceoflife",
+      rng: () => 0.5,
+    });
+    const throwLine = formulation.abilityLines?.find((l) => l.key === "skill:throw");
+    expect(throwLine?.dps).toBeLessThan(0);
+    expect(throwLine?.detail).toContain("essenceoflife");
+    expect(formulation.monsterHealPerSecond).toBeGreaterThan(0);
+    const eventEheal = event.abilityLines?.find((l) => l.key === "eheal");
+    expect(eventEheal?.dps).toBeLessThan(0);
+    expect(event.monsterHealPerSecond).toBeGreaterThan(0);
+    expect(event.totalDps).toBeLessThan(
+      estimateTotalDps(stats, ent, G, gear, {
+        classKey: "merchant",
+        useSkillRotation: true,
+        playerLevel: 80,
+        playerMp: stats.mp,
+        playerAttackMpCost: stats.mp_cost,
+        throwItem: "dagger",
+      }).totalDps,
+    );
+  });
 });
 
 describe("class buff coverage", () => {

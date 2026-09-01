@@ -501,6 +501,7 @@ export function estimateTotalDps(
 
   let skillDps = 0;
   let skillLines: DpsBreakdown["abilityLines"] = [];
+  let throwMonsterHeal = 0;
   let skillUnsimulated: DpsBreakdown["unsimulatedEffects"];
   if (options?.useSkillRotation && options.classKey) {
     // Server calculate_player_stats bakes output + fear into attacker.attack before skills.
@@ -554,6 +555,7 @@ export function estimateTotalDps(
       targetImmune: Boolean(effectiveTarget.immune),
     });
     skillDps += throwSkills.skillDps;
+    throwMonsterHeal = throwSkills.monsterHealPerSecond ?? 0;
     skillLines = [...skillLines, ...throwSkills.lines];
 
     // complete_attack: combo_m only when info.procs (G.skills[atype].procs).
@@ -752,7 +754,7 @@ export function estimateTotalDps(
     allDebuffs.some((l) => l.key === "poisoned" || l.key === "poisonous");
   const selfHeal = monsterSelfHealPerSecond(options?.monsterAbilities, { targetPoisoned });
   const lifeStealHeal = monsterLifestealHealPerSecond(effectiveTarget, source);
-  const monsterHealTotal = selfHeal.perSecond + lifeStealHeal.perSecond;
+  const monsterHealTotal = selfHeal.perSecond + lifeStealHeal.perSecond + throwMonsterHeal;
   const degen = monsterDegenPerSecond(options?.monsterAbilities);
   const secondsToKill = estimateSecondsToKill(
     effectiveTarget.hp,

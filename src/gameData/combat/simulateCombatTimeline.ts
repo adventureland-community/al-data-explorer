@@ -366,6 +366,7 @@ export function simulateCombatTimeline(
 
   let autoDamage = 0;
   let abilityDamage = 0;
+  let monsterHealTotal = 0;
   let splashDamage = 0;
   let sustainHp = 0;
   let manastealMpTotal = 0;
@@ -460,6 +461,10 @@ export function simulateCombatTimeline(
       abilityDamage += fixedDotTick.damage;
       abilityTotals.eburn = (abilityTotals.eburn ?? 0) + fixedDotTick.damage;
     }
+    if (fixedDotTick.heal > 0) {
+      monsterHealTotal += fixedDotTick.heal;
+      abilityTotals.eheal = (abilityTotals.eheal ?? 0) + fixedDotTick.heal;
+    }
 
     if (poisonousSchedule && t >= nextPcoatAt) {
       poisonousUntil = t + poisonousSchedule.durationMs;
@@ -501,6 +506,13 @@ export function simulateCombatTimeline(
           !(target as { "1hp"?: boolean })["1hp"]
         ) {
           fixedDots = applyFixedConditionDot(fixedDots, G, "eburn");
+        }
+        if (
+          throwItemKey === "essenceoflife" &&
+          !target.immune &&
+          !(target as { "1hp"?: boolean })["1hp"]
+        ) {
+          fixedDots = applyFixedConditionDot(fixedDots, G, "eheal");
         }
 
         const mpGain = skill.killMpGain?.(dmg, target.hp ?? 0) ?? null;
@@ -620,12 +632,14 @@ export function simulateCombatTimeline(
     return {
       key,
       label: skillName,
-      dps: total / seconds,
+      dps: key === "eheal" ? -(total / seconds) : total / seconds,
       detail:
         key === "burn"
           ? "Event sim DoT ticks"
           : key === "eburn"
           ? "Event sim eburn DoT ticks"
+          : key === "eheal"
+          ? "Event sim eheal HoT (heals target)"
           : skillKey
           ? "Event sim skill cast"
           : "Event sim proc rolls",
@@ -798,6 +812,7 @@ export function simulateCombatTimeline(
     }),
   );
   const eventReturnDps = eventReflectDps + eventDreturnDps;
+  const monsterHealDps = monsterHealTotal / seconds;
 
   return {
     hitDamage: scaledBaseHit,
@@ -810,7 +825,9 @@ export function simulateCombatTimeline(
     debuffLines: debuffLines.length > 0 ? debuffLines : undefined,
     sustainLines: sustainLines.length > 0 ? sustainLines : undefined,
     riskLines: eventRiskLines,
-    totalDps: scaledEventAutoDps + scaledEventAbilityDps + scaledEventSplashDps + eventReturnDps,
+    totalDps:
+      scaledEventAutoDps + scaledEventAbilityDps + scaledEventSplashDps + eventReturnDps - monsterHealDps,
+    monsterHealPerSecond: monsterHealDps > 0 ? monsterHealDps : undefined,
     hitsToKill,
     unsimulatedEffects: eventUnsimulated.length ? eventUnsimulated : undefined,
     simDurationMs: durationMs,

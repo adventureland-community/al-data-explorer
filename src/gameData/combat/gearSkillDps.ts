@@ -133,7 +133,7 @@ export function resolveMerchantThrowItemKey(
   const itemKey =
     options.throwItem ??
     options.inventory?.find((name) => {
-      if (name === "essenceoffire") return true;
+      if (name === "essenceoffire" || name === "essenceoflife") return true;
       const item = G.items[name as ItemKey];
       return item && ((item.attack ?? 0) > 0 || (item.armor ?? 0) > 0);
     });
@@ -195,8 +195,62 @@ export function collectMerchantThrowTimedSkill(
     rollDamage: (_src, tgt, _opts, rng) => {
       if (immune || tgt.immune) return 0;
       if (itemKey === "essenceoffire") return 0;
+      if (itemKey === "essenceoflife") return 0;
       return rollMerchantThrowDamage(G, itemKey, rng);
     },
+  };
+}
+
+/** Merchant throw essenceoflife → G.conditions.eheal HoT on target (reduces net DPS). */
+function estimateEssenceOfLifeThrowDps(
+  G: CustomGData,
+  skill: SkillEntry,
+  cooldownMs: number,
+  targetImmune?: boolean,
+): {
+  skillDps: number;
+  monsterHealPerSecond: number;
+  lines: { key: string; label: string; dps: number; detail?: string }[];
+} {
+  const eheal = G.conditions?.eheal as
+    | { heal?: number; interval?: number; duration?: number; name?: string }
+    | undefined;
+  const healPerTick = eheal?.heal ?? 0;
+  const intervalMs = eheal?.interval ?? 0;
+  const durationMs = eheal?.duration ?? 0;
+  if (healPerTick <= 0 || intervalMs <= 0 || durationMs <= 0 || cooldownMs <= 0) {
+    return { skillDps: 0, monsterHealPerSecond: 0, lines: [] };
+  }
+
+  if (targetImmune) {
+    return {
+      skillDps: 0,
+      monsterHealPerSecond: 0,
+      lines: [
+        {
+          key: "skill:throw",
+          label: skill.name ?? "throw",
+          dps: 0,
+          detail: `Throw essenceoflife · ${eheal?.name ?? "eheal"} blocked (immune)`,
+        },
+      ],
+    };
+  }
+
+  const healPerSecond = ((healPerTick * 1000) / intervalMs) * Math.min(1, durationMs / cooldownMs);
+  return {
+    skillDps: -healPerSecond,
+    monsterHealPerSecond: healPerSecond,
+    lines: [
+      {
+        key: "skill:throw",
+        label: skill.name ?? "throw",
+        dps: -healPerSecond,
+        detail: `Throw essenceoflife · ${eheal?.name ?? "eheal"} ${healPerTick}/${intervalMs}ms · heals target · ${(
+          cooldownMs / 1000
+        ).toFixed(2)}s cd`,
+      },
+    ],
   };
 }
 
@@ -272,7 +326,11 @@ export function estimateThrowSkillDps(
     /** G.monsters.*.immune — eburn ticks deal 0. */
     targetImmune?: boolean;
   },
-): { skillDps: number; lines: { key: string; label: string; dps: number; detail?: string }[] } {
+): {
+  skillDps: number;
+  monsterHealPerSecond?: number;
+  lines: { key: string; label: string; dps: number; detail?: string }[];
+} {
   if (options.classKey !== "merchant") return { skillDps: 0, lines: [] };
   const skill = G.skills.throw;
   if (!skill || (skill.level != null && (options.playerLevel ?? 80) < skill.level)) {
@@ -299,6 +357,9 @@ export function estimateThrowSkillDps(
 
   if (itemKey === "essenceoffire") {
     return estimateEssenceOfFireThrowDps(G, skill, cooldownMs, options.targetImmune);
+  }
+  if (itemKey === "essenceoflife") {
+    return estimateEssenceOfLifeThrowDps(G, skill, cooldownMs, options.targetImmune);
   }
 
   const item = G.items[itemKey as ItemKey];

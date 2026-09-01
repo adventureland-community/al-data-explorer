@@ -193,9 +193,10 @@ export function tickBurnDoTs(
   return { damage, burns: next };
 }
 
-/** G.conditions.* DoT with flat damage per tick (eburn from essenceoffire throw). */
+/** G.conditions.* flat tick effect (eburn damage, eheal heal from merchant throw). */
 export type ActiveFixedDot = {
   damagePerTick: number;
+  healPerTick: number;
   msRemaining: number;
   msUntilNextTick: number;
   tickIntervalMs: number;
@@ -207,15 +208,19 @@ export function applyFixedConditionDot(
   conditionKey: string,
 ): ActiveFixedDot[] {
   const cond = G.conditions?.[conditionKey as keyof CustomGData["conditions"]] as
-    | { damage?: number; interval?: number; duration?: number }
+    | { damage?: number; heal?: number; interval?: number; duration?: number }
     | undefined;
   const damagePerTick = cond?.damage ?? 0;
+  const healPerTick = cond?.heal ?? 0;
   const tickIntervalMs = cond?.interval ?? 0;
   const durationMs = cond?.duration ?? 0;
-  if (damagePerTick <= 0 || tickIntervalMs <= 0 || durationMs <= 0) return dots;
+  if ((damagePerTick <= 0 && healPerTick <= 0) || tickIntervalMs <= 0 || durationMs <= 0) {
+    return dots;
+  }
   return [
     {
       damagePerTick,
+      healPerTick,
       msRemaining: durationMs,
       msUntilNextTick: tickIntervalMs,
       tickIntervalMs,
@@ -226,12 +231,13 @@ export function applyFixedConditionDot(
 export function tickFixedDoTs(
   dots: ActiveFixedDot[],
   deltaMs: number,
-): { damage: number; dots: ActiveFixedDot[] } {
+): { damage: number; heal: number; dots: ActiveFixedDot[] } {
   if (dots.length === 0 || deltaMs <= 0) {
-    return { damage: 0, dots };
+    return { damage: 0, heal: 0, dots };
   }
 
   let damage = 0;
+  let heal = 0;
   const next: ActiveFixedDot[] = [];
 
   for (const dot of dots) {
@@ -240,12 +246,14 @@ export function tickFixedDoTs(
 
     while (msRemaining > 0 && msUntilTick <= 0) {
       damage += dot.damagePerTick;
+      heal += dot.healPerTick;
       msUntilTick += dot.tickIntervalMs;
     }
 
     if (msRemaining > 0) {
       next.push({
         damagePerTick: dot.damagePerTick,
+        healPerTick: dot.healPerTick,
         msRemaining,
         msUntilNextTick: msUntilTick,
         tickIntervalMs: dot.tickIntervalMs,
@@ -253,7 +261,7 @@ export function tickFixedDoTs(
     }
   }
 
-  return { damage, dots: next };
+  return { damage, heal, dots: next };
 }
 
 /** Expected sugarrush uptime fraction over a window (independent procs). */
