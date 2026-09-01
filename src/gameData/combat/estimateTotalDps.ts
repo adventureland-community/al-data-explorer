@@ -16,10 +16,7 @@ import {
   rogueStackDpsBoost,
   rogueStackMaxFromG,
 } from "./hitModifiers";
-import {
-  collectGearAbilities,
-  estimateAbilityDps,
-} from "./estimateAbilityDps";
+import { collectGearAbilities, estimateAbilityDps } from "./estimateAbilityDps";
 import { estimateSkillRotationDps } from "./skillRotationDps";
 import { estimateSkillSustainLines } from "./skillSustain";
 import { potionSustainLines, resolvePotionSimConfig } from "./potionsAndElixirs";
@@ -43,9 +40,7 @@ import {
   playerDreturnReturnDps,
 } from "./fearAndSneak";
 import { estimateSlotGatedSkillDps, estimateThrowSkillDps } from "./gearSkillDps";
-import {
-  monsterAuraPlayerOutgoingImpact,
-} from "./incomingPlayerModifiers";
+import { monsterAuraPlayerOutgoingImpact } from "./incomingPlayerModifiers";
 import {
   estimateSecondsToKill,
   monsterAbilityPlayerOutgoingImpact,
