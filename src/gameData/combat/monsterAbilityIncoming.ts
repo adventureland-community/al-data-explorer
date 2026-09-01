@@ -13,7 +13,7 @@ import { onHitSustain } from "./hitModifiers";
 import type { PeriodicIncomingHit } from "./mshieldModel";
 import { serverSkillDef, serverConditionDef, SERVER_DEGEN_DAMAGE } from "./serverCombatOverrides";
 import type { CombatEntity, DamageType } from "./types";
-import type { ConditionKey, MonsterKey, SkillKey } from "./gIndexTypes";
+import { gConditionEntry, gSkill, type ConditionKey, type MonsterKey } from "./gIndexTypes";
 
 export type MonsterAbilityDef = {
   cooldown?: number;
@@ -61,7 +61,7 @@ export function resolveMonsterAbilityConditionKey(
   return (
     MONSTER_ABILITY_CONDITION[abilityKey] ??
     abilityDef?.condition ??
-    G.skills[abilityKey as SkillKey]?.condition
+    gSkill(G, abilityKey)?.condition
   );
 }
 
@@ -87,7 +87,7 @@ export function collectSkippedMonsterAbilityEffects(
   const rows: { key: string; label: string; reason: string }[] = [];
   for (const key of Object.keys(abilities)) {
     if (!SKIP_ABILITIES.has(key)) continue;
-    const skill = G.skills[key as SkillKey];
+    const skill = gSkill(G, key);
     rows.push({
       key: `mability:${key}`,
       label: skill?.name ?? key,
@@ -263,7 +263,7 @@ export function monsterAbilityDebuffDurationMs(
   condKey: string,
 ): number {
   if (def.stun != null && def.stun > 0) return def.stun;
-  const skillDuration = G.skills[abilityKey as SkillKey]?.duration;
+  const skillDuration = gSkill(G, abilityKey)?.duration;
   if (typeof skillDuration === "number" && skillDuration > 0) return skillDuration;
   return conditionDurationMs(G, condKey);
 }
@@ -315,23 +315,23 @@ function resolveAbilityHit(
   fallbackDamageType: DamageType,
 ): { rawDamage: number; damageType: DamageType; label: string } | null {
   const skillKey = ATTACK_PROXY[abilityKey] ?? abilityKey;
-  const gSkill = G.skills[skillKey as SkillKey];
+  const skillEntry = gSkill(G, skillKey);
   const fallbackSkill = serverSkillDef(skillKey);
 
   const rawDamage =
-    abilityDef.damage ?? abilityDef.amount ?? gSkill?.damage ?? fallbackSkill?.damage;
+    abilityDef.damage ?? abilityDef.amount ?? skillEntry?.damage ?? fallbackSkill?.damage;
   if (!rawDamage || rawDamage <= 0) return null;
 
   let damageType: DamageType = fallbackDamageType;
   if (abilityDef.pure) {
     damageType = "pure";
-  } else if (gSkill?.damage_type) {
-    damageType = gSkill.damage_type as DamageType;
+  } else if (skillEntry?.damage_type) {
+    damageType = skillEntry.damage_type as DamageType;
   } else if (fallbackSkill?.damage_type) {
     damageType = fallbackSkill.damage_type;
   }
 
-  const label = gSkill?.name ?? fallbackSkill?.name ?? abilityKey;
+  const label = skillEntry?.name ?? fallbackSkill?.name ?? abilityKey;
   return { rawDamage, damageType, label };
 }
 
@@ -405,7 +405,7 @@ export function estimateMonsterAbilityIncoming(
     if (HEAL_ABILITIES.has(key) && def.heal && def.cooldown) {
       monsterSustainLines.push({
         key,
-        label: G.skills[key as SkillKey]?.name ?? key,
+        label: gSkill(G, key)?.name ?? key,
         perSecond: def.heal / (def.cooldown / 1000),
         detail: `${def.heal} heal / ${(def.cooldown / 1000).toFixed(1)}s cd`,
       });
@@ -420,7 +420,7 @@ export function estimateMonsterAbilityIncoming(
           : "monster ability";
         debuffLines.push(conditionDebuffLine(G, condKey, cdNote));
       } else {
-        const skill = G.skills[key as SkillKey];
+        const skill = gSkill(G, key);
         debuffLines.push({
           key,
           label: skill?.name ?? key,
@@ -458,7 +458,7 @@ export function estimateMonsterAbilityIncoming(
       continue;
     }
 
-    const skillDef = G.skills[key as SkillKey];
+    const skillDef = gSkill(G, key);
     const auraCond = def.condition ?? skillDef?.condition;
     if ((def.aura || skillDef?.aura) && auraCond) {
       const radius = def.radius ?? skillDef?.range;
@@ -539,7 +539,7 @@ export function collectMonsterAbilityPlayerDebuffSchedules(
     if (def.unlimited) continue;
     if (SKIP_ABILITIES.has(key)) continue;
 
-    const skillDef = G.skills[key as SkillKey];
+    const skillDef = gSkill(G, key);
     const auraCond = def.condition ?? skillDef?.condition;
     if ((def.aura || skillDef?.aura) && auraCond) continue;
 

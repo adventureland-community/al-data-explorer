@@ -31,6 +31,10 @@ export type GConditionEntry = {
   incdmgamp?: number;
   debuff?: boolean;
   buff?: boolean;
+  armor?: number;
+  evasion?: number;
+  resistance?: number;
+  range?: number;
   /** Target stat that resists application (server add_condition). */
   defense?: string;
 };

@@ -11,7 +11,7 @@ import { resolveCombatStatsFromLoadout } from "./resolveCombatStats";
 import type { CombatEntity } from "./types";
 import { sustainedPlayerReflection } from "./reflectionCap";
 import { SERVER_EVASION_CAP } from "./serverCombatOverrides";
-import type { ConditionKey, SkillEntry, SkillKey } from "./gIndexTypes";
+import { gConditionEntry, gSkill, type ConditionKey, type SkillEntry, type SkillKey } from "./gIndexTypes";
 
 function buffUptime(durationMs: number, cooldownMs: number): number {
   if (cooldownMs <= 0 || durationMs <= 0) return 0;
@@ -84,7 +84,7 @@ function applyDefensiveBuffSkill(
 } | null {
   if (!skill.condition || !skill.cooldown || skill.cooldown <= 0) return null;
 
-  const cond = G.conditions?.[skill.condition as ConditionKey];
+  const cond = gConditionEntry(G, skill.condition);
   if (!cond?.buff) return null;
 
   const hasDefensive =
@@ -194,7 +194,7 @@ export function estimateIncomingClassBuffModifiers(
     evasionBonus += applied.evasionBonus;
     reflectionBonus += applied.reflectionBonus;
     if (applied.reflectionBonus > 0 && skill.condition === "reflection") {
-      const cond = G.conditions?.[skill.condition as ConditionKey];
+      const cond = gConditionEntry(G, skill.condition);
       const durationMs = skill.duration ?? cond?.duration ?? 0;
       reflectionBuffUptime = Math.max(
         reflectionBuffUptime,
@@ -260,10 +260,10 @@ export function monsterAuraPlayerDebuffModifiers(
   let incDmgAmpBonus = 0;
 
   for (const [key, def] of Object.entries(abilities)) {
-    const skillDef = G.skills[key as SkillKey];
+    const skillDef = gSkill(G, key);
     const auraCond = def.condition ?? skillDef?.condition;
     if (!(def.aura || skillDef?.aura) || !auraCond) continue;
-    const cond = G.conditions?.[auraCond as ConditionKey];
+    const cond = gConditionEntry(G, auraCond);
     if (!cond?.debuff) continue;
 
     const debuffBucket = { ...flatStats };
@@ -300,10 +300,10 @@ export function collectMonsterAuraPlayerConditionKeys(
   if (!abilities) return [];
   const keys: string[] = [];
   for (const [key, def] of Object.entries(abilities)) {
-    const skillDef = G.skills[key as SkillKey];
+    const skillDef = gSkill(G, key);
     const auraCond = def.condition ?? skillDef?.condition;
     if (!(def.aura || skillDef?.aura) || !auraCond) continue;
-    if (!G.conditions?.[auraCond as ConditionKey]?.debuff) continue;
+    if (!gConditionEntry(G, auraCond)?.debuff) continue;
     if (!keys.includes(auraCond)) keys.push(auraCond);
   }
   return keys;
@@ -315,10 +315,10 @@ function monsterAuraPlayerDebuffLines(
 ): { key: string; label: string; detail: string }[] {
   const lines: { key: string; label: string; detail: string }[] = [];
   for (const [key, def] of Object.entries(abilities)) {
-    const skillDef = G.skills[key as SkillKey];
+    const skillDef = gSkill(G, key);
     const auraCond = def.condition ?? skillDef?.condition;
     if (!(def.aura || skillDef?.aura) || !auraCond) continue;
-    if (!G.conditions?.[auraCond as ConditionKey]?.debuff) continue;
+    if (!gConditionEntry(G, auraCond)?.debuff) continue;
     const radius = def.radius ?? skillDef?.range;
     lines.push(
       conditionDebuffLine(
