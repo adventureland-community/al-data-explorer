@@ -102,4 +102,38 @@ describe("monster incoming debuff event sim", () => {
       expect(eventMp.perSecond / formulationMp.perSecond).toBeCloseTo(1, 1);
     }
   });
+
+  it("event sim putrid monster matches formulation cursed incoming amp", () => {
+    const G = loadCombatTestG();
+    const purple = monsterToCombatEntityFromG(G, G.monsters.gpurplepro);
+    const player = {
+      attack: 100,
+      frequency: 2,
+      damage_type: "physical" as const,
+      armor: 200,
+      hp: 5000,
+      mp: 500,
+    };
+    const hitFreq = player.frequency;
+    const simMs = 60_000;
+    const formulation = estimateIncomingDps(purple, player, {
+      G,
+      playerHitFrequency: hitFreq,
+      targetMonsterKey: "gpurplepro",
+      durationMs: simMs,
+    });
+    const event = estimateIncomingDps(purple, player, {
+      G,
+      playerHitFrequency: hitFreq,
+      targetMonsterKey: "gpurplepro",
+      mode: "event",
+      durationMs: simMs,
+      rng: () => 0.5,
+    });
+    expect(formulation.debuffLines?.some((l) => l.key === "cursed")).toBe(true);
+    expect(
+      event.debuffLines?.some((l) => l.key === "cursed" && l.detail?.includes("event sim")),
+    ).toBe(true);
+    expect(event.totalDps / formulation.totalDps).toBeCloseTo(1, 1);
+  });
 });

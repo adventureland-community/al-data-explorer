@@ -1,5 +1,6 @@
 import type { MonsterIncomingDebuffEventSim } from "./monsterIncomingDebuffEventSim";
 import type { PoisonousPlayerIncomingEventSim } from "./poisonousPlayerIncomingEventSim";
+import type { PutridPlayerIncomingEventSim } from "./putridPlayerIncomingEventSim";
 
 /** Event-sim monster auto-attack DPS with dynamic incoming debuff windows. */
 export function simulateIncomingAutoAttackTimeline(options: {
@@ -9,6 +10,7 @@ export function simulateIncomingAutoAttackTimeline(options: {
   playerHitFrequency: number;
   debuffSim: MonsterIncomingDebuffEventSim;
   poisonousPlayerSim?: PoisonousPlayerIncomingEventSim | null;
+  putridPlayerSim?: PutridPlayerIncomingEventSim | null;
   /** Expected player hit damage for lethal proc guard (gear freeze/stun). */
   playerHitDamage?: number;
   targetHp?: number;
@@ -26,6 +28,7 @@ export function simulateIncomingAutoAttackTimeline(options: {
     playerHitFrequency,
     debuffSim,
     poisonousPlayerSim,
+    putridPlayerSim,
     playerHitDamage = hitDamage,
     targetHp,
   } = options;
@@ -44,6 +47,7 @@ export function simulateIncomingAutoAttackTimeline(options: {
 
   const samplePoisoned = (toMs: number) => {
     poisonousPlayerSim?.accumulatePoisonedMs(prevT, toMs);
+    putridPlayerSim?.accumulatePoisonedMs(prevT, toMs);
     prevT = toMs;
   };
 
@@ -52,15 +56,17 @@ export function simulateIncomingAutoAttackTimeline(options: {
 
     if (t >= nextPlayerAt) {
       debuffSim.onPlayerHit(t, playerHitDamage, targetHp);
+      putridPlayerSim?.onPlayerProcHit(t);
       nextPlayerAt += 1000 / playerHitFrequency;
     }
 
     if (t >= nextMonsterAt) {
       const mult = debuffSim.multipliersAt(t);
+      const incDmgAmp = putridPlayerSim?.incDmgAmpMultiplierAt(t) ?? 1;
       if (mult.blocksAttacks) {
         blockedCount += 1;
       } else {
-        totalDamage += hitDamage * mult.outputMultiplier;
+        totalDamage += hitDamage * mult.outputMultiplier * incDmgAmp;
         attackCount += 1;
         poisonousPlayerSim?.onMonsterAttack(t);
       }
@@ -73,7 +79,10 @@ export function simulateIncomingAutoAttackTimeline(options: {
     t = nextEvent;
   }
 
-  const poisonedUptimeFraction = poisonousPlayerSim?.poisonedUptimeFraction(durationMs) ?? 0;
+  const poisonedUptimeFraction = Math.max(
+    poisonousPlayerSim?.poisonedUptimeFraction(durationMs) ?? 0,
+    putridPlayerSim?.poisonedUptimeFraction(durationMs) ?? 0,
+  );
 
   return { totalDamage, attackCount, blockedCount, poisonedUptimeFraction };
 }

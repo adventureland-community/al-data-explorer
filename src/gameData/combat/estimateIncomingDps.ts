@@ -11,6 +11,7 @@ import {
   createNoopMonsterIncomingDebuffEventSim,
 } from "./monsterIncomingDebuffEventSim";
 import { createPoisonousPlayerIncomingEventSim } from "./poisonousPlayerIncomingEventSim";
+import { createPutridPlayerIncomingEventSim } from "./putridPlayerIncomingEventSim";
 import { simulateIncomingAutoAttackTimeline } from "./simulateIncomingAutoTimeline";
 import { outgoingReflectionRisk } from "./hitModifiers";
 import {
@@ -206,7 +207,8 @@ export function estimateIncomingDps(
     options?.G &&
     abilities &&
     options.playerHitFrequency != null &&
-    options.playerHitFrequency > 0
+    options.playerHitFrequency > 0 &&
+    options?.mode !== "event"
   ) {
     onHitPlayerDebuffs = monsterOnHitPlayerIncomingImpact(
       options.G,
@@ -264,6 +266,7 @@ export function estimateIncomingDps(
   let eventAutoAttackDps: number | undefined;
   let eventPoisonedUptime: number | undefined;
   let eventPoisonedDebuffLines: DpsBreakdown["debuffLines"];
+  let eventPutridDebuffLines: DpsBreakdown["debuffLines"];
   const useEventDebuffs =
     options?.mode === "event" &&
     options?.G &&
@@ -288,6 +291,11 @@ export function estimateIncomingDps(
       simG,
       options.targetMonsterKey,
     );
+    const putridPlayerSim = createPutridPlayerIncomingEventSim(
+      simG,
+      options.targetMonsterKey,
+      abilities,
+    );
     const playerOutgoingHit = estimateHitDamage(
       {
         attack: player.attack ?? 0,
@@ -304,6 +312,7 @@ export function estimateIncomingDps(
       playerHitFrequency,
       debuffSim,
       poisonousPlayerSim,
+      putridPlayerSim,
       playerHitDamage: playerOutgoingHit,
       targetHp: monster.hp,
       rng: options.rng,
@@ -315,6 +324,9 @@ export function estimateIncomingDps(
     targetDebuffLines = debuffLinesFromSim.length > 0 ? debuffLinesFromSim : undefined;
     if (poisonousPlayerSim) {
       eventPoisonedDebuffLines = poisonousPlayerSim.debuffLines(simG);
+    }
+    if (putridPlayerSim) {
+      eventPutridDebuffLines = putridPlayerSim.debuffLines(simG);
     }
   }
 
@@ -586,6 +598,7 @@ export function estimateIncomingDps(
     ...(debuffLines ?? []),
     ...(targetDebuffLines ?? []),
     ...(eventPoisonedDebuffLines ?? []),
+    ...(eventPutridDebuffLines ?? []),
     ...(playerBuffLines ?? []),
     ...(incomingBuffLines ?? []),
   ]);
