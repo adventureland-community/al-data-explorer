@@ -154,6 +154,22 @@ export function isUtilityOnlySkill(key: string, skill: SkillEntry): boolean {
   return true;
 }
 
+/** Server consume_mp on skill cast (G.skills[key].mp or cleave share cost). */
+function applyTimedSkillMpCost(castMp: number, ctx: TimedSkillContext, rng: () => number): void {
+  if (!ctx.mpState || castMp <= 0) return;
+  ctx.mpState.current = rollMpAfterConsume(
+    {
+      currentMp: ctx.mpState.current,
+      rawMp: castMp,
+      maxMp: ctx.mpState.max,
+      attr0: ctx.restoreMpAttr0 ?? 0,
+      mpReduction: 0,
+      humanoidSkillTarget: Boolean(ctx.humanoidSkillTarget),
+    },
+    rng,
+  );
+}
+
 function buildUtilityTimedSkill(
   key: string,
   skill: SkillEntry,
@@ -172,22 +188,6 @@ function buildUtilityTimedSkill(
       return 0;
     },
   };
-}
-
-/** Server consume_mp on skill cast (G.skills[key].mp or cleave share cost). */
-function applyTimedSkillMpCost(castMp: number, ctx: TimedSkillContext, rng: () => number): void {
-  if (!ctx.mpState || castMp <= 0) return;
-  ctx.mpState.current = rollMpAfterConsume(
-    {
-      currentMp: ctx.mpState.current,
-      rawMp: castMp,
-      maxMp: ctx.mpState.max,
-      attr0: ctx.restoreMpAttr0 ?? 0,
-      mpReduction: 0,
-      humanoidSkillTarget: Boolean(ctx.humanoidSkillTarget),
-    },
-    rng,
-  );
 }
 
 function skillToTimed(

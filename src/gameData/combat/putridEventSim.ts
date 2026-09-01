@@ -16,6 +16,20 @@ export type PutridEventSim = {
   debuffLines: (G: CustomGData) => { key: string; label: string; detail: string }[];
 };
 
+function buildPutridDebuffLines(
+  G: CustomGData,
+  state: PutridOnHitState,
+  procCounts: Record<string, number>,
+): { key: string; label: string; detail: string }[] {
+  const lines: { key: string; label: string; detail: string }[] = [];
+  for (const key of state.conditionKeys) {
+    const count = procCounts[key];
+    if (!count) continue;
+    lines.push(conditionDebuffLine(G, key, `on hit from target · ${count} proc hits (event sim)`));
+  }
+  return lines;
+}
+
 /** Event-sim facade for target.a.putrid (mirrors killBuffEventSim wiring). */
 export function createPutridEventSim(
   G: CustomGData,
@@ -42,20 +56,4 @@ export function createPutridEventSim(
       return buildPutridDebuffLines(simG, state, procCounts);
     },
   };
-}
-
-function buildPutridDebuffLines(
-  G: CustomGData,
-  state: PutridOnHitState,
-  procCounts: Record<string, number>,
-): { key: string; label: string; detail: string }[] {
-  const lines: { key: string; label: string; detail: string }[] = [];
-  for (const key of state.conditionKeys) {
-    const count = procCounts[key];
-    if (!count) continue;
-    lines.push(
-      conditionDebuffLine(G, key, `on hit from target · ${count} proc hits (event sim)`),
-    );
-  }
-  return lines;
 }
