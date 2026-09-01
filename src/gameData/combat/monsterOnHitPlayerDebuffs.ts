@@ -4,7 +4,9 @@ import {
   conditionDebuffLine,
   conditionDurationMs,
   conditionDurationResistScale,
+  conditionFrequencyMultiplier,
   conditionIncDmgAmp,
+  conditionOutputFactor,
   playerOutgoingDebuffFromSchedules,
   type ConditionResistStats,
   type SkillUtilityDebuffSchedule,
@@ -97,6 +99,62 @@ function schedulesIncomingImpact(
   }
 
   return { incdmgampBonus, poisonedUptime, lines };
+}
+
+export type PutridOnHitState = {
+  conditionKeys: string[];
+  poisonedUntil: number;
+  cursedUntil: number;
+};
+
+/** Event-sim state for target.a.putrid on proc hits (complete_attack). */
+export function createPutridOnHitState(
+  targetMonsterKey: string | undefined,
+  abilities?: Record<string, MonsterAbilityDef & PutridAbilityDef>,
+): PutridOnHitState | null {
+  const merged = mergeMonsterAbilities(targetMonsterKey, abilities);
+  const keys = collectMonsterOnHitPlayerConditionKeys(merged);
+  if (keys.length === 0) return null;
+  return { conditionKeys: keys, poisonedUntil: 0, cursedUntil: 0 };
+}
+
+/** Server: info.procs && target.a.putrid → poisoned + cursed on attacker. */
+export function applyPutridOnProcHit(
+  G: CustomGData,
+  state: PutridOnHitState,
+  t: number,
+  debuffProcCounts?: Record<string, number>,
+): void {
+  for (const key of state.conditionKeys) {
+    const until = t + conditionDurationMs(G, key);
+    if (key === "poisoned") {
+      state.poisonedUntil = Math.max(state.poisonedUntil, until);
+    } else if (key === "cursed") {
+      state.cursedUntil = Math.max(state.cursedUntil, until);
+    }
+    if (debuffProcCounts) {
+      debuffProcCounts[key] = (debuffProcCounts[key] ?? 0) + 1;
+    }
+  }
+}
+
+export function putridOutgoingMultipliersAt(
+  G: CustomGData,
+  state: PutridOnHitState | null,
+  t: number,
+): { frequencyMultiplier: number; attackMultiplier: number } {
+  if (!state) {
+    return { frequencyMultiplier: 1, attackMultiplier: 1 };
+  }
+  let frequencyMultiplier = 1;
+  let attackMultiplier = 1;
+  if (t < state.poisonedUntil) {
+    frequencyMultiplier *= conditionFrequencyMultiplier(G, "poisoned");
+  }
+  if (t < state.cursedUntil) {
+    attackMultiplier *= conditionOutputFactor(G, "cursed");
+  }
+  return { frequencyMultiplier, attackMultiplier };
 }
 
 /** Player outgoing reduction from on-hit debuffs (putrid → poisoned + cursed). */

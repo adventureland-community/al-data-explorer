@@ -268,6 +268,38 @@ export function damagingSkillLineHitFrequency(
   return freq;
 }
 
+/**
+ * Hit rate from rotation lines where G.skills[key].procs (server complete_attack putrid guard).
+ * Autos always proc; non-proccing skills (burst, purify, …) do not refresh putrid.
+ */
+export function proccingSkillLineHitFrequency(
+  G: CustomGData,
+  lines: { key: string; dps: number }[] | undefined,
+): number {
+  if (!lines) return 0;
+  let freq = 0;
+  for (const line of lines) {
+    if (!line.key.startsWith("skill:") || line.dps <= 0) continue;
+    const skillKey = line.key.slice("skill:".length);
+    const skill = gSkill(G, skillKey);
+    if (!skill?.procs) continue;
+    const cooldownMs = skill.cooldown;
+    if (cooldownMs && cooldownMs > 0) {
+      freq += 1000 / cooldownMs;
+    }
+  }
+  return freq;
+}
+
+/** Auto frequency plus proccing skill hits — server putrid applies on info.procs hits only. */
+export function proccingPlayerHitFrequency(
+  G: CustomGData,
+  autoFrequency: number,
+  skillLines: { key: string; dps: number }[] | undefined,
+): number {
+  return autoFrequency + proccingSkillLineHitFrequency(G, skillLines);
+}
+
 export function rogueStackDpsBoost(args: {
   classKey?: string;
   frequency: number;

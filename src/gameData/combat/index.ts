@@ -80,7 +80,11 @@ export {
   monsterPoisonousAttackOutgoingImpact,
   monsterAppliesPoisonOnAttack,
   collectMonsterOnHitPlayerConditionKeys,
+  applyPutridOnProcHit,
+  createPutridOnHitState,
+  putridOutgoingMultipliersAt,
   type PutridAbilityDef,
+  type PutridOnHitState,
 } from "./monsterOnHitPlayerDebuffs";
 export {
   hostileSkillBlockedByImmunity,

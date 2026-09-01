@@ -15,6 +15,7 @@ import {
   stunDebuffLine,
   rogueStackDpsBoost,
   damagingSkillLineHitFrequency,
+  proccingPlayerHitFrequency,
   rogueStackMaxFromG,
 } from "./hitModifiers";
 import { collectGearAbilities, estimateAbilityDps } from "./estimateAbilityDps";
@@ -122,21 +123,6 @@ function sourceWithMonsterPlayerDebuffs(
     monsterAbilityFrequencyMultiplier *= abilityDebuff.frequencyMultiplier;
     attackMultiplier *= abilityDebuff.attackMultiplier;
     skillBlockMultiplier *= abilityDebuff.skillBlockMultiplier;
-
-    const hitFreq = source.frequency ?? 0;
-    const onHitDebuff = monsterOnHitPlayerOutgoingImpact(
-      G,
-      monsterAbilities,
-      hitFreq,
-      options?.targetMonsterKey,
-      source,
-    );
-    if (onHitDebuff.lines.length > 0) {
-      lines.push(...onHitDebuff.lines);
-    }
-    monsterAbilityFrequencyMultiplier *= onHitDebuff.frequencyMultiplier;
-    attackMultiplier *= onHitDebuff.attackMultiplier;
-    skillBlockMultiplier *= onHitDebuff.skillBlockMultiplier;
   }
 
   const poisonousAttack = monsterPoisonousAttackOutgoingImpact(
@@ -562,8 +548,22 @@ export function estimateTotalDps(
     });
   }
 
+  const putridImpact = monsterOnHitPlayerOutgoingImpact(
+    G,
+    mergeMonsterAbilities(options?.targetMonsterKey, options?.monsterAbilities),
+    proccingPlayerHitFrequency(G, freq, skillLines),
+    options?.targetMonsterKey,
+    source,
+  );
+  const putridFreqMult = putridImpact.frequencyMultiplier;
+  const putridAttackMult = putridImpact.attackMultiplier;
+  const putridSkillBlock = putridImpact.skillBlockMultiplier;
+
   const allDebuffs = collectRotationDebuffLines(G, source, options, skillLines, stunDebuffLine);
   allDebuffs.push(...debuffLines);
+  if (putridImpact.lines.length > 0) {
+    allDebuffs.push(...putridImpact.lines);
+  }
   if (auraPlayerDebuffLines?.length) {
     allDebuffs.push(...auraPlayerDebuffLines);
   }
@@ -685,10 +685,11 @@ export function estimateTotalDps(
     });
   }
 
-  let scaledAutoAttackDps = autoAttackDps * monsterAbilityFrequencyMultiplier;
-  let scaledAbilityDps = abilityDps * skillBlockMultiplier;
-  let scaledSkillDps = skillDps * skillBlockMultiplier;
-  let scaledSplashDps = splashDps * skillBlockMultiplier;
+  let scaledAutoAttackDps =
+    autoAttackDps * monsterAbilityFrequencyMultiplier * putridFreqMult * putridAttackMult;
+  let scaledAbilityDps = abilityDps * skillBlockMultiplier * putridAttackMult * putridSkillBlock;
+  let scaledSkillDps = skillDps * skillBlockMultiplier * putridAttackMult * putridSkillBlock;
+  let scaledSplashDps = splashDps * skillBlockMultiplier * putridAttackMult * putridSkillBlock;
 
   let totalDps = scaledAutoAttackDps + scaledAbilityDps + scaledSkillDps + scaledSplashDps;
 

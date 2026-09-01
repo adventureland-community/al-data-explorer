@@ -12,6 +12,7 @@ import {
   collectMonsterOnHitPlayerConditionKeys,
   monsterAppliesPoisonOnAttack,
 } from "../monsterOnHitPlayerDebuffs";
+import { proccingPlayerHitFrequency, proccingSkillLineHitFrequency } from "../hitModifiers";
 import { mergeMonsterAbilities } from "../serverCombatOverrides";
 
 describe("monster on-hit player debuffs (putrid)", () => {
@@ -76,6 +77,46 @@ describe("monster on-hit player debuffs (putrid)", () => {
       putrid: { poison: true, curse: false },
     });
     expect(keys).toEqual(["poisoned", "cursed"]);
+  });
+
+  it("putrid formulation counts proccing skill hits but not burst", () => {
+    const autoFreq = 2;
+    const lines = [
+      { key: "skill:quickstab", dps: 100 },
+      { key: "skill:burst", dps: 50 },
+    ];
+    expect(proccingSkillLineHitFrequency(G, lines)).toBeGreaterThan(0);
+    const burstOnly = [{ key: "skill:burst", dps: 50 }];
+    expect(proccingSkillLineHitFrequency(G, burstOnly)).toBe(0);
+    expect(proccingPlayerHitFrequency(G, autoFreq, lines)).toBeGreaterThan(
+      proccingPlayerHitFrequency(G, autoFreq, burstOnly),
+    );
+  });
+
+  it("event sim applies putrid debuffs vs gpurplepro", () => {
+    const purple = monsterToCombatEntityFromG(G, G.monsters.gpurplepro);
+    const vsPurple = estimateTotalDps(stats, purple, G, gear, {
+      classKey: "warrior",
+      playerLevel: 80,
+      useSkillRotation: false,
+      mode: "event",
+      durationMs: 30_000,
+      monsterAbilities: G.monsters.gpurplepro.abilities,
+      targetMonsterKey: "gpurplepro",
+      rng: () => 0.5,
+    });
+    expect(vsPurple.debuffLines?.some((l) => l.key === "poisoned")).toBe(true);
+    expect(vsPurple.debuffLines?.some((l) => l.key === "cursed")).toBe(true);
+    const ent = monsterToCombatEntityFromG(G, G.monsters.ent);
+    const vsEnt = estimateTotalDps(stats, ent, G, gear, {
+      classKey: "warrior",
+      playerLevel: 80,
+      useSkillRotation: false,
+      mode: "event",
+      durationMs: 30_000,
+      rng: () => 0.5,
+    });
+    expect(vsPurple.totalDps).toBeLessThan(vsEnt.totalDps * 0.9);
   });
 });
 
