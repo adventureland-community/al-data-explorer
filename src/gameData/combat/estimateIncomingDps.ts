@@ -23,8 +23,10 @@ import { mapProcMultipliers } from "./mapProcMultipliers";
 import {
   collectSkippedMonsterAbilityEffects,
   estimateMonsterAbilityIncoming,
+  monsterAbilityPlayerOutgoingImpact,
   type MonsterAbilityDef,
 } from "./monsterAbilityIncoming";
+import { createMonsterAbilityOutgoingEventSim } from "./monsterAbilityOutgoingEventSim";
 import {
   monsterOnHitPlayerIncomingImpact,
   monsterPoisonousAttackIncomingImpact,
@@ -203,17 +205,26 @@ export function estimateIncomingDps(
     effectivePlayer = playerForIncomingHits(effectivePlayer, auraDebuffs);
   }
 
-  if (
-    options?.G &&
-    abilities &&
-    options.playerHitFrequency != null &&
-    options.playerHitFrequency > 0 &&
-    options?.mode !== "event"
-  ) {
+  const basePlayerHitFrequency = options?.playerHitFrequency ?? 0;
+  let effectivePlayerHitFrequency = basePlayerHitFrequency;
+  if (options?.G && abilities && basePlayerHitFrequency > 0) {
+    const monsterPlayerImpact = monsterAbilityPlayerOutgoingImpact(
+      options.G,
+      abilities,
+      effectivePlayer,
+      monster,
+    );
+    if (monsterPlayerImpact.lines.length > 0) {
+      incomingBuffLines.push(...monsterPlayerImpact.lines);
+    }
+    effectivePlayerHitFrequency = basePlayerHitFrequency * monsterPlayerImpact.frequencyMultiplier;
+  }
+
+  if (options?.G && abilities && effectivePlayerHitFrequency > 0 && options?.mode !== "event") {
     onHitPlayerDebuffs = monsterOnHitPlayerIncomingImpact(
       options.G,
       abilities,
-      options.playerHitFrequency,
+      effectivePlayerHitFrequency,
       options.targetMonsterKey,
       effectivePlayer,
     );
@@ -267,15 +278,12 @@ export function estimateIncomingDps(
   let eventPoisonedUptime: number | undefined;
   let eventPoisonedDebuffLines: DpsBreakdown["debuffLines"];
   let eventPutridDebuffLines: DpsBreakdown["debuffLines"];
-  const useEventDebuffs =
-    options?.mode === "event" &&
-    options?.G &&
-    options.playerHitFrequency != null &&
-    options.playerHitFrequency > 0;
+  let eventMonsterAbilityDebuffLines: DpsBreakdown["debuffLines"];
+  const useEventDebuffs = options?.mode === "event" && options?.G && basePlayerHitFrequency > 0;
 
   if (useEventDebuffs) {
     const simG = options.G!;
-    const playerHitFrequency = options.playerHitFrequency!;
+    const playerHitFrequency = effectivePlayerHitFrequency;
     const debuffSim =
       createMonsterIncomingDebuffEventSim(simG, {
         playerAbilities: options.playerAbilities,
@@ -296,6 +304,10 @@ export function estimateIncomingDps(
       options.targetMonsterKey,
       abilities,
     );
+    const monsterAbilityPlayerSim = createMonsterAbilityOutgoingEventSim(simG, abilities, {
+      monster,
+      player: effectivePlayer,
+    });
     const playerOutgoingHit = estimateHitDamage(
       {
         attack: player.attack ?? 0,
@@ -313,6 +325,7 @@ export function estimateIncomingDps(
       debuffSim,
       poisonousPlayerSim,
       putridPlayerSim,
+      monsterAbilityPlayerSim,
       playerHitDamage: playerOutgoingHit,
       targetHp: monster.hp,
       rng: options.rng,
@@ -328,18 +341,16 @@ export function estimateIncomingDps(
     if (putridPlayerSim) {
       eventPutridDebuffLines = putridPlayerSim.debuffLines(simG);
     }
+    if (monsterAbilityPlayerSim) {
+      eventMonsterAbilityDebuffLines = monsterAbilityPlayerSim.debuffLines(simG);
+    }
   }
 
-  if (
-    eventAutoAttackDps == null &&
-    options?.G &&
-    options.playerHitFrequency != null &&
-    options.playerHitFrequency > 0
-  ) {
+  if (eventAutoAttackDps == null && options?.G && effectivePlayerHitFrequency > 0) {
     const debuff = monsterIncomingDebuffImpact({
       G: options.G,
       playerAbilities: options.playerAbilities,
-      playerHitFrequency: options.playerHitFrequency,
+      playerHitFrequency: effectivePlayerHitFrequency,
       playerStun: options.playerStun,
       playerDamageType: options.playerDamageType,
       skillUtilityDebuffs: options.useSkillRotation ? options.skillUtilityDebuffs : undefined,
@@ -595,10 +606,11 @@ export function estimateIncomingDps(
   }
 
   const mergedDebuffLines = dedupeDebuffLines([
-    ...(debuffLines ?? []),
-    ...(targetDebuffLines ?? []),
+    ...(eventMonsterAbilityDebuffLines ?? []),
     ...(eventPoisonedDebuffLines ?? []),
     ...(eventPutridDebuffLines ?? []),
+    ...(debuffLines ?? []),
+    ...(targetDebuffLines ?? []),
     ...(playerBuffLines ?? []),
     ...(incomingBuffLines ?? []),
   ]);

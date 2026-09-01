@@ -1,3 +1,4 @@
+import type { MonsterAbilityOutgoingEventSim } from "./monsterAbilityOutgoingEventSim";
 import type { MonsterIncomingDebuffEventSim } from "./monsterIncomingDebuffEventSim";
 import type { PoisonousPlayerIncomingEventSim } from "./poisonousPlayerIncomingEventSim";
 import type { PutridPlayerIncomingEventSim } from "./putridPlayerIncomingEventSim";
@@ -11,6 +12,7 @@ export function simulateIncomingAutoAttackTimeline(options: {
   debuffSim: MonsterIncomingDebuffEventSim;
   poisonousPlayerSim?: PoisonousPlayerIncomingEventSim | null;
   putridPlayerSim?: PutridPlayerIncomingEventSim | null;
+  monsterAbilityPlayerSim?: MonsterAbilityOutgoingEventSim | null;
   /** Expected player hit damage for lethal proc guard (gear freeze/stun). */
   playerHitDamage?: number;
   targetHp?: number;
@@ -29,6 +31,7 @@ export function simulateIncomingAutoAttackTimeline(options: {
     debuffSim,
     poisonousPlayerSim,
     putridPlayerSim,
+    monsterAbilityPlayerSim,
     playerHitDamage = hitDamage,
     targetHp,
   } = options;
@@ -53,11 +56,19 @@ export function simulateIncomingAutoAttackTimeline(options: {
 
   while (t < durationMs) {
     debuffSim.tick(t);
+    monsterAbilityPlayerSim?.tick(t);
 
     if (t >= nextPlayerAt) {
-      debuffSim.onPlayerHit(t, playerHitDamage, targetHp);
-      putridPlayerSim?.onPlayerProcHit(t);
-      nextPlayerAt += 1000 / playerHitFrequency;
+      const playerMult = monsterAbilityPlayerSim?.multipliersAt(t);
+      const canHit =
+        !playerMult || (playerMult.frequencyMultiplier > 0 && playerMult.skillBlockMultiplier > 0);
+      if (canHit) {
+        debuffSim.onPlayerHit(t, playerHitDamage, targetHp);
+        putridPlayerSim?.onPlayerProcHit(t);
+        nextPlayerAt += 1000 / playerHitFrequency;
+      } else {
+        nextPlayerAt = t + 50;
+      }
     }
 
     if (t >= nextMonsterAt) {

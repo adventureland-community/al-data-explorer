@@ -1,4 +1,5 @@
 import { estimateIncomingDps } from "../estimateIncomingDps";
+import type { MonsterAbilityDef } from "../monsterAbilityIncoming";
 import { monsterToCombatEntityFromG } from "../index";
 import { loadCombatTestG } from "../testing/combatTestFixtures";
 
@@ -135,5 +136,48 @@ describe("monster incoming debuff event sim", () => {
       event.debuffLines?.some((l) => l.key === "cursed" && l.detail?.includes("event sim")),
     ).toBe(true);
     expect(event.totalDps / formulation.totalDps).toBeCloseTo(1, 1);
+  });
+
+  it("warpstomp stun reduces player freeze uptime on monster in incoming event sim", () => {
+    const G = loadCombatTestG();
+    const purple = monsterToCombatEntityFromG(G, G.monsters.gpurplepro);
+    const ent = monsterToCombatEntityFromG(G, G.monsters.ent);
+    const player = {
+      attack: 500,
+      frequency: 2,
+      damage_type: "physical" as const,
+      armor: 200,
+      hp: 5000,
+      mp: 500,
+    };
+    const simMs = 60_000;
+    const freezeGear = {
+      playerAbilities: { freeze: { key: "freeze", attr0: 100, unlimited: false } },
+      playerHitFrequency: 2,
+      durationMs: simMs,
+      mode: "event" as const,
+      rng: () => 0.5,
+    };
+    const purpleFreeze = estimateIncomingDps(purple, player, {
+      G,
+      targetMonsterKey: "gpurplepro",
+      abilities: G.monsters.gpurplepro.abilities as Record<string, MonsterAbilityDef>,
+      ...freezeGear,
+    });
+    const entFreeze = estimateIncomingDps(ent, player, { G, ...freezeGear });
+    const purpleFormulation = estimateIncomingDps(purple, player, {
+      G,
+      targetMonsterKey: "gpurplepro",
+      abilities: G.monsters.gpurplepro.abilities as Record<string, MonsterAbilityDef>,
+      playerAbilities: freezeGear.playerAbilities,
+      playerHitFrequency: freezeGear.playerHitFrequency,
+      durationMs: simMs,
+    });
+    expect(purpleFreeze.debuffLines?.some((l) => l.key === "stunned")).toBe(true);
+    expect(
+      purpleFreeze.debuffLines?.some((l) => l.key === "stunned" && l.detail?.includes("event sim")),
+    ).toBe(true);
+    expect(purpleFreeze.totalDps).toBeGreaterThan(entFreeze.totalDps);
+    expect(purpleFreeze.totalDps / purpleFormulation.totalDps).toBeCloseTo(1, 0);
   });
 });
