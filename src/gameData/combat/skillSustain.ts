@@ -1,10 +1,10 @@
 import { CustomGData } from "../../GDataContext";
 import { estimateHitDamage, type HitDamageTarget } from "./estimateHitDamage";
-import { expectedSkillDamageMultiplier } from "./timedSkillRotation";
+import { expectedSkillDamageMultiplier } from "./skillDamageMultipliers";
 import { skillConsumeRequirementsMet } from "./skillRequirements";
 import { resolveSkillCastMpCost } from "./skillMpCost";
 import type { CombatEntity, CombatSimOptions } from "./types";
-import { gSkill, type SkillEntry } from "./gIndexTypes";
+import { gSkill } from "./gIndexTypes";
 
 export type SkillSustainLine = {
   key: string;

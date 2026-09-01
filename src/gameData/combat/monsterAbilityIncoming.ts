@@ -13,7 +13,7 @@ import { onHitSustain } from "./hitModifiers";
 import type { PeriodicIncomingHit } from "./mshieldModel";
 import { serverSkillDef, serverConditionDef, SERVER_DEGEN_DAMAGE } from "./serverCombatOverrides";
 import type { CombatEntity, DamageType } from "./types";
-import { gConditionEntry, gSkill, type ConditionKey, type MonsterKey } from "./gIndexTypes";
+import { gSkill, type ConditionKey, type MonsterKey } from "./gIndexTypes";
 
 export type MonsterAbilityDef = {
   cooldown?: number;
@@ -247,10 +247,10 @@ export function estimateSecondsToKill(
   hp: number | undefined,
   totalDps: number,
   monsterHealPerSecond = 0,
-  monsterDegenPerSecond = 0,
+  degenPerSecond = 0,
 ): number | null {
   if (hp == null || hp <= 0 || totalDps <= 0) return null;
-  const net = totalDps - monsterHealPerSecond + monsterDegenPerSecond;
+  const net = totalDps - monsterHealPerSecond + degenPerSecond;
   if (net <= 0) return null;
   return hp / net;
 }
@@ -289,25 +289,6 @@ function monsterCastConditionApplies(
   return onHitConditionAppliesForKey(condKey, mitigatedHit, targetHp);
 }
 
-function monsterAbilityMitigatedHit(
-  abilityKey: string,
-  def: MonsterAbilityDef,
-  G: CustomGData,
-  monster: CombatEntity,
-  player: HitDamageTarget,
-): number | undefined {
-  const hit = resolveAbilityHit(abilityKey, def, G, monster.damage_type ?? "physical");
-  if (!hit) return undefined;
-  const attacker: CombatEntity = {
-    attack: hit.rawDamage,
-    frequency: 0,
-    damage_type: hit.damageType,
-    crit: monster.crit,
-    critdamage: monster.critdamage,
-  };
-  return estimateHitDamage(attacker, player, { attackerIsPlayer: false }).damage;
-}
-
 function resolveAbilityHit(
   abilityKey: string,
   abilityDef: MonsterAbilityDef,
@@ -333,6 +314,25 @@ function resolveAbilityHit(
 
   const label = skillEntry?.name ?? fallbackSkill?.name ?? abilityKey;
   return { rawDamage, damageType, label };
+}
+
+function monsterAbilityMitigatedHit(
+  abilityKey: string,
+  def: MonsterAbilityDef,
+  G: CustomGData,
+  monster: CombatEntity,
+  player: HitDamageTarget,
+): number | undefined {
+  const hit = resolveAbilityHit(abilityKey, def, G, monster.damage_type ?? "physical");
+  if (!hit) return undefined;
+  const attacker: CombatEntity = {
+    attack: hit.rawDamage,
+    frequency: 0,
+    damage_type: hit.damageType,
+    crit: monster.crit,
+    critdamage: monster.critdamage,
+  };
+  return estimateHitDamage(attacker, player, { attackerIsPlayer: false }).damage;
 }
 
 /** Expected incoming DPS from monster cooldown abilities (zap, multi_burn, deepfreeze, etc.). */
