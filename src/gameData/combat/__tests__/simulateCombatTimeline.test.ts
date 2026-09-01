@@ -191,4 +191,40 @@ describe("simulateCombatTimeline live HP", () => {
     });
     expect(vsTiger.autoAttackDps).toBe(0);
   });
+
+  it("event sim dreturn risk scales with cleave multi-target hits", () => {
+    const warrior = combatTestClass(G, "warrior");
+    const axeGear = { mainhand: matrixItemAtLevel("axe", 0) };
+    const warriorStats = resolveCombatStatsFromLoadout({
+      characterClass: warrior,
+      level: 80,
+      gear: axeGear,
+      G,
+    });
+    const armadillo = monsterToCombatEntity(G.monsters.armadillo);
+    expect(armadillo.dreturn).toBeGreaterThan(0);
+
+    const common = {
+      classKey: "warrior" as const,
+      mode: "event" as const,
+      durationMs: 20_000,
+      useSkillRotation: true,
+      playerLevel: 80,
+      mainhandWtype: "axe",
+      playerMp: warriorStats.mp,
+      playerAttackMpCost: warriorStats.mp_cost,
+      rng: () => 0.5,
+    };
+    const solo = estimateTotalDps(warriorStats, armadillo, G, axeGear, {
+      ...common,
+      splashTargetCount: 0,
+    });
+    const mob = estimateTotalDps(warriorStats, armadillo, G, axeGear, {
+      ...common,
+      splashTargetCount: 3,
+    });
+    const soloRisk = solo.riskLines?.find((l) => l.key === "dreturn")?.perSecond ?? 0;
+    const mobRisk = mob.riskLines?.find((l) => l.key === "dreturn")?.perSecond ?? 0;
+    expect(mobRisk).toBeGreaterThan(soloRisk);
+  });
 });

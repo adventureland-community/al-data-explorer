@@ -26,3 +26,22 @@ export function outgoingHitBlocked(
   }
   return false;
 }
+
+/** Independent complete_attack hit gates per target (cleave/cburst/3shot each commence_attack). */
+export function landedMultiTargetSkillHits(
+  ctx: Pick<
+    TimelineTickContext,
+    "rng" | "evasionChance" | "reflectionChance" | "missChance" | "avoidChance"
+  >,
+  damageType: string | undefined,
+  targetCount: number,
+): number {
+  if (targetCount <= 0) return 0;
+  let landed = 0;
+  for (let i = 0; i < targetCount; i++) {
+    if (!outgoingHitBlocked(ctx, damageType)) {
+      landed += 1;
+    }
+  }
+  return landed;
+}

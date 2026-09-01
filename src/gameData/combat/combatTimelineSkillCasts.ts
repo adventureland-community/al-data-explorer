@@ -6,7 +6,7 @@ import { applySkillKillMpGain } from "./skillSustain";
 import { onHitSustain, rogueStackBonusAtHit, rogueStackMaxFromG } from "./hitModifiers";
 import { skillHitsPerCast } from "./skillMpCost";
 import { gSkill } from "./gIndexTypes";
-import { outgoingHitBlocked } from "./outgoingHitBlockRoll";
+import { landedMultiTargetSkillHits } from "./outgoingHitBlockRoll";
 import { invincibleBlocksHit } from "./targetInvincible";
 
 /** Process due skill casts at timeline time t (mutates tickState). */
@@ -52,15 +52,18 @@ export function processTimelineSkillCasts(
     const mpBeforeSkillCast = mpState?.current;
     const skillDamageType = gSkill(ctx.G, skill.key)?.damage_type;
     let dmg = skill.rollDamage(ctx.skillSource, ctx.target, ctx.options, ctx.rng);
-    const hitBlocked = outgoingHitBlocked(ctx, skillDamageType);
-    if (hitBlocked) {
+    const hitsPerCast = skillHitsPerCast(ctx.G, skill.key, ctx.splashTargetCount);
+    const landedHits = landedMultiTargetSkillHits(ctx, skillDamageType, hitsPerCast);
+    if (landedHits === 0) {
       dmg = 0;
-    } else {
-      const hitsPerCast = skillHitsPerCast(ctx.G, skill.key, ctx.splashTargetCount);
+    } else if (landedHits < hitsPerCast) {
+      dmg = (dmg * landedHits) / hitsPerCast;
+    }
+    if (landedHits > 0) {
       if (skillDamageType === "physical") {
-        tickState.physicalSkillHits += hitsPerCast;
+        tickState.physicalSkillHits += landedHits;
       } else if (skillDamageType === "magical") {
-        tickState.magicalSkillHits += hitsPerCast;
+        tickState.magicalSkillHits += landedHits;
       }
     }
     if (invincibleBlocksHit(ctx.target, skillDamageType)) {

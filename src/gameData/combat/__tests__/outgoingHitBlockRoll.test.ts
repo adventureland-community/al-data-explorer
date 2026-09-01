@@ -1,4 +1,4 @@
-import { outgoingHitBlocked } from "../outgoingHitBlockRoll";
+import { outgoingHitBlocked, landedMultiTargetSkillHits } from "../outgoingHitBlockRoll";
 
 describe("outgoingHitBlocked", () => {
   const baseCtx = {
@@ -42,5 +42,22 @@ describe("outgoingHitBlocked", () => {
         "pure",
       ),
     ).toBe(true);
+  });
+});
+
+describe("landedMultiTargetSkillHits", () => {
+  it("rolls hit gates independently per target", () => {
+    let roll = 0;
+    const ctx = {
+      reflectionChance: 50,
+      evasionChance: 0,
+      missChance: 0,
+      avoidChance: 0,
+      rng: () => {
+        roll += 1;
+        return roll === 1 ? 0.1 : 0.9;
+      },
+    };
+    expect(landedMultiTargetSkillHits(ctx, "magical", 2)).toBe(1);
   });
 });
