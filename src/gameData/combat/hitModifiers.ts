@@ -251,21 +251,31 @@ export function playerReflectionReturnDps(
 }
 
 /** Hit rate from timed rotation skill lines (G.skills[key].cooldown). */
-export function damagingSkillLineHitFrequency(
+export function skillLineHitFrequency(
   G: CustomGData,
   lines: { key: string; dps: number }[] | undefined,
+  options?: { onlyProccing?: boolean },
 ): number {
   if (!lines) return 0;
   let freq = 0;
   for (const line of lines) {
     if (!line.key.startsWith("skill:") || line.dps <= 0) continue;
     const skillKey = line.key.slice("skill:".length);
-    const cooldownMs = gSkill(G, skillKey)?.cooldown;
+    const skill = gSkill(G, skillKey);
+    if (options?.onlyProccing && !skill?.procs) continue;
+    const cooldownMs = skill?.cooldown;
     if (cooldownMs && cooldownMs > 0) {
       freq += 1000 / cooldownMs;
     }
   }
   return freq;
+}
+
+export function damagingSkillLineHitFrequency(
+  G: CustomGData,
+  lines: { key: string; dps: number }[] | undefined,
+): number {
+  return skillLineHitFrequency(G, lines);
 }
 
 /**
@@ -276,19 +286,7 @@ export function proccingSkillLineHitFrequency(
   G: CustomGData,
   lines: { key: string; dps: number }[] | undefined,
 ): number {
-  if (!lines) return 0;
-  let freq = 0;
-  for (const line of lines) {
-    if (!line.key.startsWith("skill:") || line.dps <= 0) continue;
-    const skillKey = line.key.slice("skill:".length);
-    const skill = gSkill(G, skillKey);
-    if (!skill?.procs) continue;
-    const cooldownMs = skill.cooldown;
-    if (cooldownMs && cooldownMs > 0) {
-      freq += 1000 / cooldownMs;
-    }
-  }
-  return freq;
+  return skillLineHitFrequency(G, lines, { onlyProccing: true });
 }
 
 /** Auto frequency plus proccing skill hits — server putrid applies on info.procs hits only. */

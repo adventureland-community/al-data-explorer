@@ -551,6 +551,7 @@ export function estimateTotalDps(
   const putridImpact = monsterOnHitPlayerOutgoingImpact(
     G,
     mergeMonsterAbilities(options?.targetMonsterKey, options?.monsterAbilities),
+    // After skill rotation: server putrid uses info.procs hits (autos + proccing skills).
     proccingPlayerHitFrequency(G, freq, skillLines),
     options?.targetMonsterKey,
     source,

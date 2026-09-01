@@ -125,16 +125,12 @@ export function applyPutridOnProcHit(
   t: number,
   debuffProcCounts?: Record<string, number>,
 ): void {
-  for (const key of state.conditionKeys) {
-    const until = t + conditionDurationMs(G, key);
-    if (key === "poisoned") {
-      state.poisonedUntil = Math.max(state.poisonedUntil, until);
-    } else if (key === "cursed") {
-      state.cursedUntil = Math.max(state.cursedUntil, until);
-    }
-    if (debuffProcCounts) {
-      debuffProcCounts[key] = (debuffProcCounts[key] ?? 0) + 1;
-    }
+  // Server always applies both when target.a.putrid exists (see collectMonsterOnHitPlayerConditionKeys).
+  state.poisonedUntil = Math.max(state.poisonedUntil, t + conditionDurationMs(G, "poisoned"));
+  state.cursedUntil = Math.max(state.cursedUntil, t + conditionDurationMs(G, "cursed"));
+  if (debuffProcCounts) {
+    debuffProcCounts.poisoned = (debuffProcCounts.poisoned ?? 0) + 1;
+    debuffProcCounts.cursed = (debuffProcCounts.cursed ?? 0) + 1;
   }
 }
 

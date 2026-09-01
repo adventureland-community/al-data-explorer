@@ -54,6 +54,7 @@ import { collectRotationDebuffLines } from "./targetDebuffs";
 import { estimateClassBuffUplift, poisonousBuffSchedule } from "./classBuffDps";
 import { rollMpAfterConsume } from "./restoreMp";
 import { createKillBuffEventState } from "./killBuffEventSim";
+import { createPutridEventSim } from "./putridEventSim";
 import { buildEventSimOverlayLines, mergeEventAbilityLines } from "./eventSimOverlayLines";
 import { purifyKillBuffConfig } from "./killBuffDps";
 import { merchantHitWithGold } from "./merchantCombat";
@@ -78,11 +79,6 @@ import {
   collectEscapistTargetEffects,
   collectSkippedMonsterAbilityEffects,
 } from "./monsterAbilityIncoming";
-import {
-  applyPutridOnProcHit,
-  createPutridOnHitState,
-  putridOutgoingMultipliersAt,
-} from "./monsterOnHitPlayerDebuffs";
 import { mapProcMultipliers } from "./mapProcMultipliers";
 import { resolveOutgoingPlayerReflection } from "./outgoingPlayerReflection";
 import { buildSplashBreakdown } from "./totalDpsSplash";
@@ -462,22 +458,17 @@ export function simulateCombatTimeline(
     attackFreq *= poisonFreqMult;
   }
 
-  const putridState = createPutridOnHitState(
-    options?.targetMonsterKey,
-    options?.monsterAbilities,
-  );
-  const putridProcCounts: Record<string, number> = {};
+  const putridEvent = createPutridEventSim(G, options?.targetMonsterKey, options?.monsterAbilities);
 
   const currentFreq = () => {
     let freq = attackFreq;
-    const putrid = putridOutgoingMultipliersAt(G, putridState, t);
-    freq *= putrid.frequencyMultiplier;
+    if (putridEvent) freq *= putridEvent.frequencyMultiplier(t);
     if (t < sugarrushUntil) freq += sugarrushFreqBonus;
     freq += killBuffEvent.freqBonus(t);
     return freq;
   };
 
-  const putridAttackMultAt = () => putridOutgoingMultipliersAt(G, putridState, t).attackMultiplier;
+  const putridAttackMultAt = () => (putridEvent ? putridEvent.attackMultiplier(t) : 1);
 
   while (t < durationMs) {
     const stepMs = Math.min(50, durationMs - t, nextAttackAt > t ? nextAttackAt - t : 50);
@@ -625,8 +616,8 @@ export function simulateCombatTimeline(
               sugarrushUntil = Math.max(sugarrushUntil, t + sugarrushDuration);
             }
           }
-          if (putridState && skill.procs) {
-            applyPutridOnProcHit(G, putridState, t, putridProcCounts);
+          if (putridEvent) {
+            putridEvent.onProcHit(t, Boolean(skill.procs));
           }
         }
       }
@@ -728,8 +719,8 @@ export function simulateCombatTimeline(
         if (procResult.sugarrushProc) {
           sugarrushUntil = Math.max(sugarrushUntil, t + sugarrushDuration);
         }
-        if (putridState && hit > 0) {
-          applyPutridOnProcHit(G, putridState, t, putridProcCounts);
+        if (putridEvent && hit > 0) {
+          putridEvent.onProcHit(t, true);
         }
 
         if (splashTargetCount > 0 && splashFactorPerPrimaryHit > 0) {
@@ -801,25 +792,8 @@ export function simulateCombatTimeline(
   if (options?.playerAuraDebuffLines?.length) {
     debuffLines.push(...options.playerAuraDebuffLines);
   }
-  if (putridState) {
-    if (putridProcCounts.poisoned) {
-      debuffLines.push(
-        conditionDebuffLine(
-          G,
-          "poisoned",
-          `on hit from target · ${putridProcCounts.poisoned} proc hits (event sim)`,
-        ),
-      );
-    }
-    if (putridProcCounts.cursed) {
-      debuffLines.push(
-        conditionDebuffLine(
-          G,
-          "cursed",
-          `on hit from target · ${putridProcCounts.cursed} proc hits (event sim)`,
-        ),
-      );
-    }
+  if (putridEvent) {
+    debuffLines.push(...putridEvent.debuffLines(G));
   }
 
   const sustainLines: DpsBreakdown["sustainLines"] = [];

@@ -93,6 +93,7 @@ export {
   targetIsImmune,
 } from "./targetImmunity";
 export { invincibleTargetDebuffLine, targetIsInvincible } from "./targetInvincible";
+export { createPutridEventSim, type PutridEventSim } from "./putridEventSim";
 export {
   mergeMonsterAbilities,
   serverConditionDef,

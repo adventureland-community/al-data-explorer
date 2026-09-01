@@ -11,6 +11,9 @@ import { matrixItemAtLevel } from "../resolveCombatStats";
 import {
   collectMonsterOnHitPlayerConditionKeys,
   monsterAppliesPoisonOnAttack,
+  applyPutridOnProcHit,
+  createPutridOnHitState,
+  putridOutgoingMultipliersAt,
 } from "../monsterOnHitPlayerDebuffs";
 import { proccingPlayerHitFrequency, proccingSkillLineHitFrequency } from "../hitModifiers";
 import { mergeMonsterAbilities } from "../serverCombatOverrides";
@@ -81,16 +84,29 @@ describe("monster on-hit player debuffs (putrid)", () => {
 
   it("putrid formulation counts proccing skill hits but not burst", () => {
     const autoFreq = 2;
+    const quickstabCd = G.skills.quickstab.cooldown ?? 0;
     const lines = [
       { key: "skill:quickstab", dps: 100 },
       { key: "skill:burst", dps: 50 },
     ];
-    expect(proccingSkillLineHitFrequency(G, lines)).toBeGreaterThan(0);
+    expect(proccingSkillLineHitFrequency(G, lines)).toBeCloseTo(1000 / quickstabCd, 5);
     const burstOnly = [{ key: "skill:burst", dps: 50 }];
     expect(proccingSkillLineHitFrequency(G, burstOnly)).toBe(0);
-    expect(proccingPlayerHitFrequency(G, autoFreq, lines)).toBeGreaterThan(
-      proccingPlayerHitFrequency(G, autoFreq, burstOnly),
+    expect(proccingPlayerHitFrequency(G, autoFreq, lines)).toBeCloseTo(
+      autoFreq + 1000 / quickstabCd,
+      5,
     );
+  });
+
+  it("applyPutridOnProcHit refreshes poisoned and cursed windows", () => {
+    const state = createPutridOnHitState("gpurplepro", G.monsters.gpurplepro.abilities);
+    expect(state).not.toBeNull();
+    applyPutridOnProcHit(G, state!, 1000);
+    const poisonedDur = G.conditions.poisoned.duration ?? 5000;
+    expect(state!.poisonedUntil).toBe(1000 + poisonedDur);
+    expect(putridOutgoingMultipliersAt(G, state, 1500).frequencyMultiplier).toBeLessThan(1);
+    expect(putridOutgoingMultipliersAt(G, state, 1500).attackMultiplier).toBeLessThan(1);
+    expect(putridOutgoingMultipliersAt(G, state, 20_000).frequencyMultiplier).toBe(1);
   });
 
   it("event sim applies putrid debuffs vs gpurplepro", () => {
