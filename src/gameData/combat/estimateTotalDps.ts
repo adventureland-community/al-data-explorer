@@ -53,7 +53,12 @@ import { immuneTargetDebuffLine, targetIsImmune } from "./targetImmunity";
 import { invincibleTargetDebuffLine, targetIsInvincible } from "./targetInvincible";
 import { estimateClassBuffUplift, poisonousBuffSchedule } from "./classBuffDps";
 import { estimateKillBuffUplift } from "./killBuffDps";
-import { averageMerchantPreCapAttack, merchantHitWithGold } from "./merchantCombat";
+import {
+  averageMerchantPreCapAttack,
+  merchantHitWithGold,
+  monsterGoldstealAmount,
+  monsterGoldstealEnabled,
+} from "./merchantCombat";
 import { restoreMpAutoUpliftPerSecond } from "./restoreMp";
 import {
   estimateInvisSneakDps,
@@ -511,11 +516,17 @@ export function simulateCombatTimeline(
   const abilityTotals: Record<string, number> = {};
   const debuffProcCounts: Record<string, number> = {};
   let goldRemaining = options?.playerGold;
+  const monsterAttackFrequency =
+    options?.monsterAttackFrequency ?? target.frequency ?? 0;
+  const monsterGoldsteal =
+    goldRemaining != null && monsterGoldstealEnabled(G, options?.targetMonsterKey);
   const merchantPreCapAttack =
     options?.classKey === "merchant" && goldRemaining != null
       ? source.attack * comboMult * attackMultiplier * fearMult
       : null;
   let goldSpentTotal = 0;
+  let goldStolenTotal = 0;
+  let nextMonsterGoldstealAt = monsterGoldsteal && monsterAttackFrequency > 0 ? 0 : Infinity;
   const sneakCooldownMs =
     options?.useSkillRotation && options.classKey === "rogue"
       ? G.skills.invis?.reuse_cooldown ?? 12_000
@@ -542,6 +553,21 @@ export function simulateCombatTimeline(
 
   while (t < durationMs) {
     const stepMs = Math.min(50, durationMs - t, nextAttackAt > t ? nextAttackAt - t : 50);
+
+    while (
+      monsterGoldsteal &&
+      goldRemaining != null &&
+      monsterAttackFrequency > 0 &&
+      t >= nextMonsterGoldstealAt
+    ) {
+      if (goldRemaining > 0) {
+        const stolen = Math.min(goldRemaining, monsterGoldstealAmount(rng));
+        goldRemaining -= stolen;
+        goldStolenTotal += stolen;
+      }
+      nextMonsterGoldstealAt += 1000 / monsterAttackFrequency;
+    }
+
     const burnTick = tickBurnDoTs(burns, stepMs);
     burns = burnTick.burns;
     abilityDamage += burnTick.damage;
@@ -809,13 +835,18 @@ export function simulateCombatTimeline(
   ];
 
   const eventRiskLines =
-    goldSpentTotal > 0
+    goldSpentTotal > 0 || goldStolenTotal > 0
       ? [
           {
             key: "gold",
             label: "Gold cost",
-            perSecond: goldSpentTotal / seconds,
-            detail: `~${goldSpentTotal.toFixed(0)} gold / ${seconds.toFixed(0)}s (event sim)`,
+            perSecond: (goldSpentTotal + goldStolenTotal) / seconds,
+            detail:
+              goldStolenTotal > 0
+                ? `~${goldSpentTotal.toFixed(0)} spent + ~${goldStolenTotal.toFixed(
+                    0,
+                  )} stolen / ${seconds.toFixed(0)}s (event sim)`
+                : `~${goldSpentTotal.toFixed(0)} gold / ${seconds.toFixed(0)}s (event sim)`,
           },
         ]
       : undefined;
@@ -1121,22 +1152,37 @@ export function estimateTotalDps(
     source.attack > 0
   ) {
     const preCapAttack = source.attack * comboMult * attackMultFromBuff * fearMult;
-    const { avgPreCapAttack, goldSpentTotal } = averageMerchantPreCapAttack(
+    const monsterAttackFrequency =
+      options.monsterAttackFrequency ?? effectiveTarget.frequency ?? 0;
+    const incomingGoldsteal = monsterGoldstealEnabled(G, options.targetMonsterKey);
+    const { avgPreCapAttack, goldSpentTotal, goldStolenTotal } = averageMerchantPreCapAttack(
       preCapAttack,
       freq,
       options.playerGold,
       simDurationMs,
+      incomingGoldsteal && monsterAttackFrequency > 0
+        ? {
+            monsterAttackFrequency,
+            monsterGoldsteal: true,
+          }
+        : undefined,
     );
     if (preCapAttack > 0 && avgPreCapAttack < preCapAttack) {
       hitDamage *= avgPreCapAttack / preCapAttack;
       hitDamageBeforeReflection *= avgPreCapAttack / preCapAttack;
       autoAttackDps = hitDamage * freq;
     }
+    const goldDrainTotal = goldSpentTotal;
     merchantGoldRisk = {
-      perSecond: goldSpentTotal / (simDurationMs / 1000),
-      detail: `~${goldSpentTotal.toFixed(0)} gold / ${(simDurationMs / 1000).toFixed(
-        0,
-      )}s (${options.playerGold.toLocaleString()} pool)`,
+      perSecond: goldDrainTotal / (simDurationMs / 1000),
+      detail:
+        goldStolenTotal > 0
+          ? `~${goldSpentTotal.toFixed(0)} spent + ~${goldStolenTotal.toFixed(
+              0,
+            )} stolen / ${(simDurationMs / 1000).toFixed(0)}s (${options.playerGold.toLocaleString()} pool)`
+          : `~${goldSpentTotal.toFixed(0)} gold / ${(simDurationMs / 1000).toFixed(
+              0,
+            )}s (${options.playerGold.toLocaleString()} pool)`,
     };
   }
 

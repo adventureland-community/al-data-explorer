@@ -3,9 +3,11 @@ import { join } from "path";
 
 import {
   averageMerchantPreCapAttack,
+  EXPECTED_MONSTER_GOLDSTEAL_PER_HIT,
   merchantCappedAttack,
   merchantGoldCostPerHit,
   merchantHitWithGold,
+  monsterGoldstealAmount,
 } from "../merchantCombat";
 import { matrixItemAtLevel, resolveCombatStatsFromLoadout } from "../resolveCombatStats";
 
@@ -32,6 +34,22 @@ describe("merchant gold combat", () => {
     );
     expect(goldSpentTotal).toBeGreaterThan(0);
     expect(avgPreCapAttack).toBeLessThanOrEqual(500);
+  });
+
+  it("rolls 1–12 gold stolen per monster hit", () => {
+    expect(monsterGoldstealAmount(() => 0)).toBe(1);
+    expect(monsterGoldstealAmount(() => 0.999)).toBe(12);
+    expect(EXPECTED_MONSTER_GOLDSTEAL_PER_HIT).toBe(6.5);
+  });
+
+  it("incoming goldsteal lowers average merchant attack", () => {
+    const without = averageMerchantPreCapAttack(500, 2, 5000, 30_000);
+    const withSteal = averageMerchantPreCapAttack(500, 2, 5000, 30_000, {
+      monsterAttackFrequency: 0.5,
+      monsterGoldsteal: true,
+    });
+    expect(withSteal.goldStolenTotal).toBeGreaterThan(0);
+    expect(withSteal.avgPreCapAttack).toBeLessThan(without.avgPreCapAttack);
   });
 });
 

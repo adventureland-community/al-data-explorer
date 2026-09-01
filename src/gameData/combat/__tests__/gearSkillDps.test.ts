@@ -230,4 +230,35 @@ describe("class buff coverage", () => {
     expect(poor.totalDps).toBeLessThan(rich.totalDps);
     expect(poor.riskLines?.some((l) => l.key === "gold")).toBe(true);
   });
+
+  it("grinch goldsteal drains merchant gold pool and lowers DPS", () => {
+    const merchant = { className: "merchant", ...data.classes.merchant };
+    const gear = { mainhand: matrixItemAtLevel("dartgun", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: merchant,
+      level: 85,
+      gear,
+      G,
+    });
+    const target = monsterToCombatEntity(data.monsters.ent);
+    const baseOpts = {
+      classKey: "merchant",
+      useSkillRotation: true,
+      playerLevel: 85,
+      playerMp: stats.mp,
+      playerAttackMpCost: stats.mp_cost,
+      playerGold: 5000,
+      monsterAttackFrequency: 0.5,
+    };
+    const withoutSteal = estimateTotalDps(stats, target, G, gear, {
+      ...baseOpts,
+      targetMonsterKey: "ent",
+    });
+    const withSteal = estimateTotalDps(stats, target, G, gear, {
+      ...baseOpts,
+      targetMonsterKey: "grinch",
+    });
+    expect(withSteal.totalDps).toBeLessThan(withoutSteal.totalDps);
+    expect(withSteal.riskLines?.find((l) => l.key === "gold")?.detail).toMatch(/stolen/);
+  });
 });
