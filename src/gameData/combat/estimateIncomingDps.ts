@@ -38,6 +38,7 @@ import { capPlayerReflectionDefault } from "./reflectionCap";
 import { secondChanceBuffLine, secondChanceEffectiveHpMultiplier } from "./secondChance";
 import { estimatePartyhealHpPerSecond, estimateSelfhealHpPerSecond } from "./selfhealSustain";
 import { mergeMonsterAbilities } from "./serverCombatOverrides";
+import { monsterGoldstealIncomingRisk } from "./merchantCombat";
 import type { CombatEntity, DpsBreakdown } from "./types";
 
 export type IncomingDpsBreakdown = DpsBreakdown & {
@@ -444,6 +445,21 @@ export function estimateIncomingDps(
     options?.playerHitFrequency ?? 0,
     options?.playerDamageType,
   );
+  if (options?.G) {
+    const goldsteal = monsterGoldstealIncomingRisk(
+      options.G,
+      options.targetMonsterKey,
+      monster.frequency ?? 0,
+    );
+    if (goldsteal) {
+      riskLines.push({
+        key: "goldsteal",
+        label: "Gold stolen",
+        perSecond: goldsteal.perSecond,
+        detail: goldsteal.detail,
+      });
+    }
+  }
   const riskPerSecond = riskLines.reduce((sum, l) => sum + l.perSecond, 0);
 
   if (mshieldActive && secondsToDeath != null && playerHp > 0) {

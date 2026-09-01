@@ -87,10 +87,14 @@ describe("estimateIncomingDps", () => {
       playerHitFrequency: stats.frequency,
       playerDamageType: "physical",
     });
-    const ranged = estimateIncomingDps(armadillo, { ...stats, range: 120 }, {
-      playerHitFrequency: stats.frequency,
-      playerDamageType: "physical",
-    });
+    const ranged = estimateIncomingDps(
+      armadillo,
+      { ...stats, range: 120 },
+      {
+        playerHitFrequency: stats.frequency,
+        playerDamageType: "physical",
+      },
+    );
     expect(melee.riskLines?.some((l) => l.key === "dreturn")).toBe(true);
     expect(ranged.riskLines?.some((l) => l.key === "dreturn")).toBeFalsy();
     expect(melee.secondsToDeath!).toBeLessThan(ranged.secondsToDeath!);
@@ -509,13 +513,9 @@ describe("reflection helpers", () => {
     expect(tiger.reflection).toBe(100);
 
     const vsTiger = estimateTotalDps(stats, tiger, G, gear, { classKey: "mage" });
-    const vsGoo = estimateTotalDps(
-      stats,
-      combatTestMonsterEntityPlain(G, "goo"),
-      G,
-      gear,
-      { classKey: "mage" },
-    );
+    const vsGoo = estimateTotalDps(stats, combatTestMonsterEntityPlain(G, "goo"), G, gear, {
+      classKey: "mage",
+    });
     expect(vsTiger.hitDamage).toBe(0);
     expect(vsTiger.autoAttackDps).toBe(0);
     expect(vsTiger.riskLines?.some((l) => l.key === "reflection")).toBe(true);
@@ -582,5 +582,34 @@ describe("reflection helpers", () => {
     const expected = 0.3 * franky.attack * franky.frequency;
     const line = withReflect.abilityLines?.find((l) => l.key === "reflection_return");
     expect(line?.dps).toBeCloseTo(expected, 0);
+  });
+
+  it("grinch goldsteal shows incoming gold stolen risk", () => {
+    const G = loadCombatTestG();
+    const grinch = combatTestMonsterEntityPlain(G, "grinch");
+    const warrior = combatTestClass(G, "warrior");
+    const gear = { mainhand: matrixItemAtLevel("axe", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: warrior,
+      level: 80,
+      gear,
+      G,
+    });
+    const incoming = estimateIncomingDps(grinch, stats, {
+      G,
+      targetMonsterKey: "grinch",
+      playerHitFrequency: stats.frequency,
+      playerDamageType: stats.damage_type,
+    });
+    const ent = combatTestMonsterEntityPlain(G, "ent");
+    const vsEnt = estimateIncomingDps(ent, stats, {
+      G,
+      targetMonsterKey: "ent",
+      playerHitFrequency: stats.frequency,
+      playerDamageType: stats.damage_type,
+    });
+    const goldLine = incoming.riskLines?.find((l) => l.key === "goldsteal");
+    expect(goldLine?.perSecond).toBeCloseTo((grinch.frequency ?? 0) * 6.5, 5);
+    expect(vsEnt.riskLines?.some((l) => l.key === "goldsteal")).toBeFalsy();
   });
 });

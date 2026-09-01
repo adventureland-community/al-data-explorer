@@ -21,6 +21,22 @@ export function monsterGoldstealAmount(rng?: () => number): number {
   return EXPECTED_MONSTER_GOLDSTEAL_PER_HIT;
 }
 
+/** Incoming gold drain risk vs monsters with G.monsters[type].goldsteal. */
+export function monsterGoldstealIncomingRisk(
+  G: CustomGData,
+  targetMonsterKey: string | undefined,
+  monsterAttackFrequency: number,
+): { perSecond: number; detail: string } | undefined {
+  if (!monsterGoldstealEnabled(G, targetMonsterKey) || monsterAttackFrequency <= 0) {
+    return undefined;
+  }
+  const perSecond = monsterAttackFrequency * EXPECTED_MONSTER_GOLDSTEAL_PER_HIT;
+  return {
+    perSecond,
+    detail: `~${perSecond.toFixed(1)} gold/s (1–12/hit · ${monsterAttackFrequency}/s)`,
+  };
+}
+
 /** Gold spent per merchant hit (server uses pre-cap attack × 2). */
 export function merchantGoldCostPerHit(preCapAttack: number): number {
   return Math.floor(preCapAttack * 2);
