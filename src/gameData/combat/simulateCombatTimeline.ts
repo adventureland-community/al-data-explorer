@@ -22,6 +22,7 @@ import {
 import { estimateHitDamage, type HitDamageTarget } from "./estimateHitDamage";
 import { resolveSimAttackMpCost } from "./skillMpCost";
 import {
+  incDmgAmpMult,
   playerReflectionReturnDps,
   rogueStackBonusAtHit,
   stunDebuffLine,
@@ -55,6 +56,7 @@ import { estimateClassBuffUplift, poisonousBuffSchedule } from "./classBuffDps";
 import { rollMpAfterConsume } from "./restoreMp";
 import { createKillBuffEventState } from "./killBuffEventSim";
 import { createPlayerOutgoingEventSim } from "./playerOutgoingEventSim";
+import { createTargetIncDmgAmpEventSim } from "./targetIncDmgAmpEventSim";
 import { buildEventSimOverlayLines, mergeEventAbilityLines } from "./eventSimOverlayLines";
 import { purifyKillBuffConfig } from "./killBuffDps";
 import { merchantHitWithGold } from "./merchantCombat";
@@ -131,12 +133,14 @@ function mergeEventHitProcs(
   result: EventHitProcResult,
   abilityTotals: Record<string, number>,
   debuffProcCounts: Record<string, number>,
+  onDebuffProc?: (key: string) => void,
 ): number {
   for (const [key, amount] of Object.entries(result.byKey)) {
     abilityTotals[key] = (abilityTotals[key] ?? 0) + amount;
   }
   for (const [key, count] of Object.entries(result.debuffProcs)) {
     debuffProcCounts[key] = (debuffProcCounts[key] ?? 0) + count;
+    if (count > 0) onDebuffProc?.(key);
   }
   return result.extraDamage;
 }
@@ -466,6 +470,14 @@ export function simulateCombatTimeline(
     player: source,
   });
 
+  const targetIncDmgAmp = createTargetIncDmgAmpEventSim(G, {
+    assumeMarked: options?.assumeMarked,
+    durationMs,
+  });
+  const baseTargetAmpMult = incDmgAmpMult(target);
+  const targetAmpMultAt = (time: number) => targetIncDmgAmp.incDmgAmpMultAt(time) / baseTargetAmpMult;
+  const onTargetCondition = (key: string) => targetIncDmgAmp.onCondition(key, t);
+
   const playerOutgoingMultAt = (time: number) =>
     playerOutgoingEvent?.multipliersAt(time) ?? {
       frequencyMultiplier: 1,
@@ -557,7 +569,15 @@ export function simulateCombatTimeline(
           const hpBeforeUtility = remainingHp;
           skill.rollDamage(skillSource, target, options, rng);
           const procTarget = targetAtHp(target, hpBeforeUtility);
-          recordSkillConditionProc(G, skill.key, 0, procTarget, debuffProcCounts, "utility");
+          recordSkillConditionProc(
+            G,
+            skill.key,
+            0,
+            procTarget,
+            debuffProcCounts,
+            "utility",
+            onTargetCondition,
+          );
           nextSkillAt[skill.key] = t + skill.cooldownMs;
           continue;
         }
@@ -585,6 +605,7 @@ export function simulateCombatTimeline(
         const outputMult = killBuffEvent.outputMult(t);
         if (outputMult !== 1) dmg *= outputMult;
         dmg *= playerOutgoingMultAt(t).attackMultiplier;
+        dmg *= targetAmpMultAt(t);
         if (dmg > 0 && skill.procs && comboMult !== 1) {
           dmg *= comboMult;
         }
@@ -618,7 +639,15 @@ export function simulateCombatTimeline(
 
         if (dmg > 0) {
           const procTarget = targetAtHp(target, hpBeforeSkill);
-          recordSkillConditionProc(G, skill.key, dmg, procTarget, debuffProcCounts);
+          recordSkillConditionProc(
+            G,
+            skill.key,
+            dmg,
+            procTarget,
+            debuffProcCounts,
+            "onHit",
+            onTargetCondition,
+          );
           if (skill.procs) {
             burns = tryRollBurnProcOnHit(burns, dmg, burnAbility, procTarget, G, rng);
             const procResult = rollEventHitProcs(dmg, abilities, rng, {
@@ -628,7 +657,12 @@ export function simulateCombatTimeline(
               target: procTarget,
             });
             tryRollStunStatProc(dmg, source, procTarget, procResult.debuffProcs, rng);
-            abilityDamage += mergeEventHitProcs(procResult, abilityTotals, debuffProcCounts);
+            abilityDamage += mergeEventHitProcs(
+              procResult,
+              abilityTotals,
+              debuffProcCounts,
+              onTargetCondition,
+            );
             if (procResult.sugarrushProc) {
               sugarrushUntil = Math.max(sugarrushUntil, t + sugarrushDuration);
             }
@@ -661,6 +695,7 @@ export function simulateCombatTimeline(
         const outputMult = killBuffEvent.outputMult(t);
         let hit = scaledBaseHit * variance * hitScale * outputMult;
         hit *= playerOutgoingMultAt(t).attackMultiplier;
+        hit *= targetAmpMultAt(t);
 
         if (sneakCooldownMs > 0 && t >= nextSneakAt) {
           sneakBonusDamage += hit * (sneakMult - 1);
@@ -733,7 +768,12 @@ export function simulateCombatTimeline(
           target: procTarget,
         });
         tryRollStunStatProc(hit, source, procTarget, procResult.debuffProcs, rng);
-        abilityDamage += mergeEventHitProcs(procResult, abilityTotals, debuffProcCounts);
+        abilityDamage += mergeEventHitProcs(
+          procResult,
+          abilityTotals,
+          debuffProcCounts,
+          onTargetCondition,
+        );
         if (procResult.sugarrushProc) {
           sugarrushUntil = Math.max(sugarrushUntil, t + sugarrushDuration);
         }
@@ -814,6 +854,7 @@ export function simulateCombatTimeline(
   if (playerOutgoingEvent) {
     debuffLines.push(...playerOutgoingEvent.debuffLines(G));
   }
+  debuffLines.push(...targetIncDmgAmp.debuffLines(G));
 
   const sustainLines: DpsBreakdown["sustainLines"] = [];
   const lifestealHp = sustainHp - potionHpTotal;

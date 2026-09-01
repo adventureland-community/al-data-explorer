@@ -108,6 +108,7 @@ export function recordSkillConditionProc(
   procTarget: HitDamageTarget,
   debuffProcCounts: Record<string, number>,
   mode: "onHit" | "utility" = "onHit",
+  onApplied?: (conditionKey: string) => void,
 ): void {
   if (procTarget.immune) return;
   const skill = gSkill(G, skillKey);
@@ -121,6 +122,7 @@ export function recordSkillConditionProc(
       : onHitConditionAppliesForKey(condKey, hitDamage, procTarget.hp);
   if (!applies) return;
   debuffProcCounts[condKey] = (debuffProcCounts[condKey] ?? 0) + 1;
+  onApplied?.(condKey);
 }
 
 export function burnTicksInDuration(durationMs: number, tickMs = BURN_TICK_MS): number {

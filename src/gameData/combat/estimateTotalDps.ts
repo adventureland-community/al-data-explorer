@@ -217,7 +217,7 @@ export function estimateTotalDps(
   });
 
   if (options?.mode === "event") {
-    return simulateCombatTimeline(auraAdjustedSource, effectiveTarget, gear, G, {
+    return simulateCombatTimeline(auraAdjustedSource, target as CombatEntity, gear, G, {
       ...options,
       playerAuraDebuffLines: auraPlayerDebuffLines,
       playerMonsterAbilitySkillMultiplier: skillBlockMultiplier,
