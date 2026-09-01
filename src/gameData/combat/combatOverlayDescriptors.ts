@@ -50,9 +50,12 @@ export function attackShareOverlayDescriptor(
 }
 
 /** Formulation: informational overlays use dps 0 (uplift already in totals). */
-export function formulationAbilityLine(
-  descriptor: CombatOverlayLine,
-): { key: string; label: string; dps: number; detail: string } {
+export function formulationAbilityLine(descriptor: CombatOverlayLine): {
+  key: string;
+  label: string;
+  dps: number;
+  detail: string;
+} {
   return {
     key: descriptor.key,
     label: descriptor.label,
@@ -62,9 +65,12 @@ export function formulationAbilityLine(
 }
 
 /** Event sim: attribution overlays use dps 0; uplift noted in detail when non-zero. */
-export function eventAttributionLine(
-  descriptor: CombatOverlayLine,
-): { key: string; label: string; dps: number; detail: string } {
+export function eventAttributionLine(descriptor: CombatOverlayLine): {
+  key: string;
+  label: string;
+  dps: number;
+  detail: string;
+} {
   const upliftNote =
     descriptor.upliftDps > 0 ? ` (~${descriptor.upliftDps.toFixed(1)} DPS in totals)` : "";
   return {
