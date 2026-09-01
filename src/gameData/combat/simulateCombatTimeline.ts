@@ -2,7 +2,6 @@ import { ItemInfo, SlotType, ClassKey } from "typed-adventureland";
 
 import { CustomGData } from "../../GDataContext";
 import {
-  rollAbilityProcsOnHit,
   collectSplashHitStats,
   totalSplashPerHit,
   tryRollBurnProcOnHit,
@@ -20,18 +19,16 @@ import {
   type ActiveFixedDot,
 } from "./conditionModel";
 import { createChargeBuffEventSim } from "./chargeBuffEventSim";
-import { nextAutoAttackAt, timelineStepMs } from "./combatTimelineSchedule";
+import { processDueTimelineAutoAttacks } from "./combatTimelineAutoAttacks";
+import {
+  mergeEventHitProcs,
+  rollEventHitProcs,
+  targetAtHp,
+  withEventDebuffProcCounts,
+} from "./combatTimelineHitProcs";
+import { timelineStepMs } from "./combatTimelineSchedule";
 import { estimateHitDamage, type HitDamageTarget } from "./estimateHitDamage";
 import { resolveSimAttackMpCost } from "./skillMpCost";
-import {
-  incDmgAmpMult,
-  playerReflectionReturnDps,
-  rogueStackBonusAtHit,
-  stunDebuffLine,
-  rogueStackMaxFromG,
-  onHitSustain,
-  targetHasOneHp,
-} from "./hitModifiers";
 import {
   collectGearAbilities,
   collectSplashIntensities,
@@ -55,13 +52,19 @@ import { resolveBestAutoSwing, type ResolvedAutoSwing } from "./attackShareDps";
 import { comboDamageMultiplier } from "./comboMultiplier";
 import { collectRotationDebuffLines } from "./targetDebuffs";
 import { estimateClassBuffUplift, poisonousBuffSchedule } from "./classBuffDps";
-import { rollMpAfterConsume } from "./restoreMp";
+import {
+  incDmgAmpMult,
+  playerReflectionReturnDps,
+  rogueStackBonusAtHit,
+  stunDebuffLine,
+  rogueStackMaxFromG,
+  targetHasOneHp,
+} from "./hitModifiers";
 import { createKillBuffEventState } from "./killBuffEventSim";
 import { createPlayerOutgoingEventSim } from "./playerOutgoingEventSim";
 import { createTargetIncDmgAmpEventSim } from "./targetIncDmgAmpEventSim";
 import { buildEventSimOverlayLines, mergeEventAbilityLines } from "./eventSimOverlayLines";
 import { purifyKillBuffConfig } from "./killBuffDps";
-import { merchantHitWithGold } from "./merchantCombat";
 import {
   applyMonsterGoldstealHit,
   monsterGoldstealEnabled,
@@ -85,76 +88,6 @@ import { buildSplashBreakdown } from "./totalDpsSplash";
 import { gSkill } from "./gIndexTypes";
 import type { CombatEntity, CombatSimOptions, DpsBreakdown } from "./types";
 import type { OutgoingCombatSource, TotalDpsOptions } from "./totalDpsTypes";
-
-type GearAbilities = ReturnType<typeof collectGearAbilities>;
-
-type EventHitProcResult = {
-  extraDamage: number;
-  byKey: Record<string, number>;
-  sugarrushProc: boolean;
-  debuffProcs: Record<string, number>;
-};
-
-/** Live HP for server `target.hp > attack` lethal guards during event sim. */
-function targetAtHp(target: HitDamageTarget, hp: number): HitDamageTarget {
-  return { ...target, hp };
-}
-
-function rollEventHitProcs(
-  hitDamage: number,
-  abilities: GearAbilities,
-  rng: () => number,
-  args: {
-    forcePoison: boolean;
-    G: CustomGData;
-    mapKey?: string;
-    target: HitDamageTarget;
-  },
-): EventHitProcResult {
-  const otherAbilities = { ...abilities };
-  delete otherAbilities.burn;
-  const procs = rollAbilityProcsOnHit(hitDamage, otherAbilities, rng, {
-    forcePoison: args.forcePoison,
-    G: args.G,
-    mapProc: mapProcMultipliers(args.G, args.mapKey),
-    target: args.target,
-  });
-  return {
-    extraDamage: procs.total,
-    byKey: procs.byKey,
-    sugarrushProc: procs.sugarrushProcs > 0,
-    debuffProcs: procs.debuffProcs,
-  };
-}
-
-function mergeEventHitProcs(
-  result: EventHitProcResult,
-  abilityTotals: Record<string, number>,
-  debuffProcCounts: Record<string, number>,
-  onDebuffProc?: (key: string) => void,
-): number {
-  for (const [key, amount] of Object.entries(result.byKey)) {
-    abilityTotals[key] = (abilityTotals[key] ?? 0) + amount;
-  }
-  for (const [key, count] of Object.entries(result.debuffProcs)) {
-    debuffProcCounts[key] = (debuffProcCounts[key] ?? 0) + count;
-    if (count > 0) onDebuffProc?.(key);
-  }
-  return result.extraDamage;
-}
-
-function withEventDebuffProcCounts(
-  lines: { key: string; label: string; detail: string }[],
-  debuffProcCounts: Record<string, number>,
-): { key: string; label: string; detail: string }[] {
-  return lines.map((line) => ({
-    ...line,
-    detail:
-      debuffProcCounts[line.key] != null
-        ? `${line.detail} · ${debuffProcCounts[line.key]} procs rolled`
-        : line.detail,
-  }));
-}
 
 /** Event-driven combat timeline with burn DoT ticks and sugarrush frequency buffs. */
 export function simulateCombatTimeline(
@@ -625,125 +558,82 @@ export function simulateCombatTimeline(
       }
     }
 
-    while (t >= nextAttackAt) {
-      const attackT = nextAttackAt;
-      const freq = currentFreq(attackT);
-      if (freq <= 0) {
-        nextAttackAt = nextAutoAttackAt(attackT, 0);
-        continue;
-      }
-
-      const evaded = evasionChance > 0 && rng() * 100 < evasionChance;
-      const reflected = reflectionChance > 0 && rng() * 100 < reflectionChance;
-      const missed =
-        (missChance > 0 && rng() * 100 < missChance) ||
-        (avoidChance > 0 && rng() * 100 < avoidChance);
-
-      if (!evaded && !missed && !reflected) {
-        const variance = 0.9 + rng() * 0.2;
-        let hitScale = 1;
-        if (merchantPreCapAttack != null && goldRemaining != null) {
-          const merchantHit = merchantHitWithGold(merchantPreCapAttack, goldRemaining);
-          hitScale = merchantPreCapAttack > 0 ? merchantHit.damage / merchantPreCapAttack : 1;
-          goldSpentTotal += merchantHit.goldSpent;
-          goldRemaining = merchantHit.goldRemaining;
-        }
-        const outputMult = killBuffEvent.outputMult(attackT);
-        let hit = scaledBaseHit * variance * hitScale * outputMult;
-        hit *= playerOutgoingMultAt(attackT).attackMultiplier;
-        hit *= targetAmpMultAt(attackT);
-
-        if (sneakCooldownMs > 0 && attackT >= nextSneakAt) {
-          sneakBonusDamage += hit * (sneakMult - 1);
-          hit *= sneakMult;
-          nextSneakAt = attackT + sneakCooldownMs;
-        }
-
-        if (source.crit && rng() < source.crit / 100) {
-          const critMult = 2 + (source.critdamage ?? 0) / 100;
-          hit *= critMult;
-          if ((target as { "1hp"?: boolean })["1hp"]) {
-            hit = 2;
-          }
-        } else if ((target as { "1hp"?: boolean })["1hp"]) {
-          hit = 1;
-        }
-
-        if (options?.classKey === "rogue" && !(target as { "1hp"?: boolean })["1hp"]) {
-          rogueHitIndex += 1;
-          const stackBonus = rogueStackBonusAtHit(rogueHitIndex, rogueStackMaxFromG(G)) * hitMult;
-          rogueStackBonusDamage += stackBonus;
-          hit += stackBonus;
-        }
-
-        const hpBeforeAuto = remainingHp;
-        autoDamage += hit;
-        if (hit > 0) {
-          remainingHp = Math.max(0, remainingHp - hit);
-        }
-        killBuffEvent.recordAutoHit(hit, outputMult);
-        hits += 1;
-
-        if (mpState && attackMpCostAt(attackT) > 0) {
-          const mpReduction =
-            options?.mpReduction ?? (source as OutgoingCombatSource).mp_reduction ?? 0;
-          const before = mpState.current;
-          const spent = (attackMpCostAt(attackT) * (100 - mpReduction)) / 100;
-          const baseline = Math.max(0, before - spent);
-          mpState.current = rollMpAfterConsume(
-            {
-              currentMp: before,
-              rawMp: attackMpCostAt(attackT),
-              maxMp: mpState.max,
-              attr0: restoreMpAttr0,
-              mpReduction,
-              humanoidSkillTarget: false,
-            },
-            rng,
-          );
-          restoreMpAutoTotal += Math.max(0, mpState.current - baseline);
-        }
-
-        const sustain = onHitSustain(source, hit, hpBeforeAuto, targetMpRemaining);
-        sustainHp += sustain.lifestealHp;
-        manastealMpTotal += sustain.manastealMp;
-        if (sustain.targetMpRemaining != null) {
-          targetMpRemaining = sustain.targetMpRemaining;
-        }
-        if (mpState && sustain.manastealMp > 0) {
-          mpState.current = Math.min(mpState.max, mpState.current + sustain.manastealMp);
-        }
-
-        const procTarget = targetAtHp(target, hpBeforeAuto);
-        burns = tryRollBurnProcOnHit(burns, hit, burnAbility, procTarget, G, rng);
-
-        const procResult = rollEventHitProcs(hit, abilities, rng, {
-          forcePoison,
-          G,
-          mapKey: options?.mapKey,
-          target: procTarget,
-        });
-        tryRollStunStatProc(hit, source, procTarget, procResult.debuffProcs, rng);
-        abilityDamage += mergeEventHitProcs(
-          procResult,
-          abilityTotals,
-          debuffProcCounts,
-          onTargetCondition,
-        );
-        if (procResult.sugarrushProc) {
-          sugarrushUntil = Math.max(sugarrushUntil, attackT + sugarrushDuration);
-        }
-        if (hit > 0) {
-          playerOutgoingEvent?.onProcHit(attackT, true);
-        }
-
-        if (splashTargetCount > 0 && splashFactorPerPrimaryHit > 0) {
-          splashDamage += hit * splashFactorPerPrimaryHit * splashTargetCount;
-        }
-      }
-
-      nextAttackAt = nextAutoAttackAt(attackT, freq);
-    }
+    const autoAttackState = processDueTimelineAutoAttacks(
+      t,
+      {
+        nextAttackAt,
+        autoDamage,
+        abilityDamage,
+        splashDamage,
+        hits,
+        remainingHp,
+        rogueHitIndex,
+        rogueStackBonusDamage,
+        sneakBonusDamage,
+        nextSneakAt,
+        restoreMpAutoTotal,
+        sustainHp,
+        manastealMpTotal,
+        targetMpRemaining,
+        goldRemaining,
+        goldSpentTotal,
+        burns,
+        sugarrushUntil,
+        abilityTotals,
+        debuffProcCounts,
+      },
+      {
+        G,
+        source,
+        target,
+        options,
+        abilities,
+        rng,
+        scaledBaseHit,
+        hitMult,
+        oneHp,
+        evasionChance,
+        reflectionChance,
+        missChance,
+        avoidChance,
+        merchantPreCapAttack,
+        sneakCooldownMs,
+        splashTargetCount,
+        splashFactorPerPrimaryHit,
+        burnAbility,
+        restoreMpAttr0,
+        mpState,
+        attackMpCostAt,
+        currentFreq,
+        killBuffEvent,
+        playerOutgoingMultAt,
+        targetAmpMultAt,
+        playerOutgoingEvent: playerOutgoingEvent ?? undefined,
+        forcePoison,
+        sugarrushDuration,
+        onTargetCondition,
+      },
+    );
+    nextAttackAt = autoAttackState.nextAttackAt;
+    autoDamage = autoAttackState.autoDamage;
+    abilityDamage = autoAttackState.abilityDamage;
+    splashDamage = autoAttackState.splashDamage;
+    hits = autoAttackState.hits;
+    remainingHp = autoAttackState.remainingHp;
+    rogueHitIndex = autoAttackState.rogueHitIndex;
+    rogueStackBonusDamage = autoAttackState.rogueStackBonusDamage;
+    sneakBonusDamage = autoAttackState.sneakBonusDamage;
+    nextSneakAt = autoAttackState.nextSneakAt;
+    restoreMpAutoTotal = autoAttackState.restoreMpAutoTotal;
+    sustainHp = autoAttackState.sustainHp;
+    manastealMpTotal = autoAttackState.manastealMpTotal;
+    targetMpRemaining = autoAttackState.targetMpRemaining;
+    goldRemaining = autoAttackState.goldRemaining;
+    goldSpentTotal = autoAttackState.goldSpentTotal;
+    burns = autoAttackState.burns;
+    sugarrushUntil = autoAttackState.sugarrushUntil;
+    Object.assign(abilityTotals, autoAttackState.abilityTotals);
+    Object.assign(debuffProcCounts, autoAttackState.debuffProcCounts);
 
     const stepMs = timelineStepMs(t, durationMs, nextAttackAt);
 
