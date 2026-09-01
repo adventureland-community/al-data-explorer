@@ -81,13 +81,14 @@ export function outgoingDreturnHitFrequency(
   source: Pick<CombatEntity, "damage_type" | "range">,
   autoFrequency: number,
   skillLines?: { key: string; dps: number }[],
+  splashTargetCount = 0,
 ): number {
   if ((source.range ?? 0) >= DRETURN_MELEE_RANGE) return 0;
   let freq = 0;
   if (source.damage_type === "physical") {
     freq += autoFrequency;
   }
-  freq += physicalSkillLineHitFrequency(G, skillLines);
+  freq += physicalSkillLineHitFrequency(G, skillLines, splashTargetCount);
   return freq;
 }
 

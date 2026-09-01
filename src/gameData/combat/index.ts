@@ -133,6 +133,7 @@ export {
   isRangeAoeSkill,
   resolveSkillCastMpCost,
   resolveSimAttackMpCost,
+  skillHitsPerCast,
 } from "./skillMpCost";
 export {
   collectTimedClassSkills,

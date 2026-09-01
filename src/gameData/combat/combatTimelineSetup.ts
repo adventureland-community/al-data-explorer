@@ -190,12 +190,14 @@ export function buildCombatTimelineRun(
     source,
     attackFreq,
     rotationSkillLines,
+    options?.splashTargetCount ?? 0,
   );
   const reflectionHitFrequency = outgoingReflectionHitFrequency(
     G,
     source,
     attackFreq,
     rotationSkillLines,
+    options?.splashTargetCount ?? 0,
   );
   const skillAttackMult = attackMultiplier * fearMult;
   const skillSource =

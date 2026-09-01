@@ -8,6 +8,7 @@ import {
   resolveCombatStatsFromLoadout,
   resolveSimAttackMpCost,
   resolveSkillCastMpCost,
+  skillHitsPerCast,
 } from "../index";
 import { matrixItemAtLevel } from "../resolveCombatStats";
 
@@ -21,6 +22,15 @@ describe("skill MP costs", () => {
     const skill = G.skills.cleave;
     expect(resolveSkillCastMpCost("cleave", skill, 50)).toBe(1);
     expect(resolveSkillCastMpCost("cleave", skill, 100)).toBe(2);
+  });
+
+  it("skillHitsPerCast mirrors server multi-target commence_attack", () => {
+    expect(skillHitsPerCast(G, "cleave", 0)).toBe(1);
+    expect(skillHitsPerCast(G, "cleave", 3)).toBe(4);
+    expect(skillHitsPerCast(G, "shadowstrike", 2)).toBe(3);
+    expect(skillHitsPerCast(G, "cburst", 5)).toBe(6);
+    expect(skillHitsPerCast(G, "3shot", 2)).toBe(3);
+    expect(skillHitsPerCast(G, "burst", 3)).toBe(1);
   });
 
   it("shadowstrike costs no MP on cast", () => {

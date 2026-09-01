@@ -1,4 +1,5 @@
-import type { SkillEntry } from "./gIndexTypes";
+import type { CustomGData } from "../../GDataContext";
+import { gSkill, type SkillEntry } from "./gIndexTypes";
 import type { DamageType } from "./types";
 
 /** Mirrors server calculate_player_stats mp_cost block. */
@@ -81,4 +82,31 @@ export function cleaveAoeTargetMultiplier(splashTargetCount: number): number {
 /** Server skill use: cleave and shadowstrike commence_attack every monster in range. */
 export function isRangeAoeSkill(skillKey: string): boolean {
   return skillKey === "cleave" || skillKey === "shadowstrike";
+}
+
+function attackShareTargetCount(
+  skillKey: string,
+  skill: SkillEntry,
+  splashTargetCount: number,
+): number {
+  const maxTargets = skill.max_targets ?? (skillKey === "3shot" ? 3 : skillKey === "5shot" ? 5 : 1);
+  if (maxTargets <= 1) return 1;
+  return 1 + Math.min(maxTargets - 1, Math.max(0, splashTargetCount));
+}
+
+/**
+ * complete_attack resolutions per skill cast (cleave/cburst/3shot hit each target separately).
+ */
+export function skillHitsPerCast(G: CustomGData, skillKey: string, splashTargetCount = 0): number {
+  if (isRangeAoeSkill(skillKey)) {
+    return cleaveAoeTargetMultiplier(splashTargetCount);
+  }
+  if (skillKey === "cburst") {
+    return 1 + Math.min(15, Math.max(0, splashTargetCount));
+  }
+  const skill = gSkill(G, skillKey);
+  if (skill?.share === "attack") {
+    return attackShareTargetCount(skillKey, skill, splashTargetCount);
+  }
+  return 1;
 }

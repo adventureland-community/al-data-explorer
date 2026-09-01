@@ -1,6 +1,7 @@
 import { damageMultiplier } from "./damageMultiplier";
 import type { CustomGData } from "../../GDataContext";
 import { gSkill } from "./gIndexTypes";
+import { skillHitsPerCast } from "./skillMpCost";
 import type { CombatEntity } from "./types";
 import { SERVER_EVASION_CAP } from "./serverCombatOverrides";
 import { targetIsInvincible } from "./targetInvincible";
@@ -254,7 +255,12 @@ export function playerReflectionReturnDps(
 export function skillLineHitFrequency(
   G: CustomGData,
   lines: { key: string; dps: number }[] | undefined,
-  options?: { onlyProccing?: boolean; onlyPhysical?: boolean; onlyMagical?: boolean },
+  options?: {
+    onlyProccing?: boolean;
+    onlyPhysical?: boolean;
+    onlyMagical?: boolean;
+    splashTargetCount?: number;
+  },
 ): number {
   if (!lines) return 0;
   let freq = 0;
@@ -274,7 +280,11 @@ export function skillLineHitFrequency(
     }
     const cooldownMs = skill?.cooldown;
     if (cooldownMs && cooldownMs > 0) {
-      freq += 1000 / cooldownMs;
+      const hitsPerCast =
+        options?.splashTargetCount != null
+          ? skillHitsPerCast(G, skillKey, options.splashTargetCount)
+          : 1;
+      freq += (1000 / cooldownMs) * hitsPerCast;
     }
   }
   return freq;
@@ -283,8 +293,9 @@ export function skillLineHitFrequency(
 export function damagingSkillLineHitFrequency(
   G: CustomGData,
   lines: { key: string; dps: number }[] | undefined,
+  splashTargetCount = 0,
 ): number {
-  return skillLineHitFrequency(G, lines);
+  return skillLineHitFrequency(G, lines, { splashTargetCount });
 }
 
 /**
@@ -294,24 +305,27 @@ export function damagingSkillLineHitFrequency(
 export function proccingSkillLineHitFrequency(
   G: CustomGData,
   lines: { key: string; dps: number }[] | undefined,
+  splashTargetCount = 0,
 ): number {
-  return skillLineHitFrequency(G, lines, { onlyProccing: true });
+  return skillLineHitFrequency(G, lines, { onlyProccing: true, splashTargetCount });
 }
 
 /** Timed rotation physical skill hits (excludes attack/quickpunch share). */
 export function physicalSkillLineHitFrequency(
   G: CustomGData,
   lines: { key: string; dps: number }[] | undefined,
+  splashTargetCount = 0,
 ): number {
-  return skillLineHitFrequency(G, lines, { onlyPhysical: true });
+  return skillLineHitFrequency(G, lines, { onlyPhysical: true, splashTargetCount });
 }
 
 /** Timed rotation magical skill hits (excludes attack/quickpunch share and pure). */
 export function magicalSkillLineHitFrequency(
   G: CustomGData,
   lines: { key: string; dps: number }[] | undefined,
+  splashTargetCount = 0,
 ): number {
-  return skillLineHitFrequency(G, lines, { onlyMagical: true });
+  return skillLineHitFrequency(G, lines, { onlyMagical: true, splashTargetCount });
 }
 
 /** Magical hit rate for reflection risk (autos + timed magical skills). */
@@ -320,12 +334,13 @@ export function outgoingReflectionHitFrequency(
   source: Pick<CombatEntity, "damage_type">,
   autoFrequency: number,
   skillLines?: { key: string; dps: number }[],
+  splashTargetCount = 0,
 ): number {
   let freq = 0;
   if (source.damage_type === "magical") {
     freq += autoFrequency;
   }
-  freq += magicalSkillLineHitFrequency(G, skillLines);
+  freq += magicalSkillLineHitFrequency(G, skillLines, splashTargetCount);
   return freq;
 }
 
@@ -334,8 +349,9 @@ export function proccingPlayerHitFrequency(
   G: CustomGData,
   autoFrequency: number,
   skillLines: { key: string; dps: number }[] | undefined,
+  splashTargetCount = 0,
 ): number {
-  return autoFrequency + proccingSkillLineHitFrequency(G, skillLines);
+  return autoFrequency + proccingSkillLineHitFrequency(G, skillLines, splashTargetCount);
 }
 
 export function rogueStackDpsBoost(args: {

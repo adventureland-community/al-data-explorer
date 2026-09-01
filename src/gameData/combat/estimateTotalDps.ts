@@ -547,7 +547,11 @@ export function estimateTotalDps(
     sourceAttack: source.attack,
     simDurationMs,
     stackMax: rogueStackMaxFromG(G),
-    additionalHitFrequency: damagingSkillLineHitFrequency(G, skillLines),
+    additionalHitFrequency: damagingSkillLineHitFrequency(
+      G,
+      skillLines,
+      options?.splashTargetCount ?? 0,
+    ),
   });
   if (rogueBoost) {
     autoAttackDps += rogueBoost.dps;
@@ -563,7 +567,7 @@ export function estimateTotalDps(
     G,
     mergeMonsterAbilities(options?.targetMonsterKey, options?.monsterAbilities),
     // After skill rotation: server putrid uses info.procs hits (autos + proccing skills).
-    proccingPlayerHitFrequency(G, freq, skillLines),
+    proccingPlayerHitFrequency(G, freq, skillLines, options?.splashTargetCount ?? 0),
     options?.targetMonsterKey,
     source,
   );
@@ -638,8 +642,20 @@ export function estimateTotalDps(
       });
     }
   }
-  const dreturnHitFrequency = outgoingDreturnHitFrequency(G, source, freq, skillLines);
-  const reflectionHitFrequency = outgoingReflectionHitFrequency(G, source, freq, skillLines);
+  const dreturnHitFrequency = outgoingDreturnHitFrequency(
+    G,
+    source,
+    freq,
+    skillLines,
+    options?.splashTargetCount ?? 0,
+  );
+  const reflectionHitFrequency = outgoingReflectionHitFrequency(
+    G,
+    source,
+    freq,
+    skillLines,
+    options?.splashTargetCount ?? 0,
+  );
   const combatRiskLines = buildOutgoingCombatRiskLines(source, effectiveTarget, {
     hitDamageBeforeReflection,
     attackBeforeMitigation: source.attack * comboMult * attackMultFromBuff * fearMult,

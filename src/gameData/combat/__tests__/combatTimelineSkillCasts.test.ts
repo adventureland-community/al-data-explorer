@@ -193,6 +193,59 @@ describe("processTimelineSkillCasts reflection", () => {
     processTimelineSkillCasts(0, tickState, ctx);
     expect(tickState.magicalSkillHits).toBe(1);
   });
+
+  it("counts multi-target physical skill hits (cleave per-target commence_attack)", () => {
+    const tickState = baseTickState();
+    tickState.nextSkillAt = { cleave: 0 };
+    const cleave = G.skills.cleave;
+    const ctx: TimelineTickContext = {
+      G,
+      source: { attack: 100, frequency: 1, damage_type: "physical", range: 32 },
+      skillSource: { attack: 100, frequency: 1, damage_type: "physical", range: 32 },
+      target: { armor: 0, resistance: 0, hp: 10_000, dreturn: 30 },
+      abilities: {},
+      rng: () => 0.95,
+      timedSkills: [
+        {
+          key: "cleave",
+          label: cleave.name ?? "cleave",
+          cooldownMs: cleave.cooldown ?? 1000,
+          procs: Boolean(cleave.procs),
+          castMp: 0,
+          rollDamage: () => 500,
+        },
+      ],
+      oneHp: false,
+      hitMult: 1,
+      comboMult: 1,
+      scaledBaseHit: 100,
+      evasionChance: 0,
+      reflectionChance: 0,
+      missChance: 0,
+      avoidChance: 0,
+      merchantPreCapAttack: null,
+      sneakCooldownMs: 0,
+      splashTargetCount: 3,
+      splashFactorPerPrimaryHit: 0,
+      burnAbility: undefined,
+      restoreMpAttr0: 0,
+      attackMpCostAt: () => 0,
+      currentFreq: () => 1,
+      killBuffEvent: createKillBuffEventState(null, 100),
+      playerOutgoingMultAt: () => ({
+        frequencyMultiplier: 1,
+        attackMultiplier: 1,
+        skillBlockMultiplier: 1,
+      }),
+      targetAmpMultAt: () => 1,
+      forcePoison: false,
+      sugarrushDuration: 0,
+      onTargetCondition: () => {},
+    };
+
+    processTimelineSkillCasts(0, tickState, ctx);
+    expect(tickState.physicalSkillHits).toBe(4);
+  });
 });
 
 describe("processTimelineSkillCasts sustain", () => {

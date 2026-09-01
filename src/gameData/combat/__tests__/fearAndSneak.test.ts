@@ -5,6 +5,7 @@ import {
   estimateInvisSneakDps,
   fearAttackMultiplier,
   fearFromTargetPack,
+  outgoingDreturnHitFrequency,
   outgoingDreturnRisk,
   playerDreturnReturnDps,
 } from "../fearAndSneak";
@@ -281,6 +282,14 @@ describe("fear and sneak in total DPS", () => {
     const autosRisk = autosOnly.riskLines?.find((l) => l.key === "dreturn")?.perSecond ?? 0;
     const rotRisk = withCleave.riskLines?.find((l) => l.key === "dreturn")?.perSecond ?? 0;
     expect(rotRisk).toBeGreaterThan(autosRisk);
+  });
+
+  it("dreturn hit frequency scales with cleave multi-target casts", () => {
+    const lines = [{ key: "skill:cleave", dps: 100 }];
+    const melee = { damage_type: "physical" as const, range: 32 };
+    const soloFreq = outgoingDreturnHitFrequency(G, melee, 0, lines, 0);
+    const mobFreq = outgoingDreturnHitFrequency(G, melee, 0, lines, 3);
+    expect(mobFreq / soloFreq).toBeCloseTo(4, 5);
   });
 
   it("playerDreturnReturnDps credits melee physical only", () => {

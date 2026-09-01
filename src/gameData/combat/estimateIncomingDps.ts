@@ -86,6 +86,7 @@ function collectOutgoingSelfDamageRisk(
   dreturnOptions?: {
     G: CustomGData;
     skillLines?: { key: string; dps: number }[];
+    splashTargetCount?: number;
   },
 ): NonNullable<DpsBreakdown["riskLines"]> {
   if (playerHitFrequency <= 0) return [];
@@ -102,6 +103,7 @@ function collectOutgoingSelfDamageRisk(
         attacker,
         playerHitFrequency,
         dreturnOptions.skillLines,
+        dreturnOptions.splashTargetCount ?? 0,
       )
     : playerHitFrequency;
   const reflectionHitFrequency = dreturnOptions?.G
@@ -110,6 +112,7 @@ function collectOutgoingSelfDamageRisk(
         attacker,
         playerHitFrequency,
         dreturnOptions.skillLines,
+        dreturnOptions.splashTargetCount ?? 0,
       )
     : playerHitFrequency;
   return buildOutgoingCombatRiskLines(attacker, monster, {
@@ -152,6 +155,8 @@ export function estimateIncomingDps(
     targetMonsterKey?: string;
     /** G.maps key for freeze/poison/burn proc multipliers. */
     mapKey?: string;
+    /** Nearby mobs for multi-target skill hit frequency (cleave/cburst/3shot). */
+    splashTargetCount?: number;
     mode?: IncomingDpsMode;
     durationMs?: number;
     rng?: () => number;
@@ -221,6 +226,7 @@ export function estimateIncomingDps(
           assumeConsumables: options.assumeConsumables,
           inventory: options.inventory,
           gear: options.gear,
+          splashTargetCount: options.splashTargetCount,
         })
       : basePlayerHitFrequency;
   let effectivePlayerHitFrequency = proccingPlayerHitFrequency;
@@ -551,6 +557,7 @@ export function estimateIncomingDps(
     options?.G && options.useSkillRotation && options.classKey
       ? {
           G: options.G,
+          splashTargetCount: options.splashTargetCount ?? 0,
           skillLines: collectRotationProccingSkillLines(options.G, effectivePlayer, monster, {
             classKey: options.classKey,
             playerLevel: options.playerLevel,

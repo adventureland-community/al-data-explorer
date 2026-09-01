@@ -18,6 +18,7 @@ export type RotationProccingHitOptions = {
   gear?: { [slot in SlotType]?: ItemInfo };
   throwItem?: string;
   targetImmune?: boolean;
+  splashTargetCount?: number;
 };
 
 type ProccingSkillLine = { key: string; dps: number };
@@ -61,5 +62,5 @@ export function rotationProccingHitFrequency(
   options: RotationProccingHitOptions,
 ): number {
   const lines = collectRotationProccingSkillLines(G, source, target, options);
-  return proccingPlayerHitFrequency(G, autoFrequency, lines);
+  return proccingPlayerHitFrequency(G, autoFrequency, lines, options.splashTargetCount ?? 0);
 }

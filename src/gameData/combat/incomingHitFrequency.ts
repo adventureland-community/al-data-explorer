@@ -24,6 +24,7 @@ export function incomingProccingHitFrequency(
     gear?: { [slot in SlotType]?: ItemInfo };
     throwItem?: string;
     targetImmune?: boolean;
+    splashTargetCount?: number;
   },
 ): number {
   if (!options?.useSkillRotation || !options.classKey || autoFrequency <= 0) {
@@ -42,5 +43,6 @@ export function incomingProccingHitFrequency(
     gear: options.gear,
     throwItem: options.throwItem,
     targetImmune: options.targetImmune,
+    splashTargetCount: options.splashTargetCount,
   });
 }

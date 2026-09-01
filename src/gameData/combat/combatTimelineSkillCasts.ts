@@ -4,6 +4,7 @@ import type { TimelineTickContext, TimelineTickState } from "./combatTimelineTic
 import type { SlotTimedSkill } from "./gearSkillDps";
 import { applySkillKillMpGain } from "./skillSustain";
 import { onHitSustain, rogueStackBonusAtHit, rogueStackMaxFromG } from "./hitModifiers";
+import { skillHitsPerCast } from "./skillMpCost";
 import { gSkill } from "./gIndexTypes";
 import { outgoingHitBlocked } from "./outgoingHitBlockRoll";
 import { invincibleBlocksHit } from "./targetInvincible";
@@ -54,10 +55,13 @@ export function processTimelineSkillCasts(
     const hitBlocked = outgoingHitBlocked(ctx, skillDamageType);
     if (hitBlocked) {
       dmg = 0;
-    } else if (skillDamageType === "physical") {
-      tickState.physicalSkillHits += 1;
-    } else if (skillDamageType === "magical") {
-      tickState.magicalSkillHits += 1;
+    } else {
+      const hitsPerCast = skillHitsPerCast(ctx.G, skill.key, ctx.splashTargetCount);
+      if (skillDamageType === "physical") {
+        tickState.physicalSkillHits += hitsPerCast;
+      } else if (skillDamageType === "magical") {
+        tickState.magicalSkillHits += hitsPerCast;
+      }
     }
     if (invincibleBlocksHit(ctx.target, skillDamageType)) {
       dmg = 0;
