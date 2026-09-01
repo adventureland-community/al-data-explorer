@@ -6,6 +6,8 @@ export type OutgoingCombatRiskArgs = {
   hitDamageBeforeReflection: number;
   attackBeforeMitigation: number;
   hitFrequency: number;
+  /** Magical hits for reflection risk; defaults to hitFrequency. */
+  reflectionHitFrequency?: number;
   /** Physical melee hits for dreturn; defaults to hitFrequency. */
   dreturnHitFrequency?: number;
 };
@@ -21,7 +23,7 @@ export function buildOutgoingCombatRiskLines(
     source,
     target,
     args.hitDamageBeforeReflection,
-    args.hitFrequency,
+    args.reflectionHitFrequency ?? args.hitFrequency,
   );
   if (reflection) {
     lines.push({

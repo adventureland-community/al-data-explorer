@@ -13,6 +13,7 @@ import {
 } from "./monsterIncomingDebuffEventSim";
 import { createPlayerIncomingEventSim } from "./playerIncomingEventSim";
 import { simulateIncomingAutoAttackTimeline } from "./simulateIncomingAutoTimeline";
+import { outgoingReflectionHitFrequency } from "./hitModifiers";
 import { incomingProccingHitFrequency } from "./incomingHitFrequency";
 import { buildOutgoingCombatRiskLines } from "./outgoingCombatRiskLines";
 import {
@@ -103,10 +104,19 @@ function collectOutgoingSelfDamageRisk(
         dreturnOptions.skillLines,
       )
     : playerHitFrequency;
+  const reflectionHitFrequency = dreturnOptions?.G
+    ? outgoingReflectionHitFrequency(
+        dreturnOptions.G,
+        attacker,
+        playerHitFrequency,
+        dreturnOptions.skillLines,
+      )
+    : playerHitFrequency;
   return buildOutgoingCombatRiskLines(attacker, monster, {
     hitDamageBeforeReflection: damageBeforeReflection,
     attackBeforeMitigation: attacker.attack,
     hitFrequency: playerHitFrequency,
+    reflectionHitFrequency,
     dreturnHitFrequency,
   });
 }

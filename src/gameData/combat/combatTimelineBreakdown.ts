@@ -106,6 +106,7 @@ export function buildCombatTimelineBreakdown(sim: CombatTimelineSimResult): DpsB
     reflectionRiskHit,
     attackBeforeMitigation,
     dreturnHitFrequency,
+    reflectionHitFrequency,
   } = scalars;
   const { potionHpTotal, monsterHealTotal, goldStolenTotal, chargeBuffFreqIntegral } = totals;
 
@@ -126,6 +127,7 @@ export function buildCombatTimelineBreakdown(sim: CombatTimelineSimResult): DpsB
     abilityTotals,
     debuffProcCounts,
     physicalSkillHits,
+    magicalSkillHits,
   } = tickState;
 
   const autoAttackDps = autoDamage / seconds;
@@ -265,6 +267,11 @@ export function buildCombatTimelineBreakdown(sim: CombatTimelineSimResult): DpsB
   ];
 
   const measuredHitFreq = seconds > 0 && hits > 0 ? hits / seconds : attackFreq;
+  const autoReflectionHits = source.damage_type === "magical" ? hits : 0;
+  const measuredReflectionFreq =
+    seconds > 0 && autoReflectionHits + magicalSkillHits > 0
+      ? (autoReflectionHits + magicalSkillHits) / seconds
+      : reflectionHitFrequency;
   const measuredDreturnFreq =
     seconds > 0 && hits + physicalSkillHits > 0
       ? (hits + physicalSkillHits) / seconds
@@ -273,6 +280,7 @@ export function buildCombatTimelineBreakdown(sim: CombatTimelineSimResult): DpsB
     hitDamageBeforeReflection: reflectionRiskHit,
     attackBeforeMitigation,
     hitFrequency: measuredHitFreq,
+    reflectionHitFrequency: measuredReflectionFreq,
     dreturnHitFrequency: measuredDreturnFreq,
   });
   const goldRiskLines =

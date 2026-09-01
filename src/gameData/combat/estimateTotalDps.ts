@@ -10,6 +10,7 @@ import { estimateHitDamage, type HitDamageTarget } from "./estimateHitDamage";
 import { resolveSimAttackMpCost } from "./skillMpCost";
 import {
   buildSustainLines,
+  outgoingReflectionHitFrequency,
   playerReflectionReturnDps,
   stunDebuffLine,
   rogueStackDpsBoost,
@@ -638,10 +639,12 @@ export function estimateTotalDps(
     }
   }
   const dreturnHitFrequency = outgoingDreturnHitFrequency(G, source, freq, skillLines);
+  const reflectionHitFrequency = outgoingReflectionHitFrequency(G, source, freq, skillLines);
   const combatRiskLines = buildOutgoingCombatRiskLines(source, effectiveTarget, {
     hitDamageBeforeReflection,
     attackBeforeMitigation: source.attack * comboMult * attackMultFromBuff * fearMult,
     hitFrequency: freq,
+    reflectionHitFrequency,
     dreturnHitFrequency,
   });
   const riskLines = [

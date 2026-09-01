@@ -23,7 +23,7 @@ import {
 import { resolveBestAutoSwing, type ResolvedAutoSwing } from "./attackShareDps";
 import { comboDamageMultiplier } from "./comboMultiplier";
 import { estimateClassBuffUplift, poisonousBuffSchedule } from "./classBuffDps";
-import { incDmgAmpMult, targetHasOneHp } from "./hitModifiers";
+import { incDmgAmpMult, outgoingReflectionHitFrequency, targetHasOneHp } from "./hitModifiers";
 import { createKillBuffEventState } from "./killBuffEventSim";
 import { createPlayerOutgoingEventSim } from "./playerOutgoingEventSim";
 import { createTargetIncDmgAmpEventSim } from "./targetIncDmgAmpEventSim";
@@ -191,6 +191,12 @@ export function buildCombatTimelineRun(
     attackFreq,
     rotationSkillLines,
   );
+  const reflectionHitFrequency = outgoingReflectionHitFrequency(
+    G,
+    source,
+    attackFreq,
+    rotationSkillLines,
+  );
   const skillAttackMult = attackMultiplier * fearMult;
   const skillSource =
     skillAttackMult !== 1 ? { ...source, attack: source.attack * skillAttackMult } : source;
@@ -278,6 +284,7 @@ export function buildCombatTimelineRun(
     reflectionRiskHit,
     attackBeforeMitigation,
     dreturnHitFrequency,
+    reflectionHitFrequency,
   };
 
   if (baseFreq <= 0 || durationMs <= 0) {
@@ -322,6 +329,7 @@ export function buildCombatTimelineRun(
     splashDamage: 0,
     hits: 0,
     physicalSkillHits: 0,
+    magicalSkillHits: 0,
     remainingHp: target.hp ?? Number.POSITIVE_INFINITY,
     rogueHitIndex: 0,
     rogueStackBonusDamage: 0,

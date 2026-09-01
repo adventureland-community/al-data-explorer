@@ -56,6 +56,8 @@ export function processTimelineSkillCasts(
       dmg = 0;
     } else if (skillDamageType === "physical") {
       tickState.physicalSkillHits += 1;
+    } else if (skillDamageType === "magical") {
+      tickState.magicalSkillHits += 1;
     }
     if (invincibleBlocksHit(ctx.target, skillDamageType)) {
       dmg = 0;

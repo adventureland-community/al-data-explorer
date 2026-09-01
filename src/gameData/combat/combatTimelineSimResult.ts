@@ -38,6 +38,8 @@ export type CombatTimelineSimScalars = {
   attackBeforeMitigation: number;
   /** Formulation physical melee hit rate for dreturn (autos + physical skills). */
   dreturnHitFrequency: number;
+  /** Formulation magical hit rate for reflection (autos + magical skills). */
+  reflectionHitFrequency: number;
 };
 
 /** Totals accumulated during the event loop for breakdown assembly. */

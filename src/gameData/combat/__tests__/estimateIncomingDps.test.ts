@@ -580,6 +580,30 @@ describe("reflection helpers", () => {
     );
   });
 
+  it("reflection risk includes magical skill hits with rotation", () => {
+    const G = loadCombatTestG();
+    const xmagen = combatTestMonsterEntityPlain(G, "xmagen");
+    const mage = combatTestClass(G, "mage");
+    const gear = { mainhand: matrixItemAtLevel("staff", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: mage,
+      level: 80,
+      gear,
+      G,
+    });
+    const autosOnly = estimateTotalDps(stats, xmagen, G, gear, { classKey: "mage" });
+    const withCburst = estimateTotalDps(stats, xmagen, G, gear, {
+      classKey: "mage",
+      useSkillRotation: true,
+      playerLevel: 80,
+      playerMp: stats.mp,
+      playerAttackMpCost: stats.mp_cost,
+    });
+    const autosRisk = autosOnly.riskLines?.find((l) => l.key === "reflection")?.perSecond ?? 0;
+    const rotRisk = withCburst.riskLines?.find((l) => l.key === "reflection")?.perSecond ?? 0;
+    expect(rotRisk).toBeGreaterThan(autosRisk);
+  });
+
   it("playerReflectionReturnDps credits magical monsters only", () => {
     const magical = playerReflectionReturnDps(
       { reflection: 30 },

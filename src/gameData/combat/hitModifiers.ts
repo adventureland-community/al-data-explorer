@@ -254,7 +254,7 @@ export function playerReflectionReturnDps(
 export function skillLineHitFrequency(
   G: CustomGData,
   lines: { key: string; dps: number }[] | undefined,
-  options?: { onlyProccing?: boolean; onlyPhysical?: boolean },
+  options?: { onlyProccing?: boolean; onlyPhysical?: boolean; onlyMagical?: boolean },
 ): number {
   if (!lines) return 0;
   let freq = 0;
@@ -267,6 +267,10 @@ export function skillLineHitFrequency(
       if (skill?.share === "attack" || skill?.share === "quickpunch") continue;
       const damageType = skill?.damage_type ?? "physical";
       if (damageType !== "physical") continue;
+    }
+    if (options?.onlyMagical) {
+      if (skill?.share === "attack" || skill?.share === "quickpunch") continue;
+      if (skill?.damage_type !== "magical") continue;
     }
     const cooldownMs = skill?.cooldown;
     if (cooldownMs && cooldownMs > 0) {
@@ -300,6 +304,29 @@ export function physicalSkillLineHitFrequency(
   lines: { key: string; dps: number }[] | undefined,
 ): number {
   return skillLineHitFrequency(G, lines, { onlyPhysical: true });
+}
+
+/** Timed rotation magical skill hits (excludes attack/quickpunch share and pure). */
+export function magicalSkillLineHitFrequency(
+  G: CustomGData,
+  lines: { key: string; dps: number }[] | undefined,
+): number {
+  return skillLineHitFrequency(G, lines, { onlyMagical: true });
+}
+
+/** Magical hit rate for reflection risk (autos + timed magical skills). */
+export function outgoingReflectionHitFrequency(
+  G: CustomGData,
+  source: Pick<CombatEntity, "damage_type">,
+  autoFrequency: number,
+  skillLines?: { key: string; dps: number }[],
+): number {
+  let freq = 0;
+  if (source.damage_type === "magical") {
+    freq += autoFrequency;
+  }
+  freq += magicalSkillLineHitFrequency(G, skillLines);
+  return freq;
 }
 
 /** Auto frequency plus proccing skill hits — server putrid applies on info.procs hits only. */
