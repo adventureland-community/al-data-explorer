@@ -112,6 +112,29 @@ export function recordSkillConditionProc(
   debuffProcCounts[condKey] = (debuffProcCounts[condKey] ?? 0) + 1;
 }
 
+/** Server commence_attack: zero-damage utility skills apply when target.hp > 0. */
+export function utilityConditionApplies(targetHp?: number): boolean {
+  if (targetHp == null) return true;
+  return targetHp > 0;
+}
+
+/** Condition-only hostile skills (stomp, curse, entangle) with attack = 0. */
+export function recordUtilitySkillConditionProc(
+  G: CustomGData,
+  skillKey: string,
+  procTarget: HitDamageTarget,
+  debuffProcCounts: Record<string, number>,
+): void {
+  if (procTarget.immune) return;
+  const skill = gSkill(G, skillKey);
+  const condKey = skill?.condition;
+  if (!condKey) return;
+  const cond = gConditionEntry(G, condKey);
+  if (cond?.buff) return;
+  if (!utilityConditionApplies(procTarget.hp)) return;
+  debuffProcCounts[condKey] = (debuffProcCounts[condKey] ?? 0) + 1;
+}
+
 export function burnTicksInDuration(durationMs: number, tickMs = BURN_TICK_MS): number {
   return Math.floor(durationMs / tickMs);
 }

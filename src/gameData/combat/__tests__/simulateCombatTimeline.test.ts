@@ -95,4 +95,55 @@ describe("simulateCombatTimeline live HP", () => {
     expect(bd.abilityLines?.some((l) => l.key === "skill:poisonarrow")).toBe(true);
     expect(debuffProcCount(bd, "poisoned")).toBeGreaterThan(0);
   });
+
+  it("priest curse applies cursed in event sim", () => {
+    const priest = combatTestClass(G, "priest");
+    const gear = { mainhand: matrixItemAtLevel("wand", 0) };
+    const priestStats = resolveCombatStatsFromLoadout({
+      characterClass: priest,
+      level: 80,
+      gear,
+      G,
+    });
+    const target = { ...baseEnt, hp: DEFAULT_COMBAT_TEST_HP };
+
+    const bd = estimateTotalDps(priestStats, target, G, gear, {
+      classKey: "priest",
+      mode: "event",
+      durationMs: 10_000,
+      useSkillRotation: true,
+      playerLevel: 80,
+      playerMp: priestStats.mp,
+      playerAttackMpCost: priestStats.mp_cost,
+      rng: () => 0.5,
+    });
+
+    expect(debuffProcCount(bd, "cursed")).toBeGreaterThan(0);
+  });
+
+  it("warrior stomp applies stunned in event sim", () => {
+    const warrior = combatTestClass(G, "warrior");
+    const gear = { mainhand: matrixItemAtLevel("basher", 0) };
+    const warriorStats = resolveCombatStatsFromLoadout({
+      characterClass: warrior,
+      level: 80,
+      gear,
+      G,
+    });
+    const target = { ...baseEnt, hp: DEFAULT_COMBAT_TEST_HP };
+
+    const bd = estimateTotalDps(warriorStats, target, G, gear, {
+      classKey: "warrior",
+      mode: "event",
+      durationMs: 30_000,
+      mainhandWtype: "basher",
+      useSkillRotation: true,
+      playerLevel: 80,
+      playerMp: warriorStats.mp,
+      playerAttackMpCost: warriorStats.mp_cost,
+      rng: () => 0.5,
+    });
+
+    expect(debuffProcCount(bd, "stunned")).toBeGreaterThan(0);
+  });
 });

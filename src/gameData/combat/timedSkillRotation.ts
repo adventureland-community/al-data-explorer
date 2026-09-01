@@ -39,6 +39,10 @@ export type TimedClassSkill = {
   killMpGain?: (hitDamage: number, targetHpBeforeHit: number) => number | null;
   /** Optional post-roll damage cap (e.g. merchant throw non-lethal). */
   capDealtDamage?: (rolledDamage: number, ctx: { remainingHp: number; oneHp: boolean }) => number;
+  /** Zero-damage utility cast (stomp, curse, entangle). */
+  conditionOnly?: boolean;
+  /** MP consumed per cast (utility skills). */
+  castMp?: number;
 };
 
 function skillSourceFor(source: CombatEntity, skill: SkillEntry): CombatEntity {
@@ -392,6 +396,110 @@ export function collectTimedClassSkills(
     if (!skillSlotRequirementsMet(skill, gear)) continue;
     if (hostileSkillBlockedByImmunity(G, key, target)) continue;
     const timed = skillToTimed(key, skill, skillCtx);
+    if (timed) skills.push(timed);
+  }
+
+  return skills;
+}
+
+function utilitySkillToTimed(
+  key: string,
+  skill: SkillEntry,
+  ctx: TimedSkillContext,
+): TimedClassSkill | null {
+  if (!isUtilityOnlySkill(key, skill)) return null;
+  const cooldownMs = skill.cooldown;
+  if (!cooldownMs || cooldownMs <= 0) return null;
+  if (
+    !skillConsumeRequirementsMet(skill, {
+      assumeConsumables: ctx.assumeConsumables,
+      inventory: ctx.inventory,
+    })
+  ) {
+    return null;
+  }
+
+  const castMp = resolveSkillCastMpCost(key, skill, ctx.attackMpCost, ctx.mpReduction);
+  if (castMp > 0 && ctx.playerMp != null && castMp > ctx.playerMp) return null;
+
+  return {
+    key,
+    label: skill.name ?? key,
+    cooldownMs,
+    procs: false,
+    conditionOnly: true,
+    castMp,
+    rollDamage: (_source, _target, _opts, rng) => {
+      if (ctx.mpState && castMp > 0) {
+        ctx.mpState.current = rollMpAfterConsume(
+          {
+            currentMp: ctx.mpState.current,
+            rawMp: castMp,
+            maxMp: ctx.mpState.max,
+            attr0: ctx.restoreMpAttr0 ?? 0,
+            mpReduction: ctx.mpReduction,
+            humanoidSkillTarget: Boolean(ctx.humanoidSkillTarget),
+          },
+          rng,
+        );
+      }
+      return 0;
+    },
+  };
+}
+
+/** Zero-damage hostile utility skills for event simulation (stomp, curse, entangle). */
+export function collectTimedUtilitySkills(
+  target: HitDamageTarget,
+  G: CustomGData,
+  options: {
+    classKey: string;
+    playerLevel: number;
+    mainhandWtype?: string;
+    playerMp?: number;
+    playerAttackMpCost?: number;
+    mpReduction?: number;
+    mpState?: { current: number; max: number };
+    assumeConsumables?: boolean;
+    inventory?: string[];
+    restoreMpAttr0?: number;
+    humanoidSkillTarget?: boolean;
+  },
+): TimedClassSkill[] {
+  const {
+    classKey,
+    playerLevel,
+    mainhandWtype,
+    playerMp,
+    playerAttackMpCost = 1,
+    mpReduction = 0,
+    mpState,
+    assumeConsumables,
+    inventory,
+    restoreMpAttr0,
+    humanoidSkillTarget,
+  } = options;
+  const skillCtx: TimedSkillContext = {
+    playerMp,
+    attackMpCost: playerAttackMpCost,
+    mpReduction,
+    splashTargetCount: 0,
+    mpState,
+    assumeConsumables,
+    inventory,
+    restoreMpAttr0,
+    humanoidSkillTarget,
+  };
+  const classSkills = listClassSkills(G, classKey, playerLevel);
+  const skills: TimedClassSkill[] = [];
+
+  for (const [key, skill] of classSkills) {
+    if (!isUtilityOnlySkill(key, skill)) continue;
+    if (skill.monsters === false) continue;
+    if (skill.target === "player" && skill.monsters !== true) continue;
+    if (skill.wtype && !skillWtypeMatches(skill.wtype, mainhandWtype)) continue;
+    if (hostileSkillBlockedByImmunity(G, key, target)) continue;
+    const timed = utilitySkillToTimed(key, skill, skillCtx);
     if (timed) skills.push(timed);
   }
 
