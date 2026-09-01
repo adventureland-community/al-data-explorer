@@ -1,3 +1,4 @@
+import { createKillBuffEventState } from "../killBuffEventSim";
 import { processDueTimelineAutoAttacks } from "../combatTimelineAutoAttacks";
 import { processTimelineSkillCasts } from "../combatTimelineSkillCasts";
 import type { TimelineTickContext, TimelineTickState } from "../combatTimelineTickState";
@@ -67,13 +68,7 @@ describe("timeline tick state", () => {
       restoreMpAttr0: 0,
       attackMpCostAt: () => 0,
       currentFreq: () => 10,
-      killBuffEvent: {
-        outputMult: () => 1,
-        onSkillHit: () => {},
-        recordAutoHit: () => {},
-        freqBonus: () => 0,
-        tick: () => {},
-      },
+      killBuffEvent: createKillBuffEventState(null, 100),
       playerOutgoingMultAt: () => ({
         frequencyMultiplier: 1,
         attackMultiplier: 1,

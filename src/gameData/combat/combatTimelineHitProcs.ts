@@ -74,7 +74,7 @@ export function applyTimelineOnHitProcs(args: {
   t: number;
   procTarget: HitDamageTarget;
   burns: ActiveBurn[];
-  burnAbility: GearAbilities["burn"];
+  burnAbility: GearAbility | undefined;
   G: CustomGData;
   source: CombatEntity;
   abilities: GearAbilities;

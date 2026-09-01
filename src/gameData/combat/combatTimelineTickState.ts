@@ -1,6 +1,7 @@
 import type { ActiveBurn } from "./abilityProc";
 import type { ActiveFixedDot } from "./conditionModel";
 import type { GearAbilities } from "./combatTimelineHitProcs";
+import type { GearAbility } from "./estimateAbilityDps";
 import type { CustomGData } from "../../GDataContext";
 import type { HitDamageTarget } from "./estimateHitDamage";
 import type { KillBuffEventState } from "./killBuffEventSim";
@@ -60,7 +61,7 @@ export type TimelineTickContext = {
   sneakCooldownMs: number;
   splashTargetCount: number;
   splashFactorPerPrimaryHit: number;
-  burnAbility: GearAbilities["burn"];
+  burnAbility: GearAbility | undefined;
   restoreMpAttr0: number;
   attackMpCostAt: (time: number) => number;
   currentFreq: (time: number) => number;
