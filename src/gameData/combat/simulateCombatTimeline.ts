@@ -1,19 +1,19 @@
 import { ItemInfo, SlotType, ClassKey } from "typed-adventureland";
 
 import { CustomGData } from "../../GDataContext";
-import { collectSplashHitStats, totalSplashPerHit, type ActiveBurn } from "./abilityProc";
+import { collectSplashHitStats, totalSplashPerHit } from "./abilityProc";
 import {
   chargeBuffAttackMpCostDelta,
   chargeBuffFrequencyBonus,
   sugarrushAttackMpCostDeltaWeighted,
   tickBurnDoTs,
   tickFixedDoTs,
-  type ActiveFixedDot,
 } from "./conditionModel";
 import { createChargeBuffEventSim } from "./chargeBuffEventSim";
 import { processDueTimelineAutoAttacks } from "./combatTimelineAutoAttacks";
 import { withEventDebuffProcCounts } from "./combatTimelineHitProcs";
 import { processTimelineSkillCasts } from "./combatTimelineSkillCasts";
+import type { TimelineTickContext, TimelineTickState } from "./combatTimelineTickState";
 import { timelineStepMs } from "./combatTimelineSchedule";
 import { estimateHitDamage, type HitDamageTarget } from "./estimateHitDamage";
 import { resolveSimAttackMpCost } from "./skillMpCost";
@@ -290,56 +290,60 @@ export function simulateCombatTimeline(
     };
   }
 
-  let autoDamage = 0;
-  let abilityDamage = 0;
   let monsterHealTotal = 0;
-  let splashDamage = 0;
-  let sustainHp = 0;
-  let manastealMpTotal = 0;
   let potionHpTotal = 0;
-  let skillKillMpTotal = 0;
-  let restoreMpAutoTotal = 0;
-  let restoreMpSkillTotal = 0;
   const restoreMpAttr0 = abilities.restore_mp?.attr0 ?? 0;
-  let hits = 0;
-  let rogueHitIndex = 0;
   let t = 0;
-  let nextAttackAt = 0;
-  let burns: ActiveBurn[] = [];
-  let fixedDots: ActiveFixedDot[] = [];
-  let sugarrushUntil = 0;
-  let targetMpRemaining = target.mp;
   const sugarrushDuration = sugarrushDurationMs(G);
   const sugarrushFreqBonus = sugarrushFrequencyBonus(G);
-  const abilityTotals: Record<string, number> = {};
-  const debuffProcCounts: Record<string, number> = {};
-  let goldRemaining = options?.playerGold;
-  let remainingHp = target.hp ?? Number.POSITIVE_INFINITY;
   const oneHp = targetHasOneHp(target);
   const monsterAttackFrequency = options?.monsterAttackFrequency ?? target.frequency ?? 0;
+  const goldRemainingStart = options?.playerGold;
   const monsterGoldsteal =
-    goldRemaining != null && monsterGoldstealEnabled(G, options?.targetMonsterKey);
+    goldRemainingStart != null && monsterGoldstealEnabled(G, options?.targetMonsterKey);
   const monsterGoldstealLandFactor =
     monsterGoldsteal && monsterAttackFrequency > 0
       ? monsterGoldstealHitLandFactor(combatTarget, source)
       : 0;
   const effectiveMonsterGoldstealFreq = monsterAttackFrequency * monsterGoldstealLandFactor;
   const merchantPreCapAttack =
-    options?.classKey === "merchant" && goldRemaining != null
+    options?.classKey === "merchant" && goldRemainingStart != null
       ? source.attack * comboMult * attackMultiplier * fearMult
       : null;
-  let goldSpentTotal = 0;
   let goldStolenTotal = 0;
   let nextMonsterGoldstealAt = monsterGoldsteal && effectiveMonsterGoldstealFreq > 0 ? 0 : Infinity;
   const sneakCooldownMs =
     options?.useSkillRotation && options.classKey === "rogue"
       ? G.skills.invis?.reuse_cooldown ?? 12_000
       : 0;
-  let nextSneakAt = 0;
-  let sneakBonusDamage = 0;
-  let rogueStackBonusDamage = 0;
   const sneakMult = INVIS_SNEAK_MULTIPLIER;
   let nextPotionAt = 0;
+  const tickState: TimelineTickState = {
+    nextAttackAt: 0,
+    nextSkillAt,
+    autoDamage: 0,
+    abilityDamage: 0,
+    splashDamage: 0,
+    hits: 0,
+    remainingHp: target.hp ?? Number.POSITIVE_INFINITY,
+    rogueHitIndex: 0,
+    rogueStackBonusDamage: 0,
+    sneakBonusDamage: 0,
+    nextSneakAt: 0,
+    restoreMpAutoTotal: 0,
+    restoreMpSkillTotal: 0,
+    skillKillMpTotal: 0,
+    sustainHp: 0,
+    manastealMpTotal: 0,
+    targetMpRemaining: target.mp,
+    goldRemaining: goldRemainingStart,
+    goldSpentTotal: 0,
+    burns: [],
+    fixedDots: [],
+    sugarrushUntil: 0,
+    abilityTotals: {},
+    debuffProcCounts: {},
+  };
   const potionConfig = resolvePotionSimConfig({
     potionSim: options?.potionSim,
     assumeMpPotions: options?.assumeMpPotions,
@@ -384,9 +388,44 @@ export function simulateCombatTimeline(
     let freq = attackFreq;
     freq += chargeBuffEvent?.frequencyBonusAt(time) ?? 0;
     freq *= playerOutgoingMultAt(time).frequencyMultiplier;
-    if (time < sugarrushUntil) freq += sugarrushFreqBonus;
+    if (time < tickState.sugarrushUntil) freq += sugarrushFreqBonus;
     freq += killBuffEvent.freqBonus(time);
     return freq;
+  };
+
+  const tickCtx: TimelineTickContext = {
+    G,
+    source,
+    skillSource,
+    target,
+    options,
+    abilities,
+    rng,
+    timedSkills,
+    mpState,
+    oneHp,
+    hitMult,
+    comboMult,
+    scaledBaseHit,
+    evasionChance,
+    reflectionChance,
+    missChance,
+    avoidChance,
+    merchantPreCapAttack,
+    sneakCooldownMs,
+    splashTargetCount,
+    splashFactorPerPrimaryHit,
+    burnAbility,
+    restoreMpAttr0,
+    attackMpCostAt,
+    currentFreq,
+    killBuffEvent,
+    playerOutgoingMultAt,
+    targetAmpMultAt,
+    playerOutgoingEvent: playerOutgoingEvent ?? undefined,
+    forcePoison: false,
+    sugarrushDuration,
+    onTargetCondition,
   };
 
   while (t < durationMs) {
@@ -395,13 +434,13 @@ export function simulateCombatTimeline(
 
     while (
       monsterGoldsteal &&
-      goldRemaining != null &&
+      tickState.goldRemaining != null &&
       effectiveMonsterGoldstealFreq > 0 &&
       t >= nextMonsterGoldstealAt
     ) {
-      if (goldRemaining > 0) {
-        const stolen = applyMonsterGoldstealHit(goldRemaining, rng);
-        goldRemaining = stolen.gold;
+      if (tickState.goldRemaining > 0) {
+        const stolen = applyMonsterGoldstealHit(tickState.goldRemaining, rng);
+        tickState.goldRemaining = stolen.gold;
         goldStolenTotal += stolen.stolen;
       }
       nextMonsterGoldstealAt += 1000 / effectiveMonsterGoldstealFreq;
@@ -420,163 +459,36 @@ export function simulateCombatTimeline(
     if (hpPotionDef && t >= nextHpPotionAt) {
       nextHpPotionAt = t + hpPotionDef.cooldownMs;
       const restored = effectivePotionRestore(hpPotionDef, G, potionConfig.poisoned);
-      sustainHp += restored;
+      tickState.sustainHp += restored;
       potionHpTotal += restored;
     }
 
-    const forcePoison = poisonousSchedule != null && t < poisonousUntil;
+    tickCtx.forcePoison = poisonousSchedule != null && t < poisonousUntil;
+    processTimelineSkillCasts(t, tickState, tickCtx);
+    processDueTimelineAutoAttacks(t, tickState, tickCtx);
 
-    const skillCastState = processTimelineSkillCasts(
-      t,
-      {
-        nextSkillAt,
-        abilityDamage,
-        remainingHp,
-        rogueHitIndex,
-        rogueStackBonusDamage,
-        restoreMpSkillTotal,
-        skillKillMpTotal,
-        burns,
-        fixedDots,
-        sugarrushUntil,
-        abilityTotals,
-        debuffProcCounts,
-      },
-      {
-        G,
-        source,
-        skillSource,
-        target,
-        options,
-        abilities,
-        rng,
-        timedSkills,
-        mpState,
-        oneHp,
-        hitMult,
-        comboMult,
-        killBuffEvent,
-        playerOutgoingMultAt,
-        targetAmpMultAt,
-        burnAbility,
-        forcePoison,
-        sugarrushDuration,
-        onTargetCondition,
-        playerOutgoingEvent: playerOutgoingEvent ?? undefined,
-      },
-    );
-    Object.assign(nextSkillAt, skillCastState.nextSkillAt);
-    abilityDamage = skillCastState.abilityDamage;
-    remainingHp = skillCastState.remainingHp;
-    rogueHitIndex = skillCastState.rogueHitIndex;
-    rogueStackBonusDamage = skillCastState.rogueStackBonusDamage;
-    restoreMpSkillTotal = skillCastState.restoreMpSkillTotal;
-    skillKillMpTotal = skillCastState.skillKillMpTotal;
-    burns = skillCastState.burns;
-    fixedDots = skillCastState.fixedDots;
-    sugarrushUntil = skillCastState.sugarrushUntil;
-    Object.assign(abilityTotals, skillCastState.abilityTotals);
-    Object.assign(debuffProcCounts, skillCastState.debuffProcCounts);
+    const stepMs = timelineStepMs(t, durationMs, tickState.nextAttackAt);
 
-    const autoAttackState = processDueTimelineAutoAttacks(
-      t,
-      {
-        nextAttackAt,
-        autoDamage,
-        abilityDamage,
-        splashDamage,
-        hits,
-        remainingHp,
-        rogueHitIndex,
-        rogueStackBonusDamage,
-        sneakBonusDamage,
-        nextSneakAt,
-        restoreMpAutoTotal,
-        sustainHp,
-        manastealMpTotal,
-        targetMpRemaining,
-        goldRemaining,
-        goldSpentTotal,
-        burns,
-        sugarrushUntil,
-        abilityTotals,
-        debuffProcCounts,
-      },
-      {
-        G,
-        source,
-        target,
-        options,
-        abilities,
-        rng,
-        scaledBaseHit,
-        hitMult,
-        oneHp,
-        evasionChance,
-        reflectionChance,
-        missChance,
-        avoidChance,
-        merchantPreCapAttack,
-        sneakCooldownMs,
-        splashTargetCount,
-        splashFactorPerPrimaryHit,
-        burnAbility,
-        restoreMpAttr0,
-        mpState,
-        attackMpCostAt,
-        currentFreq,
-        killBuffEvent,
-        playerOutgoingMultAt,
-        targetAmpMultAt,
-        playerOutgoingEvent: playerOutgoingEvent ?? undefined,
-        forcePoison,
-        sugarrushDuration,
-        onTargetCondition,
-      },
-    );
-    nextAttackAt = autoAttackState.nextAttackAt;
-    autoDamage = autoAttackState.autoDamage;
-    abilityDamage = autoAttackState.abilityDamage;
-    splashDamage = autoAttackState.splashDamage;
-    hits = autoAttackState.hits;
-    remainingHp = autoAttackState.remainingHp;
-    rogueHitIndex = autoAttackState.rogueHitIndex;
-    rogueStackBonusDamage = autoAttackState.rogueStackBonusDamage;
-    sneakBonusDamage = autoAttackState.sneakBonusDamage;
-    nextSneakAt = autoAttackState.nextSneakAt;
-    restoreMpAutoTotal = autoAttackState.restoreMpAutoTotal;
-    sustainHp = autoAttackState.sustainHp;
-    manastealMpTotal = autoAttackState.manastealMpTotal;
-    targetMpRemaining = autoAttackState.targetMpRemaining;
-    goldRemaining = autoAttackState.goldRemaining;
-    goldSpentTotal = autoAttackState.goldSpentTotal;
-    burns = autoAttackState.burns;
-    sugarrushUntil = autoAttackState.sugarrushUntil;
-    Object.assign(abilityTotals, autoAttackState.abilityTotals);
-    Object.assign(debuffProcCounts, autoAttackState.debuffProcCounts);
-
-    const stepMs = timelineStepMs(t, durationMs, nextAttackAt);
-
-    const burnTick = tickBurnDoTs(burns, stepMs);
-    burns = burnTick.burns;
-    abilityDamage += burnTick.damage;
+    const burnTick = tickBurnDoTs(tickState.burns, stepMs);
+    tickState.burns = burnTick.burns;
+    tickState.abilityDamage += burnTick.damage;
     if (burnTick.damage > 0) {
-      abilityTotals.burn = (abilityTotals.burn ?? 0) + burnTick.damage;
-      remainingHp = Math.max(0, remainingHp - burnTick.damage);
+      tickState.abilityTotals.burn = (tickState.abilityTotals.burn ?? 0) + burnTick.damage;
+      tickState.remainingHp = Math.max(0, tickState.remainingHp - burnTick.damage);
     }
 
-    const fixedDotTick = tickFixedDoTs(fixedDots, stepMs);
-    fixedDots = fixedDotTick.dots;
+    const fixedDotTick = tickFixedDoTs(tickState.fixedDots, stepMs);
+    tickState.fixedDots = fixedDotTick.dots;
     if (fixedDotTick.damage > 0) {
-      abilityDamage += fixedDotTick.damage;
-      abilityTotals.eburn = (abilityTotals.eburn ?? 0) + fixedDotTick.damage;
-      remainingHp = Math.max(0, remainingHp - fixedDotTick.damage);
+      tickState.abilityDamage += fixedDotTick.damage;
+      tickState.abilityTotals.eburn = (tickState.abilityTotals.eburn ?? 0) + fixedDotTick.damage;
+      tickState.remainingHp = Math.max(0, tickState.remainingHp - fixedDotTick.damage);
     }
     if (fixedDotTick.heal > 0) {
       monsterHealTotal += fixedDotTick.heal;
-      abilityTotals.eheal = (abilityTotals.eheal ?? 0) + fixedDotTick.heal;
-      const maxHp = target.hp ?? remainingHp;
-      remainingHp = Math.min(maxHp, remainingHp + fixedDotTick.heal);
+      tickState.abilityTotals.eheal = (tickState.abilityTotals.eheal ?? 0) + fixedDotTick.heal;
+      const maxHp = target.hp ?? tickState.remainingHp;
+      tickState.remainingHp = Math.min(maxHp, tickState.remainingHp + fixedDotTick.heal);
     }
 
     killBuffEvent.tick(stepMs, t);
@@ -589,6 +501,22 @@ export function simulateCombatTimeline(
   }
 
   const seconds = durationMs / 1000;
+  const {
+    autoDamage,
+    abilityDamage,
+    splashDamage,
+    hits,
+    sustainHp,
+    manastealMpTotal,
+    skillKillMpTotal,
+    restoreMpAutoTotal,
+    restoreMpSkillTotal,
+    sneakBonusDamage,
+    rogueStackBonusDamage,
+    goldSpentTotal,
+    abilityTotals,
+    debuffProcCounts,
+  } = tickState;
   const autoAttackDps = autoDamage / seconds;
   const abilityDps = abilityDamage / seconds;
   const splashDps = splashDamage / seconds;

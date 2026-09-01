@@ -1,0 +1,79 @@
+import type { ActiveBurn } from "./abilityProc";
+import type { ActiveFixedDot } from "./conditionModel";
+import type { GearAbilities } from "./combatTimelineHitProcs";
+import type { CustomGData } from "../../GDataContext";
+import type { HitDamageTarget } from "./estimateHitDamage";
+import type { KillBuffEventState } from "./killBuffEventSim";
+import type { MergedTimedSkill } from "./mergedTimedSkills";
+import type { PlayerOutgoingEventSim } from "./playerOutgoingEventSim";
+import type { CombatEntity } from "./types";
+import type { TotalDpsOptions } from "./totalDpsTypes";
+
+/** Mutable per-timeline combat state shared by skill casts and auto-attacks. */
+export type TimelineTickState = {
+  nextAttackAt: number;
+  nextSkillAt: Record<string, number>;
+  autoDamage: number;
+  abilityDamage: number;
+  splashDamage: number;
+  hits: number;
+  remainingHp: number;
+  rogueHitIndex: number;
+  rogueStackBonusDamage: number;
+  sneakBonusDamage: number;
+  nextSneakAt: number;
+  restoreMpAutoTotal: number;
+  restoreMpSkillTotal: number;
+  skillKillMpTotal: number;
+  sustainHp: number;
+  manastealMpTotal: number;
+  targetMpRemaining: number | undefined;
+  goldRemaining?: number;
+  goldSpentTotal: number;
+  burns: ActiveBurn[];
+  fixedDots: ActiveFixedDot[];
+  sugarrushUntil: number;
+  abilityTotals: Record<string, number>;
+  debuffProcCounts: Record<string, number>;
+};
+
+/** Read-only timeline context built once before the main loop. */
+export type TimelineTickContext = {
+  G: CustomGData;
+  source: CombatEntity;
+  skillSource: CombatEntity;
+  target: HitDamageTarget;
+  options?: TotalDpsOptions;
+  abilities: GearAbilities;
+  rng: () => number;
+  timedSkills: MergedTimedSkill[];
+  mpState?: { current: number; max: number };
+  oneHp: boolean;
+  hitMult: number;
+  comboMult: number;
+  scaledBaseHit: number;
+  evasionChance: number;
+  reflectionChance: number;
+  missChance: number;
+  avoidChance: number;
+  merchantPreCapAttack: number | null;
+  sneakCooldownMs: number;
+  splashTargetCount: number;
+  splashFactorPerPrimaryHit: number;
+  burnAbility: GearAbilities["burn"];
+  restoreMpAttr0: number;
+  attackMpCostAt: (time: number) => number;
+  currentFreq: (time: number) => number;
+  killBuffEvent: KillBuffEventState;
+  playerOutgoingMultAt: (time: number) => {
+    frequencyMultiplier: number;
+    attackMultiplier: number;
+    skillBlockMultiplier: number;
+  };
+  targetAmpMultAt: (time: number) => number;
+  playerOutgoingEvent?: PlayerOutgoingEventSim;
+  /** Updated each tick before skill/auto processing. */
+  forcePoison: boolean;
+  sugarrushDuration: number;
+  onTargetCondition: (key: string) => void;
+};
