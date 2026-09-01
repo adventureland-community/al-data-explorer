@@ -114,7 +114,11 @@ export function buildCombatTimelineRun(
       : null;
   const killBuffEvent = createKillBuffEventState(purifyKillBuff, classBaseOutput);
 
-  const { damage: baseHit, mitigationMult } = estimateHitDamage(source, target, {
+  const {
+    damage: baseHit,
+    damageBeforeReflection: plainDamageBeforeReflection,
+    mitigationMult,
+  } = estimateHitDamage(source, target, {
     ...options,
     expectedCrit: false,
     expectedEvasion: false,
@@ -129,6 +133,7 @@ export function buildCombatTimelineRun(
   const comboMult = comboDamageMultiplier(options?.comboStacks ?? 1, source.attack);
 
   let perSwingHit = baseHit;
+  let perSwingReflectionHit = plainDamageBeforeReflection;
   let autoSwing: ResolvedAutoSwing | undefined;
   if (options?.useSkillRotation && options.classKey) {
     const swing = resolveBestAutoSwing(source, target, G, {
@@ -141,6 +146,7 @@ export function buildCombatTimelineRun(
     });
     autoSwing = swing;
     perSwingHit = swing.perSwingDamage;
+    perSwingReflectionHit = swing.damageBeforeReflection;
   }
   const fearInfo = fearFromTargetPack({
     splashTargetCount: options?.splashTargetCount ?? 0,
@@ -153,6 +159,10 @@ export function buildCombatTimelineRun(
   const scaledBaseHit = (target as { "1hp"?: boolean })["1hp"]
     ? 1
     : perSwingHit * comboMult * attackMultiplier * fearMult;
+  const reflectionRiskHit = (target as { "1hp"?: boolean })["1hp"]
+    ? 0
+    : perSwingReflectionHit * comboMult * fearMult;
+  const attackBeforeMitigation = source.attack * comboMult * attackMultiplier * fearMult;
   const skillAttackMult = attackMultiplier * fearMult;
   const skillSource =
     skillAttackMult !== 1 ? { ...source, attack: source.attack * skillAttackMult } : source;
@@ -237,6 +247,8 @@ export function buildCombatTimelineRun(
     fearInfo,
     classBaseOutput,
     sneakMult,
+    reflectionRiskHit,
+    attackBeforeMitigation,
   };
 
   if (baseFreq <= 0 || durationMs <= 0) {

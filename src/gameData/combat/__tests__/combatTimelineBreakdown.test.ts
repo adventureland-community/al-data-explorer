@@ -40,11 +40,18 @@ function makeSim(overrides: {
   totals?: Partial<CombatTimelineSimResult["totals"]>;
   options?: CombatTimelineSimResult["options"];
   scalars?: Partial<CombatTimelineSimResult["scalars"]>;
+  source?: CombatTimelineSimResult["source"];
+  combatTarget?: CombatEntity;
 }): CombatTimelineSimResult {
   const G = loadCombatTestG();
-  const source = { attack: 500, frequency: 2, damage_type: "physical" as const };
+  const source = overrides.source ?? {
+    attack: 500,
+    frequency: 2,
+    damage_type: "physical" as const,
+  };
   const target = { armor: 0, resistance: 0, hp: 10_000 };
-  const combatTarget = { ...target, frequency: 1 } as CombatEntity;
+  const combatTarget =
+    overrides.combatTarget ?? ({ ...target, frequency: 1 } as CombatEntity);
   return {
     G,
     source,
@@ -70,6 +77,8 @@ function makeSim(overrides: {
       fearInfo: { targetCount: 1, courageBudget: 0, fear: 0 },
       classBaseOutput: 100,
       sneakMult: 2,
+      reflectionRiskHit: 100,
+      attackBeforeMitigation: 500,
       ...overrides.scalars,
     },
     totals: {
@@ -172,5 +181,53 @@ describe("buildCombatTimelineBreakdown", () => {
     const gold = bd.riskLines?.find((l) => l.key === "gold");
     expect(gold?.perSecond).toBeCloseTo(150, 5);
     expect(gold?.detail).toContain("stolen");
+  });
+
+  it("adds dreturn risk line for physical melee vs dreturn target", () => {
+    const bd = buildCombatTimelineBreakdown(
+      makeSim({
+        source: { attack: 1000, frequency: 2, damage_type: "physical", range: 18 },
+        combatTarget: {
+          armor: 0,
+          resistance: 0,
+          hp: 10_000,
+          dreturn: 30,
+          attack: 0,
+          frequency: 1,
+          damage_type: "physical",
+        } as CombatEntity,
+        tickState: baseTickState({ hits: 20 }),
+        scalars: {
+          reflectionRiskHit: 800,
+          attackBeforeMitigation: 1000,
+        },
+      }),
+    );
+    const dreturn = bd.riskLines?.find((l) => l.key === "dreturn");
+    expect(dreturn?.perSecond).toBeCloseTo(Math.ceil(300) * 2, 5);
+  });
+
+  it("adds reflection risk line for magical vs reflective target", () => {
+    const bd = buildCombatTimelineBreakdown(
+      makeSim({
+        source: { attack: 500, frequency: 2, damage_type: "magical", range: 120 },
+        combatTarget: {
+          armor: 0,
+          resistance: 0,
+          hp: 10_000,
+          reflection: 30,
+          attack: 0,
+          frequency: 1,
+          damage_type: "physical",
+        } as CombatEntity,
+        tickState: baseTickState({ hits: 20 }),
+        scalars: {
+          reflectionRiskHit: 150,
+          attackBeforeMitigation: 500,
+        },
+      }),
+    );
+    const reflection = bd.riskLines?.find((l) => l.key === "reflection");
+    expect(reflection?.perSecond).toBeCloseTo(150 * 2 * 0.3, 5);
   });
 });

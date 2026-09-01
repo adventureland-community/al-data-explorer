@@ -4,7 +4,7 @@ import type { PlayerStatBucket } from "./applyItemStats";
 import type { GearAbility } from "./estimateAbilityDps";
 import { collectGearAbilities } from "./estimateAbilityDps";
 import { estimateHitDamage } from "./estimateHitDamage";
-import { outgoingDreturnRisk } from "./fearAndSneak";
+import { buildOutgoingCombatRiskLines } from "./outgoingCombatRiskLines";
 import { monsterIncomingDebuffImpact, type SkillUtilityDebuffSchedule } from "./gConditions";
 import {
   createMonsterIncomingDebuffEventSim,
@@ -12,7 +12,6 @@ import {
 } from "./monsterIncomingDebuffEventSim";
 import { createPlayerIncomingEventSim } from "./playerIncomingEventSim";
 import { simulateIncomingAutoAttackTimeline } from "./simulateIncomingAutoTimeline";
-import { outgoingReflectionRisk } from "./hitModifiers";
 import { incomingProccingHitFrequency } from "./incomingHitFrequency";
 import {
   estimateIncomingClassBuffModifiers,
@@ -89,34 +88,12 @@ function collectOutgoingSelfDamageRisk(
   };
   if (!attacker.attack || attacker.attack <= 0) return [];
 
-  const lines: NonNullable<DpsBreakdown["riskLines"]> = [];
   const { damageBeforeReflection } = estimateHitDamage(attacker, monster);
-  const reflection = outgoingReflectionRisk(
-    attacker,
-    monster,
-    damageBeforeReflection,
-    playerHitFrequency,
-  );
-  if (reflection) {
-    lines.push({
-      key: "reflection",
-      label: "Reflect risk",
-      perSecond: reflection.perSecond,
-      detail: reflection.detail,
-    });
-  }
-  const dreturn = outgoingDreturnRisk(attacker, monster, playerHitFrequency, {
+  return buildOutgoingCombatRiskLines(attacker, monster, {
+    hitDamageBeforeReflection: damageBeforeReflection,
     attackBeforeMitigation: attacker.attack,
+    hitFrequency: playerHitFrequency,
   });
-  if (dreturn) {
-    lines.push({
-      key: "dreturn",
-      label: "Damage return",
-      perSecond: dreturn.perSecond,
-      detail: dreturn.detail,
-    });
-  }
-  return lines;
 }
 
 /** Monster auto-attack DPS against a player loadout (incoming damage). */

@@ -10,7 +10,7 @@ import {
   estimateAbilityDps,
 } from "./estimateAbilityDps";
 import { buildEventSimOverlayLines, mergeEventAbilityLines } from "./eventSimOverlayLines";
-import { estimateHitDamage, type HitDamageTarget } from "./estimateHitDamage";
+import type { HitDamageTarget } from "./estimateHitDamage";
 import { buildOutgoingCombatRiskLines } from "./outgoingCombatRiskLines";
 import { playerReflectionReturnDps, stunDebuffLine } from "./hitModifiers";
 import { playerDreturnReturnDps } from "./fearAndSneak";
@@ -103,6 +103,8 @@ export function buildCombatTimelineBreakdown(sim: CombatTimelineSimResult): DpsB
     fearInfo,
     classBaseOutput,
     sneakMult,
+    reflectionRiskHit,
+    attackBeforeMitigation,
   } = scalars;
   const { potionHpTotal, monsterHealTotal, goldStolenTotal, chargeBuffFreqIntegral } = totals;
 
@@ -260,15 +262,10 @@ export function buildCombatTimelineBreakdown(sim: CombatTimelineSimResult): DpsB
     ...collectEscapistTargetEffects(G, options?.targetMonsterKey),
   ];
 
-  const { damageBeforeReflection } = estimateHitDamage(source, target, {
-    ...options,
-    expectedEvasion: false,
-    ignoreInvincible: true,
-  });
   const measuredHitFreq = seconds > 0 && hits > 0 ? hits / seconds : attackFreq;
   const combatRiskLines = buildOutgoingCombatRiskLines(source, combatTarget, {
-    hitDamageBeforeReflection: damageBeforeReflection,
-    attackBeforeMitigation: source.attack * comboMult * attackMultiplier * fearMult,
+    hitDamageBeforeReflection: reflectionRiskHit,
+    attackBeforeMitigation,
     hitFrequency: measuredHitFreq,
   });
   const goldRiskLines =

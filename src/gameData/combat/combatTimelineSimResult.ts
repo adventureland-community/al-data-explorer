@@ -32,6 +32,10 @@ export type CombatTimelineSimScalars = {
   fearInfo: { targetCount: number; courageBudget: number; fear: number };
   classBaseOutput: number;
   sneakMult: number;
+  /** Pre-mitigation hit for reflection risk (combo/fear/attack-share; not class attack buff). */
+  reflectionRiskHit: number;
+  /** Pre-mitigation attack for dreturn risk (combo × class attack buff × fear). */
+  attackBeforeMitigation: number;
 };
 
 /** Totals accumulated during the event loop for breakdown assembly. */
