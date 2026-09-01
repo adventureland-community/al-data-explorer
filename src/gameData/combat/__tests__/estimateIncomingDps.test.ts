@@ -102,6 +102,39 @@ describe("estimateIncomingDps", () => {
     expect(melee.secondsToDeath!).toBeLessThan(ranged.secondsToDeath!);
   });
 
+  it("risk lines use proccing hit rate when skill rotation is on", () => {
+    const G = loadCombatTestG();
+    const armadillo = combatTestMonsterEntityPlain(G, "armadillo");
+    const rogue = combatTestClass(G, "rogue");
+    const gear = { mainhand: matrixItemAtLevel("dagger", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: rogue,
+      level: 80,
+      gear,
+      G,
+    });
+    const autosOnly = estimateIncomingDps(armadillo, stats, {
+      G,
+      playerHitFrequency: stats.frequency,
+      playerDamageType: stats.damage_type,
+    });
+    const withRotation = estimateIncomingDps(armadillo, stats, {
+      G,
+      playerHitFrequency: stats.frequency,
+      playerDamageType: stats.damage_type,
+      useSkillRotation: true,
+      classKey: "rogue",
+      playerLevel: 80,
+      playerMp: stats.mp,
+      playerStats: stats,
+      gear,
+      assumeConsumables: true,
+    });
+    const autosRisk = autosOnly.riskLines?.find((l) => l.key === "dreturn")?.perSecond ?? 0;
+    const rotRisk = withRotation.riskLines?.find((l) => l.key === "dreturn")?.perSecond ?? 0;
+    expect(rotRisk).toBeGreaterThan(autosRisk);
+  });
+
   it("porcupine dreturn dominates TTD vs monster autos alone", () => {
     const G = loadCombatTestG();
     const porcupine = combatTestMonsterEntityPlain(G, "porcupine");

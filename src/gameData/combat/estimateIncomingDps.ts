@@ -232,7 +232,8 @@ export function estimateIncomingDps(
     if (monsterPlayerImpact.lines.length > 0) {
       incomingBuffLines.push(...monsterPlayerImpact.lines);
     }
-    effectivePlayerHitFrequency = proccingPlayerHitFrequency * monsterPlayerImpact.frequencyMultiplier;
+    effectivePlayerHitFrequency =
+      proccingPlayerHitFrequency * monsterPlayerImpact.frequencyMultiplier;
   }
 
   if (options?.G && abilities && effectivePlayerHitFrequency > 0 && options?.mode !== "event") {
@@ -543,7 +544,7 @@ export function estimateIncomingDps(
   const riskLines = collectOutgoingSelfDamageRisk(
     effectivePlayer,
     monster,
-    options?.playerHitFrequency ?? 0,
+    effectivePlayerHitFrequency,
     options?.playerDamageType,
   );
   if (options?.G) {

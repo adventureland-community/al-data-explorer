@@ -51,4 +51,17 @@ describe("charge buff event sim", () => {
     ).toBe(true);
     expect(event.totalDps / formulation.totalDps).toBeCloseTo(1, 0);
   });
+
+  it("schedules more than 20 autos per second with charge buff (no stepMs cap)", () => {
+    const simMs = 10_000;
+    const event = estimateTotalDps(stats, ent, G, gear, {
+      classKey: "mage",
+      assumeChargeBuffs: true,
+      mode: "event",
+      durationMs: simMs,
+      rng: () => 0.5,
+    });
+    const hitsPerSec = (event.simIterations ?? 0) / (simMs / 1000);
+    expect(hitsPerSec).toBeGreaterThan(30);
+  });
 });
