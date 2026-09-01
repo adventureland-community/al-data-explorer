@@ -230,4 +230,39 @@ describe("simulateCombatTimeline live HP", () => {
     const mobRisk = mob.riskLines?.find((l) => l.key === "dreturn")?.perSecond ?? 0;
     expect(mobRisk).toBeGreaterThan(soloRisk);
   });
+
+  it("event sim dreturn risk scales with explosion splash auto hits", () => {
+    const paladin = combatTestClass(G, "paladin");
+    const gear = { mainhand: matrixItemAtLevel("vhammer", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: paladin,
+      level: 80,
+      gear,
+      G,
+    });
+    const armadillo = monsterToCombatEntity(G.monsters.armadillo);
+    expect(armadillo.dreturn).toBeGreaterThan(0);
+
+    const common = {
+      classKey: "paladin" as const,
+      mode: "event" as const,
+      durationMs: 20_000,
+      playerLevel: 80,
+      mainhandWtype: "mace",
+      playerMp: stats.mp,
+      playerAttackMpCost: stats.mp_cost,
+      rng: () => 0.5,
+    };
+    const solo = estimateTotalDps(stats, armadillo, G, gear, {
+      ...common,
+      splashTargetCount: 0,
+    });
+    const mob = estimateTotalDps(stats, armadillo, G, gear, {
+      ...common,
+      splashTargetCount: 3,
+    });
+    const soloRisk = solo.riskLines?.find((l) => l.key === "dreturn")?.perSecond ?? 0;
+    const mobRisk = mob.riskLines?.find((l) => l.key === "dreturn")?.perSecond ?? 0;
+    expect(mobRisk).toBeGreaterThan(soloRisk);
+  });
 });

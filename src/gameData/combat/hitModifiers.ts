@@ -1,7 +1,7 @@
 import { damageMultiplier } from "./damageMultiplier";
 import type { CustomGData } from "../../GDataContext";
 import { gSkill } from "./gIndexTypes";
-import { cburstChannelMp } from "./mpPoolModel";
+import { channelMpForSkillCast } from "./skillMpChannel";
 import { skillHitsPerCast } from "./skillMpCost";
 import { skillReflectionCommenceAttack } from "./skillDamageMultipliers";
 import type { CombatEntity } from "./types";
@@ -209,9 +209,9 @@ export function outgoingReflectionRiskBlended(
       if (!cooldownMs || cooldownMs <= 0) continue;
       const channelMp =
         skillKey === "cburst" && playerMp != null
-          ? cburstChannelMp(playerMp)
+          ? channelMpForSkillCast("cburst", playerMp)
           : skillKey === "burst" && playerMp != null
-          ? playerMp
+          ? channelMpForSkillCast("burst", playerMp)
           : undefined;
       const commence = skillReflectionCommenceAttack(
         G,

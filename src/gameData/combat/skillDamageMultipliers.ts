@@ -46,6 +46,16 @@ export function skillCommenceIAttack(
   return sourceAttack;
 }
 
+/** Scale pre-mitigation auto i_attack to a skill's commence_attack base. */
+export function skillScaledCommenceAttack(
+  attackBeforeMitigation: number,
+  sourceAttack: number,
+  skillCommence: number,
+): number {
+  if (sourceAttack <= 0 || attackBeforeMitigation <= 0 || skillCommence <= 0) return 0;
+  return attackBeforeMitigation * (skillCommence / sourceAttack);
+}
+
 /**
  * commence_attack base for reflection self-damage (complete_attack early return).
  * MP-ratio skills use channeled MP; weapon magical skills scale from auto i_attack.
@@ -71,7 +81,6 @@ export function skillReflectionCommenceAttack(
   }
   if (skill.damage_type !== "magical") return 0;
   if (skill.damage && skill.damage > 0) return skill.damage;
-  if (sourceAttack <= 0 || attackBeforeMitigation <= 0) return 0;
   const commence = skillCommenceIAttack(G, skillKey, sourceAttack);
-  return attackBeforeMitigation * (commence / sourceAttack);
+  return skillScaledCommenceAttack(attackBeforeMitigation, sourceAttack, commence);
 }

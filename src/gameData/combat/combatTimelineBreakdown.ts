@@ -129,6 +129,7 @@ export function buildCombatTimelineBreakdown(sim: CombatTimelineSimResult): DpsB
     debuffProcCounts,
     physicalSkillHits,
     magicalSkillHits,
+    splashAutoHits,
   } = tickState;
 
   const autoAttackDps = autoDamage / seconds;
@@ -269,13 +270,15 @@ export function buildCombatTimelineBreakdown(sim: CombatTimelineSimResult): DpsB
 
   const measuredHitFreq = seconds > 0 && hits > 0 ? hits / seconds : attackFreq;
   const autoReflectionHits = source.damage_type === "magical" ? hits : 0;
+  const magicalSplashHits = source.damage_type === "magical" ? splashAutoHits : 0;
+  const physicalSplashHits = source.damage_type === "physical" ? splashAutoHits : 0;
   const measuredReflectionFreq =
-    seconds > 0 && autoReflectionHits + magicalSkillHits > 0
-      ? (autoReflectionHits + magicalSkillHits) / seconds
+    seconds > 0 && autoReflectionHits + magicalSkillHits + magicalSplashHits > 0
+      ? (autoReflectionHits + magicalSkillHits + magicalSplashHits) / seconds
       : reflectionHitFrequency;
   const measuredDreturnFreq =
-    seconds > 0 && hits + physicalSkillHits > 0
-      ? (hits + physicalSkillHits) / seconds
+    seconds > 0 && hits + physicalSkillHits + physicalSplashHits > 0
+      ? (hits + physicalSkillHits + physicalSplashHits) / seconds
       : dreturnHitFrequency;
   const combatRiskLines = buildOutgoingCombatRiskLines(source, combatTarget, {
     hitDamageBeforeReflection: reflectionRiskHit,

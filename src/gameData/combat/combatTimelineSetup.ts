@@ -353,6 +353,7 @@ export function buildCombatTimelineRun(
     debuffProcCounts: {},
     dreturnSelfDamageTotal: 0,
     reflectionSelfDamageTotal: 0,
+    splashAutoHits: 0,
   };
 
   const potionConfig = resolvePotionSimConfig({

@@ -1,7 +1,7 @@
 import { physicalSkillLineHitFrequency } from "./hitModifiers";
 import type { CustomGData } from "../../GDataContext";
 import { gSkill } from "./gIndexTypes";
-import { skillCommenceIAttack } from "./skillDamageMultipliers";
+import { skillCommenceIAttack, skillScaledCommenceAttack } from "./skillDamageMultipliers";
 import { skillHitsPerCast } from "./skillMpCost";
 import type { CombatEntity, DamageType } from "./types";
 
@@ -117,7 +117,7 @@ export function skillDreturnIAttack(
 ): number {
   if (sourceAttack <= 0 || attackBeforeMitigation <= 0) return 0;
   const commence = skillCommenceIAttack(G, skillKey, sourceAttack);
-  return attackBeforeMitigation * (commence / sourceAttack);
+  return skillScaledCommenceAttack(attackBeforeMitigation, sourceAttack, commence);
 }
 
 /**

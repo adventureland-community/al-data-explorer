@@ -6,7 +6,7 @@ import { applySkillKillMpGain } from "./skillSustain";
 import { onHitSustain, rogueStackBonusAtHit, rogueStackMaxFromG } from "./hitModifiers";
 import { skillHitsPerCast } from "./skillMpCost";
 import { gSkill } from "./gIndexTypes";
-import { cburstChannelMp } from "./mpPoolModel";
+import { channelMpForSkillCast } from "./skillMpChannel";
 import { skillReflectionCommenceAttack } from "./skillDamageMultipliers";
 import { dreturnSelfDamagePerHit, skillDreturnIAttack } from "./fearAndSneak";
 import { resolveMultiTargetSkillHits } from "./outgoingHitBlockRoll";
@@ -56,12 +56,7 @@ export function processTimelineSkillCasts(
     const skillDamageType = gSkill(ctx.G, skill.key)?.damage_type;
     let dmg = skill.rollDamage(ctx.skillSource, ctx.target, ctx.options, ctx.rng);
     const hitsPerCast = skillHitsPerCast(ctx.G, skill.key, ctx.splashTargetCount);
-    const channelMp =
-      skill.key === "cburst"
-        ? cburstChannelMp(mpBeforeSkillCast ?? mpState?.current ?? 0)
-        : skill.key === "burst"
-        ? mpBeforeSkillCast ?? mpState?.current ?? 0
-        : undefined;
+    const channelMp = channelMpForSkillCast(skill.key, mpBeforeSkillCast ?? mpState?.current ?? 0);
     const commencePerTarget = skillReflectionCommenceAttack(
       ctx.G,
       skill.key,

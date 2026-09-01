@@ -605,6 +605,10 @@ export function estimateTotalDps(
     freq,
     hitDamage,
   );
+  const autoSplashHitMultiplier =
+    splashDps > 0 && (options?.splashTargetCount ?? 0) > 0
+      ? 1 + (options?.splashTargetCount ?? 0)
+      : 1;
   const sustainLines = buildSustainLines(source, hitDamage, freq, effectiveTarget.hp, {
     targetMp: effectiveTarget.mp,
     durationMs: simDurationMs,
@@ -665,7 +669,7 @@ export function estimateTotalDps(
     G,
     skillLines,
     splashTargetCount: options?.splashTargetCount ?? 0,
-    autoHitFrequency: freq,
+    autoHitFrequency: freq * autoSplashHitMultiplier,
     playerMp: options?.playerMp,
   });
   const riskLines = [

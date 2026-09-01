@@ -36,6 +36,7 @@ describe("timeline tick state", () => {
       debuffProcCounts: {},
       dreturnSelfDamageTotal: 0,
       reflectionSelfDamageTotal: 0,
+      splashAutoHits: 0,
     };
 
     const skillSource = { attack: 500, frequency: 1, damage_type: "physical" as const };
