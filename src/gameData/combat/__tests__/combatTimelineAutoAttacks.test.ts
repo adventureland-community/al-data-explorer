@@ -1,0 +1,128 @@
+import { processDueTimelineAutoAttacks } from "../combatTimelineAutoAttacks";
+import { createKillBuffEventState } from "../killBuffEventSim";
+import type { TimelineTickContext, TimelineTickState } from "../combatTimelineTickState";
+import { loadCombatTestG } from "../testing/combatTestFixtures";
+
+function makeCtx(
+  overrides: Partial<TimelineTickContext> & { rng?: () => number },
+): TimelineTickContext {
+  const G = loadCombatTestG();
+  const rng = overrides.rng ?? (() => 0.5);
+  return {
+    G,
+    source: { attack: 100, frequency: 10, damage_type: "physical" },
+    skillSource: { attack: 100, frequency: 10, damage_type: "physical" },
+    target: { armor: 0, resistance: 0, hp: 10_000 },
+    abilities: {},
+    rng,
+    timedSkills: [],
+    oneHp: false,
+    hitMult: 1,
+    comboMult: 1,
+    scaledBaseHit: 100,
+    evasionChance: 0,
+    reflectionChance: 0,
+    missChance: 0,
+    avoidChance: 0,
+    merchantPreCapAttack: null,
+    sneakCooldownMs: 0,
+    splashTargetCount: 0,
+    splashFactorPerPrimaryHit: 0,
+    burnAbility: undefined,
+    restoreMpAttr0: 0,
+    attackMpCostAt: () => 0,
+    currentFreq: () => 10,
+    killBuffEvent: createKillBuffEventState(null, 100),
+    playerOutgoingMultAt: () => ({
+      frequencyMultiplier: 1,
+      attackMultiplier: 1,
+      skillBlockMultiplier: 1,
+    }),
+    targetAmpMultAt: () => 1,
+    forcePoison: false,
+    sugarrushDuration: 0,
+    onTargetCondition: () => {},
+    ...overrides,
+  };
+}
+
+function baseTickState(): TimelineTickState {
+  return {
+    nextAttackAt: 0,
+    nextSkillAt: {},
+    autoDamage: 0,
+    abilityDamage: 0,
+    splashDamage: 0,
+    hits: 0,
+    remainingHp: 10_000,
+    rogueHitIndex: 0,
+    rogueStackBonusDamage: 0,
+    sneakBonusDamage: 0,
+    nextSneakAt: 0,
+    restoreMpAutoTotal: 0,
+    restoreMpSkillTotal: 0,
+    skillKillMpTotal: 0,
+    sustainHp: 0,
+    manastealMpTotal: 0,
+    targetMpRemaining: undefined,
+    goldSpentTotal: 0,
+    burns: [],
+    fixedDots: [],
+    sugarrushUntil: 0,
+    abilityTotals: {},
+    debuffProcCounts: {},
+  };
+}
+
+describe("processDueTimelineAutoAttacks", () => {
+  it("skips damage when evasion roll succeeds", () => {
+    let roll = 0;
+    const ctx = makeCtx({
+      evasionChance: 50,
+      rng: () => {
+        roll += 1;
+        return roll === 1 ? 0.1 : 0.9;
+      },
+    });
+    const tickState = baseTickState();
+    processDueTimelineAutoAttacks(0, tickState, ctx);
+    expect(tickState.hits).toBe(0);
+    expect(tickState.autoDamage).toBe(0);
+    expect(tickState.nextAttackAt).toBeGreaterThan(0);
+  });
+
+  it("lands hit when evasion roll fails", () => {
+    const ctx = makeCtx({
+      evasionChance: 50,
+      rng: () => 0.9,
+    });
+    const tickState = baseTickState();
+    processDueTimelineAutoAttacks(0, tickState, ctx);
+    expect(tickState.hits).toBe(1);
+    expect(tickState.autoDamage).toBeGreaterThan(0);
+  });
+
+  it("skips damage on magical reflection proc", () => {
+    const ctx = makeCtx({
+      reflectionChance: 100,
+      rng: () => 0.1,
+    });
+    const tickState = baseTickState();
+    processDueTimelineAutoAttacks(0, tickState, ctx);
+    expect(tickState.hits).toBe(0);
+    expect(tickState.autoDamage).toBe(0);
+  });
+
+  it("scales merchant hits by remaining gold", () => {
+    const ctx = makeCtx({
+      merchantPreCapAttack: 1000,
+      scaledBaseHit: 1000,
+      rng: () => 0.95,
+    });
+    const tickState = { ...baseTickState(), goldRemaining: 100 };
+    processDueTimelineAutoAttacks(0, tickState, ctx);
+    expect(tickState.hits).toBe(1);
+    expect(tickState.autoDamage).toBeLessThan(1000);
+    expect(tickState.goldSpentTotal).toBeGreaterThan(0);
+  });
+});
