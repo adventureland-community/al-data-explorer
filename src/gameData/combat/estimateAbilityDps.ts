@@ -21,9 +21,7 @@ import { abilityProcRateOnMap, type MapProcMultipliers } from "./mapProcMultipli
 import { gearConditionProcsBlocked } from "./targetImmunity";
 import type { CombatEntity } from "./types";
 import type { HitDamageTarget } from "./estimateHitDamage";
-
-type SkillKey = keyof CustomGData["skills"];
-type ConditionKey = keyof CustomGData["conditions"];
+import type { ConditionKey, SkillKey } from "./gIndexTypes";
 
 export type GearAbility = {
   key: string;

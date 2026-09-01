@@ -4,9 +4,7 @@ import { estimateHitDamage, type HitDamageTarget } from "./estimateHitDamage";
 import { skillSlotRequirementsMet, skillWtypeMatches } from "./skillRequirements";
 import { hostileSkillBlockedByImmunity } from "./targetImmunity";
 import type { CombatEntity, CombatSimOptions } from "./types";
-
-type SkillKey = keyof CustomGData["skills"];
-type SkillEntry = CustomGData["skills"][SkillKey] & { max_targets?: number };
+import type { SkillEntry, SkillKey } from "./gIndexTypes";
 
 function multiTargetCount(skillKey: string, skill: SkillEntry, splashTargetCount: number): number {
   const maxTargets = skill.max_targets ?? (skillKey === "3shot" ? 3 : skillKey === "5shot" ? 5 : 1);

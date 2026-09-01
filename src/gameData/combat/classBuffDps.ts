@@ -1,10 +1,7 @@
 import { CustomGData } from "../../GDataContext";
 import { resolveSkillCastMpCost } from "./skillMpCost";
 import { skillConsumeRequirementsMet } from "./skillRequirements";
-
-type SkillKey = keyof CustomGData["skills"];
-type SkillEntry = CustomGData["skills"][SkillKey];
-type ConditionKey = keyof CustomGData["conditions"];
+import type { ConditionKey, SkillEntry, SkillKey } from "./gIndexTypes";
 
 export type ClassBuffUplift = {
   /** Sustained frequency bonus from buffs (e.g. warcry). */
