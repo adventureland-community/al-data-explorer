@@ -1,5 +1,5 @@
-import type { CustomGData } from "../../GDataContext";
 import type { ItemInfo, SlotType } from "typed-adventureland";
+import type { CustomGData } from "../../GDataContext";
 import { applyPlayerConditionStats } from "./playerConditions";
 import { modifyPlayerStatsByAttributes, type LoadoutClassDef } from "../loadoutStats";
 import type { PlayerStatBucket } from "./applyItemStats";
@@ -12,7 +12,9 @@ import type { CombatEntity } from "./types";
 import { sustainedPlayerReflection } from "./reflectionCap";
 import { SERVER_EVASION_CAP } from "./serverCombatOverrides";
 
-type SkillEntry = CustomGData["skills"][string];
+type SkillKey = keyof CustomGData["skills"];
+type ConditionKey = keyof CustomGData["conditions"];
+type SkillEntry = CustomGData["skills"][SkillKey];
 
 function buffUptime(durationMs: number, cooldownMs: number): number {
   if (cooldownMs <= 0 || durationMs <= 0) return 0;
@@ -85,7 +87,7 @@ function applyDefensiveBuffSkill(
 } | null {
   if (!skill.condition || !skill.cooldown || skill.cooldown <= 0) return null;
 
-  const cond = G.conditions?.[skill.condition];
+  const cond = G.conditions?.[skill.condition as ConditionKey];
   if (!cond?.buff) return null;
 
   const hasDefensive =
@@ -195,7 +197,7 @@ export function estimateIncomingClassBuffModifiers(
     evasionBonus += applied.evasionBonus;
     reflectionBonus += applied.reflectionBonus;
     if (applied.reflectionBonus > 0 && skill.condition === "reflection") {
-      const cond = G.conditions?.[skill.condition];
+      const cond = G.conditions?.[skill.condition as ConditionKey];
       const durationMs = skill.duration ?? cond?.duration ?? 0;
       reflectionBuffUptime = Math.max(
         reflectionBuffUptime,
@@ -206,13 +208,13 @@ export function estimateIncomingClassBuffModifiers(
   };
 
   if (classKey) {
-    for (const [key, skill] of Object.entries(G.skills) as [string, SkillEntry][]) {
-      if (!skill.class?.includes(classKey)) continue;
+    for (const [key, skill] of Object.entries(G.skills) as [SkillKey, SkillEntry][]) {
+      if (!(skill.class as readonly string[] | undefined)?.includes(classKey)) continue;
       trySkill(key, skill);
     }
   }
 
-  for (const [key, skill] of Object.entries(G.skills) as [string, SkillEntry][]) {
+  for (const [key, skill] of Object.entries(G.skills) as [SkillKey, SkillEntry][]) {
     if (skill.class && skill.class.length > 0) continue;
     if (!skill.slot || (skill.slot as unknown[]).length === 0) continue;
     if (!skillSlotRequirementsMet(skill, gear)) continue;
@@ -261,9 +263,10 @@ export function monsterAuraPlayerDebuffModifiers(
   let incDmgAmpBonus = 0;
 
   for (const [key, def] of Object.entries(abilities)) {
-    const auraCond = def.condition ?? G.skills[key]?.condition;
-    if (!(def.aura || G.skills[key]?.aura) || !auraCond) continue;
-    const cond = G.conditions?.[auraCond];
+    const skillDef = G.skills[key as SkillKey];
+    const auraCond = def.condition ?? skillDef?.condition;
+    if (!(def.aura || skillDef?.aura) || !auraCond) continue;
+    const cond = G.conditions?.[auraCond as ConditionKey];
     if (!cond?.debuff) continue;
 
     const debuffBucket = { ...flatStats };
@@ -279,7 +282,7 @@ export function monsterAuraPlayerDebuffModifiers(
     evasionBonus += debuffEvasion - baseEvasion;
     incDmgAmpBonus += conditionIncDmgAmp(G, auraCond);
 
-    const radius = def.radius ?? G.skills[key]?.range;
+    const radius = def.radius ?? skillDef?.range;
     lines.push(conditionDebuffLine(G, auraCond, radius != null ? `${radius} range aura` : "aura"));
   }
 
@@ -300,9 +303,10 @@ export function collectMonsterAuraPlayerConditionKeys(
   if (!abilities) return [];
   const keys: string[] = [];
   for (const [key, def] of Object.entries(abilities)) {
-    const auraCond = def.condition ?? G.skills[key]?.condition;
-    if (!(def.aura || G.skills[key]?.aura) || !auraCond) continue;
-    if (!G.conditions?.[auraCond]?.debuff) continue;
+    const skillDef = G.skills[key as SkillKey];
+    const auraCond = def.condition ?? skillDef?.condition;
+    if (!(def.aura || skillDef?.aura) || !auraCond) continue;
+    if (!G.conditions?.[auraCond as ConditionKey]?.debuff) continue;
     if (!keys.includes(auraCond)) keys.push(auraCond);
   }
   return keys;
@@ -314,10 +318,11 @@ function monsterAuraPlayerDebuffLines(
 ): { key: string; label: string; detail: string }[] {
   const lines: { key: string; label: string; detail: string }[] = [];
   for (const [key, def] of Object.entries(abilities)) {
-    const auraCond = def.condition ?? G.skills[key]?.condition;
-    if (!(def.aura || G.skills[key]?.aura) || !auraCond) continue;
-    if (!G.conditions?.[auraCond]?.debuff) continue;
-    const radius = def.radius ?? G.skills[key]?.range;
+    const skillDef = G.skills[key as SkillKey];
+    const auraCond = def.condition ?? skillDef?.condition;
+    if (!(def.aura || skillDef?.aura) || !auraCond) continue;
+    if (!G.conditions?.[auraCond as ConditionKey]?.debuff) continue;
+    const radius = def.radius ?? skillDef?.range;
     lines.push(
       conditionDebuffLine(
         G,
@@ -378,7 +383,7 @@ export function monsterAuraPlayerOutgoingImpact(
 
 /** Apply sustained buff/debuff overlays to player combat stats for incoming hit calc. */
 export function playerForIncomingHits(
-  player: CombatEntity & PlayerStatBucket,
+  player: CombatEntity,
   modifiers: {
     armorBonus?: number;
     evasionBonus?: number;
@@ -393,12 +398,12 @@ export function playerForIncomingHits(
     SERVER_EVASION_CAP,
     Math.max(0, (player.evasion ?? 0) + (modifiers.evasionBonus ?? 0)),
   );
-  const buffUptime = modifiers.reflectionBuffUptime ?? 0;
+  const reflectionShieldUptime = modifiers.reflectionBuffUptime ?? 0;
   // Only recompute reflection when Reflective Shield uptime is known; otherwise leave as-is
   // (caller applies the default server cap of 30).
   const reflection =
-    buffUptime > 0
-      ? sustainedPlayerReflection(Math.max(0, player.reflection ?? 0), buffUptime, G)
+    reflectionShieldUptime > 0
+      ? sustainedPlayerReflection(Math.max(0, player.reflection ?? 0), reflectionShieldUptime, G)
       : player.reflection;
   const incDmgAmp = (player.incdmgamp ?? 0) + (modifiers.incDmgAmpBonus ?? 0);
   return {
