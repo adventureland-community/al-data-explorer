@@ -21,10 +21,7 @@ export type SlotTimedSkill = {
   ) => number;
   killMpGain?: (hitDamage: number, targetHpBeforeHit: number) => number | null;
   /** Optional post-roll damage cap (e.g. merchant throw non-lethal). */
-  capDealtDamage?: (
-    rolledDamage: number,
-    ctx: { remainingHp: number; oneHp: boolean },
-  ) => number;
+  capDealtDamage?: (rolledDamage: number, ctx: { remainingHp: number; oneHp: boolean }) => number;
   /** Merchant throw — item key for post-cast eburn/eheal DoT. */
   throwItemKey?: string;
 };
@@ -206,8 +203,7 @@ export function collectMerchantThrowTimedSkill(
   const cooldownMs = skill.cooldown ?? 400;
   const immune = Boolean(options.targetImmune ?? target?.immune);
 
-  const instantThrow =
-    itemKey !== "essenceoffire" && itemKey !== "essenceoflife";
+  const instantThrow = itemKey !== "essenceoffire" && itemKey !== "essenceoflife";
 
   return {
     key: "throw",
@@ -222,8 +218,7 @@ export function collectMerchantThrowTimedSkill(
       return rollMerchantThrowDamage(G, itemKey, rng);
     },
     ...(instantThrow && {
-      capDealtDamage: (rolled, ctx) =>
-        merchantThrowDamageDealt(rolled, ctx.remainingHp, ctx.oneHp),
+      capDealtDamage: (rolled, ctx) => merchantThrowDamageDealt(rolled, ctx.remainingHp, ctx.oneHp),
     }),
   };
 }

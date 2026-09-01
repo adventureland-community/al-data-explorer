@@ -116,9 +116,7 @@ export function estimateSkillSustainLines(
         if (mpGain != null && skill.cooldown) {
           const sustainWindowSec = options.sustainWindowSeconds ?? 60;
           const mpPerSecond =
-            perCast >= targetHp
-              ? mpGain / sustainWindowSec
-              : (mpGain * 1000) / skill.cooldown;
+            perCast >= targetHp ? mpGain / sustainWindowSec : (mpGain * 1000) / skill.cooldown;
           lines.push(
             mentalburstSustainLine({
               mpPerSecond,
