@@ -92,6 +92,11 @@ type EventHitProcResult = {
   debuffProcs: Record<string, number>;
 };
 
+/** Live HP for server `target.hp > attack` lethal guards during event sim. */
+function targetAtHp(target: HitDamageTarget, hp: number): HitDamageTarget {
+  return { ...target, hp };
+}
+
 function rollEventHitProcs(
   hitDamage: number,
   abilities: GearAbilities,
@@ -523,18 +528,10 @@ export function simulateCombatTimeline(
         nextSkillAt[skill.key] = t + skill.cooldownMs;
 
         const { throwItemKey } = skill as SlotTimedSkill;
-        if (
-          throwItemKey === "essenceoffire" &&
-          !target.immune &&
-          !oneHp
-        ) {
+        if (throwItemKey === "essenceoffire" && !target.immune) {
           fixedDots = applyFixedConditionDot(fixedDots, G, "eburn");
         }
-        if (
-          throwItemKey === "essenceoflife" &&
-          !target.immune &&
-          !oneHp
-        ) {
+        if (throwItemKey === "essenceoflife" && !target.immune) {
           fixedDots = applyFixedConditionDot(fixedDots, G, "eheal");
         }
 
@@ -551,7 +548,7 @@ export function simulateCombatTimeline(
             forcePoison,
             G,
             mapKey: options?.mapKey,
-            target,
+            target: targetAtHp(target, hpBeforeSkill),
           });
           abilityDamage += mergeEventHitProcs(procResult, abilityTotals, debuffProcCounts);
           if (procResult.sugarrushProc) {
@@ -604,6 +601,7 @@ export function simulateCombatTimeline(
           hit += stackBonus;
         }
 
+        const hpBeforeAuto = remainingHp;
         autoDamage += hit;
         if (hit > 0) {
           remainingHp = Math.max(0, remainingHp - hit);
@@ -631,7 +629,7 @@ export function simulateCombatTimeline(
           restoreMpAutoTotal += Math.max(0, mpState.current - baseline);
         }
 
-        const sustain = onHitSustain(source, hit, target.hp, targetMpRemaining);
+        const sustain = onHitSustain(source, hit, hpBeforeAuto, targetMpRemaining);
         sustainHp += sustain.lifestealHp;
         manastealMpTotal += sustain.manastealMp;
         if (sustain.targetMpRemaining != null) {
@@ -641,15 +639,16 @@ export function simulateCombatTimeline(
           mpState.current = Math.min(mpState.max, mpState.current + sustain.manastealMp);
         }
 
+        const procTarget = targetAtHp(target, hpBeforeAuto);
         if (burnAbility && burnAbility.attr0 > 0 && rng() < burnAbility.attr0 / 100) {
-          burns = applyBurnProc(burns, hit, burnAbility.unlimited, target, G, rng);
+          burns = applyBurnProc(burns, hit, burnAbility.unlimited, procTarget, G, rng);
         }
 
         const procResult = rollEventHitProcs(hit, abilities, rng, {
           forcePoison,
           G,
           mapKey: options?.mapKey,
-          target,
+          target: procTarget,
         });
         abilityDamage += mergeEventHitProcs(procResult, abilityTotals, debuffProcCounts);
         if (procResult.sugarrushProc) {
