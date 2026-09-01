@@ -146,4 +146,31 @@ describe("simulateCombatTimeline live HP", () => {
 
     expect(debuffProcCount(bd, "stunned")).toBeGreaterThan(0);
   });
+
+  it("mage entangle applies tangled in event sim", () => {
+    const mage = combatTestClass(G, "mage");
+    const gear = { mainhand: matrixItemAtLevel("firestaff", 0) };
+    const mageStats = resolveCombatStatsFromLoadout({
+      characterClass: mage,
+      level: 80,
+      gear,
+      G,
+    });
+    const target = { ...baseEnt, hp: DEFAULT_COMBAT_TEST_HP };
+
+    const bd = estimateTotalDps(mageStats, target, G, gear, {
+      classKey: "mage",
+      mode: "event",
+      durationMs: 40_000,
+      useSkillRotation: true,
+      playerLevel: 80,
+      playerMp: mageStats.mp,
+      playerAttackMpCost: mageStats.mp_cost,
+      assumeConsumables: false,
+      inventory: ["essenceofnature"],
+      rng: () => 0.5,
+    });
+
+    expect(debuffProcCount(bd, "tangled")).toBeGreaterThan(0);
+  });
 });

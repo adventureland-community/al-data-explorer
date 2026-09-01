@@ -5,6 +5,7 @@ import {
   resolveCombatStatsFromLoadout,
   rollSkillDamageMultiplier,
 } from "../index";
+import { collectTimedClassSkills } from "../timedSkillRotation";
 import {
   combatTestClass,
   combatTestMonsterEntityPlain,
@@ -109,6 +110,26 @@ describe("cleave and shadowstrike skill lines", () => {
     });
     expect(bd.abilityLines?.some((l) => l.key === "skill:quickstab")).toBe(true);
     expect(bd.abilityDps).toBeGreaterThan(0);
+  });
+
+  it("collectTimedClassSkills includes mage entangle with essenceofnature", () => {
+    const mage = combatTestClass(G, "mage");
+    const gear = { mainhand: matrixItemAtLevel("firestaff", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: mage,
+      level: 80,
+      gear,
+      G,
+    });
+    const timed = collectTimedClassSkills(stats, ent, G, {
+      classKey: "mage",
+      playerLevel: 80,
+      playerMp: stats.mp,
+      playerAttackMpCost: stats.mp_cost,
+      assumeConsumables: false,
+      inventory: ["essenceofnature"],
+    });
+    expect(timed.some((s) => s.key === "entangle")).toBe(true);
   });
 });
 

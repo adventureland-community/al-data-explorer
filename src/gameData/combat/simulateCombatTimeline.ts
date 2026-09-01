@@ -17,7 +17,6 @@ import {
   applyFixedConditionDot,
   tickFixedDoTs,
   recordSkillConditionProc,
-  recordUtilitySkillConditionProc,
   type ActiveFixedDot,
 } from "./conditionModel";
 import { estimateHitDamage, type HitDamageTarget } from "./estimateHitDamage";
@@ -74,7 +73,7 @@ import {
   collectMerchantThrowTimedSkill,
   type SlotTimedSkill,
 } from "./gearSkillDps";
-import { collectTimedClassSkills, collectTimedUtilitySkills } from "./timedSkillRotation";
+import { collectTimedClassSkills } from "./timedSkillRotation";
 import {
   collectEscapistTargetEffects,
   collectSkippedMonsterAbilityEffects,
@@ -321,22 +320,14 @@ export function simulateCombatTimeline(
                 ),
               ].filter((skill): skill is NonNullable<typeof skill> => skill != null)
             : []),
-          ...collectTimedUtilitySkills(target, G, {
-            classKey: options.classKey,
-            playerLevel: options.playerLevel ?? 80,
-            mainhandWtype: options.mainhandWtype,
-            playerMp: options.playerMp,
-            playerAttackMpCost: effectiveAttackMpCost,
-            mpReduction: options.mpReduction,
-            mpState,
-            assumeConsumables: options?.assumeConsumables,
-            inventory: options?.inventory,
-            restoreMpAttr0: collectGearAbilities(gear, G, options.classKey).restore_mp?.attr0,
-            humanoidSkillTarget: Boolean(target.humanoid),
-          }),
         ]
       : [];
-  timedSkills.sort((a, b) => (a.killMpGain ? 0 : 1) - (b.killMpGain ? 0 : 1));
+  timedSkills.sort((a, b) => {
+    const aUtil = "conditionOnly" in a && a.conditionOnly ? 0 : 1;
+    const bUtil = "conditionOnly" in b && b.conditionOnly ? 0 : 1;
+    if (aUtil !== bUtil) return aUtil - bUtil;
+    return (a.killMpGain ? 0 : 1) - (b.killMpGain ? 0 : 1);
+  });
   const nextSkillAt: Record<string, number> = {};
   for (const skill of timedSkills) {
     nextSkillAt[skill.key] = 0;
@@ -542,7 +533,7 @@ export function simulateCombatTimeline(
           const hpBeforeUtility = remainingHp;
           skill.rollDamage(skillSource, target, options, rng);
           const procTarget = targetAtHp(target, hpBeforeUtility);
-          recordUtilitySkillConditionProc(G, skill.key, procTarget, debuffProcCounts);
+          recordSkillConditionProc(G, skill.key, 0, procTarget, debuffProcCounts, "utility");
           nextSkillAt[skill.key] = t + skill.cooldownMs;
           continue;
         }

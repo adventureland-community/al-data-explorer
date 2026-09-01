@@ -141,6 +141,51 @@ function ratioChannelMp(key: string, skill: SkillEntry, ctx: TimedSkillContext):
   return pool;
 }
 
+/** Skills that only apply conditions (stomp, entangle) — no direct damage. */
+export function isUtilityOnlySkill(key: string, skill: SkillEntry): boolean {
+  if (!skill.condition || !skill.cooldown) return false;
+  if (skill.damage && skill.damage > 0) return false;
+  if (skill.ratio) return false;
+  if (skill.damage_multiplier) return false;
+  if (key === "cleave" || key === "shadowstrike") return false;
+  if (skill.share === "attack" || skill.share === "quickpunch") return false;
+  if (skill.multi || skill.max_targets) return false;
+  if (!skill.hostile) return false;
+  return true;
+}
+
+function buildUtilityTimedSkill(
+  key: string,
+  skill: SkillEntry,
+  castMp: number,
+  ctx: TimedSkillContext,
+): TimedClassSkill {
+  return {
+    key,
+    label: skill.name ?? key,
+    cooldownMs: skill.cooldown!,
+    procs: false,
+    conditionOnly: true,
+    castMp,
+    rollDamage: (_source, _target, _opts, rng) => {
+      if (ctx.mpState && castMp > 0) {
+        ctx.mpState.current = rollMpAfterConsume(
+          {
+            currentMp: ctx.mpState.current,
+            rawMp: castMp,
+            maxMp: ctx.mpState.max,
+            attr0: ctx.restoreMpAttr0 ?? 0,
+            mpReduction: ctx.mpReduction,
+            humanoidSkillTarget: Boolean(ctx.humanoidSkillTarget),
+          },
+          rng,
+        );
+      }
+      return 0;
+    },
+  };
+}
+
 function skillToTimed(
   key: string,
   skill: SkillEntry,
@@ -162,6 +207,12 @@ function skillToTimed(
   const castMp = resolveSkillCastMpCost(key, skill, attackMpCost, mpReduction);
   if (key === "cburst" && playerMp != null && cburstChannelMp(playerMp) <= 0) return null;
   if (castMp > 0 && playerMp != null && castMp > playerMp) return null;
+
+  if (isUtilityOnlySkill(key, skill)) {
+    if (skill.monsters === false) return null;
+    if (skill.target === "player" && skill.monsters !== true) return null;
+    return buildUtilityTimedSkill(key, skill, castMp, ctx);
+  }
 
   const aoeMult = isRangeAoeSkill(key) ? cleaveAoeTargetMultiplier(splashTargetCount) : 1;
 
@@ -402,121 +453,49 @@ export function collectTimedClassSkills(
   return skills;
 }
 
-function utilitySkillToTimed(
-  key: string,
-  skill: SkillEntry,
-  ctx: TimedSkillContext,
-): TimedClassSkill | null {
-  if (!isUtilityOnlySkill(key, skill)) return null;
-  const cooldownMs = skill.cooldown;
-  if (!cooldownMs || cooldownMs <= 0) return null;
-  if (
-    !skillConsumeRequirementsMet(skill, {
-      assumeConsumables: ctx.assumeConsumables,
-      inventory: ctx.inventory,
-    })
-  ) {
-    return null;
-  }
+type UtilitySkillEligibility = {
+  mainhandWtype?: string;
+  playerMp?: number;
+  playerAttackMpCost: number;
+  mpReduction: number;
+  assumeConsumables?: boolean;
+  inventory?: string[];
+  skipConditions?: Set<string>;
+};
 
-  const castMp = resolveSkillCastMpCost(key, skill, ctx.attackMpCost, ctx.mpReduction);
-  if (castMp > 0 && ctx.playerMp != null && castMp > ctx.playerMp) return null;
-
-  return {
-    key,
-    label: skill.name ?? key,
-    cooldownMs,
-    procs: false,
-    conditionOnly: true,
-    castMp,
-    rollDamage: (_source, _target, _opts, rng) => {
-      if (ctx.mpState && castMp > 0) {
-        ctx.mpState.current = rollMpAfterConsume(
-          {
-            currentMp: ctx.mpState.current,
-            rawMp: castMp,
-            maxMp: ctx.mpState.max,
-            attr0: ctx.restoreMpAttr0 ?? 0,
-            mpReduction: ctx.mpReduction,
-            humanoidSkillTarget: Boolean(ctx.humanoidSkillTarget),
-          },
-          rng,
-        );
-      }
-      return 0;
-    },
-  };
-}
-
-/** Zero-damage hostile utility skills for event simulation (stomp, curse, entangle). */
-export function collectTimedUtilitySkills(
-  target: HitDamageTarget,
+function* iterEligibleUtilitySkills(
   G: CustomGData,
-  options: {
-    classKey: string;
-    playerLevel: number;
-    mainhandWtype?: string;
-    playerMp?: number;
-    playerAttackMpCost?: number;
-    mpReduction?: number;
-    mpState?: { current: number; max: number };
-    assumeConsumables?: boolean;
-    inventory?: string[];
-    restoreMpAttr0?: number;
-    humanoidSkillTarget?: boolean;
-  },
-): TimedClassSkill[] {
-  const {
-    classKey,
-    playerLevel,
-    mainhandWtype,
-    playerMp,
-    playerAttackMpCost = 1,
-    mpReduction = 0,
-    mpState,
-    assumeConsumables,
-    inventory,
-    restoreMpAttr0,
-    humanoidSkillTarget,
-  } = options;
-  const skillCtx: TimedSkillContext = {
-    playerMp,
-    attackMpCost: playerAttackMpCost,
-    mpReduction,
-    splashTargetCount: 0,
-    mpState,
-    assumeConsumables,
-    inventory,
-    restoreMpAttr0,
-    humanoidSkillTarget,
-  };
+  classKey: string,
+  playerLevel: number,
+  ctx: UtilitySkillEligibility,
+): Generator<{ key: string; skill: SkillEntry; castMp: number; condKey: string }> {
   const classSkills = listClassSkills(G, classKey, playerLevel);
-  const skills: TimedClassSkill[] = [];
+  const seen = new Set<string>();
 
   for (const [key, skill] of classSkills) {
     if (!isUtilityOnlySkill(key, skill)) continue;
     if (skill.monsters === false) continue;
     if (skill.target === "player" && skill.monsters !== true) continue;
-    if (skill.wtype && !skillWtypeMatches(skill.wtype, mainhandWtype)) continue;
-    if (hostileSkillBlockedByImmunity(G, key, target)) continue;
-    const timed = utilitySkillToTimed(key, skill, skillCtx);
-    if (timed) skills.push(timed);
+    if (skill.wtype && !skillWtypeMatches(skill.wtype, ctx.mainhandWtype)) continue;
+    if (
+      !skillConsumeRequirementsMet(skill, {
+        assumeConsumables: ctx.assumeConsumables,
+        inventory: ctx.inventory,
+      })
+    ) {
+      continue;
+    }
+    const castMp = resolveSkillCastMpCost(key, skill, ctx.playerAttackMpCost, ctx.mpReduction);
+    if (castMp > 0 && ctx.playerMp != null && castMp > ctx.playerMp) continue;
+
+    const condKey = skill.condition as string;
+    if (!condKey || seen.has(condKey) || ctx.skipConditions?.has(condKey)) continue;
+    const cond = G.conditions?.[condKey as ConditionKey];
+    if (cond?.buff) continue;
+    seen.add(condKey);
+
+    yield { key, skill, castMp, condKey };
   }
-
-  return skills;
-}
-
-/** Skills that only apply conditions (stomp, entangle) — no direct damage. */
-export function isUtilityOnlySkill(key: string, skill: SkillEntry): boolean {
-  if (!skill.condition || !skill.cooldown) return false;
-  if (skill.damage && skill.damage > 0) return false;
-  if (skill.ratio) return false;
-  if (skill.damage_multiplier) return false;
-  if (key === "cleave" || key === "shadowstrike") return false;
-  if (skill.share === "attack" || skill.share === "quickpunch") return false;
-  if (skill.multi || skill.max_targets) return false;
-  if (!skill.hostile) return false;
-  return true;
 }
 
 /** Hostile skills that apply a debuff condition (huntersmark, curse, stomp, entangle). */
@@ -670,33 +649,18 @@ export function collectUtilitySkillDebuffs(
     inventory,
     skipConditions,
   } = options;
-  const classSkills = listClassSkills(G, classKey, playerLevel);
   const out: { key: string; label: string; detail: string }[] = [];
-  const seen = new Set<string>();
 
-  for (const [key, skill] of classSkills) {
-    if (!isUtilityOnlySkill(key, skill)) continue;
-    if (skill.monsters === false) continue;
-    if (skill.target === "player" && skill.monsters !== true) continue;
-    if (skill.wtype && !skillWtypeMatches(skill.wtype, mainhandWtype)) continue;
-    if (
-      !skillConsumeRequirementsMet(skill, {
-        assumeConsumables,
-        inventory,
-      })
-    ) {
-      continue;
-    }
-
-    const castMp = resolveSkillCastMpCost(key, skill, playerAttackMpCost, mpReduction);
-    if (castMp > 0 && playerMp != null && castMp > playerMp) continue;
-
-    const condKey = skill.condition as string;
-    if (!condKey || seen.has(condKey) || skipConditions?.has(condKey)) continue;
+  for (const { key, skill, condKey } of iterEligibleUtilitySkills(G, classKey, playerLevel, {
+    mainhandWtype,
+    playerMp,
+    playerAttackMpCost,
+    mpReduction,
+    assumeConsumables,
+    inventory,
+    skipConditions,
+  })) {
     const cond = G.conditions?.[condKey as ConditionKey];
-    if (cond?.buff) continue;
-    seen.add(condKey);
-
     const label = cond?.name ?? skill.name ?? condKey;
     const explanation = cond?.explanation ?? skill.explanation ?? `Applied by ${skill.name ?? key}`;
     const cdSec = ((skill.cooldown ?? 0) / 1000).toFixed(1);

@@ -95,35 +95,19 @@ export function onHitConditionAppliesForKey(
  * Server commence_attack / complete_attack: hostile skills with G.skills[key].condition
  * (poisonarrow → poisoned, snowball → frozen, etc.).
  */
-export function recordSkillConditionProc(
-  G: CustomGData,
-  skillKey: string,
-  hitDamage: number,
-  procTarget: HitDamageTarget,
-  debuffProcCounts: Record<string, number>,
-): void {
-  if (procTarget.immune) return;
-  const skill = gSkill(G, skillKey);
-  const condKey = skill?.condition;
-  if (!condKey) return;
-  const cond = gConditionEntry(G, condKey);
-  if (cond?.buff) return;
-  if (!onHitConditionAppliesForKey(condKey, hitDamage, procTarget.hp)) return;
-  debuffProcCounts[condKey] = (debuffProcCounts[condKey] ?? 0) + 1;
-}
-
 /** Server commence_attack: zero-damage utility skills apply when target.hp > 0. */
 export function utilityConditionApplies(targetHp?: number): boolean {
   if (targetHp == null) return true;
   return targetHp > 0;
 }
 
-/** Condition-only hostile skills (stomp, curse, entangle) with attack = 0. */
-export function recordUtilitySkillConditionProc(
+export function recordSkillConditionProc(
   G: CustomGData,
   skillKey: string,
+  hitDamage: number,
   procTarget: HitDamageTarget,
   debuffProcCounts: Record<string, number>,
+  mode: "onHit" | "utility" = "onHit",
 ): void {
   if (procTarget.immune) return;
   const skill = gSkill(G, skillKey);
@@ -131,7 +115,11 @@ export function recordUtilitySkillConditionProc(
   if (!condKey) return;
   const cond = gConditionEntry(G, condKey);
   if (cond?.buff) return;
-  if (!utilityConditionApplies(procTarget.hp)) return;
+  const applies =
+    mode === "utility"
+      ? utilityConditionApplies(procTarget.hp)
+      : onHitConditionAppliesForKey(condKey, hitDamage, procTarget.hp);
+  if (!applies) return;
   debuffProcCounts[condKey] = (debuffProcCounts[condKey] ?? 0) + 1;
 }
 
