@@ -29,10 +29,7 @@ import {
   collectUnsimulatedOnHitEffects,
   estimateAbilityDps,
 } from "./estimateAbilityDps";
-import {
-  applySkillKillMpGain,
-  mentalburstSustainLine,
-} from "./skillSustain";
+import { applySkillKillMpGain, mentalburstSustainLine } from "./skillSustain";
 import {
   potionDefByKey,
   potionSustainLines,

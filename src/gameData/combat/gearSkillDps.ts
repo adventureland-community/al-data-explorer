@@ -112,6 +112,58 @@ export function estimateSlotGatedSkillDps(
 }
 
 /**
+ * Throw essenceoffire → add_condition(eburn). Sustained DPS is tick rate while refreshed
+ * (cd ≪ duration → ~full uptime); immune targets take 0 from the conditions loop.
+ */
+function estimateEssenceOfFireThrowDps(
+  G: CustomGData,
+  skill: SkillEntry,
+  cooldownMs: number,
+  targetImmune?: boolean,
+): { skillDps: number; lines: { key: string; label: string; dps: number; detail?: string }[] } {
+  const eburn = G.conditions?.eburn as
+    | { damage?: number; interval?: number; duration?: number; name?: string }
+    | undefined;
+  const damage = eburn?.damage ?? 0;
+  const intervalMs = eburn?.interval ?? 0;
+  const durationMs = eburn?.duration ?? 0;
+  if (damage <= 0 || intervalMs <= 0 || durationMs <= 0 || cooldownMs <= 0) {
+    return { skillDps: 0, lines: [] };
+  }
+
+  if (targetImmune) {
+    return {
+      skillDps: 0,
+      lines: [
+        {
+          key: "skill:throw",
+          label: skill.name ?? "throw",
+          dps: 0,
+          detail: `Throw essenceoffire · ${eburn?.name ?? "eburn"} blocked (immune)`,
+        },
+      ],
+    };
+  }
+
+  const tickDps = (damage * 1000) / intervalMs;
+  const uptime = Math.min(1, durationMs / cooldownMs);
+  const dps = tickDps * uptime;
+  return {
+    skillDps: dps,
+    lines: [
+      {
+        key: "skill:throw",
+        label: skill.name ?? "throw",
+        dps,
+        detail: `Throw essenceoffire · ${eburn?.name ?? "eburn"} ${damage}/${intervalMs}ms · ~${(
+          uptime * 100
+        ).toFixed(0)}% uptime · ${(cooldownMs / 1000).toFixed(2)}s cd`,
+      },
+    ],
+  };
+}
+
+/**
  * Merchant throw — server bypasses mitigation and deals
  * round(random * attack * 15) or round(random * armor * 24) from the thrown item.
  * essenceoffire applies G.conditions.eburn DoT instead of instant damage.
@@ -191,58 +243,6 @@ export function estimateThrowSkillDps(
         detail: `Throw ${itemKey} · ${detailStat} · ignores mitigation · ${(
           cooldownMs / 1000
         ).toFixed(2)}s cd`,
-      },
-    ],
-  };
-}
-
-/**
- * Throw essenceoffire → add_condition(eburn). Sustained DPS is tick rate while refreshed
- * (cd ≪ duration → ~full uptime); immune targets take 0 from the conditions loop.
- */
-function estimateEssenceOfFireThrowDps(
-  G: CustomGData,
-  skill: SkillEntry,
-  cooldownMs: number,
-  targetImmune?: boolean,
-): { skillDps: number; lines: { key: string; label: string; dps: number; detail?: string }[] } {
-  const eburn = G.conditions?.eburn as
-    | { damage?: number; interval?: number; duration?: number; name?: string }
-    | undefined;
-  const damage = eburn?.damage ?? 0;
-  const intervalMs = eburn?.interval ?? 0;
-  const durationMs = eburn?.duration ?? 0;
-  if (damage <= 0 || intervalMs <= 0 || durationMs <= 0 || cooldownMs <= 0) {
-    return { skillDps: 0, lines: [] };
-  }
-
-  if (targetImmune) {
-    return {
-      skillDps: 0,
-      lines: [
-        {
-          key: "skill:throw",
-          label: skill.name ?? "throw",
-          dps: 0,
-          detail: `Throw essenceoffire · ${eburn?.name ?? "eburn"} blocked (immune)`,
-        },
-      ],
-    };
-  }
-
-  const tickDps = (damage * 1000) / intervalMs;
-  const uptime = Math.min(1, durationMs / cooldownMs);
-  const dps = tickDps * uptime;
-  return {
-    skillDps: dps,
-    lines: [
-      {
-        key: "skill:throw",
-        label: skill.name ?? "throw",
-        dps,
-        detail: `Throw essenceoffire · ${eburn?.name ?? "eburn"} ${damage}/${intervalMs}ms · ~${(
-          uptime * 100
-        ).toFixed(0)}% uptime · ${(cooldownMs / 1000).toFixed(2)}s cd`,
       },
     ],
   };

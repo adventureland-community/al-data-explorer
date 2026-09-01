@@ -39,6 +39,10 @@ export type GConditionEntry = {
   defense?: string;
 };
 
+export function gCondition(G: CustomGData, key: string): GConditionEntry | undefined {
+  return G.conditions?.[key as ConditionKey] as GConditionEntry | undefined;
+}
+
 /** Stats checked by G.conditions.*.defense and duration resists. */
 export type ConditionResistStats = {
   firesistance?: number;
@@ -89,10 +93,6 @@ export function conditionDurationResistScale(
 export const WOVEN_SPEED_PER_STACK_SERVER = 3;
 export const WOVEN_MAX_STACKS_MONSTER = 20;
 export const WOVEN_MAX_STACKS_PLAYER = 5;
-
-export function gCondition(G: CustomGData, key: string): GConditionEntry | undefined {
-  return G.conditions?.[key as ConditionKey] as GConditionEntry | undefined;
-}
 
 export function conditionLabel(G: CustomGData, key: string): string {
   return gCondition(G, key)?.name ?? key;
@@ -305,6 +305,13 @@ export type MonsterIncomingDebuffOptions = {
   mapProc?: MapProcMultipliers;
 };
 
+/** Monster output multiplier while condition is fully active (base output 100). */
+export function conditionOutputFactor(G: CustomGData, key: string, baseOutput = 100): number {
+  const delta = gCondition(G, key)?.output;
+  if (typeof delta !== "number" || delta >= 0) return 1;
+  return Math.max(5, baseOutput + delta) / baseOutput;
+}
+
 function applyConditionUptimeToFactor(
   factor: number,
   G: CustomGData,
@@ -337,13 +344,6 @@ function applyConditionUptimeToOutputFactor(
     lines.push(conditionDebuffLine(G, condKey, detailSuffix));
   }
   return next;
-}
-
-/** Monster output multiplier while condition is fully active (base output 100). */
-export function conditionOutputFactor(G: CustomGData, key: string, baseOutput = 100): number {
-  const delta = gCondition(G, key)?.output;
-  if (typeof delta !== "number" || delta >= 0) return 1;
-  return Math.max(5, baseOutput + delta) / baseOutput;
 }
 
 /** Whether a G condition reduces monster incoming DPS (attack rate or hit damage). */

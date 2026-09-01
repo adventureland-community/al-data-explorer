@@ -1,4 +1,8 @@
-import { killBuffAbilityLines, type KillBuffAbilityLine, type KillBuffOnKillConfig } from "./killBuffDps";
+import {
+  killBuffAbilityLines,
+  type KillBuffAbilityLine,
+  type KillBuffOnKillConfig,
+} from "./killBuffDps";
 
 export type KillBuffEventState = {
   outputMult: (t: number) => number;
