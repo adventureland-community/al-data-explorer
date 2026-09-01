@@ -1,4 +1,5 @@
 import { damageMultiplier } from "./damageMultiplier";
+import type { CustomGData } from "../../GDataContext";
 import {
   applyBurnProc,
   burnTotalDamageFromProc,
@@ -7,6 +8,7 @@ import {
   tickBurnDoTs,
   type ActiveBurn,
 } from "./conditionModel";
+import type { HitDamageTarget } from "./estimateHitDamage";
 import type { CombatEntity } from "./types";
 import type { GearAbility } from "./estimateAbilityDps";
 import { abilityProcRateOnMap, type MapProcMultipliers } from "./mapProcMultipliers";
@@ -100,6 +102,23 @@ export function rollAbilityProcsOnHit(
   }
 
   return { total, byKey, sugarrushProcs, debuffProcs };
+}
+
+/**
+ * Roll gear burn on a landed hit (autos always; skills when G.skills[atype].procs).
+ * Server commence_attack pushes burned via complete_attack when info.procs.
+ */
+export function tryRollBurnProcOnHit(
+  burns: ActiveBurn[],
+  hitDamage: number,
+  burnAbility: GearAbility | undefined,
+  target: HitDamageTarget,
+  G: CustomGData,
+  rng: () => number,
+): ActiveBurn[] {
+  if (!burnAbility || burnAbility.attr0 <= 0 || hitDamage <= 0) return burns;
+  if (rng() >= burnAbility.attr0 / 100) return burns;
+  return applyBurnProc(burns, hitDamage, burnAbility.unlimited, target, G, rng);
 }
 
 export type SplashHitStats = {

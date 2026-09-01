@@ -2,10 +2,10 @@ import { ItemInfo, SlotType, ClassKey } from "typed-adventureland";
 
 import { CustomGData } from "../../GDataContext";
 import {
-  applyBurnProc,
   rollAbilityProcsOnHit,
   collectSplashHitStats,
   totalSplashPerHit,
+  tryRollBurnProcOnHit,
   type ActiveBurn,
 } from "./abilityProc";
 import {
@@ -544,11 +544,13 @@ export function simulateCombatTimeline(
         killBuffEvent.onSkillHit(skill.key, dmg, hpBeforeSkill, t);
 
         if (dmg > 0 && skill.procs) {
+          const procTarget = targetAtHp(target, hpBeforeSkill);
+          burns = tryRollBurnProcOnHit(burns, dmg, burnAbility, procTarget, G, rng);
           const procResult = rollEventHitProcs(dmg, abilities, rng, {
             forcePoison,
             G,
             mapKey: options?.mapKey,
-            target: targetAtHp(target, hpBeforeSkill),
+            target: procTarget,
           });
           abilityDamage += mergeEventHitProcs(procResult, abilityTotals, debuffProcCounts);
           if (procResult.sugarrushProc) {
@@ -640,9 +642,7 @@ export function simulateCombatTimeline(
         }
 
         const procTarget = targetAtHp(target, hpBeforeAuto);
-        if (burnAbility && burnAbility.attr0 > 0 && rng() < burnAbility.attr0 / 100) {
-          burns = applyBurnProc(burns, hit, burnAbility.unlimited, procTarget, G, rng);
-        }
+        burns = tryRollBurnProcOnHit(burns, hit, burnAbility, procTarget, G, rng);
 
         const procResult = rollEventHitProcs(hit, abilities, rng, {
           forcePoison,
