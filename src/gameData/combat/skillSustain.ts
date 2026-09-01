@@ -6,6 +6,53 @@ import { resolveSkillCastMpCost } from "./skillMpCost";
 import type { CombatEntity, CombatSimOptions } from "./types";
 import type { SkillEntry } from "./gIndexTypes";
 
+export type SkillSustainLine = {
+  key: string;
+  label: string;
+  perSecond: number;
+  detail: string;
+};
+
+/**
+ * Server complete_attack on kill: attacker.mp += net where net is damage dealt
+ * (capped by target HP before the hit).
+ */
+export function mentalburstKillMpGain(hitDamage: number, targetHpBeforeHit: number): number | null {
+  if (hitDamage <= 0 || targetHpBeforeHit <= 0) return null;
+  if (hitDamage < targetHpBeforeHit) return null;
+  return Math.min(hitDamage, targetHpBeforeHit);
+}
+
+export function mentalburstSustainLine(args: {
+  mpPerSecond: number;
+  mpPerKill: number;
+  cooldownMs?: number;
+  mode: "formulation" | "event";
+}): SkillSustainLine {
+  const cdNote =
+    args.mode === "formulation" && args.cooldownMs
+      ? ` · ${(args.cooldownMs / 1000).toFixed(1)}s cd`
+      : args.mode === "event"
+      ? " · event sim"
+      : "";
+  const killNote = args.mode === "event" ? "MP from kills" : "MP on kill";
+  return {
+    key: "mentalburst",
+    label: "Mental Burst",
+    perSecond: args.mpPerSecond,
+    detail: `+${args.mpPerKill.toFixed(0)} ${killNote}${cdNote}`,
+  };
+}
+
+/** Apply kill-refund MP during event sim (updates pool when tracked). */
+export function applySkillKillMpGain(
+  mpGain: number,
+  mpState?: { current: number; max: number },
+): void {
+  if (mpGain <= 0 || !mpState) return;
+  mpState.current = Math.min(mpState.max, mpState.current + mpGain);
+}
+
 /** Sustain from skills (mentalburst MP on kill, etc.) — not counted in DPS. */
 export function estimateSkillSustainLines(
   source: CombatEntity,
@@ -23,10 +70,10 @@ export function estimateSkillSustainLines(
     mainhandWtype?: string;
     simOptions?: CombatSimOptions;
   },
-): { key: string; label: string; perSecond: number; detail: string }[] {
+): SkillSustainLine[] {
   if (!options.useSkillRotation || !options.classKey) return [];
 
-  const lines: { key: string; label: string; perSecond: number; detail: string }[] = [];
+  const lines: SkillSustainLine[] = [];
   const targetHp = target.hp ?? 0;
   if (targetHp <= 0) return lines;
 
@@ -59,14 +106,16 @@ export function estimateSkillSustainLines(
             expectedCrit: false,
             expectedEvasion: false,
           }).damage * mult;
-        if (perCast >= targetHp && skill.cooldown) {
-          const mpPerSecond = (perCast * 1000) / skill.cooldown;
-          lines.push({
-            key: "mentalburst",
-            label: "Mental Burst",
-            perSecond: mpPerSecond,
-            detail: `+${perCast.toFixed(0)} MP on kill · ${(skill.cooldown / 1000).toFixed(1)}s cd`,
-          });
+        const mpGain = mentalburstKillMpGain(perCast, targetHp);
+        if (mpGain != null && skill.cooldown) {
+          lines.push(
+            mentalburstSustainLine({
+              mpPerSecond: (mpGain * 1000) / skill.cooldown,
+              mpPerKill: mpGain,
+              cooldownMs: skill.cooldown,
+              mode: "formulation",
+            }),
+          );
         }
       }
     }

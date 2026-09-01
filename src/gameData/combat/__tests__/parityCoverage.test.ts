@@ -184,7 +184,15 @@ describe("mentalburst MP on kill", () => {
       G,
     });
     const weakTarget = { ...goo, hp: 1, armor: 0, resistance: 0 };
-    const bd = estimateTotalDps(stats, weakTarget, G, gear, {
+    const formulation = estimateTotalDps(stats, weakTarget, G, gear, {
+      classKey: "rogue",
+      useSkillRotation: true,
+      playerLevel: 80,
+      mainhandWtype: "dagger",
+      playerMp: stats.mp,
+      playerAttackMpCost: stats.mp_cost,
+    });
+    const event = estimateTotalDps(stats, weakTarget, G, gear, {
       classKey: "rogue",
       useSkillRotation: true,
       mode: "event",
@@ -195,6 +203,33 @@ describe("mentalburst MP on kill", () => {
       playerAttackMpCost: stats.mp_cost,
       rng: () => 0.01,
     });
-    expect(bd.sustainLines?.some((l) => l.key === "mentalburst")).toBe(true);
+    const formLine = formulation.sustainLines?.find((l) => l.key === "mentalburst");
+    const eventLine = event.sustainLines?.find((l) => l.key === "mentalburst");
+    expect(formLine).toBeDefined();
+    expect(eventLine).toBeDefined();
+    expect(formLine!.perSecond).toBeCloseTo(eventLine!.perSecond, 0);
+  });
+
+  it("formulation caps mentalburst MP refund at target HP on overkill", () => {
+    const rogue = combatTestClass(G, "rogue");
+    const gear = { mainhand: matrixItemAtLevel("dagger", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: rogue,
+      level: 80,
+      gear,
+      G,
+    });
+    const lowHpTarget = { ...goo, hp: 50, armor: 0, resistance: 0 };
+    const bd = estimateTotalDps(stats, lowHpTarget, G, gear, {
+      classKey: "rogue",
+      useSkillRotation: true,
+      playerLevel: 80,
+      mainhandWtype: "dagger",
+      playerMp: stats.mp,
+      playerAttackMpCost: stats.mp_cost,
+    });
+    const line = bd.sustainLines?.find((l) => l.key === "mentalburst");
+    expect(line).toBeDefined();
+    expect(line!.detail).toContain("+50 MP on kill");
   });
 });
