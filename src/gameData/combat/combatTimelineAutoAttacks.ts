@@ -1,12 +1,7 @@
 import type { CustomGData } from "../../GDataContext";
-import { tryRollBurnProcOnHit, tryRollStunStatProc, type ActiveBurn } from "./abilityProc";
+import type { ActiveBurn } from "./abilityProc";
 import { nextAutoAttackAt } from "./combatTimelineSchedule";
-import {
-  mergeEventHitProcs,
-  rollEventHitProcs,
-  targetAtHp,
-  type GearAbilities,
-} from "./combatTimelineHitProcs";
+import { applyTimelineOnHitProcs, targetAtHp, type GearAbilities } from "./combatTimelineHitProcs";
 import type { HitDamageTarget } from "./estimateHitDamage";
 import { INVIS_SNEAK_MULTIPLIER } from "./fearAndSneak";
 import { onHitSustain, rogueStackBonusAtHit, rogueStackMaxFromG } from "./hitModifiers";
@@ -188,30 +183,25 @@ export function processDueTimelineAutoAttacks(
       const abilityTotals = { ...next.abilityTotals };
       const debuffProcCounts = { ...next.debuffProcCounts };
       const procTarget = targetAtHp(ctx.target, hpBeforeAuto);
-      const burns = tryRollBurnProcOnHit(
-        next.burns,
-        hit,
-        ctx.burnAbility,
+      const procOutcome = applyTimelineOnHitProcs({
+        hitDamage: hit,
+        t: attackT,
         procTarget,
-        ctx.G,
-        ctx.rng,
-      );
-
-      const procResult = rollEventHitProcs(hit, ctx.abilities, ctx.rng, {
-        forcePoison: ctx.forcePoison,
+        burns: next.burns,
+        burnAbility: ctx.burnAbility,
         G: ctx.G,
+        source: ctx.source,
+        abilities: ctx.abilities,
+        rng: ctx.rng,
+        forcePoison: ctx.forcePoison,
         mapKey: ctx.options?.mapKey,
-        target: procTarget,
+        abilityTotals,
+        debuffProcCounts,
+        onTargetCondition: ctx.onTargetCondition,
+        sugarrushUntil: next.sugarrushUntil,
+        sugarrushDuration: ctx.sugarrushDuration,
       });
-      tryRollStunStatProc(hit, ctx.source, procTarget, procResult.debuffProcs, ctx.rng);
-      const abilityDamage =
-        next.abilityDamage +
-        mergeEventHitProcs(procResult, abilityTotals, debuffProcCounts, ctx.onTargetCondition);
-
-      let { sugarrushUntil } = next;
-      if (procResult.sugarrushProc) {
-        sugarrushUntil = Math.max(sugarrushUntil, attackT + ctx.sugarrushDuration);
-      }
+      const abilityDamage = next.abilityDamage + procOutcome.extraAbilityDamage;
       if (hit > 0) {
         ctx.playerOutgoingEvent?.onProcHit(attackT, true);
       }
@@ -238,8 +228,8 @@ export function processDueTimelineAutoAttacks(
         targetMpRemaining,
         goldRemaining,
         goldSpentTotal,
-        burns,
-        sugarrushUntil,
+        burns: procOutcome.burns,
+        sugarrushUntil: procOutcome.sugarrushUntil,
         abilityTotals,
         debuffProcCounts,
         nextAttackAt: nextAutoAttackAt(attackT, freq),

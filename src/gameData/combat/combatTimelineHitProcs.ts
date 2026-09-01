@@ -1,9 +1,15 @@
 import type { CustomGData } from "../../GDataContext";
-import { rollAbilityProcsOnHit } from "./abilityProc";
+import {
+  rollAbilityProcsOnHit,
+  tryRollBurnProcOnHit,
+  tryRollStunStatProc,
+  type ActiveBurn,
+} from "./abilityProc";
 import type { GearAbility } from "./estimateAbilityDps";
 import { collectGearAbilities } from "./estimateAbilityDps";
 import type { HitDamageTarget } from "./estimateHitDamage";
 import { mapProcMultipliers } from "./mapProcMultipliers";
+import type { CombatEntity } from "./types";
 
 export type GearAbilities = ReturnType<typeof collectGearAbilities>;
 
@@ -60,6 +66,59 @@ export function mergeEventHitProcs(
     if (count > 0) onDebuffProc?.(key);
   }
   return result.extraDamage;
+}
+
+/** Shared burn + gear proc + stun roll path for timeline autos and proccing skills. */
+export function applyTimelineOnHitProcs(args: {
+  hitDamage: number;
+  t: number;
+  procTarget: HitDamageTarget;
+  burns: ActiveBurn[];
+  burnAbility: GearAbilities["burn"];
+  G: CustomGData;
+  source: CombatEntity;
+  abilities: GearAbilities;
+  rng: () => number;
+  forcePoison: boolean;
+  mapKey?: string;
+  abilityTotals: Record<string, number>;
+  debuffProcCounts: Record<string, number>;
+  onTargetCondition: (key: string) => void;
+  sugarrushUntil: number;
+  sugarrushDuration: number;
+}): { burns: ActiveBurn[]; extraAbilityDamage: number; sugarrushUntil: number } {
+  const burns = tryRollBurnProcOnHit(
+    args.burns,
+    args.hitDamage,
+    args.burnAbility,
+    args.procTarget,
+    args.G,
+    args.rng,
+  );
+  const procResult = rollEventHitProcs(args.hitDamage, args.abilities, args.rng, {
+    forcePoison: args.forcePoison,
+    G: args.G,
+    mapKey: args.mapKey,
+    target: args.procTarget,
+  });
+  tryRollStunStatProc(
+    args.hitDamage,
+    args.source,
+    args.procTarget,
+    procResult.debuffProcs,
+    args.rng,
+  );
+  const extraAbilityDamage = mergeEventHitProcs(
+    procResult,
+    args.abilityTotals,
+    args.debuffProcCounts,
+    args.onTargetCondition,
+  );
+  let { sugarrushUntil } = args;
+  if (procResult.sugarrushProc) {
+    sugarrushUntil = Math.max(sugarrushUntil, args.t + args.sugarrushDuration);
+  }
+  return { burns, extraAbilityDamage, sugarrushUntil };
 }
 
 export function withEventDebuffProcCounts(

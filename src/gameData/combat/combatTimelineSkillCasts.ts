@@ -1,16 +1,11 @@
 import type { CustomGData } from "../../GDataContext";
-import { tryRollBurnProcOnHit, tryRollStunStatProc, type ActiveBurn } from "./abilityProc";
+import type { ActiveBurn } from "./abilityProc";
 import {
   applyFixedConditionDot,
   recordSkillConditionProc,
   type ActiveFixedDot,
 } from "./conditionModel";
-import {
-  mergeEventHitProcs,
-  rollEventHitProcs,
-  targetAtHp,
-  type GearAbilities,
-} from "./combatTimelineHitProcs";
+import { applyTimelineOnHitProcs, targetAtHp, type GearAbilities } from "./combatTimelineHitProcs";
 import type { HitDamageTarget } from "./estimateHitDamage";
 import type { SlotTimedSkill } from "./gearSkillDps";
 import type { KillBuffEventState } from "./killBuffEventSim";
@@ -179,23 +174,27 @@ export function processTimelineSkillCasts(
         ctx.onTargetCondition,
       );
       if (skill.procs) {
-        burns = tryRollBurnProcOnHit(burns, dmg, ctx.burnAbility, procTarget, ctx.G, ctx.rng);
-        const procResult = rollEventHitProcs(dmg, ctx.abilities, ctx.rng, {
-          forcePoison: ctx.forcePoison,
+        const procOutcome = applyTimelineOnHitProcs({
+          hitDamage: dmg,
+          t,
+          procTarget,
+          burns,
+          burnAbility: ctx.burnAbility,
           G: ctx.G,
+          source: ctx.source,
+          abilities: ctx.abilities,
+          rng: ctx.rng,
+          forcePoison: ctx.forcePoison,
           mapKey: ctx.options?.mapKey,
-          target: procTarget,
-        });
-        tryRollStunStatProc(dmg, ctx.source, procTarget, procResult.debuffProcs, ctx.rng);
-        abilityDamage += mergeEventHitProcs(
-          procResult,
           abilityTotals,
           debuffProcCounts,
-          ctx.onTargetCondition,
-        );
-        if (procResult.sugarrushProc) {
-          sugarrushUntil = Math.max(sugarrushUntil, t + ctx.sugarrushDuration);
-        }
+          onTargetCondition: ctx.onTargetCondition,
+          sugarrushUntil,
+          sugarrushDuration: ctx.sugarrushDuration,
+        });
+        burns = procOutcome.burns;
+        abilityDamage += procOutcome.extraAbilityDamage;
+        sugarrushUntil = procOutcome.sugarrushUntil;
       }
       ctx.playerOutgoingEvent?.onProcHit(t, Boolean(skill.procs));
     }
