@@ -207,7 +207,12 @@ export function estimateIncomingDps(
 
   const basePlayerHitFrequency = options?.playerHitFrequency ?? 0;
   let effectivePlayerHitFrequency = basePlayerHitFrequency;
-  if (options?.G && abilities && basePlayerHitFrequency > 0) {
+  if (
+    options?.G &&
+    abilities &&
+    basePlayerHitFrequency > 0 &&
+    options?.mode !== "event"
+  ) {
     const monsterPlayerImpact = monsterAbilityPlayerOutgoingImpact(
       options.G,
       abilities,
@@ -283,7 +288,7 @@ export function estimateIncomingDps(
 
   if (useEventDebuffs) {
     const simG = options.G!;
-    const playerHitFrequency = effectivePlayerHitFrequency;
+    const playerHitFrequency = basePlayerHitFrequency;
     const debuffSim =
       createMonsterIncomingDebuffEventSim(simG, {
         playerAbilities: options.playerAbilities,
