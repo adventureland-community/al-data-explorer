@@ -3,7 +3,7 @@ import { applyTimelineOnHitProcs, targetAtHp } from "./combatTimelineHitProcs";
 import type { TimelineTickContext, TimelineTickState } from "./combatTimelineTickState";
 import type { SlotTimedSkill } from "./gearSkillDps";
 import { applySkillKillMpGain } from "./skillSustain";
-import { rogueStackBonusAtHit, rogueStackMaxFromG } from "./hitModifiers";
+import { onHitSustain, rogueStackBonusAtHit, rogueStackMaxFromG } from "./hitModifiers";
 import { gSkill } from "./gIndexTypes";
 import { outgoingHitBlocked } from "./outgoingHitBlockRoll";
 import { invincibleBlocksHit } from "./targetInvincible";
@@ -112,6 +112,18 @@ export function processTimelineSkillCasts(
     }
 
     ctx.killBuffEvent.onSkillHit(skill.key, dmg, hpBeforeSkill, t);
+
+    if (dmg > 0 && skill.procs) {
+      const sustain = onHitSustain(ctx.source, dmg, hpBeforeSkill, tickState.targetMpRemaining);
+      tickState.sustainHp += sustain.lifestealHp;
+      tickState.manastealMpTotal += sustain.manastealMp;
+      if (sustain.targetMpRemaining != null) {
+        tickState.targetMpRemaining = sustain.targetMpRemaining;
+      }
+      if (mpState && sustain.manastealMp > 0) {
+        mpState.current = Math.min(mpState.max, mpState.current + sustain.manastealMp);
+      }
+    }
 
     if (dmg > 0) {
       const procTarget = targetAtHp(ctx.target, hpBeforeSkill);
