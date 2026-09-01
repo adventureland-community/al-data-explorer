@@ -161,4 +161,29 @@ describe("processDueTimelineAutoAttacks", () => {
     expect(tickState.hits).toBe(1);
     expect(tickState.splashDamage).toBe(0);
   });
+
+  it("rolls avoidance per splash secondary target", () => {
+    const ctx = makeCtx({
+      target: { armor: 0, resistance: 0, hp: 10_000, avoidance: 50 },
+      avoidChance: 50,
+      splashTargetCount: 4,
+      splashFactorPerPrimaryHit: 0.5,
+      rng: () => 0.9,
+    });
+    const tickState = baseTickState();
+    processDueTimelineAutoAttacks(0, tickState, ctx);
+    const primaryHit = tickState.autoDamage;
+    expect(primaryHit).toBeGreaterThan(0);
+    expect(tickState.splashDamage).toBeCloseTo(primaryHit * 0.5 * 4, 0);
+    const blockedCtx = makeCtx({
+      target: { armor: 0, resistance: 0, hp: 10_000, avoidance: 50 },
+      avoidChance: 50,
+      splashTargetCount: 4,
+      splashFactorPerPrimaryHit: 0.5,
+      rng: () => 0.1,
+    });
+    const blockedState = baseTickState();
+    processDueTimelineAutoAttacks(0, blockedState, blockedCtx);
+    expect(blockedState.splashDamage).toBe(0);
+  });
 });

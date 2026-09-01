@@ -4,7 +4,7 @@ import type { TimelineTickContext, TimelineTickState } from "./combatTimelineTic
 import { INVIS_SNEAK_MULTIPLIER, dreturnSelfDamagePerHit } from "./fearAndSneak";
 import { onHitSustain, rogueStackBonusAtHit, rogueStackMaxFromG } from "./hitModifiers";
 import { merchantHitWithGold } from "./merchantCombat";
-import { rollOutgoingHitOutcome } from "./outgoingHitBlockRoll";
+import { rollOutgoingHitOutcome, rollSplashSecondaryLanded } from "./outgoingHitBlockRoll";
 import { rollMpAfterConsume } from "./restoreMp";
 import { invincibleBlocksHit } from "./targetInvincible";
 import type { OutgoingCombatSource } from "./totalDpsTypes";
@@ -143,7 +143,12 @@ export function processDueTimelineAutoAttacks(
     }
 
     if (ctx.splashTargetCount > 0 && ctx.splashFactorPerPrimaryHit > 0 && hit > 0) {
-      tickState.splashDamage += hit * ctx.splashFactorPerPrimaryHit * ctx.splashTargetCount;
+      const splashPerTarget = hit * ctx.splashFactorPerPrimaryHit;
+      for (let i = 0; i < ctx.splashTargetCount; i++) {
+        if (rollSplashSecondaryLanded(ctx)) {
+          tickState.splashDamage += splashPerTarget;
+        }
+      }
     }
 
     tickState.nextAttackAt = nextAutoAttackAt(attackT, freq);

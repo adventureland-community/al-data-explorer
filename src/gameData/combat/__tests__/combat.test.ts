@@ -3,6 +3,7 @@ import { join } from "path";
 import { ItemKey } from "typed-adventureland";
 
 import {
+  avoidanceHitFactor,
   estimateAutoAttackDps,
   estimateTotalDps,
   matrixItemAtLevel,
@@ -13,6 +14,7 @@ import {
   collectSplashHitStats,
   totalSplashPerHit,
 } from "../index";
+import { buildSplashBreakdown } from "../totalDpsSplash";
 
 function loadG() {
   return JSON.parse(readFileSync(join(process.cwd(), "public/data.json"), "utf8")) as {
@@ -242,8 +244,36 @@ describe("estimateTotalDps abilities", () => {
     const splashFactor = totalSplashPerHit(
       collectSplashHitStats(stats, ent, intensities, 1),
     );
-    const expectedSplashDps = bd.hitDamage * stats.frequency * splashTargetCount * splashFactor;
+    const expectedSplashDps =
+      bd.hitDamage *
+      stats.frequency *
+      splashTargetCount *
+      splashFactor *
+      avoidanceHitFactor(ent);
     expect(bd.splashDps).toBeCloseTo(expectedSplashDps, 0);
+  });
+
+  it("splash secondary targets roll avoidance independently of primary hit", () => {
+    const gear = { mainhand: matrixItemAtLevel("sparkstaff", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: mage,
+      level: 80,
+      gear,
+      G,
+    });
+    const target = { ...ent, avoidance: 50 };
+    const opts = { classKey: "mage" as const, splashTargetCount: 3 };
+    const withAvoid = buildSplashBreakdown(stats, target, gear, G, opts, stats.frequency ?? 1, 200);
+    const withoutAvoid = buildSplashBreakdown(
+      stats,
+      { ...ent, avoidance: 0 },
+      gear,
+      G,
+      opts,
+      stats.frequency ?? 1,
+      200,
+    );
+    expect((withAvoid.splashDps ?? 0) / (withoutAvoid.splashDps ?? 1)).toBeCloseTo(0.5, 2);
   });
 
   it("power glove is not unsimulated when charge buff is assumed", () => {

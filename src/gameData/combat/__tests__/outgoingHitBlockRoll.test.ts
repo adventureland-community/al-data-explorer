@@ -4,6 +4,7 @@ import {
   resolveMultiTargetSkillHits,
   rollOutgoingHitOutcome,
   rollReflectionSelfDamage,
+  rollSplashSecondaryLanded,
 } from "../outgoingHitBlockRoll";
 
 describe("outgoingHitBlocked", () => {
@@ -124,5 +125,31 @@ describe("resolveMultiTargetSkillHits", () => {
     const outcome = resolveMultiTargetSkillHits(ctx, "magical", 2, 100);
     expect(outcome.landedHits).toBe(0);
     expect(outcome.reflectionSelfDamageTotal).toBeGreaterThan(0);
+  });
+});
+
+describe("rollSplashSecondaryLanded", () => {
+  it("only rolls avoidance (not evasion or reflection)", () => {
+    expect(
+      rollSplashSecondaryLanded({
+        avoidChance: 0,
+        rng: () => 0,
+      }),
+    ).toBe(true);
+  });
+
+  it("blocks when avoidance procs", () => {
+    expect(
+      rollSplashSecondaryLanded({
+        avoidChance: 50,
+        rng: () => 0.1,
+      }),
+    ).toBe(false);
+    expect(
+      rollSplashSecondaryLanded({
+        avoidChance: 50,
+        rng: () => 0.9,
+      }),
+    ).toBe(true);
   });
 });

@@ -44,6 +44,11 @@ export function rollOutgoingHitOutcome(
   return { landed: true, reflectionSelfDamage: 0 };
 }
 
+/** Server splash secondaries: avoidance only (reuses o_attack; no evasion/miss/reflection). */
+export function rollSplashSecondaryLanded(ctx: Pick<HitGateCtx, "rng" | "avoidChance">): boolean {
+  return !(ctx.avoidChance > 0 && ctx.rng() * 100 < ctx.avoidChance);
+}
+
 /** @deprecated Prefer rollOutgoingHitOutcome when reflection self-damage matters. */
 export function outgoingHitBlocked(ctx: HitGateCtx, damageType: string | undefined): boolean {
   return !rollOutgoingHitOutcome(ctx, damageType).landed;
