@@ -69,12 +69,11 @@ const HEAL_ABILITIES = new Set(["self_healing", "healing", "heal"]);
 const DEBUFF_ABILITIES = new Set(["mtangle", "tangle", "stone"]);
 const STUN_ABILITIES = new Set(["warpstomp"]);
 /** Non-DPS / non-TTK loop abilities (aggro, movement, reveal). */
-const SKIP_ABILITIES = new Set(["portal", "anger", "warp_on_hit", "mlight"]);
+const SKIP_ABILITIES = new Set(["portal", "anger", "mlight"]);
 
 const SKIP_ABILITY_REASONS: Record<string, string> = {
   portal: "Teleport ability — not modeled in DPS/TTK",
   anger: "Aggro redirect — not DPS",
-  warp_on_hit: "Random teleport on hit — combat uptime/TTK not modeled",
   mlight: "Reveals invisibility — not DPS",
 };
 

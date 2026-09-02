@@ -23,6 +23,8 @@ import {
   collectEscapistTargetEffects,
   collectSkippedMonsterAbilityEffects,
 } from "./monsterAbilityIncoming";
+import { warpOnHitAbilityLine, warpOnHitChance } from "./monsterCombatUptime";
+import { mergeMonsterAbilities } from "./serverCombatOverrides";
 import { resolveOutgoingPlayerReflection } from "./outgoingPlayerReflection";
 import { potionSustainLines } from "./potionsAndElixirs";
 import { mentalburstSustainLine } from "./skillSustain";
@@ -134,6 +136,8 @@ export function buildCombatTimelineBreakdown(sim: CombatTimelineSimResult): DpsB
     magicalSkillHits,
     mobbingComboMultSum,
     mobbingComboProcCount,
+    warpOnHitCount,
+    warpOnHitDowntimeMs,
   } = tickState;
   const avgMobbingComboMult =
     mobbingComboProcCount > 0 ? mobbingComboMultSum / mobbingComboProcCount : 1;
@@ -370,6 +374,23 @@ export function buildCombatTimelineBreakdown(sim: CombatTimelineSimResult): DpsB
       mobPackSize: mobPackSizeFromOptions(options),
     }),
   );
+  if (warpOnHitCount > 0) {
+    const warpChance = warpOnHitChance(
+      mergeMonsterAbilities(options?.targetMonsterKey, options?.monsterAbilities),
+    );
+    const warpLine = warpOnHitAbilityLine(warpChance, 1);
+    if (warpLine) {
+      eventAbilityLines = [
+        ...eventAbilityLines,
+        {
+          ...warpLine,
+          detail: `${warpOnHitCount} warps · ${(warpOnHitDowntimeMs / 1000).toFixed(
+            1,
+          )}s chase downtime (event sim)`,
+        },
+      ];
+    }
+  }
   if (chargeBuffEvent) {
     const chargeLines = chargeBuffEvent.buffLines(G);
     if (chargeLines.length > 0) {

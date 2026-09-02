@@ -67,6 +67,11 @@ import { isHealAttackWeapon } from "./healAttack";
 import { resolveCombatSimPolicy } from "./combatSimPolicy";
 import { konamiOverlayLine, applyKonamiDamageGate } from "./konamiCombat";
 import { mergeMonsterAbilities } from "./serverCombatOverrides";
+import {
+  warpOnHitAbilityLine,
+  warpOnHitChance,
+  warpOnHitUptimeMultiplier,
+} from "./monsterCombatUptime";
 import { resolveOutgoingPlayerReflection } from "./outgoingPlayerReflection";
 import { buildSplashBreakdown } from "./totalDpsSplash";
 import { simulateCombatTimeline } from "./simulateCombatTimeline";
@@ -709,11 +714,29 @@ export function estimateTotalDps(
     });
   }
 
+  const mergedMonsterAbilities = mergeMonsterAbilities(
+    options?.targetMonsterKey,
+    options?.monsterAbilities,
+  );
+  const warpChance = warpOnHitChance(mergedMonsterAbilities);
+  let warpMult = 1;
+  if (warpChance > 0) {
+    const hitFrequency =
+      freq + damagingSkillLineHitFrequency(G, skillLines, options?.splashTargetCount ?? 0);
+    warpMult = warpOnHitUptimeMultiplier(warpChance, hitFrequency);
+    if (warpMult < 1) {
+      const warpLine = warpOnHitAbilityLine(warpChance, warpMult);
+      if (warpLine) lines.push(warpLine);
+    }
+  }
+
   const scaledAutoAttackDps =
-    autoAttackDps * monsterAbilityFrequencyMultiplier * putridFreqMult * putridAttackMult;
-  const scaledAbilityDps = abilityDps * skillBlockMultiplier * putridAttackMult * putridSkillBlock;
-  const scaledSkillDps = skillDps * skillBlockMultiplier * putridAttackMult * putridSkillBlock;
-  const scaledSplashDps = splashDps * skillBlockMultiplier * putridAttackMult * putridSkillBlock;
+    autoAttackDps * monsterAbilityFrequencyMultiplier * putridFreqMult * putridAttackMult * warpMult;
+  const scaledAbilityDps =
+    abilityDps * skillBlockMultiplier * putridAttackMult * putridSkillBlock * warpMult;
+  const scaledSkillDps = skillDps * skillBlockMultiplier * putridAttackMult * putridSkillBlock * warpMult;
+  const scaledSplashDps =
+    splashDps * skillBlockMultiplier * putridAttackMult * putridSkillBlock * warpMult;
 
   let totalDps = scaledAutoAttackDps + scaledAbilityDps + scaledSkillDps + scaledSplashDps;
 

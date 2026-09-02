@@ -68,7 +68,7 @@ describe("monster aura abilities", () => {
     expect(withAura.debuffLines?.some((l) => l.key === "cursed")).toBe(true);
   });
 
-  it("flags warp_on_hit as unsimulated on outgoing and incoming vs harpy", () => {
+  it("models warp_on_hit uptime on outgoing DPS vs harpy", () => {
     const harpy = monsterToCombatEntityFromG(G, G.monsters.harpy);
     const warrior = { className: "warrior", ...G.classes.warrior };
     const gear = { mainhand: matrixItemAtLevel("axe", 0) };
@@ -79,22 +79,17 @@ describe("monster aura abilities", () => {
       G,
     });
     const skipped = collectSkippedMonsterAbilityEffects(G, G.monsters.harpy.abilities);
-    expect(skipped.some((e) => e.key === "mability:warp_on_hit")).toBe(true);
-    expect(skipped[0]?.reason).toMatch(/uptime|TTK/i);
+    expect(skipped.some((e) => e.key === "mability:warp_on_hit")).toBe(false);
 
-    const outgoing = estimateTotalDps(stats, harpy, G, gear, {
+    const plain = estimateTotalDps(stats, harpy, G, gear, { classKey: "warrior" });
+    const vsHarpy = estimateTotalDps(stats, harpy, G, gear, {
       classKey: "warrior",
       monsterAbilities: G.monsters.harpy.abilities,
       targetMonsterKey: "harpy",
     });
-    expect(outgoing.unsimulatedEffects?.some((e) => e.key === "mability:warp_on_hit")).toBe(true);
-
-    const incoming = estimateIncomingDps(harpy, stats, {
-      G,
-      abilities: G.monsters.harpy.abilities,
-      targetMonsterKey: "harpy",
-    });
-    expect(incoming.unsimulatedEffects?.some((e) => e.key === "mability:warp_on_hit")).toBe(true);
+    expect(vsHarpy.abilityLines?.some((l) => l.key === "mability:warp_on_hit")).toBe(true);
+    expect(vsHarpy.totalDps).toBeLessThan(plain.totalDps);
+    expect(vsHarpy.unsimulatedEffects?.some((e) => e.key === "mability:warp_on_hit")).toBeFalsy();
   });
 
   it("flags escapist tinyp as unsimulated on outgoing DPS", () => {

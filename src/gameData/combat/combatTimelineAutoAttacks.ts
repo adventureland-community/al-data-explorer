@@ -9,6 +9,7 @@ import { rollOutgoingHitOutcome } from "./outgoingHitBlockRoll";
 import { rollSplashSecondariesDamagePerTarget } from "./splashSecondary";
 import { rollMpAfterConsume } from "./restoreMp";
 import { invincibleBlocksHit } from "./targetInvincible";
+import { applyWarpOnHitAfterHit } from "./monsterCombatUptime";
 import type { OutgoingCombatSource } from "./totalDpsTypes";
 
 /** Process all auto-attacks due at timeline time t (mutates tickState). */
@@ -158,5 +159,12 @@ export function processDueTimelineAutoAttacks(
     }
 
     tickState.nextAttackAt = nextAutoAttackAt(attackT, freq);
+    applyWarpOnHitAfterHit({
+      warpChance: ctx.warpOnHitChance ?? 0,
+      hitDamage: hit,
+      hpBefore: hpBeforeAuto,
+      tickState,
+      rng: ctx.rng,
+    });
   }
 }

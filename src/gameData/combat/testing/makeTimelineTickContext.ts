@@ -62,6 +62,7 @@ export function makeTimelineTickContext(
     forcePoison: false,
     sugarrushDuration: 0,
     onTargetCondition: () => {},
+    warpOnHitChance: 0,
   };
   return {
     ...base,
@@ -104,6 +105,8 @@ export function baseTimelineTickState(
     mobbingCombo: createMobbingComboState(),
     mobbingComboMultSum: 0,
     mobbingComboProcCount: 0,
+    warpOnHitDowntimeMs: 0,
+    warpOnHitCount: 0,
     ...overrides,
   };
 }

@@ -45,6 +45,9 @@ export type TimelineTickState = {
   dreturnSelfDamageTotal: number;
   /** Accumulated self-damage from reflection procs (complete_attack reflect rewrite). */
   reflectionSelfDamageTotal: number;
+  /** warp_on_hit chase downtime added to nextAttackAt (event sim). */
+  warpOnHitDowntimeMs: number;
+  warpOnHitCount: number;
   /** Server target.combo counter for dynamic mobbing combo in event sim. */
   mobbingCombo: MobbingComboState;
   /** Sum of combo multipliers applied on dynamic mobbing proc hits (autos + proccing skills). */
@@ -99,4 +102,6 @@ export type TimelineTickContext = {
   forcePoison: boolean;
   sugarrushDuration: number;
   onTargetCondition: (key: string) => void;
+  /** G.monsters.*.abilities.warp_on_hit.attr0 — surviving-hit warp chance. */
+  warpOnHitChance?: number;
 };

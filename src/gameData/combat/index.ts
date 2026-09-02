@@ -69,6 +69,12 @@ export {
   resolvePurifyStripCount,
 } from "./purifyStrip";
 export {
+  warpOnHitAbilityLine,
+  warpOnHitChance,
+  warpOnHitUptimeMultiplier,
+  WARP_ON_HIT_REPOSITION_MS,
+} from "./monsterCombatUptime";
+export {
   collectModeledTargetConditionKeys,
   type ModeledTargetDebuffOptions,
 } from "./targetDebuffs";

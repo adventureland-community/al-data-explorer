@@ -1,0 +1,28 @@
+import {
+  rollWarpOnHitDowntime,
+  warpOnHitChance,
+  warpOnHitUptimeMultiplier,
+  WARP_ON_HIT_REPOSITION_MS,
+} from "../monsterCombatUptime";
+
+describe("warp_on_hit uptime", () => {
+  it("reads attr0 as probability from G monster abilities", () => {
+    expect(warpOnHitChance({ warp_on_hit: { attr0: 0.08 } })).toBe(0.08);
+    expect(warpOnHitChance(undefined)).toBe(0);
+  });
+
+  it("reduces sustained DPS when warps add chase downtime", () => {
+    const mult = warpOnHitUptimeMultiplier(0.08, 1, WARP_ON_HIT_REPOSITION_MS);
+    expect(mult).toBeLessThan(1);
+    expect(mult).toBeCloseTo(1 / (1 + 0.08 * 2), 5);
+  });
+
+  it("does not warp on killing blows", () => {
+    expect(rollWarpOnHitDowntime(1, 100, 100, () => 0)).toBe(0);
+  });
+
+  it("rolls reposition ms on surviving hits", () => {
+    expect(rollWarpOnHitDowntime(1, 50, 200, () => 0)).toBe(WARP_ON_HIT_REPOSITION_MS);
+    expect(rollWarpOnHitDowntime(0.5, 50, 200, () => 0.99)).toBe(0);
+  });
+});

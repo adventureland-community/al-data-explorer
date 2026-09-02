@@ -10,6 +10,7 @@ import { channelMpForSkillCast } from "./skillMpChannel";
 import { skillReflectionCommenceAttack } from "./skillDamageMultipliers";
 import { dreturnSelfDamagePerHit, skillDreturnIAttack } from "./fearAndSneak";
 import { recordMobbingComboProc, resolveHitComboMult } from "./comboMobbing";
+import { applyWarpOnHitAfterHit } from "./monsterCombatUptime";
 import { resolveMultiTargetSkillHits } from "./outgoingHitBlockRoll";
 import { invincibleBlocksHit } from "./targetInvincible";
 
@@ -133,6 +134,13 @@ export function processTimelineSkillCasts(
       tickState.remainingHp = skill.capDealtDamage
         ? Math.max(1, tickState.remainingHp - dmg)
         : Math.max(0, tickState.remainingHp - dmg);
+      applyWarpOnHitAfterHit({
+        warpChance: ctx.warpOnHitChance ?? 0,
+        hitDamage: dmg,
+        hpBefore: hpBeforeSkill,
+        tickState,
+        rng: ctx.rng,
+      });
     }
     tickState.abilityDamage += dmg;
     tickState.abilityTotals[`skill:${skill.key}`] =
