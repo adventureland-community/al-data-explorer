@@ -270,6 +270,52 @@ describe("CombatSimPanel monster ability debuffs", () => {
   });
 });
 
+describe("CombatSimPanel harpy warp_on_hit", () => {
+  const warrior = { className: "warrior", ...G.classes.warrior };
+
+  it("shows warp on hit chase line vs harpy", () => {
+    const gear = { mainhand: matrixItemAtLevel("axe", 0) };
+
+    render(
+      <GDataContext.Provider value={G}>
+        <CombatSimPanel
+          G={G}
+          characterClass={warrior}
+          level={80}
+          gear={gear}
+          targetMonster="harpy"
+          useSkillRotation={false}
+        />
+      </GDataContext.Provider>,
+    );
+
+    expect(screen.getByText(/Warp on hit/i)).toBeInTheDocument();
+    expect(screen.getByTitle(/chase/i)).toBeInTheDocument();
+  });
+});
+
+describe("CombatSimPanel mage entangle debuffs", () => {
+  it("shows a single tangled debuff line with skill rotation and essenceofnature", () => {
+    const gear = { mainhand: matrixItemAtLevel("firestaff", 0) };
+
+    render(
+      <GDataContext.Provider value={G}>
+        <CombatSimPanel
+          G={G}
+          characterClass={mage}
+          level={80}
+          gear={gear}
+          useSkillRotation
+          assumeConsumables={false}
+          skillInventory={["essenceofnature"]}
+        />
+      </GDataContext.Provider>,
+    );
+
+    expect(screen.getAllByText(/Tangled/i)).toHaveLength(1);
+  });
+});
+
 describe("CombatSimPanel escapist tinyp", () => {
   const warrior = { className: "warrior", ...G.classes.warrior };
 
