@@ -68,9 +68,11 @@ import { resolveCombatSimPolicy } from "./combatSimPolicy";
 import { konamiOverlayLine, applyKonamiDamageGate } from "./konamiCombat";
 import { mergeMonsterAbilities } from "./serverCombatOverrides";
 import {
+  combinedCombatChaseUptimeMultiplier,
+  escapistAbilityLine,
+  escapistApplies,
   warpOnHitAbilityLine,
   warpOnHitChance,
-  warpOnHitUptimeMultiplier,
 } from "./monsterCombatUptime";
 import { resolveOutgoingPlayerReflection } from "./outgoingPlayerReflection";
 import { buildSplashBreakdown } from "./totalDpsSplash";
@@ -719,24 +721,39 @@ export function estimateTotalDps(
     options?.monsterAbilities,
   );
   const warpChance = warpOnHitChance(mergedMonsterAbilities);
-  let warpMult = 1;
-  if (warpChance > 0) {
+  const escapistActive = escapistApplies(
+    G,
+    options?.targetMonsterKey,
+    options?.classKey,
+    gear,
+    options?.konamiSkin,
+  );
+  let chaseUptimeMult = 1;
+  if (warpChance > 0 || escapistActive) {
     const hitFrequency =
       freq + damagingSkillLineHitFrequency(G, skillLines, options?.splashTargetCount ?? 0);
-    warpMult = warpOnHitUptimeMultiplier(warpChance, hitFrequency);
-    if (warpMult < 1) {
-      const warpLine = warpOnHitAbilityLine(warpChance, warpMult);
+    chaseUptimeMult = combinedCombatChaseUptimeMultiplier({
+      warpChance,
+      escapistActive,
+      hitFrequency,
+    });
+    if (warpChance > 0 && chaseUptimeMult < 1) {
+      const warpLine = warpOnHitAbilityLine(warpChance, chaseUptimeMult);
       if (warpLine) lines.push(warpLine);
+    }
+    if (escapistActive && chaseUptimeMult < 1) {
+      const escapistLine = escapistAbilityLine(chaseUptimeMult);
+      if (escapistLine) lines.push(escapistLine);
     }
   }
 
   const scaledAutoAttackDps =
-    autoAttackDps * monsterAbilityFrequencyMultiplier * putridFreqMult * putridAttackMult * warpMult;
+    autoAttackDps * monsterAbilityFrequencyMultiplier * putridFreqMult * putridAttackMult * chaseUptimeMult;
   const scaledAbilityDps =
-    abilityDps * skillBlockMultiplier * putridAttackMult * putridSkillBlock * warpMult;
-  const scaledSkillDps = skillDps * skillBlockMultiplier * putridAttackMult * putridSkillBlock * warpMult;
+    abilityDps * skillBlockMultiplier * putridAttackMult * putridSkillBlock * chaseUptimeMult;
+  const scaledSkillDps = skillDps * skillBlockMultiplier * putridAttackMult * putridSkillBlock * chaseUptimeMult;
   const scaledSplashDps =
-    splashDps * skillBlockMultiplier * putridAttackMult * putridSkillBlock * warpMult;
+    splashDps * skillBlockMultiplier * putridAttackMult * putridSkillBlock * chaseUptimeMult;
 
   let totalDps = scaledAutoAttackDps + scaledAbilityDps + scaledSkillDps + scaledSplashDps;
 
@@ -822,7 +839,11 @@ export function estimateTotalDps(
     ...(unsimulatedEffects ?? []),
     ...(skillUnsimulated ?? []),
     ...collectSkippedMonsterAbilityEffects(G, options?.monsterAbilities),
-    ...collectEscapistTargetEffects(G, options?.targetMonsterKey),
+    ...collectEscapistTargetEffects(G, options?.targetMonsterKey, {
+      classKey: options?.classKey,
+      gear,
+      konamiSkin: options?.konamiSkin,
+    }),
   ];
 
   return collapseInvincibleBreakdown(G, effectiveTarget, {

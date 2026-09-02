@@ -10,7 +10,7 @@ import { channelMpForSkillCast } from "./skillMpChannel";
 import { skillReflectionCommenceAttack } from "./skillDamageMultipliers";
 import { dreturnSelfDamagePerHit, skillDreturnIAttack } from "./fearAndSneak";
 import { recordMobbingComboProc, resolveHitComboMult } from "./comboMobbing";
-import { applyWarpOnHitAfterHit } from "./monsterCombatUptime";
+import { applyWarpOnHitAfterHit, applyEscapistAfterProjectileCommence } from "./monsterCombatUptime";
 import { resolveMultiTargetSkillHits } from "./outgoingHitBlockRoll";
 import { invincibleBlocksHit } from "./targetInvincible";
 
@@ -54,6 +54,10 @@ export function processTimelineSkillCasts(
     if (mpState && castMp > 0 && castMp > mpState.current) {
       continue;
     }
+    applyEscapistAfterProjectileCommence({
+      escapistActive: ctx.escapistActive ?? false,
+      tickState,
+    });
     const mpBeforeSkillCast = mpState?.current;
     const skillDamageType = gSkill(ctx.G, skill.key)?.damage_type;
     const procComboMult = resolveHitComboMult(

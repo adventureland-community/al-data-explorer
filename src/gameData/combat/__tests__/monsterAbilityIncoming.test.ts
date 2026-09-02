@@ -92,14 +92,10 @@ describe("monster aura abilities", () => {
     expect(vsHarpy.unsimulatedEffects?.some((e) => e.key === "mability:warp_on_hit")).toBeFalsy();
   });
 
-  it("flags escapist tinyp as unsimulated on outgoing DPS", () => {
+  it("models escapist tinyp chase downtime on outgoing DPS", () => {
     expect(G.monsters.tinyp.escapist).toBe(true);
-    const effects = collectEscapistTargetEffects(G, "tinyp");
-    expect(effects).toHaveLength(1);
-    expect(effects[0]?.key).toBe("monster:tinyp:escapist");
-    expect(effects[0]?.reason).toMatch(/fieldgen|dampen/i);
-
     const tinyp = monsterToCombatEntityFromG(G, G.monsters.tinyp);
+    const goo = monsterToCombatEntityFromG(G, G.monsters.goo);
     const gear = { mainhand: matrixItemAtLevel("axe", 0) };
     const stats = resolveCombatStatsFromLoadout({
       characterClass: warrior,
@@ -107,11 +103,21 @@ describe("monster aura abilities", () => {
       gear,
       G,
     });
-    const bd = estimateTotalDps(stats, tinyp, G, gear, {
+    expect(
+      collectEscapistTargetEffects(G, "tinyp", { classKey: "warrior", gear }),
+    ).toHaveLength(0);
+
+    const vsGoo = estimateTotalDps(stats, goo, G, gear, {
+      classKey: "warrior",
+      targetMonsterKey: "goo",
+    });
+    const vsTinyp = estimateTotalDps(stats, tinyp, G, gear, {
       classKey: "warrior",
       targetMonsterKey: "tinyp",
     });
-    expect(bd.unsimulatedEffects?.some((e) => e.key === "monster:tinyp:escapist")).toBe(true);
+    expect(vsTinyp.abilityLines?.some((l) => l.key === "monster:escapist")).toBe(true);
+    expect(vsTinyp.totalDps).toBeLessThan(vsGoo.totalDps);
+    expect(vsTinyp.unsimulatedEffects?.some((e) => e.key === "monster:tinyp:escapist")).toBeFalsy();
     expect(collectEscapistTargetEffects(G, "goo")).toHaveLength(0);
   });
 

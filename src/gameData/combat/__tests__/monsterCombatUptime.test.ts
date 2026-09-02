@@ -1,4 +1,5 @@
 import {
+  combinedCombatChaseUptimeMultiplier,
   rollWarpOnHitDowntime,
   warpOnHitChance,
   warpOnHitUptimeMultiplier,
@@ -24,5 +25,25 @@ describe("warp_on_hit uptime", () => {
   it("rolls reposition ms on surviving hits", () => {
     expect(rollWarpOnHitDowntime(1, 50, 200, () => 0)).toBe(WARP_ON_HIT_REPOSITION_MS);
     expect(rollWarpOnHitDowntime(0.5, 50, 200, () => 0.99)).toBe(0);
+  });
+});
+
+describe("escapist uptime", () => {
+  it("stacks escapist with warp_on_hit downtime", () => {
+    const mult = combinedCombatChaseUptimeMultiplier({
+      warpChance: 0.08,
+      escapistActive: true,
+      hitFrequency: 1,
+    });
+    expect(mult).toBeCloseTo(1 / (1 + 2 * (0.08 + 1)), 5);
+  });
+
+  it("applies full escapist penalty at 1 hit/s", () => {
+    const mult = combinedCombatChaseUptimeMultiplier({
+      warpChance: 0,
+      escapistActive: true,
+      hitFrequency: 1,
+    });
+    expect(mult).toBeCloseTo(1 / 3, 5);
   });
 });

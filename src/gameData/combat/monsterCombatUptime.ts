@@ -1,7 +1,13 @@
+import type { CustomGData } from "../../GDataContext";
 import type { MonsterAbilityDef } from "./monsterAbilityIncoming";
 import type { TimelineTickState } from "./combatTimelineTickState";
+import {
+  playerAttackUsesProjectile,
+  targetIsEscapist,
+  type ProjectileGear,
+} from "./projectileAttacks";
 
-/** Estimated chase/re-engage time after warp_on_hit (server has no fixed constant). */
+/** Estimated chase/re-engage time after warp_on_hit / escapist port (server has no fixed constant). */
 export const WARP_ON_HIT_REPOSITION_MS = 2000;
 
 /** Server: Math.random() < target.a.warp_on_hit.attr0 on surviving hits. */
@@ -75,4 +81,65 @@ export function applyWarpOnHitAfterHit(args: {
   args.tickState.nextAttackAt += delay;
   args.tickState.warpOnHitDowntimeMs += delay;
   args.tickState.warpOnHitCount += 1;
+}
+
+/** G.monsters.*.escapist — server ports target on projectile commence unless dampened near fieldgen0. */
+export function escapistApplies(
+  G: CustomGData,
+  targetMonsterKey?: string,
+  classKey?: string,
+  gear?: ProjectileGear,
+  konamiSkin?: boolean,
+): boolean {
+  return (
+    targetIsEscapist(G, targetMonsterKey) &&
+    playerAttackUsesProjectile(G, gear, classKey, konamiSkin)
+  );
+}
+
+/**
+ * Sustained DPS multiplier from stacked chase downtime (warp_on_hit + escapist).
+ * Warp rolls on surviving hits; escapist fires on every projectile commence.
+ */
+export function combinedCombatChaseUptimeMultiplier(args: {
+  warpChance: number;
+  escapistActive: boolean;
+  hitFrequency: number;
+  repositionMs?: number;
+}): number {
+  const repositionMs = args.repositionMs ?? WARP_ON_HIT_REPOSITION_MS;
+  if (args.hitFrequency <= 0) return 1;
+  const escapistChance = args.escapistActive ? 1 : 0;
+  const downtimeFrac =
+    (repositionMs / 1000) * args.hitFrequency * (args.warpChance + escapistChance);
+  if (downtimeFrac <= 0) return 1;
+  return 1 / (1 + downtimeFrac);
+}
+
+export function escapistAbilityLine(
+  multiplier: number,
+  repositionMs = WARP_ON_HIT_REPOSITION_MS,
+): { key: string; label: string; dps: number; detail: string } | null {
+  if (multiplier >= 1) return null;
+  return {
+    key: "monster:escapist",
+    label: "Escapist",
+    dps: 0,
+    detail: `100% on projectile commence · ~${(repositionMs / 1000).toFixed(
+      1,
+    )}s chase · ${multiplier.toFixed(3)}× sustained DPS`,
+  };
+}
+
+/** Event sim: escapist port at projectile commence (always, not kill-gated). */
+export function applyEscapistAfterProjectileCommence(args: {
+  escapistActive: boolean;
+  tickState: Pick<TimelineTickState, "nextAttackAt" | "escapistDowntimeMs" | "escapistCount">;
+  repositionMs?: number;
+}): void {
+  if (!args.escapistActive) return;
+  const delay = args.repositionMs ?? WARP_ON_HIT_REPOSITION_MS;
+  args.tickState.nextAttackAt += delay;
+  args.tickState.escapistDowntimeMs += delay;
+  args.tickState.escapistCount += 1;
 }

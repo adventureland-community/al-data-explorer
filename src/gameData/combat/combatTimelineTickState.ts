@@ -48,6 +48,9 @@ export type TimelineTickState = {
   /** warp_on_hit chase downtime added to nextAttackAt (event sim). */
   warpOnHitDowntimeMs: number;
   warpOnHitCount: number;
+  /** escapist port chase downtime added to nextAttackAt (event sim). */
+  escapistDowntimeMs: number;
+  escapistCount: number;
   /** Server target.combo counter for dynamic mobbing combo in event sim. */
   mobbingCombo: MobbingComboState;
   /** Sum of combo multipliers applied on dynamic mobbing proc hits (autos + proccing skills). */
@@ -104,4 +107,6 @@ export type TimelineTickContext = {
   onTargetCondition: (key: string) => void;
   /** G.monsters.*.abilities.warp_on_hit.attr0 — surviving-hit warp chance. */
   warpOnHitChance?: number;
+  /** G.monsters.*.escapist — port on projectile commence unless dampened. */
+  escapistActive?: boolean;
 };

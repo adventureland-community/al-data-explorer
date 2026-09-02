@@ -36,7 +36,7 @@ import { purifyKillBuffConfig } from "./killBuffDps";
 import { resolveCombatSimPolicy } from "./combatSimPolicy";
 import { applyKonamiDamageGate } from "./konamiCombat";
 import { monsterGoldstealEnabled, monsterGoldstealHitLandFactor } from "./monsterGoldsteal";
-import { warpOnHitChance } from "./monsterCombatUptime";
+import { escapistApplies, warpOnHitChance } from "./monsterCombatUptime";
 import { mergeMonsterAbilities } from "./serverCombatOverrides";
 import {
   fearAttackMultiplier,
@@ -389,6 +389,8 @@ export function buildCombatTimelineRun(
     mobbingComboProcCount: 0,
     warpOnHitDowntimeMs: 0,
     warpOnHitCount: 0,
+    escapistDowntimeMs: 0,
+    escapistCount: 0,
   };
 
   const potionConfig = resolvePotionSimConfig({
@@ -410,6 +412,13 @@ export function buildCombatTimelineRun(
     options?.monsterAbilities,
   );
   const warpOnHit = warpOnHitChance(mergedMonsterAbilities);
+  const escapistActive = escapistApplies(
+    G,
+    options?.targetMonsterKey,
+    options?.classKey,
+    gear,
+    options?.konamiSkin,
+  );
 
   const playerOutgoingEvent = createPlayerOutgoingEventSim(G, {
     targetMonsterKey: options?.targetMonsterKey,
@@ -502,6 +511,7 @@ export function buildCombatTimelineRun(
     sugarrushDuration: loop.sugarrushDuration,
     onTargetCondition,
     warpOnHitChance: warpOnHit,
+    escapistActive,
   };
 
   const sim: CombatTimelineSimResult = {

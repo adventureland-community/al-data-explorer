@@ -9,7 +9,7 @@ import { rollOutgoingHitOutcome } from "./outgoingHitBlockRoll";
 import { rollSplashSecondariesDamagePerTarget } from "./splashSecondary";
 import { rollMpAfterConsume } from "./restoreMp";
 import { invincibleBlocksHit } from "./targetInvincible";
-import { applyWarpOnHitAfterHit } from "./monsterCombatUptime";
+import { applyWarpOnHitAfterHit, applyEscapistAfterProjectileCommence } from "./monsterCombatUptime";
 import type { OutgoingCombatSource } from "./totalDpsTypes";
 
 /** Process all auto-attacks due at timeline time t (mutates tickState). */
@@ -25,6 +25,11 @@ export function processDueTimelineAutoAttacks(
       tickState.nextAttackAt = nextAutoAttackAt(attackT, 0);
       continue;
     }
+
+    applyEscapistAfterProjectileCommence({
+      escapistActive: ctx.escapistActive ?? false,
+      tickState,
+    });
 
     const variance = 0.9 + ctx.rng() * 0.2;
     const comboMultThisHit = resolveHitComboMult(ctx, tickState, attackT, true);

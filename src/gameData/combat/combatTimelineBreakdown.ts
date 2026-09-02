@@ -23,7 +23,11 @@ import {
   collectEscapistTargetEffects,
   collectSkippedMonsterAbilityEffects,
 } from "./monsterAbilityIncoming";
-import { warpOnHitAbilityLine, warpOnHitChance } from "./monsterCombatUptime";
+import {
+  escapistAbilityLine,
+  warpOnHitAbilityLine,
+  warpOnHitChance,
+} from "./monsterCombatUptime";
 import { mergeMonsterAbilities } from "./serverCombatOverrides";
 import { resolveOutgoingPlayerReflection } from "./outgoingPlayerReflection";
 import { potionSustainLines } from "./potionsAndElixirs";
@@ -138,6 +142,8 @@ export function buildCombatTimelineBreakdown(sim: CombatTimelineSimResult): DpsB
     mobbingComboProcCount,
     warpOnHitCount,
     warpOnHitDowntimeMs,
+    escapistCount,
+    escapistDowntimeMs,
   } = tickState;
   const avgMobbingComboMult =
     mobbingComboProcCount > 0 ? mobbingComboMultSum / mobbingComboProcCount : 1;
@@ -274,7 +280,11 @@ export function buildCombatTimelineBreakdown(sim: CombatTimelineSimResult): DpsB
   const eventUnsimulated = [
     ...(onHitUnsimulated ?? []),
     ...collectSkippedMonsterAbilityEffects(G, options?.monsterAbilities),
-    ...collectEscapistTargetEffects(G, options?.targetMonsterKey),
+    ...collectEscapistTargetEffects(G, options?.targetMonsterKey, {
+      classKey: options?.classKey,
+      gear,
+      konamiSkin: options?.konamiSkin,
+    }),
   ];
 
   const measuredHitFreq = seconds > 0 && hits > 0 ? hits / seconds : attackFreq;
@@ -385,6 +395,20 @@ export function buildCombatTimelineBreakdown(sim: CombatTimelineSimResult): DpsB
         {
           ...warpLine,
           detail: `${warpOnHitCount} warps · ${(warpOnHitDowntimeMs / 1000).toFixed(
+            1,
+          )}s chase downtime (event sim)`,
+        },
+      ];
+    }
+  }
+  if (escapistCount > 0) {
+    const escapistLine = escapistAbilityLine(1);
+    if (escapistLine) {
+      eventAbilityLines = [
+        ...eventAbilityLines,
+        {
+          ...escapistLine,
+          detail: `${escapistCount} ports · ${(escapistDowntimeMs / 1000).toFixed(
             1,
           )}s chase downtime (event sim)`,
         },

@@ -63,6 +63,7 @@ export function makeTimelineTickContext(
     sugarrushDuration: 0,
     onTargetCondition: () => {},
     warpOnHitChance: 0,
+    escapistActive: false,
   };
   return {
     ...base,
@@ -107,6 +108,8 @@ export function baseTimelineTickState(
     mobbingComboProcCount: 0,
     warpOnHitDowntimeMs: 0,
     warpOnHitCount: 0,
+    escapistDowntimeMs: 0,
+    escapistCount: 0,
     ...overrides,
   };
 }

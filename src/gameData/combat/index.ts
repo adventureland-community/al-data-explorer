@@ -69,11 +69,20 @@ export {
   resolvePurifyStripCount,
 } from "./purifyStrip";
 export {
+  combinedCombatChaseUptimeMultiplier,
+  escapistAbilityLine,
+  escapistApplies,
   warpOnHitAbilityLine,
   warpOnHitChance,
   warpOnHitUptimeMultiplier,
   WARP_ON_HIT_REPOSITION_MS,
 } from "./monsterCombatUptime";
+export {
+  playerAttackUsesProjectile,
+  resolvePlayerProjectileKey,
+  skillAttackUsesProjectile,
+  targetIsEscapist,
+} from "./projectileAttacks";
 export {
   collectModeledTargetConditionKeys,
   type ModeledTargetDebuffOptions,
