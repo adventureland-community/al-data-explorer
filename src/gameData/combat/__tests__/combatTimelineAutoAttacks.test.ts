@@ -114,6 +114,18 @@ describe("processDueTimelineAutoAttacks", () => {
     expect(tickState.warpOnHitDowntimeMs).toBeGreaterThan(0);
   });
 
+  it("skips warp_on_hit when monster is disabled (server is_disabled)", () => {
+    const ctx = makeTimelineTickContext({
+      warpOnHitChance: 1,
+      rng: () => 0,
+      monsterDisabledAt: () => true,
+    });
+    const tickState = baseTimelineTickState({ remainingHp: 50_000 });
+    processDueTimelineAutoAttacks(0, tickState, ctx);
+    expect(tickState.hits).toBe(1);
+    expect(tickState.warpOnHitCount).toBe(0);
+  });
+
   it("rolls avoidance per splash secondary target", () => {
     let roll = 0;
     const landAllRng = () => {

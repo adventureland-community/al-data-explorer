@@ -146,6 +146,7 @@ export function processTimelineSkillCasts(
         hpBefore: hpBeforeSkill,
         tickState,
         rng: ctx.rng,
+        disabled: ctx.monsterDisabledAt?.(t),
       });
     }
     tickState.abilityDamage += dmg;

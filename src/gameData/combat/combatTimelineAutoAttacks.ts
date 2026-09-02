@@ -178,6 +178,7 @@ export function processDueTimelineAutoAttacks(
       hpBefore: hpBeforeAuto,
       tickState,
       rng: ctx.rng,
+      disabled: ctx.monsterDisabledAt?.(attackT),
     });
   }
 }

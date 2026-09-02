@@ -267,6 +267,36 @@ describe("formulation vs event sim parity", () => {
     expect(event.totalDps / formulation.totalDps).toBeCloseTo(1, 1);
   });
 
+  it("stun on target suppresses harpy warp_on_hit in event sim", () => {
+    const warrior = { className: "warrior", ...G.classes.warrior };
+    const gear = { mainhand: matrixItemAtLevel("axe", 0) };
+    const baseStats = resolveCombatStatsFromLoadout({
+      characterClass: warrior,
+      level: 80,
+      gear,
+      G,
+    });
+    const stunStats = { ...baseStats, stun: 100 };
+    const harpy = monsterToCombatEntity(G.monsters.harpy);
+    const base = {
+      classKey: "warrior" as const,
+      targetMonsterKey: "harpy" as const,
+      monsterAbilities: G.monsters.harpy.abilities as Record<string, MonsterAbilityDef>,
+      durationMs: simMs,
+      playerLevel: 80,
+      mainhandWtype: "axe",
+      playerMp: baseStats.mp,
+      playerAttackMpCost: baseStats.mp_cost,
+      mode: "event" as const,
+      rng: () => 0,
+    };
+    const withWarp = estimateTotalDps(baseStats, harpy, G, gear, base);
+    const withStun = estimateTotalDps(stunStats, harpy, G, gear, base);
+    expect(withWarp.abilityLines?.some((l) => l.key === "mability:warp_on_hit")).toBe(true);
+    expect(withStun.abilityLines?.some((l) => l.key === "mability:warp_on_hit")).toBe(false);
+    expect(withStun.totalDps).toBeGreaterThan(withWarp.totalDps);
+  });
+
   it("escapist tinyp formulation and event sim align within tolerance", () => {
     const warrior = { className: "warrior", ...G.classes.warrior };
     const gear = { mainhand: matrixItemAtLevel("axe", 0) };

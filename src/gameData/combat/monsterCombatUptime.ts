@@ -79,15 +79,16 @@ export function warpOnHitAbilityLine(
   };
 }
 
-/** Event sim: roll warp after a damaging hit that did not kill the target. */
+/** Event sim: roll warp after a surviving hit that did not kill the target. */
 export function rollWarpOnHitDowntime(
   warpChance: number,
   hitDamage: number,
   hpBefore: number,
   rng: () => number,
   repositionMs = WARP_ON_HIT_REPOSITION_MS,
+  disabled = false,
 ): number {
-  if (warpChance <= 0 || hitDamage <= 0 || hpBefore <= hitDamage) return 0;
+  if (disabled || warpChance <= 0 || hitDamage <= 0 || hpBefore <= hitDamage) return 0;
   return rng() < warpChance ? repositionMs : 0;
 }
 
@@ -98,6 +99,7 @@ export function applyWarpOnHitAfterHit(args: {
   tickState: Pick<TimelineTickState, "nextAttackAt" | "warpOnHitDowntimeMs" | "warpOnHitCount">;
   rng: () => number;
   repositionMs?: number;
+  disabled?: boolean;
 }): void {
   const delay = rollWarpOnHitDowntime(
     args.warpChance,
@@ -105,6 +107,7 @@ export function applyWarpOnHitAfterHit(args: {
     args.hpBefore,
     args.rng,
     args.repositionMs,
+    args.disabled,
   );
   if (delay <= 0) return;
   args.tickState.nextAttackAt += delay;

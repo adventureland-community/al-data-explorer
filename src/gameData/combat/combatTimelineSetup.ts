@@ -471,7 +471,8 @@ export function buildCombatTimelineRun(
 
   const targetAmpMultAt = (time: number) =>
     targetIncDmgAmp.incDmgAmpMultAt(time) / baseTargetAmpMult;
-  const onTargetCondition = (key: string) => targetIncDmgAmp.onCondition(key, loop.t);
+  const onTargetCondition = (key: string, durationMs?: number) =>
+    targetIncDmgAmp.onCondition(key, loop.t, durationMs);
 
   const playerOutgoingMultAt = (time: number) =>
     playerOutgoingEvent?.multipliersAt(time) ?? {
@@ -528,6 +529,7 @@ export function buildCombatTimelineRun(
     forcePoison: false,
     sugarrushDuration: loop.sugarrushDuration,
     onTargetCondition,
+    monsterDisabledAt: (time: number) => targetIncDmgAmp.isMonsterDisabledAt(time),
     warpOnHitChance: warpOnHit,
     escapistActive,
     escapistContext,

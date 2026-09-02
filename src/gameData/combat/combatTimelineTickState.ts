@@ -107,7 +107,8 @@ export type TimelineTickContext = {
   /** Updated each tick before skill/auto processing. */
   forcePoison: boolean;
   sugarrushDuration: number;
-  onTargetCondition: (key: string) => void;
+  onTargetCondition: (key: string, durationMs?: number) => void;
+  monsterDisabledAt?: (time: number) => boolean;
   /** G.monsters.*.abilities.warp_on_hit.attr0 — surviving-hit warp chance. */
   warpOnHitChance?: number;
   /** G.monsters.*.escapist — port on projectile commence unless dampened. */

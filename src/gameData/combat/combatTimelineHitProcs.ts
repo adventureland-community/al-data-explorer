@@ -8,6 +8,7 @@ import {
 import type { GearAbility } from "./estimateAbilityDps";
 import { collectGearAbilities } from "./estimateAbilityDps";
 import type { HitDamageTarget } from "./estimateHitDamage";
+import { STUN_PROC_DURATION_MS_SERVER } from "./gConditions";
 import { mapProcMultipliers } from "./mapProcMultipliers";
 import type { CombatEntity } from "./types";
 
@@ -83,7 +84,7 @@ export function applyTimelineOnHitProcs(args: {
   mapKey?: string;
   abilityTotals: Record<string, number>;
   debuffProcCounts: Record<string, number>;
-  onTargetCondition: (key: string) => void;
+  onTargetCondition: (key: string, durationMs?: number) => void;
   sugarrushUntil: number;
   sugarrushDuration: number;
 }): { burns: ActiveBurn[]; extraAbilityDamage: number; sugarrushUntil: number } {
@@ -101,6 +102,7 @@ export function applyTimelineOnHitProcs(args: {
     mapKey: args.mapKey,
     target: args.procTarget,
   });
+  const stunnedBefore = args.debuffProcCounts.stunned ?? 0;
   tryRollStunStatProc(
     args.hitDamage,
     args.source,
@@ -112,8 +114,11 @@ export function applyTimelineOnHitProcs(args: {
     procResult,
     args.abilityTotals,
     args.debuffProcCounts,
-    args.onTargetCondition,
+    (key) => args.onTargetCondition(key),
   );
+  if ((args.debuffProcCounts.stunned ?? 0) > stunnedBefore) {
+    args.onTargetCondition("stunned", STUN_PROC_DURATION_MS_SERVER);
+  }
   let { sugarrushUntil } = args;
   if (procResult.sugarrushProc) {
     sugarrushUntil = Math.max(sugarrushUntil, args.t + args.sugarrushDuration);

@@ -280,6 +280,17 @@ export function conditionBlocksAttacks(G: CustomGData, key: string): boolean {
   return Boolean(gCondition(G, key)?.blocked);
 }
 
+/**
+ * Server is_disabled(entity) for monsters — blocks warp_on_hit among other actions.
+ * @see adventureland_mongodb js/old_common_functions.js is_disabled
+ */
+export function conditionDisablesMonster(G: CustomGData, key: string): boolean {
+  if (conditionBlocksAttacks(G, key)) return true;
+  // Server checks sleeping even though G.conditions.sleeping lacks blocked.
+  if (key === "sleeping") return true;
+  return false;
+}
+
 /** Attack frequency multiplier while condition is fully active (0 when blocked). */
 export function conditionActiveFrequencyFactor(G: CustomGData, key: string): number {
   if (conditionBlocksAttacks(G, key)) return 0;

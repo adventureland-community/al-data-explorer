@@ -3,6 +3,7 @@ import { join } from "path";
 
 import {
   conditionBlocksAttacks,
+  conditionDisablesMonster,
   conditionFrequencyMultiplier,
   estimateConditionUptime,
   monsterIncomingDebuffImpact,
@@ -170,6 +171,14 @@ describe("gConditions", () => {
 
   it("maps bash gear ability to stunned condition", () => {
     expect(abilityProcConditionKey("bash")).toBe("stunned");
+  });
+
+  it("conditionDisablesMonster mirrors server is_disabled", () => {
+    expect(conditionDisablesMonster(G, "stunned")).toBe(true);
+    expect(conditionDisablesMonster(G, "deepfreezed")).toBe(true);
+    expect(conditionDisablesMonster(G, "fingered")).toBe(true);
+    expect(conditionDisablesMonster(G, "sleeping")).toBe(true);
+    expect(conditionDisablesMonster(G, "frozen")).toBe(false);
   });
 
   it("playerOutgoingDebuffFromSchedules weights blocked stoned uptime from G", () => {

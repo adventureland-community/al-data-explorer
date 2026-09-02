@@ -28,6 +28,10 @@ describe("warp_on_hit uptime", () => {
     expect(rollWarpOnHitDowntime(1, 50, 200, () => 0)).toBe(WARP_ON_HIT_REPOSITION_MS);
     expect(rollWarpOnHitDowntime(0.5, 50, 200, () => 0.99)).toBe(0);
   });
+
+  it("skips warp when target is disabled (server is_disabled)", () => {
+    expect(rollWarpOnHitDowntime(1, 50, 200, () => 0, WARP_ON_HIT_REPOSITION_MS, true)).toBe(0);
+  });
 });
 
 describe("escapist uptime", () => {
