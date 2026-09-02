@@ -1,8 +1,21 @@
 import { estimateTotalDps, monsterToCombatEntity } from "../index";
 import { estimateHitDamage } from "../estimateHitDamage";
 import { matrixItemAtLevel, resolveCombatStatsFromLoadout } from "../resolveCombatStats";
-import { targetIncDmgAmpBonus, withAssumedTargetDebuffs } from "../targetDebuffs";
+import { dedupeDebuffLines, targetIncDmgAmpBonus, withAssumedTargetDebuffs } from "../targetDebuffs";
 import { combatTestClass, loadCombatTestG } from "../testing/combatTestFixtures";
+
+describe("dedupeDebuffLines", () => {
+  it("merges duplicate condition keys from utility and rotation sources", () => {
+    const merged = dedupeDebuffLines([
+      { key: "tangled", label: "Tangled", detail: "entangle ~13% uptime" },
+      { key: "tangled", label: "Tangled", detail: "entangle ~13% uptime" },
+      { key: "cursed", label: "Cursed", detail: "curse ~20% uptime" },
+      { key: "cursed", label: "Cursed", detail: "priest rotation" },
+    ]);
+    expect(merged).toHaveLength(2);
+    expect(merged.find((l) => l.key === "cursed")?.detail).toContain("·");
+  });
+});
 
 describe("targetIncDmgAmpBonus", () => {
   const G = loadCombatTestG();

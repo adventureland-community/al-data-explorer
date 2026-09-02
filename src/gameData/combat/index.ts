@@ -206,7 +206,7 @@ export {
   estimateSlotGatedSkillDps,
   estimateThrowSkillDps,
 } from "./gearSkillDps";
-export { markedFromSkillRotation, withAssumedTargetDebuffs } from "./targetDebuffs";
+export { markedFromSkillRotation, withAssumedTargetDebuffs, dedupeDebuffLines } from "./targetDebuffs";
 export {
   estimateTotalDps,
   simulateAutoAttackTimeline,
@@ -308,6 +308,7 @@ export {
   conditionActiveFrequencyFactor,
   conditionAffectsIncomingDps,
   conditionBlocksAttacks,
+  conditionDisablesMonster,
   conditionIncDmgAmp,
   conditionOutputFactor,
   monsterIncomingDebuffImpact,
@@ -318,6 +319,7 @@ export {
   stackedFrequencyMultiplier,
   conditionApplyChance,
   conditionDurationResistScale,
+  estimateMonsterDisabledUptime,
   STUN_PROC_DURATION_MS_SERVER,
   wovenSpeedPenalty,
   WOVEN_MAX_STACKS_MONSTER,
