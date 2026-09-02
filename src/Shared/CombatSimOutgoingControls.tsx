@@ -12,15 +12,12 @@ import {
 import { MonsterKey } from "typed-adventureland";
 
 import { CustomGData } from "../GDataContext";
-import type { PotionSimConfig } from "../gameData/combat/potionsAndElixirs";
 import type { LoadoutClassDef } from "../gameData/loadoutStats";
 import type { SelectedCharacterClass } from "../GearPlanner/types";
 import { PotionSimPicker } from "./PotionSimPicker";
 import { SkillConsumablePicker } from "./SkillConsumablePicker";
-import {
-  CombatSimSplashTargetOverrides,
-  type SplashDefenseRow,
-} from "./CombatSimSplashTargetOverrides";
+import { CombatSimSplashTargetOverrides } from "./CombatSimSplashTargetOverrides";
+import type { CombatSimOutgoingActions, CombatSimOutgoingState } from "./useCombatSimOutgoingState";
 
 export type CombatSimOutgoingControlsProps = {
   G: CustomGData;
@@ -28,43 +25,9 @@ export type CombatSimOutgoingControlsProps = {
   targetMonster: MonsterKey;
   simMode: "formulation" | "event";
   compact?: boolean;
-  splashTargetCount: number;
-  onSplashTargetCountChange: (count: number) => void;
-  splashRadiusHint: number | null;
-  perTargetSplashDefense: boolean;
-  onPerTargetSplashDefenseChange: (enabled: boolean) => void;
-  splashDefenseRows: SplashDefenseRow[];
-  onSplashDefenseRowChange: (index: number, field: keyof SplashDefenseRow, value: number) => void;
-  primarySplashDefense: SplashDefenseRow;
-  comboStacks: number;
-  onComboStacksChange: (stacks: number) => void;
-  useSkillRotation: boolean;
-  onUseSkillRotationChange: (value: boolean) => void;
-  konamiSkin: boolean;
-  onKonamiSkinChange: (value: boolean) => void;
-  effectiveKonamiTargetLock?: MonsterKey;
-  onKonamiTargetLockChange: (key: MonsterKey) => void;
-  assumeMarked: boolean;
-  onAssumeMarkedChange: (value: boolean) => void;
-  assumeConsumables: boolean;
-  onAssumeConsumablesChange: (value: boolean) => void;
-  skillInventory: string[];
-  onSkillInventoryChange: (items: string[]) => void;
-  potionSim: PotionSimConfig;
-  onPotionSimChange: (config: PotionSimConfig) => void;
-  assumeWithdrawal: boolean;
-  onAssumeWithdrawalChange: (value: boolean) => void;
-  assumeMonsterRbuff: boolean;
-  onAssumeMonsterRbuffChange: (value: boolean) => void;
-  targetRbuffKey: string | null;
-  playerGold: number;
-  onPlayerGoldChange: (gold: number) => void;
-  targetStripConditionCount: number;
-  onTargetStripConditionCountChange: (count: number) => void;
-  throwItem: string;
-  onThrowItemChange: (item: string) => void;
-  assumeChargeBuffs: boolean;
-  onAssumeChargeBuffsChange: (value: boolean) => void;
+  state: CombatSimOutgoingState;
+  actions: CombatSimOutgoingActions;
+  splashRadiusHint?: number | null;
 };
 
 export function CombatSimOutgoingControls({
@@ -73,44 +36,52 @@ export function CombatSimOutgoingControls({
   targetMonster,
   simMode,
   compact = false,
-  splashTargetCount,
-  onSplashTargetCountChange,
-  splashRadiusHint,
-  perTargetSplashDefense,
-  onPerTargetSplashDefenseChange,
-  splashDefenseRows,
-  onSplashDefenseRowChange,
-  primarySplashDefense,
-  comboStacks,
-  onComboStacksChange,
-  useSkillRotation,
-  onUseSkillRotationChange,
-  konamiSkin,
-  onKonamiSkinChange,
-  effectiveKonamiTargetLock,
-  onKonamiTargetLockChange,
-  assumeMarked,
-  onAssumeMarkedChange,
-  assumeConsumables,
-  onAssumeConsumablesChange,
-  skillInventory,
-  onSkillInventoryChange,
-  potionSim,
-  onPotionSimChange,
-  assumeWithdrawal,
-  onAssumeWithdrawalChange,
-  assumeMonsterRbuff,
-  onAssumeMonsterRbuffChange,
-  targetRbuffKey,
-  playerGold,
-  onPlayerGoldChange,
-  targetStripConditionCount,
-  onTargetStripConditionCountChange,
-  throwItem,
-  onThrowItemChange,
-  assumeChargeBuffs,
-  onAssumeChargeBuffsChange,
+  state,
+  actions,
+  splashRadiusHint = null,
 }: CombatSimOutgoingControlsProps) {
+  const {
+    splashTargetCount,
+    perTargetSplashDefense,
+    splashDefenseRows,
+    primarySplashDefense,
+    comboStacks,
+    useSkillRotation,
+    konamiSkin,
+    effectiveKonamiTargetLock,
+    assumeMarked,
+    assumeConsumables,
+    skillInventory,
+    potionSim,
+    assumeWithdrawal,
+    assumeMonsterRbuff,
+    targetRbuffKey,
+    playerGold,
+    targetStripConditionCount,
+    throwItem,
+    assumeChargeBuffs,
+  } = state;
+
+  const {
+    setSplashTargetCount,
+    setPerTargetSplashDefense,
+    onSplashDefenseRowChange,
+    setComboStacks,
+    setUseSkillRotation,
+    setKonamiSkin,
+    setKonamiTargetLock,
+    setAssumeMarked,
+    setAssumeConsumables,
+    setSkillInventory,
+    setPotionSim,
+    setAssumeWithdrawal,
+    setAssumeMonsterRbuff,
+    setPlayerGold,
+    setTargetStripConditionCount,
+    setThrowItem,
+    setAssumeChargeBuffs,
+  } = actions;
+
   return (
     <>
       <Typography variant="caption" color="text.secondary" gutterBottom display="block">
@@ -125,13 +96,13 @@ export function CombatSimOutgoingControls({
         min={0}
         max={5}
         step={1}
-        onChange={(_, v) => onSplashTargetCountChange(v as number)}
+        onChange={(_, v) => setSplashTargetCount(v as number)}
         valueLabelDisplay="auto"
       />
       <CombatSimSplashTargetOverrides
         splashTargetCount={splashTargetCount}
         enabled={perTargetSplashDefense}
-        onEnabledChange={onPerTargetSplashDefenseChange}
+        onEnabledChange={setPerTargetSplashDefense}
         rows={splashDefenseRows}
         onRowChange={onSplashDefenseRowChange}
         primaryArmor={primarySplashDefense.armor}
@@ -150,7 +121,7 @@ export function CombatSimOutgoingControls({
         min={1}
         max={12}
         step={1}
-        onChange={(_, v) => onComboStacksChange(v as number)}
+        onChange={(_, v) => setComboStacks(v as number)}
         valueLabelDisplay="auto"
       />
       <FormControlLabel
@@ -158,7 +129,7 @@ export function CombatSimOutgoingControls({
           <Checkbox
             size="small"
             checked={useSkillRotation}
-            onChange={(_, v) => onUseSkillRotationChange(v)}
+            onChange={(_, v) => setUseSkillRotation(v)}
           />
         }
         label={
@@ -169,7 +140,7 @@ export function CombatSimOutgoingControls({
       />
       <FormControlLabel
         control={
-          <Checkbox size="small" checked={konamiSkin} onChange={(_, v) => onKonamiSkinChange(v)} />
+          <Checkbox size="small" checked={konamiSkin} onChange={(_, v) => setKonamiSkin(v)} />
         }
         label={
           <Typography variant="caption" color="text.secondary">
@@ -184,7 +155,7 @@ export function CombatSimOutgoingControls({
             labelId="combat-sim-konami-lock-label"
             label="Konami target lock"
             value={effectiveKonamiTargetLock ?? targetMonster}
-            onChange={(e) => onKonamiTargetLockChange(e.target.value as MonsterKey)}
+            onChange={(e) => setKonamiTargetLock(e.target.value as MonsterKey)}
           >
             {Object.keys(G.monsters).map((key) => (
               <MenuItem key={key} value={key}>
@@ -197,7 +168,7 @@ export function CombatSimOutgoingControls({
       )}
       <FormControlLabel
         control={
-          <Checkbox size="small" checked={assumeMarked} onChange={(_, v) => onAssumeMarkedChange(v)} />
+          <Checkbox size="small" checked={assumeMarked} onChange={(_, v) => setAssumeMarked(v)} />
         }
         label={
           <Typography variant="caption" color="text.secondary">
@@ -210,7 +181,7 @@ export function CombatSimOutgoingControls({
           <Checkbox
             size="small"
             checked={assumeConsumables}
-            onChange={(_, v) => onAssumeConsumablesChange(v)}
+            onChange={(_, v) => setAssumeConsumables(v)}
           />
         }
         label={
@@ -222,17 +193,17 @@ export function CombatSimOutgoingControls({
       {!assumeConsumables && (
         <SkillConsumablePicker
           inventory={skillInventory}
-          onChange={onSkillInventoryChange}
+          onChange={setSkillInventory}
           compact={compact}
         />
       )}
-      <PotionSimPicker G={G} value={potionSim} onChange={onPotionSimChange} compact={compact} />
+      <PotionSimPicker G={G} value={potionSim} onChange={setPotionSim} compact={compact} />
       <FormControlLabel
         control={
           <Checkbox
             size="small"
             checked={assumeWithdrawal}
-            onChange={(_, v) => onAssumeWithdrawalChange(v)}
+            onChange={(_, v) => setAssumeWithdrawal(v)}
           />
         }
         label={
@@ -247,7 +218,7 @@ export function CombatSimOutgoingControls({
             <Checkbox
               size="small"
               checked={assumeMonsterRbuff}
-              onChange={(_, v) => onAssumeMonsterRbuffChange(v)}
+              onChange={(_, v) => setAssumeMonsterRbuff(v)}
             />
           }
           label={
@@ -268,7 +239,7 @@ export function CombatSimOutgoingControls({
           label="Gold pool"
           placeholder="Unlimited if empty"
           value={playerGold > 0 ? playerGold : ""}
-          onChange={(e) => onPlayerGoldChange(Math.max(0, Number(e.target.value) || 0))}
+          onChange={(e) => setPlayerGold(Math.max(0, Number(e.target.value) || 0))}
           helperText="Dartgun: attack capped at gold÷2, costs 2× attack per hit"
         />
       )}
@@ -280,7 +251,7 @@ export function CombatSimOutgoingControls({
           label="Purify strip count"
           value={targetStripConditionCount > 0 ? targetStripConditionCount : ""}
           onChange={(e) =>
-            onTargetStripConditionCountChange(
+            setTargetStripConditionCount(
               Math.min(20, Math.max(0, Number(e.target.value) || 0)),
             )
           }
@@ -294,7 +265,7 @@ export function CombatSimOutgoingControls({
           label="Throw item"
           placeholder="dagger, essenceoffire, essenceoflife, …"
           value={throwItem}
-          onChange={(e) => onThrowItemChange(e.target.value.trim())}
+          onChange={(e) => setThrowItem(e.target.value.trim())}
           helperText="Merchant throw: attack/armor (raw), essenceoffire (eburn DoT), essenceoflife (eheal HoT — heals target)"
         />
       )}
@@ -303,7 +274,7 @@ export function CombatSimOutgoingControls({
           <Checkbox
             size="small"
             checked={assumeChargeBuffs}
-            onChange={(_, v) => onAssumeChargeBuffsChange(v)}
+            onChange={(_, v) => setAssumeChargeBuffs(v)}
           />
         }
         label={

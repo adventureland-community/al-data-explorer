@@ -25,7 +25,7 @@ import {
   Switch,
 } from "@mui/material";
 import { ItemInfo, MonsterKey, SlotType } from "typed-adventureland";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
 import { CustomGData } from "../GDataContext";
 import {
@@ -52,15 +52,12 @@ import { LoadoutClassDef } from "../gameData/loadoutStats";
 import { SelectedCharacterClass } from "../GearPlanner/types";
 import { MonsterTargetPicker } from "./MonsterTargetPicker";
 import { CombatSimOutgoingControls } from "./CombatSimOutgoingControls";
-import { type SplashDefenseRow } from "./CombatSimSplashTargetOverrides";
+import { useCombatSimOutgoingState } from "./useCombatSimOutgoingState";
 import {
-  DEFAULT_POTION_SIM,
   type PotionSimConfig,
-  resolvePotionSimConfig,
   SHORTCUT_MP_POTION_KEY,
 } from "../gameData/combat/potionsAndElixirs";
 import {
-  resolveMonsterRbuffConditionKey,
   resolvePlayerConditionKeys,
 } from "../gameData/combat/playerConditions";
 
@@ -489,82 +486,15 @@ export function CombatSimPanel({
   const monsterGrow = monsterGrowProp ?? internalMonsterGrow;
   const setMonsterGrow = onMonsterGrowChange ?? setInternalMonsterGrow;
   const procMaps = useMemo(() => mapsWithProcMultipliers(G), [G]);
-  const [internalSplash, setInternalSplash] = useState(0);
-  const splashTargetCount = splashProp ?? internalSplash;
-  const setSplashTargetCount = onSplashTargetCountChange ?? setInternalSplash;
-  const [internalChargeBuff, setInternalChargeBuff] = useState(false);
-  const assumeChargeBuffs = chargeBuffProp ?? internalChargeBuff;
-  const setAssumeChargeBuffs = onAssumeChargeBuffsChange ?? setInternalChargeBuff;
-  const [internalSkillRotation, setInternalSkillRotation] = useState(true);
-  const useSkillRotation = skillRotationProp ?? internalSkillRotation;
-  const setUseSkillRotation = onUseSkillRotationChange ?? setInternalSkillRotation;
-  const [internalMarked, setInternalMarked] = useState(false);
-  const assumeMarked = markedProp ?? internalMarked;
-  const setAssumeMarked = onAssumeMarkedChange ?? setInternalMarked;
-  const [internalConsumables, setInternalConsumables] = useState(true);
-  const assumeConsumables = consumablesProp ?? internalConsumables;
-  const setAssumeConsumables = onAssumeConsumablesChange ?? setInternalConsumables;
-  const [internalPotionSim, setInternalPotionSim] = useState<PotionSimConfig>(DEFAULT_POTION_SIM);
-  const potionSim = resolvePotionSimConfig({
-    potionSim: potionSimProp ?? internalPotionSim,
-    assumeMpPotions: potionSimProp ? undefined : assumeMpPotions,
-  });
-  const setPotionSim = useCallback(
-    (next: PotionSimConfig) => {
-      if (onPotionSimChange) {
-        onPotionSimChange(next);
-      } else {
-        setInternalPotionSim(next);
-      }
-      if (onAssumeMpPotionsChange) {
-        onAssumeMpPotionsChange(next.enabled && next.mpPotion === SHORTCUT_MP_POTION_KEY);
-      }
-    },
-    [onPotionSimChange, onAssumeMpPotionsChange],
-  );
-  const [internalWithdrawal, setInternalWithdrawal] = useState(false);
-  const assumeWithdrawal = withdrawalProp ?? internalWithdrawal;
-  const setAssumeWithdrawal = onAssumeWithdrawalChange ?? setInternalWithdrawal;
-  const [assumeMonsterRbuff, setAssumeMonsterRbuff] = useState(true);
-  const targetRbuffKey = useMemo(
-    () => resolveMonsterRbuffConditionKey(G, targetMonster),
-    [G, targetMonster],
-  );
-  const [internalInventory, setInternalInventory] = useState<string[]>([]);
-  const skillInventory = inventoryProp ?? internalInventory;
-  const setSkillInventory = onSkillInventoryChange ?? setInternalInventory;
-  const [internalThrowItem, setInternalThrowItem] = useState("");
-  const throwItem = throwItemProp ?? internalThrowItem;
-  const setThrowItem = onThrowItemChange ?? setInternalThrowItem;
-  const [internalStrip, setInternalStrip] = useState(0);
-  const targetStripConditionCount = stripProp ?? internalStrip;
-  const setTargetStripConditionCount = onTargetStripConditionCountChange ?? setInternalStrip;
-  const [internalGold, setInternalGold] = useState(0);
-  const playerGold = goldProp ?? internalGold;
-  const setPlayerGold = onPlayerGoldChange ?? setInternalGold;
-  const [internalCombo, setInternalCombo] = useState(1);
-  const comboStacks = comboProp ?? internalCombo;
-  const setComboStacks = onComboStacksChange ?? setInternalCombo;
-  const [internalKonamiSkin, setInternalKonamiSkin] = useState(false);
-  const konamiSkin = konamiSkinProp ?? internalKonamiSkin;
-  const setKonamiSkin = onKonamiSkinChange ?? setInternalKonamiSkin;
-  const [internalKonamiTargetLock, setInternalKonamiTargetLock] = useState<MonsterKey | undefined>(
-    undefined,
-  );
-  const konamiTargetLock = konamiTargetLockProp ?? internalKonamiTargetLock;
-  const setKonamiTargetLock = onKonamiTargetLockChange ?? setInternalKonamiTargetLock;
-  const effectiveKonamiTargetLock = konamiSkin ? konamiTargetLock ?? targetMonster : undefined;
+
+  const [simMode, setSimMode] = useState<"formulation" | "event">("formulation");
+  const [eventBreakdown, setEventBreakdown] = useState<DpsBreakdown | null>(null);
+  const [tab, setTab] = useState<"outgoing" | "incoming">("outgoing");
   const [internalMshieldOverride, setInternalMshieldOverride] = useState<boolean | undefined>(
     undefined,
   );
   const assumeMshield = mshieldProp ?? internalMshieldOverride;
   const setAssumeMshield = onAssumeMshieldChange ?? setInternalMshieldOverride;
-
-  const [simMode, setSimMode] = useState<"formulation" | "event">("formulation");
-  const [eventBreakdown, setEventBreakdown] = useState<DpsBreakdown | null>(null);
-  const [tab, setTab] = useState<"outgoing" | "incoming">("outgoing");
-  const [perTargetSplashDefense, setPerTargetSplashDefense] = useState(false);
-  const [splashDefenseRows, setSplashDefenseRows] = useState<SplashDefenseRow[]>([]);
 
   const monster = G.monsters[targetMonster];
   const targetEntity = useMemo(
@@ -577,57 +507,61 @@ export function CombatSimPanel({
     [G, monster, monsterLevel, mapKey, monsterGrow],
   );
 
-  const primarySplashDefense = useMemo(
-    (): SplashDefenseRow => ({
-      armor: targetEntity.armor ?? 0,
-      resistance: targetEntity.resistance ?? 0,
-      avoidance: targetEntity.avoidance ?? 0,
-    }),
-    [targetEntity.armor, targetEntity.resistance, targetEntity.avoidance],
-  );
+  const { state: outgoingState, actions: outgoingActions } = useCombatSimOutgoingState({
+    G,
+    characterClass: characterClass!,
+    targetMonster,
+    targetEntity,
+    splashTargetCount: splashProp,
+    onSplashTargetCountChange,
+    assumeChargeBuffs: chargeBuffProp,
+    onAssumeChargeBuffsChange,
+    useSkillRotation: skillRotationProp,
+    onUseSkillRotationChange,
+    assumeMarked: markedProp,
+    onAssumeMarkedChange,
+    assumeConsumables: consumablesProp,
+    onAssumeConsumablesChange,
+    assumeMpPotions,
+    onAssumeMpPotionsChange,
+    potionSim: potionSimProp,
+    onPotionSimChange,
+    assumeWithdrawal: withdrawalProp,
+    onAssumeWithdrawalChange,
+    skillInventory: inventoryProp,
+    onSkillInventoryChange,
+    throwItem: throwItemProp,
+    onThrowItemChange,
+    targetStripConditionCount: stripProp,
+    onTargetStripConditionCountChange,
+    playerGold: goldProp,
+    onPlayerGoldChange,
+    comboStacks: comboProp,
+    onComboStacksChange,
+    konamiSkin: konamiSkinProp,
+    onKonamiSkinChange,
+    konamiTargetLock: konamiTargetLockProp,
+    onKonamiTargetLockChange,
+  });
 
-  useEffect(() => {
-    if (!perTargetSplashDefense || splashTargetCount <= 0) return;
-    setSplashDefenseRows((prev) =>
-      Array.from({ length: splashTargetCount }, (_, index) => {
-        const existing = prev[index];
-        return (
-          existing ?? {
-            armor: primarySplashDefense.armor,
-            resistance: primarySplashDefense.resistance,
-            avoidance: primarySplashDefense.avoidance,
-          }
-        );
-      }),
-    );
-  }, [perTargetSplashDefense, splashTargetCount, primarySplashDefense]);
-
-  const splashSecondaryTargets = useMemo((): SplashSecondaryTarget[] | undefined => {
-    if (!perTargetSplashDefense || splashTargetCount <= 0) return undefined;
-    return Array.from({ length: splashTargetCount }, (_, index) => {
-      const row = splashDefenseRows[index] ?? primarySplashDefense;
-      return {
-        armor: row.armor,
-        resistance: row.resistance,
-        avoidance: row.avoidance,
-      };
-    });
-  }, [perTargetSplashDefense, splashTargetCount, splashDefenseRows, primarySplashDefense]);
-
-  const onSplashDefenseRowChange = useCallback(
-    (index: number, field: keyof SplashDefenseRow, value: number) => {
-      setSplashDefenseRows((prev) => {
-        const next = [...prev];
-        while (next.length < splashTargetCount) {
-          next.push({ ...primarySplashDefense });
-        }
-        const row = next[index] ?? { ...primarySplashDefense };
-        next[index] = { ...row, [field]: value };
-        return next;
-      });
-    },
-    [splashTargetCount, primarySplashDefense],
-  );
+  const {
+    splashTargetCount,
+    assumeChargeBuffs,
+    useSkillRotation,
+    assumeMarked,
+    assumeConsumables,
+    potionSim,
+    assumeWithdrawal,
+    assumeMonsterRbuff,
+    skillInventory,
+    throwItem,
+    targetStripConditionCount,
+    playerGold,
+    comboStacks,
+    konamiSkin,
+    effectiveKonamiTargetLock,
+    splashSecondaryTargets,
+  } = outgoingState;
 
   const combatStats = useMemo(() => {
     if (!characterClass) return null;
@@ -1004,43 +938,9 @@ export function CombatSimPanel({
             targetMonster={targetMonster}
             simMode={simMode}
             compact={compact}
-            splashTargetCount={splashTargetCount}
-            onSplashTargetCountChange={setSplashTargetCount}
+            state={outgoingState}
+            actions={outgoingActions}
             splashRadiusHint={splashRadiusHint}
-            perTargetSplashDefense={perTargetSplashDefense}
-            onPerTargetSplashDefenseChange={setPerTargetSplashDefense}
-            splashDefenseRows={splashDefenseRows}
-            onSplashDefenseRowChange={onSplashDefenseRowChange}
-            primarySplashDefense={primarySplashDefense}
-            comboStacks={comboStacks}
-            onComboStacksChange={setComboStacks}
-            useSkillRotation={useSkillRotation}
-            onUseSkillRotationChange={setUseSkillRotation}
-            konamiSkin={konamiSkin}
-            onKonamiSkinChange={setKonamiSkin}
-            effectiveKonamiTargetLock={effectiveKonamiTargetLock}
-            onKonamiTargetLockChange={setKonamiTargetLock}
-            assumeMarked={assumeMarked}
-            onAssumeMarkedChange={setAssumeMarked}
-            assumeConsumables={assumeConsumables}
-            onAssumeConsumablesChange={setAssumeConsumables}
-            skillInventory={skillInventory}
-            onSkillInventoryChange={setSkillInventory}
-            potionSim={potionSim}
-            onPotionSimChange={setPotionSim}
-            assumeWithdrawal={assumeWithdrawal}
-            onAssumeWithdrawalChange={setAssumeWithdrawal}
-            assumeMonsterRbuff={assumeMonsterRbuff}
-            onAssumeMonsterRbuffChange={setAssumeMonsterRbuff}
-            targetRbuffKey={targetRbuffKey}
-            playerGold={playerGold}
-            onPlayerGoldChange={setPlayerGold}
-            targetStripConditionCount={targetStripConditionCount}
-            onTargetStripConditionCountChange={setTargetStripConditionCount}
-            throwItem={throwItem}
-            onThrowItemChange={setThrowItem}
-            assumeChargeBuffs={assumeChargeBuffs}
-            onAssumeChargeBuffsChange={setAssumeChargeBuffs}
           />
         )}
 
