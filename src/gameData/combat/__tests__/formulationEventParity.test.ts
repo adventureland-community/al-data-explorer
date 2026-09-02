@@ -330,6 +330,39 @@ describe("formulation vs event sim parity", () => {
     }
   });
 
+  it("stun vs harpy aligns formulation and event sim within tolerance", () => {
+    const warrior = { className: "warrior", ...G.classes.warrior };
+    const gear = { mainhand: matrixItemAtLevel("axe", 0) };
+    const baseStats = resolveCombatStatsFromLoadout({
+      characterClass: warrior,
+      level: 80,
+      gear,
+      G,
+    });
+    const stunStats = { ...baseStats, stun: 100 };
+    const harpy = monsterToCombatEntity(G.monsters.harpy);
+    const base = {
+      classKey: "warrior" as const,
+      targetMonsterKey: "harpy" as const,
+      monsterAbilities: G.monsters.harpy.abilities as Record<string, MonsterAbilityDef>,
+      durationMs: simMs,
+      playerLevel: 80,
+      mainhandWtype: "axe",
+      playerMp: baseStats.mp,
+      playerAttackMpCost: baseStats.mp_cost,
+    };
+    const formulation = estimateTotalDps(stunStats, harpy, G, gear, base);
+    const event = estimateTotalDps(stunStats, harpy, G, gear, {
+      ...base,
+      mode: "event",
+      rng: seededRng(0xbadc0de),
+    });
+    expect(formulation.totalDps).toBeGreaterThan(
+      estimateTotalDps(baseStats, harpy, G, gear, base).totalDps,
+    );
+    expect(event.totalDps / formulation.totalDps).toBeCloseTo(1, 1);
+  });
+
   it("escapist tinyp formulation and event sim align within tolerance", () => {
     const warrior = { className: "warrior", ...G.classes.warrior };
     const gear = { mainhand: matrixItemAtLevel("axe", 0) };
