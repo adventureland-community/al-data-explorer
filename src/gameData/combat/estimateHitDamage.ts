@@ -25,6 +25,7 @@ export type HitDamageTarget = Partial<
     | "dreturn"
     | "reflection"
     | "hp"
+    | "mp"
   >
 > & {
   /** Server monster/player flag: damage collapses to 1 (2 on crit). */

@@ -132,10 +132,11 @@ export function estimateAbilityDps(
         });
         const independent = procFreq * procRate * perProc;
         const schedule = options?.proccingHitSchedule;
+        const hasSchedule = (schedule?.length ?? 0) > 0;
         const stacked =
           options?.G != null
-            ? schedule && schedule.length > 0
-              ? expectedStackedBurnDpsFromSchedule(schedule, ability, simDurationMs, {
+            ? hasSchedule
+              ? expectedStackedBurnDpsFromSchedule(schedule!, ability, simDurationMs, {
                   target,
                   G: options.G,
                   mapProc: mapProc ?? undefined,
@@ -146,8 +147,7 @@ export function estimateAbilityDps(
                   mapProc: mapProc ?? undefined,
                 })
             : independent;
-        const dps =
-          schedule && schedule.length > 0 ? stacked : Math.max(independent, stacked);
+        const dps = hasSchedule ? stacked : Math.max(independent, stacked);
         if (dps > 0) {
           lines.push({
             key: ability.key,

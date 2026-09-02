@@ -5,12 +5,12 @@ import type { HitDamageTarget } from "./estimateHitDamage";
 import { collectMergedTimedSkills } from "./mergedTimedSkills";
 import { nextAutoAttackAt, timelineStepMs } from "./combatTimelineSchedule";
 import {
+  onHitSustain,
   proccingPlayerHitFrequency,
   rogueStackBonusAtHit,
   rogueStackMaxFromG,
 } from "./hitModifiers";
 import { expectedMpAfterConsume } from "./restoreMp";
-import { onHitSustain } from "./hitModifiers";
 import type { CombatEntity, CombatSimOptions } from "./types";
 
 export type RotationProccingHitOptions = {
@@ -169,7 +169,7 @@ export function buildDamagingHitTimeline(
 
   const applyHitSustain = (hitDamage: number) => {
     if (!mpState || hitDamage <= 0) return;
-    const sustain = onHitSustain(source, hitDamage, target.hp, (target as { mp?: number }).mp);
+    const sustain = onHitSustain(source, hitDamage, target.hp, target.mp);
     if (sustain.manastealMp > 0) {
       mpState.current = Math.min(mpState.max, mpState.current + sustain.manastealMp);
     }
@@ -191,6 +191,7 @@ export function buildDamagingHitTimeline(
       if (mpState && castMp > 0 && castMp > mpState.current) continue;
 
       const hitDamage = skill.rollDamage(source, target, options.simOptions, formulationProcRng);
+      // rollDamage mutates mpState when castMp > 0 (same as event skill casts).
       if (hitDamage > 0) {
         ticks.push({ atMs: t, hitDamage, procs: skill.procs });
         applyHitSustain(hitDamage);
