@@ -399,6 +399,12 @@ export function defaultMatrixGear(mainhand: ItemInfo | undefined): {
   return { mainhand };
 }
 
+/** Legacy shorthand keys that are not G.items keys but used in matrix/tests. */
+const MATRIX_ITEM_KEY_ALIASES: Record<string, string> = {
+  axe: "bataxe",
+};
+
 export function matrixItemAtLevel(itemKey: string, level: number): ItemInfo {
-  return { name: itemKey as ItemInfo["name"], level };
+  const resolved = (MATRIX_ITEM_KEY_ALIASES[itemKey] ?? itemKey) as ItemInfo["name"];
+  return { name: resolved, level };
 }

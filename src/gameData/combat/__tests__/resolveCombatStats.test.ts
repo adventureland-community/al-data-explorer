@@ -43,4 +43,22 @@ describe("resolveCombatStatsFromLoadout weapon loadouts", () => {
     expect(oneHand.frequency).toBeDefined();
     expect(oneHand.frequency! - doublehand.frequency!).toBeCloseTo(0.1, 5);
   });
+
+  it("matrixItemAtLevel axe alias resolves to bataxe weapon stats from G", () => {
+    const warrior = combatTestClass(G, "warrior");
+    const viaAlias = resolveCombatStatsFromLoadout({
+      characterClass: warrior,
+      level: 80,
+      gear: { mainhand: matrixItemAtLevel("axe", 0) },
+      G,
+    });
+    const explicit = resolveCombatStatsFromLoadout({
+      characterClass: warrior,
+      level: 80,
+      gear: { mainhand: matrixItemAtLevel("bataxe", 0) },
+      G,
+    });
+    expect(viaAlias.attack).toBe(explicit.attack);
+    expect(viaAlias.frequency).toBe(explicit.frequency);
+  });
 });
