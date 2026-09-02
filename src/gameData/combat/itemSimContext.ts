@@ -124,6 +124,7 @@ export function computeMatrixItemSim(args: {
   assumeChargeBuffs?: boolean;
   useSkillRotation?: boolean;
   assumeMarked?: boolean;
+  assumeFieldgenDampening?: boolean;
   assumeConsumables?: boolean;
   skillInventory?: string[];
   comboStacks?: number;
@@ -144,6 +145,7 @@ export function computeMatrixItemSim(args: {
     assumeChargeBuffs = false,
     useSkillRotation = true,
     assumeMarked = false,
+    assumeFieldgenDampening = false,
     assumeConsumables = true,
     skillInventory = [],
     comboStacks = 1,
@@ -196,6 +198,7 @@ export function computeMatrixItemSim(args: {
     useSkillRotation,
     assumeChargeBuffs,
     assumeMarked,
+    assumeFieldgenDampening,
     assumeConsumables,
     inventory: assumeConsumables ? undefined : skillInventory,
     comboStacks,

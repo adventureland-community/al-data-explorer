@@ -22,6 +22,7 @@ import { useContext, useMemo, useState } from "react";
 
 import { GDataContext } from "../../GDataContext";
 import { MatrixSimScope } from "../../gameData/combat/itemSimContext";
+import { targetIsEscapist } from "../../gameData/combat/projectileAttacks";
 import { decodeLoadoutParam } from "../../gameData/loadoutUrl";
 import { CombatSimPanel } from "../../Shared/CombatSimPanel";
 import { CopyPageLinkButton } from "../../Shared/CopyPageLinkButton";
@@ -42,6 +43,7 @@ export type CombatContextValue = {
   assumeChargeBuffs: boolean;
   useSkillRotation: boolean;
   assumeMarked: boolean;
+  assumeFieldgenDampening: boolean;
   assumeConsumables: boolean;
   skillInventory: string[];
   comboStacks: number;
@@ -74,6 +76,9 @@ export function CombatContextBar({
   };
 
   const gearCount = Object.keys(value.simGear).length;
+  const targetIsEscapistMonster = Boolean(
+    G && value.targetMonster && targetIsEscapist(G, value.targetMonster),
+  );
 
   const onImportLoadout = () => {
     setPasteError(null);
@@ -222,6 +227,24 @@ export function CombatContextBar({
                 <Typography variant="body2">Hunter&apos;s mark on target (+10% damage)</Typography>
               }
             />
+            {targetIsEscapistMonster && (
+              <FormControlLabel
+                control={
+                  <Checkbox
+                    size="small"
+                    checked={value.assumeFieldgenDampening}
+                    onChange={(_, checked) =>
+                      onChange({ ...value, assumeFieldgenDampening: checked })
+                    }
+                  />
+                }
+                label={
+                  <Typography variant="body2">
+                    Assume fieldgen dampening (suppress escapist port)
+                  </Typography>
+                }
+              />
+            )}
             <FormControlLabel
               control={
                 <Checkbox

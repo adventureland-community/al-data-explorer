@@ -208,6 +208,8 @@ export function useMatrixCombatParams(
       assumeChargeBuffs: simOpts.assumeChargeBuffs ?? COMBAT_SIM_DEFAULTS.assumeChargeBuffs,
       useSkillRotation: simOpts.useSkillRotation ?? COMBAT_SIM_DEFAULTS.useSkillRotation,
       assumeMarked: simOpts.assumeMarked ?? COMBAT_SIM_DEFAULTS.assumeMarked,
+      assumeFieldgenDampening:
+        simOpts.assumeFieldgenDampening ?? COMBAT_SIM_DEFAULTS.assumeFieldgenDampening,
       assumeConsumables: simOpts.assumeConsumables ?? COMBAT_SIM_DEFAULTS.assumeConsumables,
       skillInventory: simOpts.inventory ?? [],
       comboStacks: simOpts.comboStacks ?? COMBAT_SIM_DEFAULTS.comboStacks,
@@ -250,6 +252,7 @@ export function useMatrixCombatParams(
         | "assumeChargeBuffs"
         | "useSkillRotation"
         | "assumeMarked"
+        | "assumeFieldgenDampening"
         | "assumeConsumables"
         | "skillInventory"
         | "comboStacks"
@@ -281,6 +284,7 @@ export function useMatrixCombatParams(
           assumeChargeBuffs: next.assumeChargeBuffs,
           useSkillRotation: next.useSkillRotation,
           assumeMarked: next.assumeMarked,
+          assumeFieldgenDampening: next.assumeFieldgenDampening,
           assumeConsumables: next.assumeConsumables,
           comboStacks: next.comboStacks,
           inventory: next.skillInventory,
