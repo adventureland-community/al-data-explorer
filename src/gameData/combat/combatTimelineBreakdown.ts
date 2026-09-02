@@ -21,8 +21,6 @@ import { gSkill } from "./gIndexTypes";
 import { mapProcMultipliers } from "./mapProcMultipliers";
 import { collectSkippedMonsterAbilityEffects } from "./monsterAbilityIncoming";
 import {
-  collectEscapistTargetEffects,
-  resolveMonsterChaseUptime,
   warpOnHitAbilityLine,
   warpOnHitChance,
 } from "./monsterCombatUptime";
@@ -92,6 +90,7 @@ export function buildCombatTimelineBreakdown(sim: CombatTimelineSimResult): DpsB
     targetIncDmgAmp,
     chargeBuffEvent,
     killBuffEvent,
+    chaseUptime,
     tickCtx,
   } = sim;
   const {
@@ -207,17 +206,8 @@ export function buildCombatTimelineBreakdown(sim: CombatTimelineSimResult): DpsB
     debuffLines.push(...playerOutgoingEvent.debuffLines(G));
   }
   debuffLines.push(...targetIncDmgAmp.debuffLines(G));
-  const chaseDebuffs = resolveMonsterChaseUptime({
-    G,
-    targetMonsterKey: options?.targetMonsterKey,
-    monsterAbilities: options?.monsterAbilities,
-    classKey: options?.classKey,
-    gear,
-    konamiSkin: options?.konamiSkin,
-    assumeFieldgenDampening: options?.assumeFieldgenDampening,
-  }).debuffLines;
-  if (chaseDebuffs.length > 0) {
-    debuffLines.push(...chaseDebuffs);
+  if (chaseUptime.debuffLines.length > 0) {
+    debuffLines.push(...chaseUptime.debuffLines);
   }
 
   const sustainLines: DpsBreakdown["sustainLines"] = [];
@@ -290,13 +280,7 @@ export function buildCombatTimelineBreakdown(sim: CombatTimelineSimResult): DpsB
   const eventUnsimulated = [
     ...(onHitUnsimulated ?? []),
     ...collectSkippedMonsterAbilityEffects(G, options?.monsterAbilities),
-    ...collectEscapistTargetEffects(G, {
-      targetMonsterKey: options?.targetMonsterKey,
-      classKey: options?.classKey,
-      gear,
-      konamiSkin: options?.konamiSkin,
-      assumeFieldgenDampening: options?.assumeFieldgenDampening,
-    }),
+    ...chaseUptime.unsimulatedEffects,
   ];
 
   const measuredHitFreq = seconds > 0 && hits > 0 ? hits / seconds : attackFreq;

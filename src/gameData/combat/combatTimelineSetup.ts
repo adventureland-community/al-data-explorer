@@ -536,6 +536,7 @@ export function buildCombatTimelineRun(
     targetIncDmgAmp,
     chargeBuffEvent,
     killBuffEvent,
+    chaseUptime: chaseEvent,
   };
 
   return { earlyBreakdown: null, sim };

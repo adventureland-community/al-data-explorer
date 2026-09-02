@@ -117,7 +117,9 @@ describe("monster aura abilities", () => {
     });
     expect(vsTinyp.abilityLines?.some((l) => l.key === "monster:escapist")).toBe(true);
     expect(vsTinyp.totalDps).toBeLessThan(vsGoo.totalDps);
-    expect(vsTinyp.unsimulatedEffects?.some((e) => e.key === "monster:tinyp:escapist")).toBeFalsy();
+    expect(vsTinyp.unsimulatedEffects?.some((e) => e.key === "monster:tinyp:escapist_avoid")).toBe(
+      true,
+    );
     expect(collectEscapistTargetEffects(G, { targetMonsterKey: "goo" })).toHaveLength(0);
   });
 

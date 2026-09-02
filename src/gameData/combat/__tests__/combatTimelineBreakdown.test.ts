@@ -7,6 +7,15 @@ import { baseTimelineTickState } from "../testing/makeTimelineTickContext";
 import { loadCombatTestG } from "../testing/combatTestFixtures";
 import type { TimelineTickState } from "../combatTimelineTickState";
 
+const emptyChaseUptime = {
+  warpChance: 0,
+  escapistActive: false,
+  chaseUptimeMult: 1,
+  abilityLines: [] as { key: string; label: string; dps: number; detail?: string }[],
+  debuffLines: [] as { key: string; label: string; detail: string }[],
+  unsimulatedEffects: [] as { key: string; label: string; reason: string }[],
+};
+
 function baseTickState(overrides: Partial<TimelineTickState> = {}): TimelineTickState {
   return baseTimelineTickState(overrides);
 }
@@ -74,6 +83,7 @@ function makeSim(overrides: {
     targetIncDmgAmp: createTargetIncDmgAmpEventSim(G, {}),
     chargeBuffEvent: null,
     killBuffEvent: createKillBuffEventState(null, 100),
+    chaseUptime: { ...emptyChaseUptime },
   };
 }
 

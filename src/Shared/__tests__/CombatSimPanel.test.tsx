@@ -273,7 +273,7 @@ describe("CombatSimPanel monster ability debuffs", () => {
 describe("CombatSimPanel escapist tinyp", () => {
   const warrior = { className: "warrior", ...G.classes.warrior };
 
-  it("shows fieldgen dampening checkbox only for escapist tinyp", () => {
+  it("shows fieldgen dampening checkbox only for escapist targets", () => {
     const gear = { mainhand: matrixItemAtLevel("axe", 0) };
 
     const { unmount } = render(

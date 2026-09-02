@@ -252,10 +252,12 @@ describe("formulation vs event sim parity", () => {
       classKey: "warrior",
       targetMonsterKey: "tinyp",
     });
-    expect(dampened.debuffLines?.some((l) => l.key === "dampened")).toBe(true);
-    expect(dampened.abilityLines?.some((l) => l.key === "monster:escapist")).toBe(false);
-    expect(dampened.totalDps).toBeGreaterThan(withPort.totalDps);
-
+    const eventWithPort = estimateTotalDps(stats, tinyp, G, gear, {
+      classKey: "warrior",
+      targetMonsterKey: "tinyp",
+      mode: "event",
+      rng: seededRng(0xfeed),
+    });
     const eventDampened = estimateTotalDps(stats, tinyp, G, gear, {
       classKey: "warrior",
       targetMonsterKey: "tinyp",
@@ -263,9 +265,14 @@ describe("formulation vs event sim parity", () => {
       mode: "event",
       rng: seededRng(0xfeed),
     });
+    expect(dampened.debuffLines?.some((l) => l.key === "dampened")).toBe(true);
+    expect(dampened.abilityLines?.some((l) => l.key === "monster:escapist")).toBe(false);
+    expect(dampened.totalDps).toBeGreaterThan(withPort.totalDps);
     expect(eventDampened.debuffLines?.some((l) => l.key === "dampened")).toBe(true);
-    expect(eventDampened.abilityLines?.some((l) => l.key === "monster:escapist") ?? false).toBe(
-      false,
+    expect(eventDampened.abilityLines ?? []).not.toEqual(
+      expect.arrayContaining([expect.objectContaining({ key: "monster:escapist" })]),
     );
+    expect(eventDampened.totalDps).toBeGreaterThan(eventWithPort.totalDps);
+    expect(eventDampened.totalDps / dampened.totalDps).toBeCloseTo(1, 1);
   });
 });

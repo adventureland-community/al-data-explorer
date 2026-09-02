@@ -196,6 +196,17 @@ export function resolveMonsterChaseUptime(input: MonsterChaseUptimeInput): Monst
   const warpChance = warpOnHitChance(mergedMonsterAbilities);
   const escapistActive = escapistApplies(input.G, escapistCtx);
   const unsimulatedEffects = collectEscapistTargetEffects(input.G, escapistCtx);
+  if (escapistActive && input.targetMonsterKey) {
+    const def = input.G.monsters?.[input.targetMonsterKey as MonsterKey] as
+      | { name?: string }
+      | undefined;
+    unsimulatedEffects.push({
+      key: `monster:${input.targetMonsterKey}:escapist_avoid`,
+      label: def?.name ?? input.targetMonsterKey,
+      reason:
+        "Escapist magiport can avoid projectile hits (>72px from aim point); sim models chase downtime only",
+    });
+  }
 
   const debuffLines: MonsterChaseUptimeResult["debuffLines"] = [];
   if (input.assumeFieldgenDampening && targetIsEscapist(input.G, input.targetMonsterKey)) {

@@ -10,6 +10,7 @@ import type { KillBuffEventState } from "./killBuffEventSim";
 import type { PlayerOutgoingEventSim } from "./playerOutgoingEventSim";
 import type { PotionDef, PotionSimConfig } from "./potionsAndElixirs";
 import type { TargetIncDmgAmpEventSim } from "./targetIncDmgAmpEventSim";
+import type { MonsterChaseUptimeResult } from "./monsterCombatUptime";
 import type { CombatEntity, DpsBreakdown } from "./types";
 import type { TotalDpsOptions } from "./totalDpsTypes";
 
@@ -89,6 +90,7 @@ export type CombatTimelineSimResult = {
   targetIncDmgAmp: TargetIncDmgAmpEventSim;
   chargeBuffEvent: ChargeBuffEventSim | null;
   killBuffEvent: KillBuffEventState;
+  chaseUptime: MonsterChaseUptimeResult;
 };
 
 export type CombatTimelineRun = {
