@@ -35,6 +35,7 @@ import { collectRotationDebuffLines, collectRotationDebuffSchedules, dedupeDebuf
 import { immuneTargetDebuffLine, targetIsImmune } from "./targetImmunity";
 import { collapseInvincibleBreakdown, targetIsInvincible } from "./targetInvincible";
 import { estimateClassBuffUplift, poisonousBuffUptimeFromSimOptions } from "./classBuffDps";
+import { buildProccingHitSchedule } from "./rotationProccingHits";
 import { estimateKillBuffUplift } from "./killBuffDps";
 import { averageMerchantPreCapAttack } from "./merchantCombat";
 import { monsterGoldstealEnabled, monsterGoldstealHitLandFactor } from "./monsterGoldsteal";
@@ -569,6 +570,29 @@ export function estimateTotalDps(
     options?.splashTargetCount ?? 0,
   );
 
+  const skillSourceForProcs =
+    attackStatMult !== 1 ? { ...source, attack: source.attack * attackStatMult } : source;
+  const proccingHitSchedule =
+    skillRotationOn && rotationOptions
+      ? buildProccingHitSchedule(G, skillSourceForProcs, effectiveTarget, {
+          classKey: rotationClassKey,
+          playerLevel: rotationOptions.playerLevel ?? 80,
+          mainhandWtype: rotationOptions.mainhandWtype,
+          playerMp: rotationOptions.playerMp,
+          playerAttackMpCost: effectiveAttackMpCost,
+          mpReduction: rotationOptions.mpReduction,
+          assumeConsumables: rotationOptions.assumeConsumables,
+          inventory: rotationOptions.inventory,
+          throwItem: rotationOptions.throwItem,
+          gear,
+          autoFrequency: freq,
+          autoHitDamage: abilityHitDamage,
+          simDurationMs,
+          simOptions: options,
+          rogueStackHitMult: plainHitDamage / Math.max(1, source.attack),
+        })
+      : undefined;
+
   const { abilityDps, lines, debuffLines } = estimateAbilityDps(
     attackStatMult !== 1 ? { ...source, attack: source.attack * attackStatMult } : source,
     effectiveTarget,
@@ -580,6 +604,7 @@ export function estimateTotalDps(
       hitDamage: abilityHitDamage,
       poisonousBuffUptime,
       procHitFrequency,
+      proccingHitSchedule,
     },
   );
 

@@ -12,6 +12,7 @@ import type { HitDamageTarget } from "./estimateHitDamage";
 import type { CombatEntity } from "./types";
 import type { GearAbility } from "./estimateAbilityDps";
 import { abilityProcRateOnMap, type MapProcMultipliers } from "./mapProcMultipliers";
+import type { ProccingHitTick } from "./rotationProccingHits";
 
 const PROC_ABILITIES = new Set(["burn", "poison", "freeze", "bash", "sugarrush", "weave"]);
 
@@ -195,6 +196,49 @@ function defaultBurnSimRng(): () => number {
   };
 }
 
+function simulateStackedBurnFromHits(
+  hits: ProccingHitTick[],
+  burnAbility: GearAbility,
+  simDurationMs: number,
+  options: {
+    target?: HitDamageTarget;
+    G: CustomGData;
+    rng?: () => number;
+  },
+): number {
+  if (burnAbility.attr0 <= 0 || simDurationMs <= 0 || hits.length === 0) {
+    return 0;
+  }
+
+  const rng = options.rng ?? defaultBurnSimRng();
+  const target = options.target ?? {};
+  const G = options.G;
+  let burns: ActiveBurn[] = [];
+  let totalDamage = 0;
+  let lastMs = 0;
+  let hitIdx = 0;
+
+  while (lastMs < simDurationMs) {
+    const nextHitAt = hitIdx < hits.length ? hits[hitIdx].atMs : Infinity;
+    const stepEnd = Math.min(simDurationMs, nextHitAt);
+    if (stepEnd > lastMs) {
+      const tick = tickBurnDoTs(burns, stepEnd - lastMs);
+      burns = tick.burns;
+      totalDamage += tick.damage;
+      lastMs = stepEnd;
+    }
+    while (hitIdx < hits.length && hits[hitIdx].atMs <= lastMs) {
+      const { hitDamage } = hits[hitIdx];
+      if (hitDamage > 0) {
+        burns = tryRollBurnProcOnHit(burns, hitDamage, burnAbility, target, G, rng);
+      }
+      hitIdx += 1;
+    }
+  }
+
+  return totalDamage / (simDurationMs / 1000);
+}
+
 /**
  * Formulation burn DPS via stacked DoT micro-sim (applyBurnProc + tickBurnDoTs, same as event sim).
  * Proccing hits are evenly spaced at procHitFrequency.
@@ -214,29 +258,26 @@ export function simulateStackedBurnDps(
     return 0;
   }
 
-  const rng = options.rng ?? defaultBurnSimRng();
-  const target = options.target ?? {};
-  const G = options.G;
   const hitIntervalMs = 1000 / procHitFrequency;
-  let burns: ActiveBurn[] = [];
-  let totalDamage = 0;
-  let lastMs = 0;
-
-  for (let hitAt = 0; hitAt < simDurationMs; hitAt += hitIntervalMs) {
-    if (hitAt > lastMs) {
-      const tick = tickBurnDoTs(burns, hitAt - lastMs);
-      burns = tick.burns;
-      totalDamage += tick.damage;
-      lastMs = hitAt;
-    }
-    burns = tryRollBurnProcOnHit(burns, hitDamage, burnAbility, target, G, rng);
+  const hits: ProccingHitTick[] = [];
+  for (let at = 0; at < simDurationMs; at += hitIntervalMs) {
+    hits.push({ atMs: at, hitDamage });
   }
-  if (lastMs < simDurationMs) {
-    const tick = tickBurnDoTs(burns, simDurationMs - lastMs);
-    totalDamage += tick.damage;
-  }
+  return simulateStackedBurnFromHits(hits, burnAbility, simDurationMs, options);
+}
 
-  return totalDamage / (simDurationMs / 1000);
+/** Stacked burn DPS from an explicit proccing hit schedule (per-skill damage + cooldown). */
+export function simulateStackedBurnDpsFromSchedule(
+  hits: ProccingHitTick[],
+  burnAbility: GearAbility,
+  simDurationMs: number,
+  options: {
+    target?: HitDamageTarget;
+    G: CustomGData;
+    rng?: () => number;
+  },
+): number {
+  return simulateStackedBurnFromHits(hits, burnAbility, simDurationMs, options);
 }
 
 /** Deterministic expected burn DPS — averages stacked micro-sims over fixed seeds. */
@@ -260,6 +301,33 @@ export function expectedStackedBurnDps(
       return state / 0x100000000;
     };
     total += simulateStackedBurnDps(hitDamage, procHitFrequency, burnAbility, simDurationMs, {
+      target: options.target,
+      G: options.G,
+      rng,
+    });
+  }
+  return total / samples;
+}
+
+export function expectedStackedBurnDpsFromSchedule(
+  hits: ProccingHitTick[],
+  burnAbility: GearAbility,
+  simDurationMs: number,
+  options: {
+    target?: HitDamageTarget;
+    G: CustomGData;
+    samples?: number;
+  },
+): number {
+  const samples = options.samples ?? 16;
+  let total = 0;
+  for (let i = 0; i < samples; i++) {
+    let state = (0xb0000000 + i * 0x9e3779b9) >>> 0;
+    const rng = () => {
+      state = (state * 1664525 + 1013904223) >>> 0;
+      return state / 0x100000000;
+    };
+    total += simulateStackedBurnDpsFromSchedule(hits, burnAbility, simDurationMs, {
       target: options.target,
       G: options.G,
       rng,

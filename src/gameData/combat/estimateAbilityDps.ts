@@ -18,7 +18,8 @@ import {
   sugarrushFrequencyBonus,
 } from "./gConditions";
 import { abilityProcRateOnMap, mapProcMultipliers, type MapProcMultipliers } from "./mapProcMultipliers";
-import { blendedPoisonProcRate, expectedStackedBurnDps } from "./abilityProc";
+import { blendedPoisonProcRate, expectedStackedBurnDps, expectedStackedBurnDpsFromSchedule } from "./abilityProc";
+import type { ProccingHitTick } from "./rotationProccingHits";
 import { gearConditionProcsBlocked } from "./targetImmunity";
 import type { CombatEntity } from "./types";
 import type { HitDamageTarget } from "./estimateHitDamage";
@@ -90,6 +91,8 @@ export function estimateAbilityDps(
      * Defaults to auto frequency when omitted.
      */
     procHitFrequency?: number;
+    /** Per-hit schedule for stacked gear proc sims (autos + rotation skills). */
+    proccingHitSchedule?: ProccingHitTick[];
   },
 ): {
   abilityDps: number;
@@ -128,16 +131,20 @@ export function estimateAbilityDps(
           G: options?.G,
         });
         const independent = procFreq * procRate * perProc;
-        const dps =
+        const schedule = options?.proccingHitSchedule;
+        const stacked =
           options?.G != null
-            ? Math.max(
-                independent,
-                expectedStackedBurnDps(hitDamage, procFreq, ability, simDurationMs, {
+            ? schedule && schedule.length > 0
+              ? expectedStackedBurnDpsFromSchedule(schedule, ability, simDurationMs, {
                   target,
                   G: options.G,
-                }),
-              )
+                })
+              : expectedStackedBurnDps(hitDamage, procFreq, ability, simDurationMs, {
+                  target,
+                  G: options.G,
+                })
             : independent;
+        const dps = Math.max(independent, stacked);
         if (dps > 0) {
           lines.push({
             key: ability.key,

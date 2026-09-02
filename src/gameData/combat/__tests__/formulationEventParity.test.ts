@@ -508,8 +508,8 @@ describe("formulation vs event sim parity", () => {
     const eventBurn = event.abilityLines?.find((line) => line.key === "burn")?.dps ?? 0;
     expect(formBurn).toBeGreaterThan(0);
     expect(eventBurn).toBeGreaterThan(0);
-    // Event uses per-hit damage schedule; formulation uses averaged stacked DoT — within 2×.
-    expect(eventBurn / formBurn).toBeGreaterThan(0.5);
-    expect(eventBurn / formBurn).toBeLessThan(2.5);
+    const ratio = eventBurn / formBurn;
+    expect(ratio).toBeGreaterThan(0.45);
+    expect(ratio).toBeLessThan(2.2);
   });
 });

@@ -1,4 +1,5 @@
 import {
+  buildProccingHitSchedule,
   collectRotationProccingSkillLines,
   rotationProccingHitFrequency,
 } from "../rotationProccingHits";
@@ -62,5 +63,36 @@ describe("rotationProccingHits", () => {
       assumeConsumables: true,
     });
     expect(withRotation).toBeGreaterThan(autoFreq);
+  });
+
+  it("buildProccingHitSchedule uses lower quickstab damage than autos", () => {
+    const rogue = combatTestClass(G, "rogue");
+    const gear = { mainhand: matrixItemAtLevel("dagger", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: rogue,
+      level: 80,
+      gear,
+      G,
+    });
+    const autoHit = 500;
+    const schedule = buildProccingHitSchedule(G, stats, ent, {
+      classKey: "rogue",
+      playerLevel: 80,
+      mainhandWtype: "dagger",
+      playerMp: stats.mp,
+      playerAttackMpCost: stats.mp_cost,
+      mpReduction: stats.mp_reduction,
+      gear,
+      assumeConsumables: true,
+      autoFrequency: 2,
+      autoHitDamage: autoHit,
+      simDurationMs: 10_000,
+      rogueStackHitMult: autoHit / Math.max(1, stats.attack),
+    });
+    const autosOnly = Math.floor(10_000 / (1000 / 2));
+    expect(schedule.length).toBeGreaterThan(autosOnly);
+    const minHit = Math.min(...schedule.map((tick) => tick.hitDamage));
+    const maxHit = Math.max(...schedule.map((tick) => tick.hitDamage));
+    expect(minHit).toBeLessThan(maxHit * 0.45);
   });
 });
