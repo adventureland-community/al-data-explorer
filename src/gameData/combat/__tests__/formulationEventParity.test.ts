@@ -438,4 +438,43 @@ describe("formulation vs event sim parity", () => {
     expect(eventDampened.totalDps).toBeGreaterThan(eventWithPort.totalDps);
     expect(eventDampened.totalDps / dampened.totalDps).toBeCloseTo(1, 1);
   });
+
+  it("rogue pcoat poisoned debuff appears in formulation and event sim", () => {
+    const rogue = { className: "rogue", ...G.classes.rogue };
+    const gear = { mainhand: matrixItemAtLevel("dagger", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: rogue,
+      level: 80,
+      gear,
+      G,
+    });
+    const ent = monsterToCombatEntity(G.monsters.ent);
+    const base = {
+      classKey: "rogue" as const,
+      useSkillRotation: true,
+      durationMs: simMs,
+      playerLevel: 80,
+      mainhandWtype: "dagger",
+      playerMp: stats.mp,
+      playerAttackMpCost: stats.mp_cost,
+      assumeConsumables: true,
+    };
+    const formulation = estimateTotalDps(stats, ent, G, gear, base);
+    const event = estimateTotalDps(stats, ent, G, gear, {
+      ...base,
+      mode: "event",
+      rng: seededRng(0x91500),
+    });
+    const formPoison = formulation.debuffLines?.find((line) => line.key === "poisoned");
+    const eventPoison = event.debuffLines?.find((line) => line.key === "poisoned");
+    expect(formPoison).toBeDefined();
+    expect(formPoison?.detail).toContain("pcoat");
+    expect(eventPoison).toBeDefined();
+    expect(eventPoison?.detail).toContain("pcoat");
+    expect(eventPoison?.detail).toContain("procs rolled");
+    const formRate = Number(formPoison?.detail.match(/^(\d+)%/)?.[1] ?? 0) / 100;
+    const eventProcs = Number(eventPoison?.detail.match(/(\d+) procs rolled/)?.[1] ?? 0);
+    expect(eventProcs).toBeGreaterThan(0);
+    expect(eventProcs).toBeGreaterThanOrEqual(formRate * (stats.frequency ?? 0) * (simMs / 1000) * 0.5);
+  });
 });

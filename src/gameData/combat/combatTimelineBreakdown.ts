@@ -23,6 +23,7 @@ import { collectSkippedMonsterAbilityEffects } from "./monsterAbilityIncoming";
 import { resolveOutgoingPlayerReflection } from "./outgoingPlayerReflection";
 import { potionSustainLines } from "./potionsAndElixirs";
 import { mentalburstSustainLine } from "./skillSustain";
+import { estimatePoisonousBuffUptime } from "./classBuffDps";
 import { collectRotationDebuffLines, dedupeDebuffLines } from "./targetDebuffs";
 import { collapseInvincibleBreakdown } from "./targetInvincible";
 import { buildSplashBreakdown } from "./totalDpsSplash";
@@ -165,10 +166,25 @@ export function buildCombatTimelineBreakdown(sim: CombatTimelineSimResult): DpsB
     };
   });
 
+  const poisonousBuffUptime =
+    options?.useSkillRotation && options.classKey
+      ? estimatePoisonousBuffUptime(G, {
+          classKey: options.classKey,
+          playerLevel: options.playerLevel ?? 80,
+          playerMp: options.playerMp,
+          playerAttackMpCost: options.playerAttackMpCost,
+          mpReduction: options.mpReduction,
+          assumeConsumables: options.assumeConsumables,
+          inventory: options.inventory,
+          useSkillRotation: true,
+        })
+      : 0;
   const { debuffLines: staticDebuffs } = estimateAbilityDps(source, target, abilities, {
     simDurationMs: durationMs,
     G,
     mapProc: mapProcMultipliers(G, options?.mapKey),
+    hitDamage: scaledBaseHit,
+    poisonousBuffUptime,
   });
   const skillLinesForDebuffs = Object.keys(abilityTotals)
     .filter((key) => key.startsWith("skill:"))

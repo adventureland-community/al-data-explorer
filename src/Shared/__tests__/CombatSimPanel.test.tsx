@@ -270,6 +270,30 @@ describe("CombatSimPanel monster ability debuffs", () => {
   });
 });
 
+describe("CombatSimPanel rogue pcoat poison", () => {
+  const rogue = { className: "rogue", ...G.classes.rogue };
+
+  it("shows target poisoned debuff from pcoat rotation", () => {
+    const gear = { mainhand: matrixItemAtLevel("dagger", 0) };
+
+    render(
+      <GDataContext.Provider value={G}>
+        <CombatSimPanel
+          G={G}
+          characterClass={rogue}
+          level={80}
+          gear={gear}
+          useSkillRotation
+          assumeConsumables
+        />
+      </GDataContext.Provider>,
+    );
+
+    expect(screen.getByText(/Poisonous/i)).toBeInTheDocument();
+    expect(screen.getByTitle(/pcoat poisonous buff/i)).toBeInTheDocument();
+  });
+});
+
 describe("CombatSimPanel harpy warp_on_hit", () => {
   const warrior = { className: "warrior", ...G.classes.warrior };
 
