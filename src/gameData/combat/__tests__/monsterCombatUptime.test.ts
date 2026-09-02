@@ -1,6 +1,7 @@
 import {
   combinedCombatChaseUptimeMultiplier,
   escapistApplies,
+  resolveMonsterChaseUptime,
   rollWarpOnHitDowntime,
   warpOnHitChance,
   warpOnHitUptimeMultiplier,
@@ -31,6 +32,24 @@ describe("warp_on_hit uptime", () => {
 
   it("skips warp when target is disabled (server is_disabled)", () => {
     expect(rollWarpOnHitDowntime(1, 50, 200, () => 0, WARP_ON_HIT_REPOSITION_MS, true)).toBe(0);
+  });
+
+  it("formulation disabled uptime suppresses warp chase penalty", () => {
+    const G = loadCombatTestG();
+    const withWarp = resolveMonsterChaseUptime({
+      G,
+      monsterAbilities: { warp_on_hit: { attr0: 0.08 } },
+      hitFrequency: 1,
+    });
+    const disabled = resolveMonsterChaseUptime({
+      G,
+      monsterAbilities: { warp_on_hit: { attr0: 0.08 } },
+      hitFrequency: 1,
+      disabledUptime: 1,
+    });
+    expect(withWarp.chaseUptimeMult).toBeLessThan(1);
+    expect(disabled.chaseUptimeMult).toBe(1);
+    expect(disabled.abilityLines.some((l) => l.key === "mability:warp_on_hit")).toBe(false);
   });
 });
 

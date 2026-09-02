@@ -5,6 +5,7 @@ import { collectMonsterSpawnConditionKeys } from "./monsterConditions";
 import { collectHostileDebuffSchedules, collectUtilitySkillDebuffs } from "./timedSkillRotation";
 import type { CombatEntity, CombatSimOptions } from "./types";
 import { gSkill, type ConditionKey, type MonsterKey } from "./gIndexTypes";
+import type { SkillUtilityDebuffSchedule } from "./gConditions";
 
 type TargetWithAmp = { incdmgamp?: number };
 
@@ -80,6 +81,18 @@ export function collectModeledTargetConditionKeys(
   }
 
   return [...keys];
+}
+
+/** Hostile debuff skill schedules from the active rotation (stomp, curse, etc.). */
+export function collectRotationDebuffSchedules(
+  G: CustomGData,
+  options: TargetDebuffOptions | undefined,
+): SkillUtilityDebuffSchedule[] {
+  if (!options?.useSkillRotation || !options.classKey) return [];
+  const skipConditions = new Set<string>();
+  if (options.assumeMarked) skipConditions.add("marked");
+  if (markedFromSkillRotation(options)) skipConditions.add("marked");
+  return collectHostileDebuffSchedules(G, hostileDebuffScheduleOptions(options, skipConditions));
 }
 
 /** Debuff line when rogue pcoat poisonous buff is active in rotation. */

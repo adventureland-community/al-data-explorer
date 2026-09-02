@@ -22,7 +22,7 @@ import { collectGearAbilities, estimateAbilityDps } from "./estimateAbilityDps";
 import { estimateSkillRotationDps } from "./skillRotationDps";
 import { estimateSkillSustainLines } from "./skillSustain";
 import { potionSustainLines, resolvePotionSimConfig } from "./potionsAndElixirs";
-import { conditionDebuffLine, playerPoisonedFrequencyMultiplier } from "./gConditions";
+import { conditionDebuffLine, estimateMonsterDisabledUptime, playerPoisonedFrequencyMultiplier } from "./gConditions";
 import { resolveBestAutoSwing } from "./attackShareDps";
 import {
   attackShareOverlayDescriptor,
@@ -31,7 +31,7 @@ import {
   formulationAbilityLine,
 } from "./combatOverlayDescriptors";
 import { applyComboMultiplierToSkillLines, comboDamageMultiplier } from "./comboMultiplier";
-import { collectRotationDebuffLines, withAssumedTargetDebuffs } from "./targetDebuffs";
+import { collectRotationDebuffLines, collectRotationDebuffSchedules, withAssumedTargetDebuffs } from "./targetDebuffs";
 import { immuneTargetDebuffLine, targetIsImmune } from "./targetImmunity";
 import { collapseInvincibleBreakdown, targetIsInvincible } from "./targetInvincible";
 import { estimateClassBuffUplift } from "./classBuffDps";
@@ -714,6 +714,30 @@ export function estimateTotalDps(
     });
   }
 
+  const procHitFrequency = proccingPlayerHitFrequency(
+    G,
+    freq,
+    skillLines,
+    options?.splashTargetCount ?? 0,
+  );
+  const disabledUptime = estimateMonsterDisabledUptime({
+    G,
+    playerAbilities: abilities,
+    playerStun: source.stun,
+    playerDamageType: source.damage_type,
+    playerHitFrequency: procHitFrequency,
+    skillDebuffSchedules: collectRotationDebuffSchedules(G, options),
+    targetImmune: Boolean(effectiveTarget.immune),
+    targetResist: {
+      phresistance: effectiveTarget.phresistance,
+      fzresistance: effectiveTarget.fzresistance,
+      stresistance: effectiveTarget.stresistance,
+      pnresistance: effectiveTarget.pnresistance,
+      firesistance: effectiveTarget.firesistance,
+    },
+    mapProc: mapProcMultipliers(G, options?.mapKey),
+  });
+
   const chaseUptime = resolveMonsterChaseUptime(
     buildMonsterChaseUptimeInput(G, {
       targetMonsterKey: options?.targetMonsterKey,
@@ -724,6 +748,7 @@ export function estimateTotalDps(
       assumeFieldgenDampening: options?.assumeFieldgenDampening,
       hitFrequency:
         freq + damagingSkillLineHitFrequency(G, skillLines, options?.splashTargetCount ?? 0),
+      disabledUptime,
     }),
   );
   const { chaseUptimeMult } = chaseUptime;

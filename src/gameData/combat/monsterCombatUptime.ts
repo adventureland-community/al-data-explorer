@@ -24,6 +24,8 @@ export type MonsterChaseUptimeInput = {
   konamiSkin?: boolean;
   assumeFieldgenDampening?: boolean;
   hitFrequency?: number;
+  /** Formulation: server is_disabled uptime on target suppresses warp_on_hit. */
+  disabledUptime?: number;
 };
 
 export type MonsterChaseUptimeResult = {
@@ -147,6 +149,7 @@ export function buildMonsterChaseUptimeInput(
     | "konamiSkin"
     | "assumeFieldgenDampening"
     | "hitFrequency"
+    | "disabledUptime"
   >,
 ): MonsterChaseUptimeInput {
   return {
@@ -158,6 +161,7 @@ export function buildMonsterChaseUptimeInput(
     konamiSkin: options.konamiSkin,
     assumeFieldgenDampening: options.assumeFieldgenDampening,
     hitFrequency: options.hitFrequency,
+    disabledUptime: options.disabledUptime,
   };
 }
 
@@ -232,6 +236,8 @@ export function resolveMonsterChaseUptime(input: MonsterChaseUptimeInput): Monst
     input.monsterAbilities,
   );
   const warpChance = warpOnHitChance(mergedMonsterAbilities);
+  const disabledUptime = Math.min(1, Math.max(0, input.disabledUptime ?? 0));
+  const effectiveWarpChance = warpChance * (1 - disabledUptime);
   const escapistActive = escapistApplies(input.G, escapistCtx);
   const unsimulatedEffects = collectEscapistTargetEffects(input.G, escapistCtx);
 
@@ -245,15 +251,21 @@ export function resolveMonsterChaseUptime(input: MonsterChaseUptimeInput): Monst
   const abilityLines: MonsterChaseUptimeResult["abilityLines"] = [];
   let chaseUptimeMult = 1;
   const hitFrequency = input.hitFrequency ?? 0;
-  if (hitFrequency > 0 && (warpChance > 0 || escapistActive)) {
+  if (hitFrequency > 0 && (effectiveWarpChance > 0 || escapistActive)) {
     chaseUptimeMult = combinedCombatChaseUptimeMultiplier({
-      warpChance,
+      warpChance: effectiveWarpChance,
       escapistActive,
       hitFrequency,
     });
-    if (warpChance > 0 && chaseUptimeMult < 1) {
-      const warpLine = warpOnHitAbilityLine(warpChance, chaseUptimeMult);
-      if (warpLine) abilityLines.push(warpLine);
+    if (effectiveWarpChance > 0 && chaseUptimeMult < 1) {
+      const warpLine = warpOnHitAbilityLine(effectiveWarpChance, chaseUptimeMult);
+      if (warpLine) {
+        const detail =
+          disabledUptime > 0
+            ? `${warpLine.detail} · ${(disabledUptime * 100).toFixed(0)}% disabled uptime on target`
+            : warpLine.detail;
+        abilityLines.push({ ...warpLine, detail });
+      }
     }
     if (escapistActive && chaseUptimeMult < 1) {
       const escapistLine = escapistAbilityLine(chaseUptimeMult);

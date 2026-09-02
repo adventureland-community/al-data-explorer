@@ -480,6 +480,80 @@ export function monsterIncomingDebuffImpact(options: MonsterIncomingDebuffOption
   return { factor, outputFactor, lines };
 }
 
+export type MonsterDisabledUptimeOptions = {
+  G: CustomGData;
+  playerAbilities?: Record<string, GearAbility>;
+  playerStun?: number;
+  playerDamageType?: string;
+  playerHitFrequency: number;
+  skillDebuffSchedules?: SkillUtilityDebuffSchedule[];
+  targetImmune?: boolean;
+  targetResist?: ConditionResistStats;
+  mapProc?: MapProcMultipliers;
+};
+
+/**
+ * Expected fraction of time the target is server-disabled (is_disabled),
+ * from player stun stat, gear procs, and rotation debuffs on the monster.
+ */
+export function estimateMonsterDisabledUptime(options: MonsterDisabledUptimeOptions): number {
+  const {
+    G,
+    playerAbilities,
+    playerStun,
+    playerDamageType,
+    playerHitFrequency,
+    skillDebuffSchedules,
+    targetImmune,
+    targetResist,
+    mapProc,
+  } = options;
+  if (targetImmune || playerHitFrequency <= 0) return 0;
+
+  let notDisabled = 1;
+  const applyDisablingUptime = (condKey: string, uptime: number) => {
+    if (uptime <= 0 || !conditionDisablesMonster(G, condKey)) return;
+    notDisabled *= 1 - uptime;
+  };
+
+  for (const ability of Object.values(playerAbilities ?? {})) {
+    const condKey = abilityProcConditionKey(ability.key);
+    if (!condKey) continue;
+    const applyChance = conditionApplyChance(G, condKey, targetResist);
+    if (applyChance <= 0) continue;
+    const rawProcRate = ability.key === "weave" ? 1 : gearAbilityProcRate(ability, mapProc);
+    const procRate = rawProcRate * applyChance;
+    const durationMs =
+      conditionDurationMs(G, condKey) * conditionDurationResistScale(G, condKey, targetResist);
+    applyDisablingUptime(condKey, estimateConditionUptime(procRate, playerHitFrequency, durationMs));
+  }
+
+  if (playerStun && playerStun > 0 && playerDamageType === "physical") {
+    const applyChance = conditionApplyChance(G, "stunned", targetResist);
+    if (applyChance > 0) {
+      const procRate = Math.min(1, playerStun / 100) * applyChance;
+      const durationMs =
+        STUN_PROC_DURATION_MS_SERVER * conditionDurationResistScale(G, "stunned", targetResist);
+      applyDisablingUptime(
+        "stunned",
+        estimateConditionUptime(procRate, playerHitFrequency, durationMs),
+      );
+    }
+  }
+
+  for (const debuff of skillDebuffSchedules ?? []) {
+    if (debuff.cooldownMs <= 0 || debuff.durationMs <= 0) continue;
+    const applyChance = conditionApplyChance(G, debuff.key, targetResist);
+    if (applyChance <= 0) continue;
+    const durationMs =
+      debuff.durationMs * conditionDurationResistScale(G, debuff.key, targetResist);
+    const uptime = Math.min(1, (durationMs / debuff.cooldownMs) * applyChance);
+    applyDisablingUptime(debuff.key, uptime);
+  }
+
+  return 1 - notDisabled;
+}
+
 function applyScheduledPlayerOutgoingDebuff(
   G: CustomGData,
   schedule: SkillUtilityDebuffSchedule,

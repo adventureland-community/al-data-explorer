@@ -297,6 +297,39 @@ describe("formulation vs event sim parity", () => {
     expect(withStun.totalDps).toBeGreaterThan(withWarp.totalDps);
   });
 
+  it("formulation stun reduces harpy warp_on_hit chase penalty", () => {
+    const warrior = { className: "warrior", ...G.classes.warrior };
+    const gear = { mainhand: matrixItemAtLevel("axe", 0) };
+    const baseStats = resolveCombatStatsFromLoadout({
+      characterClass: warrior,
+      level: 80,
+      gear,
+      G,
+    });
+    const stunStats = { ...baseStats, stun: 100 };
+    const harpy = monsterToCombatEntity(G.monsters.harpy);
+    const base = {
+      classKey: "warrior" as const,
+      targetMonsterKey: "harpy" as const,
+      monsterAbilities: G.monsters.harpy.abilities as Record<string, MonsterAbilityDef>,
+      durationMs: simMs,
+      playerLevel: 80,
+      mainhandWtype: "axe",
+      playerMp: baseStats.mp,
+      playerAttackMpCost: baseStats.mp_cost,
+    };
+    const plain = estimateTotalDps(baseStats, harpy, G, gear, base);
+    const stunned = estimateTotalDps(stunStats, harpy, G, gear, base);
+    expect(plain.abilityLines?.some((l) => l.key === "mability:warp_on_hit")).toBe(true);
+    expect(stunned.totalDps).toBeGreaterThan(plain.totalDps);
+    const plainWarp = plain.abilityLines?.find((l) => l.key === "mability:warp_on_hit");
+    const stunWarp = stunned.abilityLines?.find((l) => l.key === "mability:warp_on_hit");
+    expect(plainWarp).toBeDefined();
+    if (stunWarp) {
+      expect(stunWarp.detail).toContain("disabled uptime");
+    }
+  });
+
   it("escapist tinyp formulation and event sim align within tolerance", () => {
     const warrior = { className: "warrior", ...G.classes.warrior };
     const gear = { mainhand: matrixItemAtLevel("axe", 0) };

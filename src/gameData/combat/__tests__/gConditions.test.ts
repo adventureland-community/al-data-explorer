@@ -5,6 +5,7 @@ import {
   conditionBlocksAttacks,
   conditionDisablesMonster,
   conditionFrequencyMultiplier,
+  estimateMonsterDisabledUptime,
   estimateConditionUptime,
   monsterIncomingDebuffImpact,
   monsterFrequencyFactorFromPlayerDebuffs,
@@ -179,6 +180,17 @@ describe("gConditions", () => {
     expect(conditionDisablesMonster(G, "fingered")).toBe(true);
     expect(conditionDisablesMonster(G, "sleeping")).toBe(true);
     expect(conditionDisablesMonster(G, "frozen")).toBe(false);
+  });
+
+  it("estimateMonsterDisabledUptime stacks stun stat uptime", () => {
+    const uptime = estimateMonsterDisabledUptime({
+      G,
+      playerStun: 100,
+      playerDamageType: "physical",
+      playerHitFrequency: 1,
+    });
+    expect(uptime).toBeGreaterThan(0.5);
+    expect(uptime).toBeLessThanOrEqual(1);
   });
 
   it("playerOutgoingDebuffFromSchedules weights blocked stoned uptime from G", () => {
