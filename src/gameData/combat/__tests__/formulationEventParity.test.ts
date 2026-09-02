@@ -1,4 +1,5 @@
 import { estimateTotalDps, monsterToCombatEntity, resolveCombatStatsFromLoadout } from "../index";
+import type { MonsterAbilityDef } from "../monsterAbilityIncoming";
 import { matrixItemAtLevel } from "../resolveCombatStats";
 import { splashSecondaryAvoidFactor } from "../splashSecondary";
 import { loadCombatTestG } from "../testing/combatTestFixtures";
@@ -231,6 +232,38 @@ describe("formulation vs event sim parity", () => {
       rng: seededRng(0xda01),
     });
     expect(formulation.totalDps).toBeGreaterThan(0);
+    expect(event.totalDps / formulation.totalDps).toBeCloseTo(1, 1);
+  });
+
+  it("harpy warp_on_hit event sim shows warp breakdown line", () => {
+    const warrior = { className: "warrior", ...G.classes.warrior };
+    const gear = { mainhand: matrixItemAtLevel("axe", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: warrior,
+      level: 80,
+      gear,
+      G,
+    });
+    const harpy = monsterToCombatEntity(G.monsters.harpy);
+    const base = {
+      classKey: "warrior" as const,
+      targetMonsterKey: "harpy" as const,
+      monsterAbilities: G.monsters.harpy.abilities as Record<string, MonsterAbilityDef>,
+      durationMs: simMs,
+      playerLevel: 80,
+      mainhandWtype: "axe",
+      playerMp: stats.mp,
+      playerAttackMpCost: stats.mp_cost,
+    };
+    const formulation = estimateTotalDps(stats, harpy, G, gear, base);
+    const event = estimateTotalDps(stats, harpy, G, gear, {
+      ...base,
+      mode: "event",
+      rng: seededRng(0xc0ffee),
+    });
+    expect(formulation.abilityLines?.some((l) => l.key === "mability:warp_on_hit")).toBe(true);
+    expect(event.abilityLines?.some((l) => l.key === "mability:warp_on_hit")).toBe(true);
+    expect(event.totalDps).toBeLessThan(formulation.totalDps * 1.05);
     expect(event.totalDps / formulation.totalDps).toBeCloseTo(1, 1);
   });
 

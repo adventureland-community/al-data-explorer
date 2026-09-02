@@ -102,6 +102,18 @@ describe("processDueTimelineAutoAttacks", () => {
     expect(tickState.mobbingComboProcCount).toBe(1);
   });
 
+  it("applies warp_on_hit downtime on surviving auto hits", () => {
+    const ctx = makeTimelineTickContext({
+      warpOnHitChance: 1,
+      rng: () => 0,
+    });
+    const tickState = baseTimelineTickState({ remainingHp: 50_000 });
+    processDueTimelineAutoAttacks(0, tickState, ctx);
+    expect(tickState.hits).toBe(1);
+    expect(tickState.warpOnHitCount).toBe(1);
+    expect(tickState.warpOnHitDowntimeMs).toBeGreaterThan(0);
+  });
+
   it("rolls avoidance per splash secondary target", () => {
     let roll = 0;
     const landAllRng = () => {

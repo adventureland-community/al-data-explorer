@@ -21,7 +21,6 @@ import { gSkill } from "./gIndexTypes";
 import { mapProcMultipliers } from "./mapProcMultipliers";
 import { collectSkippedMonsterAbilityEffects } from "./monsterAbilityIncoming";
 import {
-  warpOnHitAbilityLine,
   warpOnHitChance,
 } from "./monsterCombatUptime";
 import { mergeMonsterAbilities } from "./serverCombatOverrides";
@@ -385,12 +384,13 @@ export function buildCombatTimelineBreakdown(sim: CombatTimelineSimResult): DpsB
     const warpChance = warpOnHitChance(
       mergeMonsterAbilities(options?.targetMonsterKey, options?.monsterAbilities),
     );
-    const warpLine = warpOnHitAbilityLine(warpChance, 1);
-    if (warpLine) {
+    if (warpChance > 0) {
       eventAbilityLines = [
         ...eventAbilityLines,
         {
-          ...warpLine,
+          key: "mability:warp_on_hit",
+          label: "Warp on hit",
+          dps: 0,
           detail: `${warpOnHitCount} warps · ${(warpOnHitDowntimeMs / 1000).toFixed(
             1,
           )}s chase downtime (event sim)`,
