@@ -2,6 +2,8 @@ import {
   escapistProjectileCommenceAvoids,
   escapistProjectileLandMultiplier,
   playerAttackUsesProjectile,
+  projectileDistanceWouldAvoid,
+  PROJECTILE_AVOID_DISTANCE,
   resolvePlayerProjectileKey,
   targetIsEscapist,
 } from "../projectileAttacks";
@@ -41,5 +43,13 @@ describe("projectileAttacks", () => {
     expect(
       escapistProjectileCommenceAvoids(G, { ...ctx, assumeFieldgenDampening: true }, "attack"),
     ).toBe(false);
+  });
+
+  it("projectileDistanceWouldAvoid matches server 72px threshold", () => {
+    expect(projectileDistanceWouldAvoid(72)).toBe(false);
+    expect(projectileDistanceWouldAvoid(72.1)).toBe(true);
+    expect(projectileDistanceWouldAvoid(108, { heal: true })).toBe(false);
+    expect(projectileDistanceWouldAvoid(108.1, { heal: true })).toBe(true);
+    expect(PROJECTILE_AVOID_DISTANCE).toBe(72);
   });
 });

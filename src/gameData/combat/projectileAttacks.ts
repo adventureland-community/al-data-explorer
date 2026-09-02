@@ -67,6 +67,19 @@ export const ESCAPIST_MAGIPORT_MS = 80;
 export const PROJECTILE_AVOID_DISTANCE = 72;
 
 /**
+ * Server complete_attack distance avoid when target moved from action aim point.
+ * Stationary single-target sim assumes 0 movement (always false).
+ * @see adventureland_mongodb node/server.js complete_attack
+ */
+export function projectileDistanceWouldAvoid(
+  distanceFromAimPoint: number,
+  options?: { heal?: boolean },
+): boolean {
+  const threshold = PROJECTILE_AVOID_DISTANCE * (options?.heal ? 1.5 : 1);
+  return distanceFromAimPoint > threshold;
+}
+
+/**
  * Server: escapist port runs on projectile commence when def.projectile is set.
  * @see adventureland_mongodb node/server.js commence_attack
  */

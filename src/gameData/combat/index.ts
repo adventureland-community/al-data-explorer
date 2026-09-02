@@ -90,6 +90,7 @@ export {
   ESCAPIST_MAGIPORT_MS,
   playerAttackUsesProjectile,
   PROJECTILE_AVOID_DISTANCE,
+  projectileDistanceWouldAvoid,
   projectileTravelMs,
   resolvePlayerProjectileKey,
   targetIsEscapist,
