@@ -18,7 +18,7 @@ import {
   sugarrushFrequencyBonus,
 } from "./gConditions";
 import { abilityProcRateOnMap, mapProcMultipliers, type MapProcMultipliers } from "./mapProcMultipliers";
-import { blendedPoisonProcRate } from "./abilityProc";
+import { blendedPoisonProcRate, expectedStackedBurnDps } from "./abilityProc";
 import { gearConditionProcsBlocked } from "./targetImmunity";
 import type { CombatEntity } from "./types";
 import type { HitDamageTarget } from "./estimateHitDamage";
@@ -127,13 +127,23 @@ export function estimateAbilityDps(
           target,
           G: options?.G,
         });
-        const dps = procFreq * procRate * perProc;
+        const independent = procFreq * procRate * perProc;
+        const dps =
+          options?.G != null
+            ? Math.max(
+                independent,
+                expectedStackedBurnDps(hitDamage, procFreq, ability, simDurationMs, {
+                  target,
+                  G: options.G,
+                }),
+              )
+            : independent;
         if (dps > 0) {
           lines.push({
             key: ability.key,
             label: ability.key,
             dps,
-            detail: `${ability.attr0}% proc · ~${perProc.toFixed(0)} dmg/proc (DoT)`,
+            detail: `${ability.attr0}% proc · ~${perProc.toFixed(0)} dmg/proc (stacked DoT)`,
           });
           abilityDps += dps;
         }

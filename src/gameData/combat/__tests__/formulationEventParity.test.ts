@@ -477,4 +477,39 @@ describe("formulation vs event sim parity", () => {
     expect(eventProcs).toBeGreaterThan(0);
     expect(eventProcs).toBeGreaterThanOrEqual(formRate * (stats.frequency ?? 0) * (simMs / 1000) * 0.5);
   });
+
+  it("rogue firestars burn DPS aligns formulation stacked sim with event sim", () => {
+    const rogue = { className: "rogue", ...G.classes.rogue };
+    const gear = { mainhand: matrixItemAtLevel("firestars", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: rogue,
+      level: 80,
+      gear,
+      G,
+    });
+    const ent = monsterToCombatEntity(G.monsters.ent);
+    const base = {
+      classKey: "rogue" as const,
+      useSkillRotation: true,
+      durationMs: simMs,
+      playerLevel: 80,
+      mainhandWtype: "stars",
+      playerMp: stats.mp,
+      playerAttackMpCost: stats.mp_cost,
+      assumeConsumables: true,
+    };
+    const formulation = estimateTotalDps(stats, ent, G, gear, base);
+    const event = estimateTotalDps(stats, ent, G, gear, {
+      ...base,
+      mode: "event",
+      rng: seededRng(0xf1e5),
+    });
+    const formBurn = formulation.abilityLines?.find((line) => line.key === "burn")?.dps ?? 0;
+    const eventBurn = event.abilityLines?.find((line) => line.key === "burn")?.dps ?? 0;
+    expect(formBurn).toBeGreaterThan(0);
+    expect(eventBurn).toBeGreaterThan(0);
+    // Event uses per-hit damage schedule; formulation uses averaged stacked DoT — within 2×.
+    expect(eventBurn / formBurn).toBeGreaterThan(0.5);
+    expect(eventBurn / formBurn).toBeLessThan(2.5);
+  });
 });

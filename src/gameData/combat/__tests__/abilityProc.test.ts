@@ -1,5 +1,24 @@
-import { tryRollBurnProcOnHit, tryRollStunStatProc } from "../abilityProc";
+import { simulateStackedBurnDps, tryRollBurnProcOnHit, tryRollStunStatProc } from "../abilityProc";
+import { burnTotalDamageFromProc } from "../conditionModel";
 import { loadCombatTestG } from "../testing/combatTestFixtures";
+
+describe("simulateStackedBurnDps", () => {
+  const G = loadCombatTestG();
+  const burnAbility = { key: "burn", attr0: 1.5 };
+
+  it("returns positive DPS for sustained proccing hits", () => {
+    const hitDamage = 400;
+    const procHitFrequency = 6;
+    const dps = simulateStackedBurnDps(hitDamage, procHitFrequency, burnAbility, 60_000, {
+      G,
+      target: { hp: 8_000_000 },
+    });
+    const independent =
+      procHitFrequency * (burnAbility.attr0 / 100) * burnTotalDamageFromProc(hitDamage, { G });
+    expect(dps).toBeGreaterThan(0);
+    expect(dps).toBeGreaterThanOrEqual(independent * 0.5);
+  });
+});
 
 describe("tryRollBurnProcOnHit", () => {
   const G = loadCombatTestG();
