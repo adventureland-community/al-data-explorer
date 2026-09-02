@@ -47,6 +47,9 @@ export type TimelineTickState = {
   reflectionSelfDamageTotal: number;
   /** Server target.combo counter for dynamic mobbing combo in event sim. */
   mobbingCombo: MobbingComboState;
+  /** Sum of combo multipliers applied on dynamic mobbing proc hits (autos + proccing skills). */
+  mobbingComboMultSum: number;
+  mobbingComboProcCount: number;
 };
 
 /** Read-only timeline context built once before the main loop. */

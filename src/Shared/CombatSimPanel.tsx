@@ -337,7 +337,7 @@ function computeBreakdown(args: {
   targetStripConditionCount: number;
   playerGold: number;
   monsterAbilities?: Record<string, MonsterAbilityDef>;
-  targetMonsterKey?: string;
+  targetMonsterKey?: MonsterKey;
   mapKey?: string;
 }): DpsBreakdown {
   const {

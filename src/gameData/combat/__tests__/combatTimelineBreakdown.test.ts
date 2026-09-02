@@ -37,6 +37,8 @@ function baseTickState(overrides: Partial<TimelineTickState> = {}): TimelineTick
     dreturnSelfDamageTotal: 0,
     reflectionSelfDamageTotal: 0,
     mobbingCombo: createMobbingComboState(),
+    mobbingComboMultSum: 0,
+    mobbingComboProcCount: 0,
     ...overrides,
   };
 }

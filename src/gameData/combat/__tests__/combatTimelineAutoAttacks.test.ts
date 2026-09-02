@@ -100,6 +100,8 @@ function baseTickState(): TimelineTickState {
     dreturnSelfDamageTotal: 0,
     reflectionSelfDamageTotal: 0,
     mobbingCombo: createMobbingComboState(),
+    mobbingComboMultSum: 0,
+    mobbingComboProcCount: 0,
   };
 }
 

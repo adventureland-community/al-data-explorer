@@ -33,10 +33,7 @@ import { createKillBuffEventState } from "./killBuffEventSim";
 import { createPlayerOutgoingEventSim } from "./playerOutgoingEventSim";
 import { createTargetIncDmgAmpEventSim } from "./targetIncDmgAmpEventSim";
 import { purifyKillBuffConfig } from "./killBuffDps";
-import {
-  effectiveUseSkillRotation,
-  konamiDamageAllowed,
-} from "./konamiCombat";
+import { resolveCombatSimPolicy } from "./combatSimPolicy";
 import { monsterGoldstealEnabled, monsterGoldstealHitLandFactor } from "./monsterGoldsteal";
 import {
   fearAttackMultiplier,
@@ -63,11 +60,8 @@ export function buildCombatTimelineRun(
   const rng = options?.rng ?? Math.random;
   const abilities = collectGearAbilities(gear, G, options?.classKey);
   const isEventMode = options?.mode === "event";
-  const rotationClassKey = effectiveUseSkillRotation(options) ? options?.classKey : undefined;
-  const skillRotationOn = rotationClassKey != null;
-  const rotationOptions = skillRotationOn ? options! : undefined;
-  const konamiLocked =
-    Boolean(options?.konamiSkin) && !konamiDamageAllowed(options, options?.targetMonsterKey);
+  const { rotationClassKey, skillRotationOn, rotationOptions, konamiLocked } =
+    resolveCombatSimPolicy(options);
   const chargeBuffEvent =
     options?.assumeChargeBuffs && isEventMode ? createChargeBuffEventSim(G, abilities) : null;
   let attackFreq = baseFreq;
@@ -390,6 +384,8 @@ export function buildCombatTimelineRun(
     dreturnSelfDamageTotal: 0,
     reflectionSelfDamageTotal: 0,
     mobbingCombo: createMobbingComboState(),
+    mobbingComboMultSum: 0,
+    mobbingComboProcCount: 0,
   };
 
   const potionConfig = resolvePotionSimConfig({

@@ -1,3 +1,5 @@
+import type { MonsterKey } from "typed-adventureland";
+
 export type DamageType = "physical" | "magical" | "pure";
 
 /** Minimal entity shape for hit / DPS math (player or monster). */
@@ -133,7 +135,7 @@ export type CombatSimOptions = {
   /** Konami tskin: only plain auto-attacks; damage only vs target lock monster type. */
   konamiSkin?: boolean;
   /** G.monsters key for konami target_lock (defaults to current target in UI). */
-  konamiTargetLock?: string;
+  konamiTargetLock?: MonsterKey;
   /** G.maps key for freeze/poison/burn proc multipliers (winterland, desertland). */
   mapKey?: string;
 };

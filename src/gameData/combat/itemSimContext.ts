@@ -116,7 +116,7 @@ export function computeMatrixItemSim(args: {
   upgradeLevel: number;
   characterClass: LoadoutClassDef;
   playerLevel: number;
-  targetMonsterKey: string;
+  targetMonsterKey: MonsterKey;
   G: CustomGData;
   simScope?: MatrixSimScope;
   baseGear?: { [slot in SlotType]?: ItemInfo };

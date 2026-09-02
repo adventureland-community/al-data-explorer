@@ -7,6 +7,21 @@ export type CombatOverlayLine = {
   detail: string;
 };
 
+export function dynamicMobbingComboOverlayDescriptor(
+  avgComboMult: number,
+  procCount: number,
+  packSize: number,
+  detailSuffix = "",
+): CombatOverlayLine | null {
+  if (avgComboMult <= 1 || procCount <= 0) return null;
+  return {
+    key: "combo",
+    label: "Mobbing combo",
+    upliftDps: 0,
+    detail: `pack ${packSize} · ~${avgComboMult.toFixed(2)}× avg (${procCount} proc hits)${detailSuffix}`,
+  };
+}
+
 export function comboOverlayDescriptor(
   comboStacks: number,
   comboMult: number,

@@ -1,3 +1,4 @@
+import type { TimelineTickContext, TimelineTickState } from "./combatTimelineTickState";
 import { comboDamageMultiplier } from "./comboMultiplier";
 import type { CombatSimOptions } from "./types";
 import type { TotalDpsMode } from "./totalDpsTypes";
@@ -53,4 +54,28 @@ export function useDynamicMobbingCombo(
   options?: Pick<CombatSimOptions, "splashTargetCount" | "mobPackSize"> & { mode?: TotalDpsMode },
 ): boolean {
   return options?.mode === "event" && mobbingComboEligible(mobPackSizeFromOptions(options));
+}
+
+/** Static combo mult or dynamic mobbing ramp for auto-attacks and proc skills. */
+export function resolveHitComboMult(
+  ctx: Pick<TimelineTickContext, "dynamicMobbingCombo" | "comboMult" | "source">,
+  tickState: Pick<TimelineTickState, "mobbingCombo">,
+  hitTimeMs: number,
+  advancesCombo: boolean,
+): number {
+  if (!advancesCombo) return 1;
+  if (ctx.dynamicMobbingCombo) {
+    return comboMultiplierForMobbingHit(tickState.mobbingCombo, hitTimeMs, ctx.source.attack);
+  }
+  return ctx.comboMult;
+}
+
+export function recordMobbingComboProc(
+  tickState: Pick<TimelineTickState, "mobbingComboMultSum" | "mobbingComboProcCount">,
+  dynamicMobbingCombo: boolean,
+  comboMult: number,
+): void {
+  if (!dynamicMobbingCombo || comboMult === 1) return;
+  tickState.mobbingComboMultSum += comboMult;
+  tickState.mobbingComboProcCount += 1;
 }

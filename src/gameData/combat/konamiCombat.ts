@@ -1,3 +1,5 @@
+import type { MonsterKey } from "typed-adventureland";
+
 import type { CombatSimOptions } from "./types";
 
 /** Server: konami tskin blocks all hostile skills except plain attack. */
@@ -8,7 +10,7 @@ export function konamiBlocksSkills(options?: Pick<CombatSimOptions, "konamiSkin"
 /** Server complete_attack: konami zeros damage unless target.type === p.target_lock. */
 export function konamiDamageAllowed(
   options?: Pick<CombatSimOptions, "konamiSkin" | "konamiTargetLock">,
-  targetMonsterKey?: string,
+  targetMonsterKey?: MonsterKey,
 ): boolean {
   if (!options?.konamiSkin) return true;
   if (!options.konamiTargetLock || !targetMonsterKey) return false;
@@ -23,7 +25,7 @@ export function effectiveUseSkillRotation(
 
 export function konamiOverlayLine(
   options?: Pick<CombatSimOptions, "konamiSkin" | "konamiTargetLock">,
-  targetMonsterKey?: string,
+  targetMonsterKey?: MonsterKey,
 ): { key: string; label: string; dps: number; detail: string } | null {
   if (!options?.konamiSkin) return null;
   const locked = !konamiDamageAllowed(options, targetMonsterKey);

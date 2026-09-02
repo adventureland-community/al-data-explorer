@@ -92,15 +92,14 @@ export function rollSplashSecondariesDamage(args: {
 }): number {
   const { primaryHit, splashFactorPerPrimaryHit, splashTargetCount, ctx } = args;
   if (primaryHit <= 0 || splashTargetCount <= 0 || splashFactorPerPrimaryHit <= 0) return 0;
-
-  const splashPerTarget = primaryHit * splashFactorPerPrimaryHit;
-  let total = 0;
-  for (let i = 0; i < splashTargetCount; i++) {
-    if (rollAvoidanceLanded(ctx)) {
-      total += splashPerTarget;
-    }
-  }
-  return total;
+  return rollSplashSecondariesDamagePerTarget({
+    primaryHit,
+    factorsPerTarget: Array(splashTargetCount).fill(splashFactorPerPrimaryHit),
+    ctx: {
+      rng: ctx.rng,
+      avoidChances: Array(splashTargetCount).fill(ctx.avoidChance),
+    },
+  });
 }
 
 /** Event sim with per-target splash factors and avoidance. */

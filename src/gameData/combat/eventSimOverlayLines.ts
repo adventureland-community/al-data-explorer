@@ -3,6 +3,7 @@ import type { ResolvedAutoSwing } from "./attackShareDps";
 import {
   attackShareOverlayDescriptor,
   comboOverlayDescriptor,
+  dynamicMobbingComboOverlayDescriptor,
   eventAttributionLine,
   fearOverlayDescriptor,
 } from "./combatOverlayDescriptors";
@@ -72,6 +73,10 @@ export function buildEventSimOverlayLines(args: {
   sneakMult: number;
   eventReflectReturn?: { dps: number; detail: string } | null;
   eventDreturnReturn?: { dps: number; detail: string } | null;
+  dynamicMobbingCombo?: boolean;
+  avgMobbingComboMult?: number;
+  mobbingComboProcCount?: number;
+  mobPackSize?: number;
 }): EventAbilityLine[] {
   const {
     G,
@@ -95,12 +100,29 @@ export function buildEventSimOverlayLines(args: {
     sneakMult,
     eventReflectReturn,
     eventDreturnReturn,
+    dynamicMobbingCombo,
+    avgMobbingComboMult,
+    mobbingComboProcCount,
+    mobPackSize,
   } = args;
   const suffix = " · event sim";
   const overlays: EventAbilityLine[] = [];
 
-  const comboOverlay = comboOverlayDescriptor(comboStacks, comboMult, suffix);
-  if (comboOverlay) overlays.push(eventAttributionLine(comboOverlay));
+  const dynamicComboOverlay =
+    dynamicMobbingCombo && avgMobbingComboMult != null && mobbingComboProcCount != null && mobPackSize != null
+      ? dynamicMobbingComboOverlayDescriptor(
+          avgMobbingComboMult,
+          mobbingComboProcCount,
+          mobPackSize,
+          suffix,
+        )
+      : null;
+  if (dynamicComboOverlay) {
+    overlays.push(eventAttributionLine(dynamicComboOverlay));
+  } else {
+    const comboOverlay = comboOverlayDescriptor(comboStacks, comboMult, suffix);
+    if (comboOverlay) overlays.push(eventAttributionLine(comboOverlay));
+  }
   const fearOverlay = fearOverlayDescriptor(fearInfo, fearMult, suffix);
   if (fearOverlay) overlays.push(eventAttributionLine(fearOverlay));
   const swingOverlay = attackShareOverlayDescriptor(autoSwing, baseHit, suffix);

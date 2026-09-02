@@ -1,3 +1,5 @@
+import type { MonsterKey } from "typed-adventureland";
+
 import type { CombatSimOptions, DpsBreakdown } from "./types";
 import type { MonsterAbilityDef } from "./monsterAbilityIncoming";
 import type { PlayerAuraResolveContext } from "./incomingPlayerModifiers";
@@ -12,7 +14,7 @@ export type TotalDpsOptions = CombatSimOptions & {
   /** Monster abilities that apply aura debuffs on the player (curse_aura, weakness_aura). */
   monsterAbilities?: Record<string, MonsterAbilityDef>;
   /** Monster type key for server overrides (putrid on gpurplepro, etc.). */
-  targetMonsterKey?: string;
+  targetMonsterKey?: MonsterKey;
   /** Monster auto-attack frequency — poisonous attack → player poisoned uptime. */
   monsterAttackFrequency?: number;
   /** Precomputed aura debuff lines (event sim — attack already adjusted). */

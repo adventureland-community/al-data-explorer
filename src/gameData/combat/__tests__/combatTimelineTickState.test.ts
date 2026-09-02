@@ -38,6 +38,8 @@ describe("timeline tick state", () => {
       dreturnSelfDamageTotal: 0,
       reflectionSelfDamageTotal: 0,
       mobbingCombo: createMobbingComboState(),
+      mobbingComboMultSum: 0,
+      mobbingComboProcCount: 0,
     };
 
     const skillSource = { attack: 500, frequency: 1, damage_type: "physical" as const };

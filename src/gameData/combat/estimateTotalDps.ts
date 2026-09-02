@@ -64,11 +64,8 @@ import {
   monsterPoisonousAttackOutgoingImpact,
 } from "./monsterOnHitPlayerDebuffs";
 import { isHealAttackWeapon } from "./healAttack";
-import {
-  effectiveUseSkillRotation,
-  konamiDamageAllowed,
-  konamiOverlayLine,
-} from "./konamiCombat";
+import { resolveCombatSimPolicy } from "./combatSimPolicy";
+import { konamiOverlayLine } from "./konamiCombat";
 import { mergeMonsterAbilities } from "./serverCombatOverrides";
 import { resolveOutgoingPlayerReflection } from "./outgoingPlayerReflection";
 import { buildSplashBreakdown } from "./totalDpsSplash";
@@ -233,11 +230,8 @@ export function estimateTotalDps(
   source = auraAdjustedSource;
 
   const simDurationMs = options?.durationMs ?? 30_000;
-  const rotationClassKey = effectiveUseSkillRotation(options) ? options?.classKey : undefined;
-  const skillRotationOn = rotationClassKey != null;
-  const rotationOptions = skillRotationOn ? options! : undefined;
-  const konamiLocked =
-    Boolean(options?.konamiSkin) && !konamiDamageAllowed(options, options?.targetMonsterKey);
+  const { rotationClassKey, skillRotationOn, rotationOptions, konamiLocked } =
+    resolveCombatSimPolicy(options);
   const abilities = collectGearAbilities(gear, G, options?.classKey);
   let freq = source.frequency ?? 0;
   if (options?.assumeChargeBuffs) {

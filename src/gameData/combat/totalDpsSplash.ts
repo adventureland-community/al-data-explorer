@@ -4,17 +4,34 @@ import type { CustomGData } from "../../GDataContext";
 import { collectSplashIntensities, collectUnsimulatedOnHitEffects } from "./estimateAbilityDps";
 import { collectSplashHitStats, totalSplashPerHit } from "./abilityProc";
 import {
-  expectedSplashDps,
   expectedSplashDpsPerTargets,
   resolveSplashSecondaryTargets,
   splashFactorsPerTarget,
   splashSecondaryAvoidFactor,
 } from "./splashSecondary";
-import type { CombatEntity, DpsBreakdown } from "./types";
+import type { CombatEntity, DpsBreakdown, SplashSecondaryTarget } from "./types";
 import type { TotalDpsOptions } from "./totalDpsTypes";
 
 function mixedSplashDetail(targetCount: number, mixedDefense: boolean): string {
   return mixedDefense ? `${targetCount} nearby · mixed defenses` : `${targetCount} nearby`;
+}
+
+function splashLineDpsPerTarget(args: {
+  freq: number;
+  primaryHitDamage: number;
+  rowDamagePerTarget: number;
+  perHit: number;
+  factorsPerTarget: number[];
+  secondaryTargets: SplashSecondaryTarget[];
+}): number {
+  const { freq, primaryHitDamage, rowDamagePerTarget, perHit, factorsPerTarget, secondaryTargets } =
+    args;
+  return secondaryTargets.reduce((sum, secondaryTarget, index) => {
+    const rowFactor = (rowDamagePerTarget / Math.max(perHit, 1)) * (factorsPerTarget[index] ?? 0);
+    return (
+      sum + freq * primaryHitDamage * rowFactor * splashSecondaryAvoidFactor(secondaryTarget)
+    );
+  }, 0);
 }
 
 export function buildSplashBreakdown(
@@ -63,39 +80,22 @@ export function buildSplashBreakdown(
     };
   }
 
-  const splashDps = mixedDefense
-    ? expectedSplashDpsPerTargets({
-        freq,
-        primaryHit: primaryHitDamage,
-        factorsPerTarget,
-        targets: secondaryTargets,
-      })
-    : expectedSplashDps({
-        freq,
-        splashTargetCount,
-        perPrimarySplashTotal: perHit,
-        avoidFactor: splashSecondaryAvoidFactor(target),
-      });
+  const splashDps = expectedSplashDpsPerTargets({
+    freq,
+    primaryHit: primaryHitDamage,
+    factorsPerTarget,
+    targets: secondaryTargets,
+  });
 
   const splashLines = splashStats.map((row) => {
-    const rowDps = mixedDefense
-      ? secondaryTargets.reduce((sum, secondaryTarget, index) => {
-          const rowFactor =
-            (row.damagePerTarget / Math.max(perHit, 1)) * (factorsPerTarget[index] ?? 0);
-          return (
-            sum +
-            freq *
-              primaryHitDamage *
-              rowFactor *
-              splashSecondaryAvoidFactor(secondaryTarget)
-          );
-        }, 0)
-      : expectedSplashDps({
-          freq,
-          splashTargetCount,
-          perPrimarySplashTotal: row.damagePerTarget,
-          avoidFactor: splashSecondaryAvoidFactor(target),
-        });
+    const rowDps = splashLineDpsPerTarget({
+      freq,
+      primaryHitDamage,
+      rowDamagePerTarget: row.damagePerTarget,
+      perHit,
+      factorsPerTarget,
+      secondaryTargets,
+    });
     return {
       key: row.key,
       label: row.label,

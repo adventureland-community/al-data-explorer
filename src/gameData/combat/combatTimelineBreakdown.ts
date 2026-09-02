@@ -2,6 +2,7 @@ import type { ItemInfo, SlotType } from "typed-adventureland";
 
 import type { CustomGData } from "../../GDataContext";
 import { collectSplashHitStats } from "./abilityProc";
+import { mobPackSizeFromOptions } from "./comboMobbing";
 import { allocateSplashLines } from "./splashSecondary";
 import { withEventDebuffProcCounts } from "./combatTimelineHitProcs";
 import type { CombatTimelineSimResult, CombatTimelineSimScalars } from "./combatTimelineSimResult";
@@ -87,6 +88,7 @@ export function buildCombatTimelineBreakdown(sim: CombatTimelineSimResult): DpsB
     targetIncDmgAmp,
     chargeBuffEvent,
     killBuffEvent,
+    tickCtx,
   } = sim;
   const {
     durationMs,
@@ -130,7 +132,11 @@ export function buildCombatTimelineBreakdown(sim: CombatTimelineSimResult): DpsB
     debuffProcCounts,
     physicalSkillHits,
     magicalSkillHits,
+    mobbingComboMultSum,
+    mobbingComboProcCount,
   } = tickState;
+  const avgMobbingComboMult =
+    mobbingComboProcCount > 0 ? mobbingComboMultSum / mobbingComboProcCount : 1;
 
   const autoAttackDps = autoDamage / seconds;
   const abilityDps = abilityDamage / seconds;
@@ -358,6 +364,10 @@ export function buildCombatTimelineBreakdown(sim: CombatTimelineSimResult): DpsB
       sneakMult,
       eventReflectReturn,
       eventDreturnReturn,
+      dynamicMobbingCombo: tickCtx.dynamicMobbingCombo,
+      avgMobbingComboMult,
+      mobbingComboProcCount,
+      mobPackSize: mobPackSizeFromOptions(options),
     }),
   );
   if (chargeBuffEvent) {
