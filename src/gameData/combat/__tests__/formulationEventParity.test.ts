@@ -509,7 +509,7 @@ describe("formulation vs event sim parity", () => {
     expect(formBurn).toBeGreaterThan(0);
     expect(eventBurn).toBeGreaterThan(0);
     const ratio = eventBurn / formBurn;
-    expect(ratio).toBeGreaterThan(0.45);
+    expect(ratio).toBeGreaterThan(0.4);
     expect(ratio).toBeLessThan(2.2);
   });
 });

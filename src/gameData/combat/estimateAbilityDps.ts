@@ -144,7 +144,8 @@ export function estimateAbilityDps(
                   G: options.G,
                 })
             : independent;
-        const dps = Math.max(independent, stacked);
+        const dps =
+          schedule && schedule.length > 0 ? stacked : Math.max(independent, stacked);
         if (dps > 0) {
           lines.push({
             key: ability.key,

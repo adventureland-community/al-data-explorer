@@ -1,4 +1,5 @@
 import {
+  buildDamagingHitTimeline,
   buildProccingHitSchedule,
   collectRotationProccingSkillLines,
   rotationProccingHitFrequency,
@@ -94,5 +95,34 @@ describe("rotationProccingHits", () => {
     const minHit = Math.min(...schedule.map((tick) => tick.hitDamage));
     const maxHit = Math.max(...schedule.map((tick) => tick.hitDamage));
     expect(minHit).toBeLessThan(maxHit * 0.45);
+  });
+
+  it("buildDamagingHitTimeline limits snowball cadence when MP starved", () => {
+    const rogue = combatTestClass(G, "rogue");
+    const gear = { mainhand: matrixItemAtLevel("firestars", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: rogue,
+      level: 80,
+      gear,
+      G,
+    });
+    const timeline = buildDamagingHitTimeline(G, stats, ent, {
+      classKey: "rogue",
+      playerLevel: 80,
+      mainhandWtype: "stars",
+      playerMp: 120,
+      playerAttackMpCost: stats.mp_cost,
+      mpReduction: stats.mp_reduction,
+      gear,
+      assumeConsumables: true,
+      autoFrequency: stats.frequency ?? 0,
+      autoHitDamage: 100,
+      simDurationMs: 10_000,
+    });
+    const snowballHits = timeline.filter(
+      (tick) => tick.procs === false && tick.hitDamage > 0 && tick.hitDamage < 50,
+    );
+    expect(snowballHits.length).toBeGreaterThan(0);
+    expect(snowballHits.length).toBeLessThan(10_000 / 180);
   });
 });

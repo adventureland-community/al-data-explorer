@@ -3,11 +3,13 @@ import type { ItemInfo, SlotType } from "typed-adventureland";
 import type { CustomGData } from "../../GDataContext";
 import type { HitDamageTarget } from "./estimateHitDamage";
 import { collectMergedTimedSkills } from "./mergedTimedSkills";
+import { nextAutoAttackAt, timelineStepMs } from "./combatTimelineSchedule";
 import {
   proccingPlayerHitFrequency,
   rogueStackBonusAtHit,
   rogueStackMaxFromG,
 } from "./hitModifiers";
+import { rollMpAfterConsume } from "./restoreMp";
 import type { CombatEntity, CombatSimOptions } from "./types";
 
 export type RotationProccingHitOptions = {
@@ -101,10 +103,10 @@ export function rotationProccingHitFrequency(
 }
 
 /**
- * Chronological proccing hits for formulation gear proc sims (autos + G.skills.procs).
- * Skill hit damage uses each timed skill's rollDamage at formulation mid-roll.
+ * MP-aware damaging hits for rogue stack indexing (mirrors event timeline skill/auto ordering).
+ * Includes non-proccing skills that still advance stack when they land.
  */
-export function buildProccingHitSchedule(
+export function buildDamagingHitTimeline(
   G: CustomGData,
   source: CombatEntity,
   target: HitDamageTarget,
@@ -113,19 +115,17 @@ export function buildProccingHitSchedule(
     autoHitDamage: number;
     simDurationMs: number;
     simOptions?: CombatSimOptions;
-    /** Event sim hitMult for rogue stack bonus (`baseHit / source.attack`). */
-    rogueStackHitMult?: number;
+    restoreMpAttr0?: number;
   },
-): ProccingHitTick[] {
+): ScheduleTick[] {
   const { autoFrequency, autoHitDamage, simDurationMs } = options;
   const ticks: ScheduleTick[] = [];
-
-  if (autoFrequency > 0 && autoHitDamage > 0) {
-    const autoIntervalMs = 1000 / autoFrequency;
-    for (let at = 0; at < simDurationMs; at += autoIntervalMs) {
-      ticks.push({ atMs: at, hitDamage: autoHitDamage, procs: true });
-    }
-  }
+  const mpReduction = options.mpReduction ?? 0;
+  const attackMpCost = options.playerAttackMpCost ?? 1;
+  const mpState =
+    options.playerMp != null
+      ? { current: options.playerMp, max: options.playerMp }
+      : undefined;
 
   const merged = collectMergedTimedSkills(G, source, target, options.gear ?? {}, {
     classKey: options.classKey,
@@ -142,23 +142,93 @@ export function buildProccingHitSchedule(
     autoFrequency: options.autoFrequency,
     simDurationMs,
     simOptions: options.simOptions,
+    mpState,
+    restoreMpAttr0: options.restoreMpAttr0,
   });
 
+  const nextSkillAt: Record<string, number> = {};
   for (const skill of merged) {
-    if (!skill.procs) continue;
-    if ("conditionOnly" in skill && skill.conditionOnly) continue;
-    const hitDamage = skill.rollDamage(source, target, options.simOptions, formulationProcRng);
-    if (hitDamage <= 0) continue;
-    for (let at = 0; at < simDurationMs; at += skill.cooldownMs) {
-      ticks.push({ atMs: at, hitDamage, procs: true });
-    }
+    nextSkillAt[skill.key] = 0;
   }
 
-  ticks.sort((a, b) => a.atMs - b.atMs);
-  const stacked = applyRogueStackToSchedule(ticks, {
+  let nextAutoAt = 0;
+  let t = 0;
+
+  const spendAttackMp = () => {
+    if (!mpState || attackMpCost <= 0) return;
+    mpState.current = rollMpAfterConsume(
+      {
+        currentMp: mpState.current,
+        rawMp: attackMpCost,
+        maxMp: mpState.max,
+        attr0: options.restoreMpAttr0 ?? 0,
+        mpReduction,
+        humanoidSkillTarget: false,
+      },
+      formulationProcRng,
+    );
+  };
+
+  while (t < simDurationMs) {
+    for (const skill of merged) {
+      if (t < nextSkillAt[skill.key]) continue;
+
+      if ("conditionOnly" in skill && skill.conditionOnly) {
+        const castMp = skill.castMp ?? 0;
+        if (mpState && castMp > mpState.current) continue;
+        skill.rollDamage(source, target, options.simOptions, formulationProcRng);
+        nextSkillAt[skill.key] = t + skill.cooldownMs;
+        continue;
+      }
+
+      const castMp = "castMp" in skill ? skill.castMp ?? 0 : 0;
+      if (mpState && castMp > 0 && castMp > mpState.current) continue;
+
+      const hitDamage = skill.rollDamage(source, target, options.simOptions, formulationProcRng);
+      if (hitDamage > 0) {
+        ticks.push({ atMs: t, hitDamage, procs: skill.procs });
+      }
+      nextSkillAt[skill.key] = t + skill.cooldownMs;
+    }
+
+    if (autoFrequency > 0 && autoHitDamage > 0 && t >= nextAutoAt) {
+      ticks.push({ atMs: t, hitDamage: autoHitDamage, procs: true });
+      spendAttackMp();
+      nextAutoAt = nextAutoAttackAt(t, autoFrequency);
+    }
+
+    const nextSkillTimes = Object.values(nextSkillAt).filter((at) => at > t);
+    const nextEvent = Math.min(nextAutoAt, ...nextSkillTimes, simDurationMs);
+    const step = timelineStepMs(t, simDurationMs, nextEvent);
+    t += step;
+  }
+
+  return ticks;
+}
+
+/**
+ * Chronological proccing hits for formulation gear proc sims (autos + G.skills.procs).
+ * Skill hit damage uses each timed skill's rollDamage at formulation mid-roll.
+ */
+export function buildProccingHitSchedule(
+  G: CustomGData,
+  source: CombatEntity,
+  target: HitDamageTarget,
+  options: RotationProccingHitOptions & {
+    autoFrequency: number;
+    autoHitDamage: number;
+    simDurationMs: number;
+    simOptions?: CombatSimOptions;
+    /** Event sim hitMult for rogue stack bonus (`baseHit / source.attack`). */
+    rogueStackHitMult?: number;
+    restoreMpAttr0?: number;
+  },
+): ProccingHitTick[] {
+  const timeline = buildDamagingHitTimeline(G, source, target, options);
+  const stacked = applyRogueStackToSchedule(timeline, {
     classKey: options.classKey,
     rogueStackHitMult: options.rogueStackHitMult ?? 0,
     G,
   });
-  return stacked.map(({ atMs, hitDamage }) => ({ atMs, hitDamage }));
+  return stacked.filter((tick) => tick.procs).map(({ atMs, hitDamage }) => ({ atMs, hitDamage }));
 }

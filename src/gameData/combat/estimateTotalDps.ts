@@ -590,6 +590,7 @@ export function estimateTotalDps(
           simDurationMs,
           simOptions: options,
           rogueStackHitMult: plainHitDamage / Math.max(1, source.attack),
+          restoreMpAttr0: abilities.restore_mp?.attr0,
         })
       : undefined;
 
