@@ -203,6 +203,37 @@ describe("formulation vs event sim parity", () => {
     ).toBe(true);
   });
 
+  it("rogue dual daggers formulation and event sim align within tolerance", () => {
+    const rogue = { className: "rogue", ...G.classes.rogue };
+    const gear = {
+      mainhand: matrixItemAtLevel("dagger", 0),
+      offhand: matrixItemAtLevel("dagger", 0),
+    };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: rogue,
+      level: 80,
+      gear,
+      G,
+    });
+    const ent = monsterToCombatEntity(G.monsters.ent);
+    const base = {
+      classKey: "rogue" as const,
+      durationMs: simMs,
+      playerLevel: 80,
+      mainhandWtype: "dagger",
+      playerMp: stats.mp,
+      playerAttackMpCost: stats.mp_cost,
+    };
+    const formulation = estimateTotalDps(stats, ent, G, gear, base);
+    const event = estimateTotalDps(stats, ent, G, gear, {
+      ...base,
+      mode: "event",
+      rng: seededRng(0xda01),
+    });
+    expect(formulation.totalDps).toBeGreaterThan(0);
+    expect(event.totalDps / formulation.totalDps).toBeCloseTo(1, 1);
+  });
+
   it("escapist tinyp formulation and event sim align within tolerance", () => {
     const warrior = { className: "warrior", ...G.classes.warrior };
     const gear = { mainhand: matrixItemAtLevel("axe", 0) };

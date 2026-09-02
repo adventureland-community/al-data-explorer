@@ -328,6 +328,25 @@ describe("CombatSimPanel escapist tinyp", () => {
   });
 });
 
+describe("CombatSimPanel dual wield", () => {
+  const rogue = { className: "rogue", ...G.classes.rogue };
+
+  it("shows dual wield hint when offhand weapon equipped", () => {
+    const gear = {
+      mainhand: matrixItemAtLevel("dagger", 0),
+      offhand: matrixItemAtLevel("dagger", 0),
+    };
+
+    render(
+      <GDataContext.Provider value={G}>
+        <CombatSimPanel G={G} characterClass={rogue} level={80} gear={gear} />
+      </GDataContext.Provider>,
+    );
+
+    expect(screen.getByText(/Dual wield — offhand weapon attack at 70%/i)).toBeInTheDocument();
+  });
+});
+
 describe("CombatSimPanel heal weapons", () => {
   it("shows heal-weapon line and 0 DPS with cupid equipped", () => {
     const ranger = { className: "ranger", ...G.classes.ranger };

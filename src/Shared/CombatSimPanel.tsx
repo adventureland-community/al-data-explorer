@@ -948,6 +948,7 @@ export function CombatSimPanel({
           <CombatSimOutgoingControls
             G={G}
             characterClass={characterClass}
+            gear={gear}
             targetMonster={targetMonster}
             simMode={simMode}
             compact={compact}

@@ -2,6 +2,7 @@ import { calculateClassStatByLevel } from "../classLevelStats";
 import { adoptExtras, calculateItemStatsByLevel, resolveItemStats } from "../itemProperties";
 import {
   isDoublehandWeapon,
+  isDualWieldWeaponLoadout,
   loadoutHasDoublehandConflict,
   withDoublehandEquipInvariant,
 } from "../loadoutStats";
@@ -93,6 +94,37 @@ describe("loadoutStats doublehand", () => {
         } as never,
       ),
     ).toBe(true);
+  });
+
+  it("detects dual wield weapon loadouts", () => {
+    const rogue = {
+      className: "rogue",
+      stats: {},
+      lstats: {},
+      mainhand: { dagger: {} },
+      offhand: { dagger: {} },
+    };
+    const items = {
+      dagger: { wtype: "dagger", type: "weapon" },
+      axe: { wtype: "axe", type: "weapon", doublehand: true },
+    } as never;
+    expect(
+      isDualWieldWeaponLoadout(
+        rogue,
+        {
+          mainhand: { name: "dagger" as never, level: 0 },
+          offhand: { name: "dagger" as never, level: 0 },
+        },
+        items,
+      ),
+    ).toBe(true);
+    expect(
+      isDualWieldWeaponLoadout(
+        rogue,
+        { mainhand: { name: "dagger" as never, level: 0 } },
+        items,
+      ),
+    ).toBe(false);
   });
 });
 

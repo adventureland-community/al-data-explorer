@@ -9,10 +9,11 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
-import { MonsterKey } from "typed-adventureland";
+import { ItemInfo, MonsterKey, SlotType } from "typed-adventureland";
 
 import { CustomGData } from "../GDataContext";
 import type { LoadoutClassDef } from "../gameData/loadoutStats";
+import { isDualWieldWeaponLoadout } from "../gameData/loadoutStats";
 import type { SelectedCharacterClass } from "../GearPlanner/types";
 import { targetIsEscapist } from "../gameData/combat/projectileAttacks";
 import { PotionSimPicker } from "./PotionSimPicker";
@@ -23,6 +24,7 @@ import type { CombatSimOutgoingActions, CombatSimOutgoingState } from "./useComb
 export type CombatSimOutgoingControlsProps = {
   G: CustomGData;
   characterClass: SelectedCharacterClass | LoadoutClassDef;
+  gear?: { [slot in SlotType]?: ItemInfo };
   targetMonster: MonsterKey;
   simMode: "formulation" | "event";
   compact?: boolean;
@@ -34,6 +36,7 @@ export type CombatSimOutgoingControlsProps = {
 export function CombatSimOutgoingControls({
   G,
   characterClass,
+  gear = {},
   targetMonster,
   simMode,
   compact = false,
@@ -86,6 +89,7 @@ export function CombatSimOutgoingControls({
   } = actions;
 
   const targetIsEscapistMonster = targetIsEscapist(G, targetMonster);
+  const dualWield = isDualWieldWeaponLoadout(characterClass, gear, G.items);
 
   return (
     <>
@@ -181,6 +185,11 @@ export function CombatSimOutgoingControls({
           </Typography>
         }
       />
+      {dualWield && (
+        <Typography variant="caption" color="text.secondary" display="block">
+          Dual wield — offhand weapon attack at 70% (server item_attack merge)
+        </Typography>
+      )}
       {targetIsEscapistMonster && (
         <FormControlLabel
           control={

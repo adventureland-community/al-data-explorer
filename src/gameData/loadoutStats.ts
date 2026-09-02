@@ -47,6 +47,22 @@ export function loadoutHasDoublehandConflict(
   return isDoublehandWeapon(characterClass, items[main.name]);
 }
 
+/** True when mainhand + offhand are both weapons and mainhand is not doublehand. */
+export function isDualWieldWeaponLoadout(
+  characterClass: LoadoutClassDef | undefined,
+  gear: { [slot in SlotType]?: ItemInfo },
+  items: CustomGData["items"],
+): boolean {
+  const main = gear.mainhand;
+  const off = gear.offhand;
+  if (!main || !off) return false;
+  const mainDef = items[main.name];
+  const offDef = items[off.name];
+  if (!mainDef || !offDef) return false;
+  if (isDoublehandWeapon(characterClass, mainDef)) return false;
+  return mainDef.type === "weapon" && offDef.type === "weapon";
+}
+
 /** Clear offhand when equipping a doublehand mainhand (state invariant). */
 export function withDoublehandEquipInvariant(
   characterClass: LoadoutClassDef | undefined,
