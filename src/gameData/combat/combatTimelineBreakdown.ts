@@ -22,7 +22,6 @@ import { mapProcMultipliers } from "./mapProcMultipliers";
 import { collectSkippedMonsterAbilityEffects } from "./monsterAbilityIncoming";
 import {
   collectEscapistTargetEffects,
-  escapistAbilityLine,
   resolveMonsterChaseUptime,
   warpOnHitAbilityLine,
   warpOnHitChance,
@@ -403,18 +402,17 @@ export function buildCombatTimelineBreakdown(sim: CombatTimelineSimResult): DpsB
     }
   }
   if (escapistCount > 0) {
-    const escapistLine = escapistAbilityLine(1);
-    if (escapistLine) {
-      eventAbilityLines = [
-        ...eventAbilityLines,
-        {
-          ...escapistLine,
-          detail: `${escapistCount} ports · ${(escapistDowntimeMs / 1000).toFixed(
-            1,
-          )}s chase downtime (event sim)`,
-        },
-      ];
-    }
+    eventAbilityLines = [
+      ...eventAbilityLines,
+      {
+        key: "monster:escapist",
+        label: "Escapist",
+        dps: 0,
+        detail: `${escapistCount} ports · ${(escapistDowntimeMs / 1000).toFixed(
+          1,
+        )}s chase downtime (event sim)`,
+      },
+    ];
   }
   if (chargeBuffEvent) {
     const chargeLines = chargeBuffEvent.buffLines(G);

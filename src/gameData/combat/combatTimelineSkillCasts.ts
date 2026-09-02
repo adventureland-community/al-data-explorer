@@ -54,10 +54,6 @@ export function processTimelineSkillCasts(
     if (mpState && castMp > 0 && castMp > mpState.current) {
       continue;
     }
-    applyEscapistAfterProjectileCommence({
-      escapistActive: ctx.escapistActive ?? false,
-      tickState,
-    });
     const mpBeforeSkillCast = mpState?.current;
     const skillDamageType = gSkill(ctx.G, skill.key)?.damage_type;
     const procComboMult = resolveHitComboMult(
@@ -150,6 +146,10 @@ export function processTimelineSkillCasts(
     tickState.abilityTotals[`skill:${skill.key}`] =
       (tickState.abilityTotals[`skill:${skill.key}`] ?? 0) + dmg;
     tickState.nextSkillAt[skill.key] = t + skill.cooldownMs;
+    applyEscapistAfterProjectileCommence({
+      escapistActive: ctx.escapistActive ?? false,
+      tickState,
+    });
 
     const { throwItemKey } = skill as SlotTimedSkill;
     if (throwItemKey === "essenceoffire" && !ctx.target.immune) {

@@ -26,11 +26,6 @@ export function processDueTimelineAutoAttacks(
       continue;
     }
 
-    applyEscapistAfterProjectileCommence({
-      escapistActive: ctx.escapistActive ?? false,
-      tickState,
-    });
-
     const variance = 0.9 + ctx.rng() * 0.2;
     const comboMultThisHit = resolveHitComboMult(ctx, tickState, attackT, true);
     const commenceAttack = ctx.attackBeforeMitigationBase * comboMultThisHit * variance;
@@ -38,6 +33,10 @@ export function processDueTimelineAutoAttacks(
     if (!outcome.landed) {
       tickState.reflectionSelfDamageTotal += outcome.reflectionSelfDamage;
       tickState.nextAttackAt = nextAutoAttackAt(attackT, freq);
+      applyEscapistAfterProjectileCommence({
+        escapistActive: ctx.escapistActive ?? false,
+        tickState,
+      });
       continue;
     }
 
@@ -164,6 +163,10 @@ export function processDueTimelineAutoAttacks(
     }
 
     tickState.nextAttackAt = nextAutoAttackAt(attackT, freq);
+    applyEscapistAfterProjectileCommence({
+      escapistActive: ctx.escapistActive ?? false,
+      tickState,
+    });
     applyWarpOnHitAfterHit({
       warpChance: ctx.warpOnHitChance ?? 0,
       hitDamage: hit,
