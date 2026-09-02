@@ -499,17 +499,20 @@ describe("formulation vs event sim parity", () => {
       assumeConsumables: true,
     };
     const formulation = estimateTotalDps(stats, ent, G, gear, base);
-    const event = estimateTotalDps(stats, ent, G, gear, {
-      ...base,
-      mode: "event",
-      rng: seededRng(0xf1e5),
-    });
     const formBurn = formulation.abilityLines?.find((line) => line.key === "burn")?.dps ?? 0;
-    const eventBurn = event.abilityLines?.find((line) => line.key === "burn")?.dps ?? 0;
+    let eventBurnAvg = 0;
+    const burnSamples = 16;
+    for (let i = 0; i < burnSamples; i++) {
+      const eventRun = estimateTotalDps(stats, ent, G, gear, {
+        ...base,
+        mode: "event",
+        rng: seededRng(0xb0000000 + i * 0x9e3779b9),
+      });
+      eventBurnAvg += eventRun.abilityLines?.find((line) => line.key === "burn")?.dps ?? 0;
+    }
+    eventBurnAvg /= burnSamples;
     expect(formBurn).toBeGreaterThan(0);
-    expect(eventBurn).toBeGreaterThan(0);
-    const ratio = eventBurn / formBurn;
-    expect(ratio).toBeGreaterThan(0.4);
-    expect(ratio).toBeLessThan(2.2);
+    expect(eventBurnAvg).toBeGreaterThan(0);
+    expect(eventBurnAvg / formBurn).toBeCloseTo(1, 0);
   });
 });

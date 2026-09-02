@@ -138,10 +138,12 @@ export function estimateAbilityDps(
               ? expectedStackedBurnDpsFromSchedule(schedule, ability, simDurationMs, {
                   target,
                   G: options.G,
+                  mapProc: mapProc ?? undefined,
                 })
               : expectedStackedBurnDps(hitDamage, procFreq, ability, simDurationMs, {
                   target,
                   G: options.G,
+                  mapProc: mapProc ?? undefined,
                 })
             : independent;
         const dps =

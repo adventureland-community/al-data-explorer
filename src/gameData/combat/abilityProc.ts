@@ -126,9 +126,10 @@ export function tryRollBurnProcOnHit(
   target: HitDamageTarget,
   G: CustomGData,
   rng: () => number,
+  mapProc?: MapProcMultipliers,
 ): ActiveBurn[] {
   if (!burnAbility || burnAbility.attr0 <= 0 || hitDamage <= 0) return burns;
-  if (rng() >= burnAbility.attr0 / 100) return burns;
+  if (rng() >= abilityProcRateOnMap(burnAbility, mapProc)) return burns;
   return applyBurnProc(burns, hitDamage, burnAbility.unlimited, target, G, rng);
 }
 
@@ -204,6 +205,7 @@ function simulateStackedBurnFromHits(
     target?: HitDamageTarget;
     G: CustomGData;
     rng?: () => number;
+    mapProc?: MapProcMultipliers;
   },
 ): number {
   if (burnAbility.attr0 <= 0 || simDurationMs <= 0 || hits.length === 0) {
@@ -230,7 +232,15 @@ function simulateStackedBurnFromHits(
     while (hitIdx < hits.length && hits[hitIdx].atMs <= lastMs) {
       const { hitDamage } = hits[hitIdx];
       if (hitDamage > 0) {
-        burns = tryRollBurnProcOnHit(burns, hitDamage, burnAbility, target, G, rng);
+        burns = tryRollBurnProcOnHit(
+          burns,
+          hitDamage,
+          burnAbility,
+          target,
+          G,
+          rng,
+          options.mapProc,
+        );
       }
       hitIdx += 1;
     }
@@ -252,6 +262,7 @@ export function simulateStackedBurnDps(
     target?: HitDamageTarget;
     G: CustomGData;
     rng?: () => number;
+    mapProc?: MapProcMultipliers;
   },
 ): number {
   if (hitDamage <= 0 || procHitFrequency <= 0 || burnAbility.attr0 <= 0 || simDurationMs <= 0) {
@@ -275,6 +286,7 @@ export function simulateStackedBurnDpsFromSchedule(
     target?: HitDamageTarget;
     G: CustomGData;
     rng?: () => number;
+    mapProc?: MapProcMultipliers;
   },
 ): number {
   return simulateStackedBurnFromHits(hits, burnAbility, simDurationMs, options);
@@ -290,6 +302,7 @@ export function expectedStackedBurnDps(
     target?: HitDamageTarget;
     G: CustomGData;
     samples?: number;
+    mapProc?: MapProcMultipliers;
   },
 ): number {
   const samples = options.samples ?? 16;
@@ -304,6 +317,7 @@ export function expectedStackedBurnDps(
       target: options.target,
       G: options.G,
       rng,
+      mapProc: options.mapProc,
     });
   }
   return total / samples;
@@ -317,6 +331,7 @@ export function expectedStackedBurnDpsFromSchedule(
     target?: HitDamageTarget;
     G: CustomGData;
     samples?: number;
+    mapProc?: MapProcMultipliers;
   },
 ): number {
   const samples = options.samples ?? 16;
@@ -331,6 +346,7 @@ export function expectedStackedBurnDpsFromSchedule(
       target: options.target,
       G: options.G,
       rng,
+      mapProc: options.mapProc,
     });
   }
   return total / samples;

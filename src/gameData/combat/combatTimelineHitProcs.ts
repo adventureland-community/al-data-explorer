@@ -95,6 +95,7 @@ export function applyTimelineOnHitProcs(args: {
     args.procTarget,
     args.G,
     args.rng,
+    mapProcMultipliers(args.G, args.mapKey),
   );
   const procResult = rollEventHitProcs(args.hitDamage, args.abilities, args.rng, {
     forcePoison: args.forcePoison,

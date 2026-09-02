@@ -9,7 +9,8 @@ import {
   rogueStackBonusAtHit,
   rogueStackMaxFromG,
 } from "./hitModifiers";
-import { rollMpAfterConsume } from "./restoreMp";
+import { expectedMpAfterConsume } from "./restoreMp";
+import { onHitSustain } from "./hitModifiers";
 import type { CombatEntity, CombatSimOptions } from "./types";
 
 export type RotationProccingHitOptions = {
@@ -156,17 +157,22 @@ export function buildDamagingHitTimeline(
 
   const spendAttackMp = () => {
     if (!mpState || attackMpCost <= 0) return;
-    mpState.current = rollMpAfterConsume(
-      {
-        currentMp: mpState.current,
-        rawMp: attackMpCost,
-        maxMp: mpState.max,
-        attr0: options.restoreMpAttr0 ?? 0,
-        mpReduction,
-        humanoidSkillTarget: false,
-      },
-      formulationProcRng,
-    );
+    mpState.current = expectedMpAfterConsume({
+      currentMp: mpState.current,
+      rawMp: attackMpCost,
+      maxMp: mpState.max,
+      attr0: options.restoreMpAttr0 ?? 0,
+      mpReduction,
+      humanoidSkillTarget: false,
+    });
+  };
+
+  const applyHitSustain = (hitDamage: number) => {
+    if (!mpState || hitDamage <= 0) return;
+    const sustain = onHitSustain(source, hitDamage, target.hp, (target as { mp?: number }).mp);
+    if (sustain.manastealMp > 0) {
+      mpState.current = Math.min(mpState.max, mpState.current + sustain.manastealMp);
+    }
   };
 
   while (t < simDurationMs) {
@@ -187,6 +193,7 @@ export function buildDamagingHitTimeline(
       const hitDamage = skill.rollDamage(source, target, options.simOptions, formulationProcRng);
       if (hitDamage > 0) {
         ticks.push({ atMs: t, hitDamage, procs: skill.procs });
+        applyHitSustain(hitDamage);
       }
       nextSkillAt[skill.key] = t + skill.cooldownMs;
     }
@@ -194,6 +201,7 @@ export function buildDamagingHitTimeline(
     if (autoFrequency > 0 && autoHitDamage > 0 && t >= nextAutoAt) {
       ticks.push({ atMs: t, hitDamage: autoHitDamage, procs: true });
       spendAttackMp();
+      applyHitSustain(autoHitDamage);
       nextAutoAt = nextAutoAttackAt(t, autoFrequency);
     }
 
