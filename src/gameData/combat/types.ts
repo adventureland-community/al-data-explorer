@@ -138,4 +138,6 @@ export type CombatSimOptions = {
   konamiTargetLock?: MonsterKey;
   /** G.maps key for freeze/poison/burn proc multipliers (winterland, desertland). */
   mapKey?: string;
+  /** G.monsters key for spawn conditions and monster-specific overrides. */
+  targetMonsterKey?: MonsterKey;
 };

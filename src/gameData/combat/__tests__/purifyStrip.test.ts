@@ -1,4 +1,9 @@
-import { estimateTotalDps, monsterToCombatEntity, resolvePurifyStripCount } from "../index";
+import {
+  collectModeledPurifyStripKeys,
+  estimateTotalDps,
+  monsterToCombatEntity,
+  resolvePurifyStripCount,
+} from "../index";
 import { matrixItemAtLevel } from "../resolveCombatStats";
 import { combatTestClass, loadCombatTestG } from "../testing/combatTestFixtures";
 
@@ -30,6 +35,14 @@ describe("purify strip count", () => {
       playerLevel: 80,
     });
     expect(count).toBeGreaterThanOrEqual(1);
+  });
+
+  it("excludes persistent spawn conditions (dragold fullguardx)", () => {
+    expect(G.monsters.dragold.s?.fullguardx).toBeDefined();
+    expect(G.conditions.fullguardx.persistent).toBe(true);
+    const keys = collectModeledPurifyStripKeys(G, { targetMonsterKey: "dragold" });
+    expect(keys).not.toContain("fullguardx");
+    expect(resolvePurifyStripCount(G, { targetMonsterKey: "dragold" })).toBe(0);
   });
 
   it("raises paladin purify DPS when marked is assumed", () => {

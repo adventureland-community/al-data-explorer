@@ -1,7 +1,7 @@
 import { CustomGData } from "../../GDataContext";
 import { estimateHitDamage, type HitDamageTarget } from "./estimateHitDamage";
 import { resolveSkillCastMpCost } from "./skillMpCost";
-import { resolvePurifyStripCount } from "./purifyStrip";
+import { resolvePurifyStripCount, type PurifyStripResolveOptions } from "./purifyStrip";
 import type { ClassBuffUplift } from "./classBuffDps";
 import type { CombatSimOptions } from "./types";
 import { gConditionEntry, gSkill } from "./gIndexTypes";
@@ -14,11 +14,11 @@ function buffUptime(durationMs: number, cooldownMs: number): number {
 function purifyDamagePerCast(
   G: CustomGData,
   target: HitDamageTarget,
-  simOptions?: CombatSimOptions,
+  stripOptions?: PurifyStripResolveOptions,
 ): number {
   const skill = gSkill(G, "purify");
   if (!skill?.damage) return 0;
-  const stripCount = resolvePurifyStripCount(G, simOptions);
+  const stripCount = resolvePurifyStripCount(G, stripOptions);
   const fixedAttack = skill.damage + stripCount * 400;
   return estimateHitDamage(
     {
@@ -27,7 +27,7 @@ function purifyDamagePerCast(
       damage_type: (skill.damage_type ?? "pure") as "pure",
     },
     target,
-    { ...simOptions, expectedCrit: false, expectedEvasion: false },
+    { ...stripOptions, expectedCrit: false, expectedEvasion: false },
   ).damage;
 }
 
@@ -155,7 +155,11 @@ export function estimateKillBuffUplift(
   const targetHp = options.targetHp ?? 0;
   if (targetHp <= 0) return empty;
 
-  const perCast = purifyDamagePerCast(G, options.target, options.simOptions);
+  const perCast = purifyDamagePerCast(G, options.target, {
+    ...options.simOptions,
+    classKey: options.classKey,
+    useSkillRotation: options.useSkillRotation,
+  });
   if (perCast < targetHp) return empty;
 
   const uptime = buffUptime(config.durationMs, config.cooldownMs);

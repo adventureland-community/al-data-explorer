@@ -1,9 +1,10 @@
 import type { CustomGData } from "../../GDataContext";
 import { conditionIncDmgAmp } from "./gConditions";
 import { estimatePoisonousBuffUptime } from "./classBuffDps";
+import { collectMonsterSpawnConditionKeys } from "./monsterConditions";
 import { collectHostileDebuffSchedules, collectUtilitySkillDebuffs } from "./timedSkillRotation";
 import type { CombatEntity, CombatSimOptions } from "./types";
-import { gSkill, type ConditionKey } from "./gIndexTypes";
+import { gSkill, type ConditionKey, type MonsterKey } from "./gIndexTypes";
 
 type TargetWithAmp = { incdmgamp?: number };
 
@@ -21,6 +22,65 @@ type TargetDebuffOptions = Pick<
   | "playerAttackMpCost"
   | "mpReduction"
 > & { classKey?: string };
+
+export type ModeledTargetDebuffOptions = TargetDebuffOptions & {
+  targetMonsterKey?: MonsterKey;
+};
+
+function hostileDebuffScheduleOptions(
+  options: ModeledTargetDebuffOptions,
+  skipConditions?: Set<string>,
+) {
+  return {
+    classKey: options.classKey!,
+    playerLevel: options.playerLevel ?? 80,
+    mainhandWtype: options.mainhandWtype,
+    playerMp: options.playerMp,
+    playerAttackMpCost: options.playerAttackMpCost,
+    mpReduction: options.mpReduction,
+    assumeConsumables: options.assumeConsumables,
+    inventory: options.inventory,
+    skipConditions,
+  };
+}
+
+/** Condition keys modeled as present on the target (spawn buffs, marked, rotation debuffs). */
+export function collectModeledTargetConditionKeys(
+  G: CustomGData,
+  options?: ModeledTargetDebuffOptions,
+): string[] {
+  const keys = new Set<string>();
+
+  if (options?.targetMonsterKey) {
+    const monsterDef = G.monsters?.[options.targetMonsterKey];
+    if (monsterDef) {
+      for (const key of collectMonsterSpawnConditionKeys(G, monsterDef)) {
+        keys.add(key);
+      }
+    }
+  }
+
+  if (options?.assumeMarked) {
+    keys.add("marked");
+  }
+
+  if (options?.useSkillRotation && options.classKey) {
+    const skipConditions = new Set<string>();
+    if (options.assumeMarked) skipConditions.add("marked");
+    const rotOpts = hostileDebuffScheduleOptions(options, skipConditions);
+    for (const sched of collectHostileDebuffSchedules(G, rotOpts)) {
+      keys.add(sched.key);
+    }
+    for (const line of collectUtilitySkillDebuffs(G, rotOpts)) {
+      keys.add(line.key);
+    }
+    if (markedFromSkillRotation(options) && !options.assumeMarked) {
+      keys.add("marked");
+    }
+  }
+
+  return [...keys];
+}
 
 /** Debuff line when rogue pcoat poisonous buff is active in rotation. */
 export function poisonousDebuffLine(
@@ -95,17 +155,10 @@ export function targetIncDmgAmpBonus(G: CustomGData, options?: TargetDebuffOptio
   const skipConditions = new Set<string>();
   if (options?.assumeMarked) skipConditions.add("marked");
 
-  const schedules = collectHostileDebuffSchedules(G, {
-    classKey: options.classKey,
-    playerLevel: options.playerLevel ?? 80,
-    mainhandWtype: options.mainhandWtype,
-    playerMp: options.playerMp,
-    playerAttackMpCost: options.playerAttackMpCost,
-    mpReduction: options.mpReduction,
-    assumeConsumables: options.assumeConsumables,
-    inventory: options.inventory,
-    skipConditions,
-  });
+  const schedules = collectHostileDebuffSchedules(
+    G,
+    hostileDebuffScheduleOptions(options ?? {}, skipConditions),
+  );
 
   const seen = new Set<string>();
   for (const sched of schedules) {

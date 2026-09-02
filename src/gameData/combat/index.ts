@@ -68,6 +68,10 @@ export {
   isPurifyStrippableCondition,
   resolvePurifyStripCount,
 } from "./purifyStrip";
+export {
+  collectModeledTargetConditionKeys,
+  type ModeledTargetDebuffOptions,
+} from "./targetDebuffs";
 export { resolveBestAutoSwing, isAttackShareMultiTargetSkill } from "./attackShareDps";
 export {
   collectMonsterSpawnConditionKeys,

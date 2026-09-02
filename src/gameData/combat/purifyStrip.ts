@@ -1,8 +1,10 @@
 import type { CustomGData } from "../../GDataContext";
-import { collectMonsterSpawnConditionKeys } from "./monsterConditions";
-import { collectHostileDebuffSchedules, collectUtilitySkillDebuffs } from "./timedSkillRotation";
+import {
+  collectModeledTargetConditionKeys,
+  type ModeledTargetDebuffOptions,
+} from "./targetDebuffs";
 import type { CombatSimOptions } from "./types";
-import { gConditionEntry, type MonsterKey } from "./gIndexTypes";
+import { gConditionEntry } from "./gIndexTypes";
 
 /** Mirrors complete_attack purify strip: non-persistent G.conditions buff/debuff on target.s. */
 export function isPurifyStrippableCondition(G: CustomGData, conditionKey: string): boolean {
@@ -12,51 +14,17 @@ export function isPurifyStrippableCondition(G: CustomGData, conditionKey: string
   return Boolean(cond.buff || cond.debuff);
 }
 
-export type PurifyStripResolveOptions = CombatSimOptions & {
-  classKey?: string;
-  targetMonsterKey?: MonsterKey;
-};
+export type PurifyStripResolveOptions = ModeledTargetDebuffOptions &
+  Pick<CombatSimOptions, "targetStripConditionCount">;
 
 /** Strippable conditions modeled as present on the target at purify cast. */
 export function collectModeledPurifyStripKeys(
   G: CustomGData,
   options?: PurifyStripResolveOptions,
 ): string[] {
-  const keys = new Set<string>();
-
-  if (options?.targetMonsterKey) {
-    const monsterDef = G.monsters?.[options.targetMonsterKey];
-    if (monsterDef) {
-      for (const key of collectMonsterSpawnConditionKeys(G, monsterDef)) {
-        if (isPurifyStrippableCondition(G, key)) keys.add(key);
-      }
-    }
-  }
-
-  if (options?.assumeMarked && isPurifyStrippableCondition(G, "marked")) {
-    keys.add("marked");
-  }
-
-  if (options?.useSkillRotation && options.classKey) {
-    const rotOpts = {
-      classKey: options.classKey,
-      playerLevel: options.playerLevel ?? 80,
-      mainhandWtype: options.mainhandWtype,
-      playerMp: options.playerMp,
-      playerAttackMpCost: options.playerAttackMpCost,
-      mpReduction: options.mpReduction,
-      assumeConsumables: options.assumeConsumables,
-      inventory: options.inventory,
-    };
-    for (const sched of collectHostileDebuffSchedules(G, rotOpts)) {
-      if (isPurifyStrippableCondition(G, sched.key)) keys.add(sched.key);
-    }
-    for (const line of collectUtilitySkillDebuffs(G, rotOpts)) {
-      if (isPurifyStrippableCondition(G, line.key)) keys.add(line.key);
-    }
-  }
-
-  return [...keys];
+  return collectModeledTargetConditionKeys(G, options).filter((key) =>
+    isPurifyStrippableCondition(G, key),
+  );
 }
 
 /** Manual strip slider + modeled strippable debuffs on target (server purify loop). */
