@@ -26,7 +26,7 @@ import {
   Switch,
 } from "@mui/material";
 import { ItemInfo, MonsterKey, SlotType } from "typed-adventureland";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { CustomGData } from "../GDataContext";
 import {
@@ -44,6 +44,7 @@ import {
   splashRadiusFromIntensity,
   paladinMshieldEligible,
   resolveCombatStatsFromLoadout,
+  type SplashSecondaryTarget,
 } from "../gameData/combat";
 import { collectSkillUtilityDebuffSchedules } from "../gameData/combat/timedSkillRotation";
 import type { MonsterAbilityDef } from "../gameData/combat/monsterAbilityIncoming";
@@ -53,6 +54,10 @@ import { SelectedCharacterClass } from "../GearPlanner/types";
 import { MonsterTargetPicker } from "./MonsterTargetPicker";
 import { PotionSimPicker } from "./PotionSimPicker";
 import { SkillConsumablePicker } from "./SkillConsumablePicker";
+import {
+  CombatSimSplashTargetOverrides,
+  type SplashDefenseRow,
+} from "./CombatSimSplashTargetOverrides";
 import {
   DEFAULT_POTION_SIM,
   type PotionSimConfig,
@@ -339,6 +344,7 @@ function computeBreakdown(args: {
   monsterAbilities?: Record<string, MonsterAbilityDef>;
   targetMonsterKey?: MonsterKey;
   mapKey?: string;
+  splashSecondaryTargets?: SplashSecondaryTarget[];
 }): DpsBreakdown {
   const {
     characterClass,
@@ -365,6 +371,7 @@ function computeBreakdown(args: {
     monsterAbilities,
     targetMonsterKey,
     mapKey,
+    splashSecondaryTargets,
   } = args;
   const stats = resolveCombatStatsFromLoadout({
     characterClass,
@@ -397,6 +404,7 @@ function computeBreakdown(args: {
     mpReduction: stats.mp_reduction,
     konamiSkin: konamiSkin || undefined,
     konamiTargetLock: konamiSkin ? konamiTargetLock ?? targetMonsterKey : undefined,
+    splashSecondaryTargets,
   };
   const simOpts =
     simMode === "event"
@@ -560,6 +568,8 @@ export function CombatSimPanel({
   const [simMode, setSimMode] = useState<"formulation" | "event">("formulation");
   const [eventBreakdown, setEventBreakdown] = useState<DpsBreakdown | null>(null);
   const [tab, setTab] = useState<"outgoing" | "incoming">("outgoing");
+  const [perTargetSplashDefense, setPerTargetSplashDefense] = useState(false);
+  const [splashDefenseRows, setSplashDefenseRows] = useState<SplashDefenseRow[]>([]);
 
   const monster = G.monsters[targetMonster];
   const targetEntity = useMemo(
@@ -570,6 +580,63 @@ export function CombatSimPanel({
         grow: monsterGrow,
       }),
     [G, monster, monsterLevel, mapKey, monsterGrow],
+  );
+
+  const primarySplashDefense = useMemo(
+    () => ({
+      armor: targetEntity.armor ?? 0,
+      resistance: targetEntity.resistance ?? 0,
+    }),
+    [targetEntity.armor, targetEntity.resistance],
+  );
+
+  useEffect(() => {
+    if (!perTargetSplashDefense || splashTargetCount <= 0) return;
+    setSplashDefenseRows((prev) =>
+      Array.from({ length: splashTargetCount }, (_, index) => {
+        const existing = prev[index];
+        return (
+          existing ?? {
+            armor: primarySplashDefense.armor,
+            resistance: primarySplashDefense.resistance,
+          }
+        );
+      }),
+    );
+  }, [perTargetSplashDefense, splashTargetCount, primarySplashDefense]);
+
+  const splashSecondaryTargets = useMemo((): SplashSecondaryTarget[] | undefined => {
+    if (!perTargetSplashDefense || splashTargetCount <= 0) return undefined;
+    const avoidance = targetEntity.avoidance ?? 0;
+    return Array.from({ length: splashTargetCount }, (_, index) => {
+      const row = splashDefenseRows[index] ?? primarySplashDefense;
+      return {
+        armor: row.armor,
+        resistance: row.resistance,
+        avoidance,
+      };
+    });
+  }, [
+    perTargetSplashDefense,
+    splashTargetCount,
+    splashDefenseRows,
+    primarySplashDefense,
+    targetEntity.avoidance,
+  ]);
+
+  const onSplashDefenseRowChange = useCallback(
+    (index: number, field: keyof SplashDefenseRow, value: number) => {
+      setSplashDefenseRows((prev) => {
+        const next = [...prev];
+        while (next.length < splashTargetCount) {
+          next.push({ ...primarySplashDefense });
+        }
+        const row = next[index] ?? { ...primarySplashDefense };
+        next[index] = { ...row, [field]: value };
+        return next;
+      });
+    },
+    [splashTargetCount, primarySplashDefense],
   );
 
   const combatStats = useMemo(() => {
@@ -627,6 +694,7 @@ export function CombatSimPanel({
       monsterAbilities: monster.abilities as Record<string, MonsterAbilityDef> | undefined,
       targetMonsterKey: targetMonster,
       mapKey,
+      splashSecondaryTargets,
     });
     const spawnLines = monsterSpawnConditionLines(G, monster);
     if (!bd || spawnLines.length === 0) return bd;
@@ -656,6 +724,7 @@ export function CombatSimPanel({
     targetMonster,
     mapKey,
     monster,
+    splashSecondaryTargets,
   ]);
 
   const incoming = useMemo(() => {
@@ -773,6 +842,7 @@ export function CombatSimPanel({
         monsterAbilities: monster.abilities as Record<string, MonsterAbilityDef> | undefined,
         targetMonsterKey: targetMonster,
         mapKey,
+        splashSecondaryTargets,
       }),
     );
   };
@@ -953,6 +1023,15 @@ export function CombatSimPanel({
               step={1}
               onChange={(_, v) => setSplashTargetCount(v as number)}
               valueLabelDisplay="auto"
+            />
+            <CombatSimSplashTargetOverrides
+              splashTargetCount={splashTargetCount}
+              enabled={perTargetSplashDefense}
+              onEnabledChange={setPerTargetSplashDefense}
+              rows={splashDefenseRows}
+              onRowChange={onSplashDefenseRowChange}
+              primaryArmor={primarySplashDefense.armor}
+              primaryResistance={primarySplashDefense.resistance}
             />
             <Typography variant="caption" color="text.secondary" gutterBottom display="block">
               Mobbing combo stacks: {comboStacks}
