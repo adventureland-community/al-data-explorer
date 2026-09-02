@@ -28,7 +28,7 @@ import { resolveBestAutoSwing, type ResolvedAutoSwing } from "./attackShareDps";
 import { comboDamageMultiplier } from "./comboMultiplier";
 import { createMobbingComboState, useDynamicMobbingCombo } from "./comboMobbing";
 import { estimateClassBuffUplift, poisonousBuffSchedule } from "./classBuffDps";
-import { incDmgAmpMult, outgoingReflectionHitFrequency, targetHasOneHp } from "./hitModifiers";
+import { incDmgAmpMult, outgoingReflectionHitFrequency, targetHasOneHp, damagingSkillLineHitFrequency } from "./hitModifiers";
 import { createKillBuffEventState } from "./killBuffEventSim";
 import { createPlayerOutgoingEventSim } from "./playerOutgoingEventSim";
 import { createTargetIncDmgAmpEventSim } from "./targetIncDmgAmpEventSim";
@@ -412,6 +412,18 @@ export function buildCombatTimelineRun(
     scalars.attackFreq *= poisonFreqMult;
   }
 
+  const chaseSkillLines = timedSkills.map((skill) => ({
+    key: `skill:${skill.key}`,
+    dps: 1,
+  }));
+  const chaseHitFrequency =
+    scalars.attackFreq +
+    damagingSkillLineHitFrequency(
+      G,
+      chaseSkillLines.length > 0 ? chaseSkillLines : undefined,
+      splashTargetCount,
+    );
+
   const chaseInput = buildMonsterChaseUptimeInput(G, {
     targetMonsterKey: options?.targetMonsterKey,
     monsterAbilities: options?.monsterAbilities,
@@ -419,6 +431,7 @@ export function buildCombatTimelineRun(
     gear,
     konamiSkin: options?.konamiSkin,
     assumeFieldgenDampening: options?.assumeFieldgenDampening,
+    hitFrequency: chaseHitFrequency,
   });
   const escapistContext = buildEscapistContext(chaseInput);
   const chaseEvent = resolveMonsterChaseUptime(chaseInput);
