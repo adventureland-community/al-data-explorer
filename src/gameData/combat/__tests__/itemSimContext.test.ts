@@ -1,4 +1,5 @@
-import { computeMatrixItemSim } from "../itemSimContext";
+import { computeMatrixItemSim, getItemSimEquipNotes } from "../itemSimContext";
+import { matrixItemAtLevel } from "../resolveCombatStats";
 import { combatTestClass, loadCombatTestG } from "../testing/combatTestFixtures";
 
 describe("computeMatrixItemSim", () => {
@@ -29,5 +30,19 @@ describe("computeMatrixItemSim", () => {
     expect(withPort!.breakdown.totalDps).toBe(0);
     expect(dampened!.breakdown.totalDps).toBeGreaterThan(0);
     expect(dampened!.breakdown.debuffLines?.some((l) => l.key === "dampened")).toBe(true);
+  });
+
+  it("loadout sim notes dual wield when offhand weapon equipped", () => {
+    const rogue = combatTestClass(G, "rogue");
+    const dagger = matrixItemAtLevel("dagger", 0);
+    const notes = getItemSimEquipNotes({
+      gItem: G.items.dagger,
+      characterClass: rogue,
+      className: "rogue",
+      simScope: "loadout",
+      resolvedGear: { mainhand: dagger, offhand: dagger },
+      items: G.items,
+    });
+    expect(notes.some((n) => n.text.includes("Dual wield"))).toBe(true);
   });
 });

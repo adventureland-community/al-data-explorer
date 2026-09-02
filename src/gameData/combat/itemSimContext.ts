@@ -5,6 +5,7 @@ import { getItemClassList } from "../itemMeta";
 import {
   cloneLoadoutGear,
   isDoublehandWeapon,
+  isDualWieldWeaponLoadout,
   LoadoutClassDef,
   withDoublehandEquipInvariant,
 } from "../loadoutStats";
@@ -41,6 +42,8 @@ export function getItemSimEquipNotes(args: {
   slot?: SlotType;
   simScope?: MatrixSimScope;
   baseGear?: { [slot in SlotType]?: ItemInfo };
+  resolvedGear?: { [slot in SlotType]?: ItemInfo };
+  items: CustomGData["items"];
 }): ItemSimEquipNote[] {
   const {
     gItem,
@@ -49,6 +52,8 @@ export function getItemSimEquipNotes(args: {
     slot = "mainhand",
     simScope = "mainhand",
     baseGear,
+    resolvedGear,
+    items,
   } = args;
   const notes: ItemSimEquipNote[] = [];
 
@@ -89,7 +94,14 @@ export function getItemSimEquipNotes(args: {
       text: "Mainhand-only sim — rings, offhand, and dual-wield not included.",
     });
   } else {
-    const pieceCount = Object.keys(baseGear ?? {}).length;
+    const gearForNotes = resolvedGear ?? baseGear ?? {};
+    const pieceCount = Object.keys(gearForNotes).length;
+    if (isDualWieldWeaponLoadout(characterClass, gearForNotes, items)) {
+      notes.push({
+        kind: "info",
+        text: "Dual wield — offhand weapon attack at 70% (server item_attack merge).",
+      });
+    }
     notes.push({
       kind: "info",
       text:
@@ -221,6 +233,8 @@ export function computeMatrixItemSim(args: {
     className,
     simScope,
     baseGear: loadoutBase,
+    resolvedGear: gear,
+    items: G.items,
   });
 
   return { breakdown, combatStats, gear, equipNotes, equippable };
