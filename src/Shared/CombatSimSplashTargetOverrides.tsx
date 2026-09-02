@@ -10,6 +10,7 @@ import {
 export type SplashDefenseRow = {
   armor: number;
   resistance: number;
+  avoidance: number;
 };
 
 type CombatSimSplashTargetOverridesProps = {
@@ -20,6 +21,7 @@ type CombatSimSplashTargetOverridesProps = {
   onRowChange: (index: number, field: keyof SplashDefenseRow, value: number) => void;
   primaryArmor: number;
   primaryResistance: number;
+  primaryAvoidance: number;
 };
 
 export function CombatSimSplashTargetOverrides({
@@ -30,6 +32,7 @@ export function CombatSimSplashTargetOverrides({
   onRowChange,
   primaryArmor,
   primaryResistance,
+  primaryAvoidance,
 }: CombatSimSplashTargetOverridesProps) {
   if (splashTargetCount <= 0) return null;
 
@@ -45,14 +48,18 @@ export function CombatSimSplashTargetOverrides({
         }
         label={
           <Typography variant="caption" color="text.secondary">
-            Per-target splash defenses (server uses each nearby mob&apos;s armor/resistance)
+            Per-target splash stats (server rolls avoidance per nearby mob)
           </Typography>
         }
       />
       {enabled && (
         <Stack spacing={1} sx={{ mt: 0.5, pl: 0.5 }}>
           {Array.from({ length: splashTargetCount }, (_, index) => {
-            const row = rows[index] ?? { armor: primaryArmor, resistance: primaryResistance };
+            const row = rows[index] ?? {
+              armor: primaryArmor,
+              resistance: primaryResistance,
+              avoidance: primaryAvoidance,
+            };
             return (
               <Stack
                 key={index}
@@ -72,7 +79,7 @@ export function CombatSimSplashTargetOverrides({
                   onChange={(e) =>
                     onRowChange(index, "armor", Math.max(0, Number(e.target.value) || 0))
                   }
-                  sx={{ width: 96 }}
+                  sx={{ width: 88 }}
                 />
                 <TextField
                   size="small"
@@ -82,7 +89,21 @@ export function CombatSimSplashTargetOverrides({
                   onChange={(e) =>
                     onRowChange(index, "resistance", Math.max(0, Number(e.target.value) || 0))
                   }
-                  sx={{ width: 96 }}
+                  sx={{ width: 88 }}
+                />
+                <TextField
+                  size="small"
+                  type="number"
+                  label="Avoid %"
+                  value={row.avoidance}
+                  onChange={(e) =>
+                    onRowChange(
+                      index,
+                      "avoidance",
+                      Math.min(100, Math.max(0, Number(e.target.value) || 0)),
+                    )
+                  }
+                  sx={{ width: 88 }}
                 />
               </Stack>
             );

@@ -19,7 +19,6 @@ import {
   Tab,
   Tabs,
   Typography,
-  Slider,
   FormControlLabel,
   Checkbox,
   TextField,
@@ -52,12 +51,8 @@ import { formatCharacterStatValue } from "../gameData/prettyNumbers";
 import { LoadoutClassDef } from "../gameData/loadoutStats";
 import { SelectedCharacterClass } from "../GearPlanner/types";
 import { MonsterTargetPicker } from "./MonsterTargetPicker";
-import { PotionSimPicker } from "./PotionSimPicker";
-import { SkillConsumablePicker } from "./SkillConsumablePicker";
-import {
-  CombatSimSplashTargetOverrides,
-  type SplashDefenseRow,
-} from "./CombatSimSplashTargetOverrides";
+import { CombatSimOutgoingControls } from "./CombatSimOutgoingControls";
+import { type SplashDefenseRow } from "./CombatSimSplashTargetOverrides";
 import {
   DEFAULT_POTION_SIM,
   type PotionSimConfig,
@@ -583,11 +578,12 @@ export function CombatSimPanel({
   );
 
   const primarySplashDefense = useMemo(
-    () => ({
+    (): SplashDefenseRow => ({
       armor: targetEntity.armor ?? 0,
       resistance: targetEntity.resistance ?? 0,
+      avoidance: targetEntity.avoidance ?? 0,
     }),
-    [targetEntity.armor, targetEntity.resistance],
+    [targetEntity.armor, targetEntity.resistance, targetEntity.avoidance],
   );
 
   useEffect(() => {
@@ -599,6 +595,7 @@ export function CombatSimPanel({
           existing ?? {
             armor: primarySplashDefense.armor,
             resistance: primarySplashDefense.resistance,
+            avoidance: primarySplashDefense.avoidance,
           }
         );
       }),
@@ -607,22 +604,15 @@ export function CombatSimPanel({
 
   const splashSecondaryTargets = useMemo((): SplashSecondaryTarget[] | undefined => {
     if (!perTargetSplashDefense || splashTargetCount <= 0) return undefined;
-    const avoidance = targetEntity.avoidance ?? 0;
     return Array.from({ length: splashTargetCount }, (_, index) => {
       const row = splashDefenseRows[index] ?? primarySplashDefense;
       return {
         armor: row.armor,
         resistance: row.resistance,
-        avoidance,
+        avoidance: row.avoidance,
       };
     });
-  }, [
-    perTargetSplashDefense,
-    splashTargetCount,
-    splashDefenseRows,
-    primarySplashDefense,
-    targetEntity.avoidance,
-  ]);
+  }, [perTargetSplashDefense, splashTargetCount, splashDefenseRows, primarySplashDefense]);
 
   const onSplashDefenseRowChange = useCallback(
     (index: number, field: keyof SplashDefenseRow, value: number) => {
@@ -1008,215 +998,50 @@ export function CombatSimPanel({
         {combatStats && !compact && <CombatStatChips stats={combatStats} />}
 
         {!compact && (
-          <>
-            <Typography variant="caption" color="text.secondary" gutterBottom display="block">
-              Nearby splash targets: {splashTargetCount}
-              {splashRadiusHint != null
-                ? ` · gear AoE radius ~${splashRadiusHint.toFixed(1)} (intensity÷3.6)`
-                : ""}
-            </Typography>
-            <Slider
-              size="small"
-              value={splashTargetCount}
-              min={0}
-              max={5}
-              step={1}
-              onChange={(_, v) => setSplashTargetCount(v as number)}
-              valueLabelDisplay="auto"
-            />
-            <CombatSimSplashTargetOverrides
-              splashTargetCount={splashTargetCount}
-              enabled={perTargetSplashDefense}
-              onEnabledChange={setPerTargetSplashDefense}
-              rows={splashDefenseRows}
-              onRowChange={onSplashDefenseRowChange}
-              primaryArmor={primarySplashDefense.armor}
-              primaryResistance={primarySplashDefense.resistance}
-            />
-            <Typography variant="caption" color="text.secondary" gutterBottom display="block">
-              Mobbing combo stacks: {comboStacks}
-              {simMode === "event" && splashTargetCount >= 3
-                ? " · event sim ramps combo per hit (formulation uses slider)"
-                : ""}
-            </Typography>
-            <Slider
-              size="small"
-              value={comboStacks}
-              min={1}
-              max={12}
-              step={1}
-              onChange={(_, v) => setComboStacks(v as number)}
-              valueLabelDisplay="auto"
-            />
-            <FormControlLabel
-              control={
-                <Checkbox
-                  size="small"
-                  checked={useSkillRotation}
-                  onChange={(_, v) => setUseSkillRotation(v)}
-                />
-              }
-              label={
-                <Typography variant="caption" color="text.secondary">
-                  Include class skill rotation (quickstab, smash, supershot…)
-                </Typography>
-              }
-            />
-            <FormControlLabel
-              control={
-                <Checkbox
-                  size="small"
-                  checked={konamiSkin}
-                  onChange={(_, v) => setKonamiSkin(v)}
-                />
-              }
-              label={
-                <Typography variant="caption" color="text.secondary">
-                  Konami skin (auto-attack only, target lock)
-                </Typography>
-              }
-            />
-            {konamiSkin && (
-              <FormControl size="small" fullWidth sx={{ mb: 1 }}>
-                <InputLabel id="combat-sim-konami-lock-label">Konami target lock</InputLabel>
-                <Select
-                  labelId="combat-sim-konami-lock-label"
-                  label="Konami target lock"
-                  value={effectiveKonamiTargetLock ?? targetMonster}
-                  onChange={(e) => setKonamiTargetLock(e.target.value as MonsterKey)}
-                >
-                  {Object.keys(G.monsters).map((key) => (
-                    <MenuItem key={key} value={key}>
-                      {G.monsters[key as MonsterKey]?.name ?? key}
-                      {key === targetMonster ? " (current target)" : ""}
-                    </MenuItem>
-                  ))}
-                </Select>
-              </FormControl>
-            )}
-            <FormControlLabel
-              control={
-                <Checkbox
-                  size="small"
-                  checked={assumeMarked}
-                  onChange={(_, v) => setAssumeMarked(v)}
-                />
-              }
-              label={
-                <Typography variant="caption" color="text.secondary">
-                  Assume hunter&apos;s mark on target (+10% damage)
-                </Typography>
-              }
-            />
-            <FormControlLabel
-              control={
-                <Checkbox
-                  size="small"
-                  checked={assumeConsumables}
-                  onChange={(_, v) => setAssumeConsumables(v)}
-                />
-              }
-              label={
-                <Typography variant="caption" color="text.secondary">
-                  Assume skill consumables (shadowstone, poison…)
-                </Typography>
-              }
-            />
-            {!assumeConsumables && (
-              <SkillConsumablePicker
-                inventory={skillInventory}
-                onChange={setSkillInventory}
-                compact={compact}
-              />
-            )}
-            <PotionSimPicker G={G} value={potionSim} onChange={setPotionSim} compact={compact} />
-            <FormControlLabel
-              control={
-                <Checkbox
-                  size="small"
-                  checked={assumeWithdrawal}
-                  onChange={(_, v) => setAssumeWithdrawal(v)}
-                />
-              }
-              label={
-                <Typography variant="caption" color="text.secondary">
-                  Assume elixir withdrawal debuff on stats
-                </Typography>
-              }
-            />
-            {targetRbuffKey && (
-              <FormControlLabel
-                control={
-                  <Checkbox
-                    size="small"
-                    checked={assumeMonsterRbuff}
-                    onChange={(_, v) => setAssumeMonsterRbuff(v)}
-                  />
-                }
-                label={
-                  <Typography variant="caption" color="text.secondary">
-                    Assume kill buff (
-                    {(G.conditions as Record<string, { name?: string } | undefined>)?.[
-                      targetRbuffKey
-                    ]?.name ?? targetRbuffKey}
-                    )
-                  </Typography>
-                }
-              />
-            )}
-            {characterClass.className === "merchant" && (
-              <TextField
-                size="small"
-                fullWidth
-                type="number"
-                label="Gold pool"
-                placeholder="Unlimited if empty"
-                value={playerGold > 0 ? playerGold : ""}
-                onChange={(e) => setPlayerGold(Math.max(0, Number(e.target.value) || 0))}
-                helperText="Dartgun: attack capped at gold÷2, costs 2× attack per hit"
-              />
-            )}
-            {characterClass.className === "paladin" && (
-              <TextField
-                size="small"
-                fullWidth
-                type="number"
-                label="Purify strip count"
-                value={targetStripConditionCount > 0 ? targetStripConditionCount : ""}
-                onChange={(e) =>
-                  setTargetStripConditionCount(
-                    Math.min(20, Math.max(0, Number(e.target.value) || 0)),
-                  )
-                }
-                helperText="+400 pure per buff/debuff stripped"
-              />
-            )}
-            {characterClass.className === "merchant" && (
-              <TextField
-                size="small"
-                fullWidth
-                label="Throw item"
-                placeholder="dagger, essenceoffire, essenceoflife, …"
-                value={throwItem}
-                onChange={(e) => setThrowItem(e.target.value.trim())}
-                helperText="Merchant throw: attack/armor (raw), essenceoffire (eburn DoT), essenceoflife (eheal HoT — heals target)"
-              />
-            )}
-            <FormControlLabel
-              control={
-                <Checkbox
-                  size="small"
-                  checked={assumeChargeBuffs}
-                  onChange={(_, v) => setAssumeChargeBuffs(v)}
-                />
-              }
-              label={
-                <Typography variant="caption" color="text.secondary">
-                  Assume power glove buff active
-                </Typography>
-              }
-            />
-          </>
+          <CombatSimOutgoingControls
+            G={G}
+            characterClass={characterClass}
+            targetMonster={targetMonster}
+            simMode={simMode}
+            compact={compact}
+            splashTargetCount={splashTargetCount}
+            onSplashTargetCountChange={setSplashTargetCount}
+            splashRadiusHint={splashRadiusHint}
+            perTargetSplashDefense={perTargetSplashDefense}
+            onPerTargetSplashDefenseChange={setPerTargetSplashDefense}
+            splashDefenseRows={splashDefenseRows}
+            onSplashDefenseRowChange={onSplashDefenseRowChange}
+            primarySplashDefense={primarySplashDefense}
+            comboStacks={comboStacks}
+            onComboStacksChange={setComboStacks}
+            useSkillRotation={useSkillRotation}
+            onUseSkillRotationChange={setUseSkillRotation}
+            konamiSkin={konamiSkin}
+            onKonamiSkinChange={setKonamiSkin}
+            effectiveKonamiTargetLock={effectiveKonamiTargetLock}
+            onKonamiTargetLockChange={setKonamiTargetLock}
+            assumeMarked={assumeMarked}
+            onAssumeMarkedChange={setAssumeMarked}
+            assumeConsumables={assumeConsumables}
+            onAssumeConsumablesChange={setAssumeConsumables}
+            skillInventory={skillInventory}
+            onSkillInventoryChange={setSkillInventory}
+            potionSim={potionSim}
+            onPotionSimChange={setPotionSim}
+            assumeWithdrawal={assumeWithdrawal}
+            onAssumeWithdrawalChange={setAssumeWithdrawal}
+            assumeMonsterRbuff={assumeMonsterRbuff}
+            onAssumeMonsterRbuffChange={setAssumeMonsterRbuff}
+            targetRbuffKey={targetRbuffKey}
+            playerGold={playerGold}
+            onPlayerGoldChange={setPlayerGold}
+            targetStripConditionCount={targetStripConditionCount}
+            onTargetStripConditionCountChange={setTargetStripConditionCount}
+            throwItem={throwItem}
+            onThrowItemChange={setThrowItem}
+            assumeChargeBuffs={assumeChargeBuffs}
+            onAssumeChargeBuffsChange={setAssumeChargeBuffs}
+          />
         )}
 
         {!compact && (
