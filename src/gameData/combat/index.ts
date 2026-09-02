@@ -206,7 +206,7 @@ export {
   estimateSlotGatedSkillDps,
   estimateThrowSkillDps,
 } from "./gearSkillDps";
-export { markedFromSkillRotation, withAssumedTargetDebuffs, dedupeDebuffLines } from "./targetDebuffs";
+export { markedFromSkillRotation, withAssumedTargetDebuffs } from "./targetDebuffs";
 export {
   estimateTotalDps,
   simulateAutoAttackTimeline,

@@ -31,7 +31,7 @@ import {
   formulationAbilityLine,
 } from "./combatOverlayDescriptors";
 import { applyComboMultiplierToSkillLines, comboDamageMultiplier } from "./comboMultiplier";
-import { collectRotationDebuffLines, collectRotationDebuffSchedules, withAssumedTargetDebuffs } from "./targetDebuffs";
+import { collectRotationDebuffLines, collectRotationDebuffSchedules, dedupeDebuffLines, withAssumedTargetDebuffs } from "./targetDebuffs";
 import { immuneTargetDebuffLine, targetIsImmune } from "./targetImmunity";
 import { collapseInvincibleBreakdown, targetIsInvincible } from "./targetInvincible";
 import { estimateClassBuffUplift } from "./classBuffDps";
@@ -892,6 +892,8 @@ export function estimateTotalDps(
     ...chaseUptime.unsimulatedEffects,
   ];
 
+  const mergedDebuffLines = dedupeDebuffLines(allDebuffs);
+
   return collapseInvincibleBreakdown(G, effectiveTarget, {
     hitDamage,
     mitigationMult,
@@ -902,7 +904,7 @@ export function estimateTotalDps(
       (lines.some((l) => l.key === "reflection_return") ? reflectDps : 0) +
       (lines.some((l) => l.key === "dreturn_return") ? dreturnReturnDps : 0),
     abilityLines: [...lines, ...abilityLinesExtra, ...skillLines],
-    debuffLines: allDebuffs.length > 0 ? allDebuffs : undefined,
+    debuffLines: mergedDebuffLines.length > 0 ? mergedDebuffLines : undefined,
     sustainLines: finalSustain.length > 0 ? finalSustain : undefined,
     riskLines: riskLinesOut,
     splashDps: scaledSplashDps > 0 ? scaledSplashDps : undefined,

@@ -23,7 +23,7 @@ import { collectSkippedMonsterAbilityEffects } from "./monsterAbilityIncoming";
 import { resolveOutgoingPlayerReflection } from "./outgoingPlayerReflection";
 import { potionSustainLines } from "./potionsAndElixirs";
 import { mentalburstSustainLine } from "./skillSustain";
-import { collectRotationDebuffLines } from "./targetDebuffs";
+import { collectRotationDebuffLines, dedupeDebuffLines } from "./targetDebuffs";
 import { collapseInvincibleBreakdown } from "./targetInvincible";
 import { buildSplashBreakdown } from "./totalDpsSplash";
 import type { CombatEntity, DpsBreakdown } from "./types";
@@ -205,6 +205,8 @@ export function buildCombatTimelineBreakdown(sim: CombatTimelineSimResult): DpsB
   if (chaseUptime.debuffLines.length > 0) {
     debuffLines.push(...chaseUptime.debuffLines);
   }
+
+  const mergedDebuffLines = dedupeDebuffLines(debuffLines);
 
   const sustainLines: DpsBreakdown["sustainLines"] = [];
   const lifestealHp = sustainHp - potionHpTotal;
@@ -428,7 +430,7 @@ export function buildCombatTimelineBreakdown(sim: CombatTimelineSimResult): DpsB
     abilityLines: eventAbilityLines.length > 0 ? eventAbilityLines : undefined,
     splashDps: scaledEventSplashDps > 0 ? scaledEventSplashDps : undefined,
     splashLines,
-    debuffLines: debuffLines.length > 0 ? debuffLines : undefined,
+    debuffLines: mergedDebuffLines.length > 0 ? mergedDebuffLines : undefined,
     sustainLines: sustainLines.length > 0 ? sustainLines : undefined,
     riskLines: eventRiskLines,
     totalDps:

@@ -259,13 +259,13 @@ export function collectRotationDebuffLines(
 
   const poisonousLine = poisonousDebuffLine(G, options);
 
-  return dedupeDebuffLines([
+  return [
     ...(stunLine ? [stunLine] : []),
     ...(markedLine ? [markedLine] : []),
     ...utilityDebuffs,
     ...collectSkillConditionDebuffs(G, skillLines),
     ...(poisonousLine ? [poisonousLine] : []),
-  ]);
+  ];
 }
 
 /** Merge debuff lines with the same condition key (utility + skill rotation overlap). */

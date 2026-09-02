@@ -13,6 +13,7 @@ describe("dedupeDebuffLines", () => {
       { key: "cursed", label: "Cursed", detail: "priest rotation" },
     ]);
     expect(merged).toHaveLength(2);
+    expect(merged.find((l) => l.key === "tangled")?.detail).toBe("entangle ~13% uptime");
     expect(merged.find((l) => l.key === "cursed")?.detail).toContain("·");
   });
 });

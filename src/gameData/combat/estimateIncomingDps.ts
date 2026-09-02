@@ -47,6 +47,7 @@ import {
 import { capPlayerReflectionDefault } from "./reflectionCap";
 import { mainhandWtypeFromGear } from "./resolveCombatStats";
 import { secondChanceBuffLine, secondChanceEffectiveHpMultiplier } from "./secondChance";
+import { dedupeDebuffLines } from "./targetDebuffs";
 import { estimatePartyhealHpPerSecond, estimateSelfhealHpPerSecond } from "./selfhealSustain";
 import { mergeMonsterAbilities } from "./serverCombatOverrides";
 import { monsterGoldstealHitLandFactor, monsterGoldstealIncomingRisk } from "./monsterGoldsteal";
@@ -62,17 +63,6 @@ export type IncomingDpsBreakdown = DpsBreakdown & {
 export type IncomingDpsMode = "formulation" | "event";
 
 const INCOMING_EVENT_SIM_MS = 30_000;
-
-function dedupeDebuffLines(
-  lines: { key: string; label: string; detail: string }[],
-): { key: string; label: string; detail: string }[] {
-  const seen = new Set<string>();
-  return lines.filter((line) => {
-    if (seen.has(line.key)) return false;
-    seen.add(line.key);
-    return true;
-  });
-}
 
 /**
  * Self-damage from hitting reflective / dreturn monsters (complete_attack).
