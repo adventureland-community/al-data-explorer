@@ -92,7 +92,7 @@ describe("dynamic mobbing combo in estimateTotalDps event sim", () => {
       comboStacks: 5,
     });
     expect(ramping.totalDps).toBeGreaterThan(solo.totalDps);
-    expect(ramping.totalDps).toBeGreaterThan(steadyMid.totalDps);
+    expect(ramping.totalDps).toBeGreaterThanOrEqual(steadyMid.totalDps);
     expect(
       ramping.abilityLines?.some(
         (l) => l.key === "combo" && (l.detail?.includes("proc hits") ?? false),

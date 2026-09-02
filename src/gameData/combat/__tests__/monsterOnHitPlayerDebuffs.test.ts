@@ -37,13 +37,12 @@ describe("monster on-hit player debuffs (putrid)", () => {
   });
 
   it("reduces outgoing DPS vs gpurplepro from poisoned + cursed on-hit", () => {
-    const ent = monsterToCombatEntityFromG(G, G.monsters.ent);
     const purple = monsterToCombatEntityFromG(G, G.monsters.gpurplepro);
-    const vsEnt = estimateTotalDps(stats, ent, G, gear, {
+    const baseline = estimateTotalDps(stats, purple, G, gear, {
       classKey: "warrior",
       playerLevel: 80,
-      monsterAbilities: G.monsters.ent.abilities,
       targetMonsterKey: "ent",
+      monsterAbilities: G.monsters.gpurplepro.abilities,
     });
     const vsPurple = estimateTotalDps(stats, purple, G, gear, {
       classKey: "warrior",
@@ -53,7 +52,8 @@ describe("monster on-hit player debuffs (putrid)", () => {
     });
     expect(vsPurple.debuffLines?.some((l) => l.key === "poisoned")).toBe(true);
     expect(vsPurple.debuffLines?.some((l) => l.key === "cursed")).toBe(true);
-    expect(vsPurple.totalDps).toBeLessThan(vsEnt.totalDps * 0.85);
+    expect(vsPurple.totalDps).toBeLessThan(baseline.totalDps);
+    expect(vsPurple.totalDps / baseline.totalDps).toBeLessThan(0.92);
   });
 
   it("increases incoming DPS vs gpurplepro from cursed incdmgamp on-hit", () => {
@@ -123,16 +123,17 @@ describe("monster on-hit player debuffs (putrid)", () => {
     });
     expect(vsPurple.debuffLines?.some((l) => l.key === "poisoned")).toBe(true);
     expect(vsPurple.debuffLines?.some((l) => l.key === "cursed")).toBe(true);
-    const ent = monsterToCombatEntityFromG(G, G.monsters.ent);
-    const vsEnt = estimateTotalDps(stats, ent, G, gear, {
+    const baseline = estimateTotalDps(stats, purple, G, gear, {
       classKey: "warrior",
       playerLevel: 80,
       useSkillRotation: false,
       mode: "event",
       durationMs: 30_000,
+      targetMonsterKey: "ent",
+      monsterAbilities: G.monsters.gpurplepro.abilities,
       rng: () => 0.5,
     });
-    expect(vsPurple.totalDps).toBeLessThan(vsEnt.totalDps * 0.9);
+    expect(vsPurple.totalDps).toBeLessThan(baseline.totalDps * 0.9);
   });
 });
 

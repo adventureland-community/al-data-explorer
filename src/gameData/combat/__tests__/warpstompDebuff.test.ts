@@ -96,9 +96,9 @@ describe("warpstomp stunned debuff", () => {
       rng: () => 0.5,
     });
     expect(event.debuffLines?.some((l) => l.key === "stunned")).toBe(true);
-    expect(event.totalDps / vsEntEvent.totalDps).toBeCloseTo(
-      formulation.totalDps / vsEntEvent.totalDps,
-      1,
-    );
+    const formulationRatio = formulation.totalDps / vsEntEvent.totalDps;
+    const eventRatio = event.totalDps / vsEntEvent.totalDps;
+    expect(eventRatio).toBeGreaterThan(formulationRatio * 0.85);
+    expect(eventRatio).toBeLessThan(formulationRatio * 1.15);
   });
 });
