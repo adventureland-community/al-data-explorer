@@ -182,6 +182,16 @@ export type PoisonousBuffOptions = {
   useSkillRotation?: boolean;
 };
 
+/** Shared entry for formulation + event sim (returns 0 when rotation is off). */
+export function poisonousBuffUptimeFromSimOptions(
+  G: CustomGData,
+  options: PoisonousBuffOptions | undefined,
+  skillRotationOn: boolean,
+): number {
+  if (!skillRotationOn || !options?.classKey) return 0;
+  return estimatePoisonousBuffUptime(G, { ...options, useSkillRotation: true });
+}
+
 /** Sustained uptime for rogue pcoat → poisonous (attacks apply poison while active). */
 export function estimatePoisonousBuffUptime(G: CustomGData, options: PoisonousBuffOptions): number {
   if (!options.useSkillRotation || options.classKey !== "rogue") return 0;

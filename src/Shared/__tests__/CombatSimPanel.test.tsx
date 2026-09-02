@@ -290,7 +290,7 @@ describe("CombatSimPanel rogue pcoat poison", () => {
     );
 
     expect(screen.getByText(/Poisonous/i)).toBeInTheDocument();
-    expect(screen.getByTitle(/pcoat poisonous buff/i)).toBeInTheDocument();
+    expect(screen.getByTitle(/% proc · pcoat poisonous buff/i)).toBeInTheDocument();
   });
 });
 

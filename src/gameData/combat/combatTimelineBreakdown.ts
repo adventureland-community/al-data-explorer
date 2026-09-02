@@ -9,7 +9,7 @@ import type { CombatTimelineSimResult, CombatTimelineSimScalars } from "./combat
 import {
   collectGearAbilities,
   collectUnsimulatedOnHitEffects,
-  estimateAbilityDps,
+  gearProcDebuffLines,
 } from "./estimateAbilityDps";
 import { buildEventSimOverlayLines, mergeEventAbilityLines } from "./eventSimOverlayLines";
 import type { HitDamageTarget } from "./estimateHitDamage";
@@ -18,12 +18,11 @@ import { playerReflectionReturnDps, stunDebuffLine } from "./hitModifiers";
 import { playerDreturnReturnDps } from "./fearAndSneak";
 import { conditionDebuffLine, playerPoisonedFrequencyMultiplier } from "./gConditions";
 import { gSkill } from "./gIndexTypes";
-import { mapProcMultipliers } from "./mapProcMultipliers";
 import { collectSkippedMonsterAbilityEffects } from "./monsterAbilityIncoming";
 import { resolveOutgoingPlayerReflection } from "./outgoingPlayerReflection";
 import { potionSustainLines } from "./potionsAndElixirs";
 import { mentalburstSustainLine } from "./skillSustain";
-import { estimatePoisonousBuffUptime } from "./classBuffDps";
+import { poisonousBuffUptimeFromSimOptions } from "./classBuffDps";
 import { collectRotationDebuffLines, dedupeDebuffLines } from "./targetDebuffs";
 import { collapseInvincibleBreakdown } from "./targetInvincible";
 import { buildSplashBreakdown } from "./totalDpsSplash";
@@ -47,10 +46,13 @@ export function buildDegenerateTimelineBreakdown(
   const { G, source, target, gear, options, abilities, scalars } = input;
   const { durationMs, scaledBaseHit, mitigationMult, attackFreq } = scalars;
   const splash = buildSplashBreakdown(source, target, gear, G, options, attackFreq, scaledBaseHit);
-  const { debuffLines } = estimateAbilityDps(source, target, abilities, {
+  const poisonousBuffUptime = poisonousBuffUptimeFromSimOptions(G, options, Boolean(options?.useSkillRotation));
+  const debuffLines = gearProcDebuffLines(source, target, abilities, {
     simDurationMs: durationMs,
     G,
-    mapProc: mapProcMultipliers(G, options?.mapKey),
+    mapKey: options?.mapKey,
+    hitDamage: scaledBaseHit,
+    poisonousBuffUptime,
   });
   return {
     hitDamage: scaledBaseHit,
@@ -166,23 +168,11 @@ export function buildCombatTimelineBreakdown(sim: CombatTimelineSimResult): DpsB
     };
   });
 
-  const poisonousBuffUptime =
-    options?.useSkillRotation && options.classKey
-      ? estimatePoisonousBuffUptime(G, {
-          classKey: options.classKey,
-          playerLevel: options.playerLevel ?? 80,
-          playerMp: options.playerMp,
-          playerAttackMpCost: options.playerAttackMpCost,
-          mpReduction: options.mpReduction,
-          assumeConsumables: options.assumeConsumables,
-          inventory: options.inventory,
-          useSkillRotation: true,
-        })
-      : 0;
-  const { debuffLines: staticDebuffs } = estimateAbilityDps(source, target, abilities, {
+  const poisonousBuffUptime = poisonousBuffUptimeFromSimOptions(G, options, Boolean(options?.useSkillRotation));
+  const staticDebuffs = gearProcDebuffLines(source, target, abilities, {
     simDurationMs: durationMs,
     G,
-    mapProc: mapProcMultipliers(G, options?.mapKey),
+    mapKey: options?.mapKey,
     hitDamage: scaledBaseHit,
     poisonousBuffUptime,
   });
@@ -196,6 +186,7 @@ export function buildCombatTimelineBreakdown(sim: CombatTimelineSimResult): DpsB
     skillLinesForDebuffs,
     stunDebuffLine,
   );
+  // `poisonous` = player buff uptime (rotation); `poisoned` = target proc rate (gear + pcoat).
   const debuffLines = [
     ...withEventDebuffProcCounts(rotationDebuffs, debuffProcCounts),
     ...withEventDebuffProcCounts(staticDebuffs, debuffProcCounts),

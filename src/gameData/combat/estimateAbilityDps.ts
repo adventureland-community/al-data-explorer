@@ -17,7 +17,7 @@ import {
   sugarrushDurationMs,
   sugarrushFrequencyBonus,
 } from "./gConditions";
-import { abilityProcRateOnMap, type MapProcMultipliers } from "./mapProcMultipliers";
+import { abilityProcRateOnMap, mapProcMultipliers, type MapProcMultipliers } from "./mapProcMultipliers";
 import { blendedPoisonProcRate } from "./abilityProc";
 import { gearConditionProcsBlocked } from "./targetImmunity";
 import type { CombatEntity } from "./types";
@@ -207,6 +207,31 @@ export function estimateAbilityDps(
   }
 
   return { abilityDps, lines, debuffLines };
+}
+
+export type GearProcDebuffEstimateOptions = {
+  simDurationMs: number;
+  G: CustomGData;
+  mapKey?: string;
+  hitDamage: number;
+  poisonousBuffUptime?: number;
+};
+
+/** Gear on-hit proc debuff lines — shared by formulation and event sim breakdown. */
+export function gearProcDebuffLines(
+  source: CombatEntity,
+  target: HitDamageTarget,
+  abilities: Record<string, GearAbility>,
+  params: GearProcDebuffEstimateOptions,
+): { key: string; label: string; detail: string }[] {
+  const { debuffLines } = estimateAbilityDps(source, target, abilities, {
+    simDurationMs: params.simDurationMs,
+    G: params.G,
+    mapProc: mapProcMultipliers(params.G, params.mapKey),
+    hitDamage: params.hitDamage,
+    poisonousBuffUptime: params.poisonousBuffUptime,
+  });
+  return debuffLines;
 }
 
 /** Splash stats on gear — intensities for multi-target sim. */
