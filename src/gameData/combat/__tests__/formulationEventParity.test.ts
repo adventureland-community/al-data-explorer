@@ -202,4 +202,58 @@ describe("formulation vs event sim parity", () => {
       ),
     ).toBe(true);
   });
+
+  it("escapist tinyp formulation and event sim align within tolerance", () => {
+    const warrior = { className: "warrior", ...G.classes.warrior };
+    const gear = { mainhand: matrixItemAtLevel("axe", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: warrior,
+      level: 80,
+      gear,
+      G,
+    });
+    const tinyp = monsterToCombatEntity(G.monsters.tinyp);
+    const base = {
+      classKey: "warrior" as const,
+      targetMonsterKey: "tinyp" as const,
+      durationMs: simMs,
+      playerLevel: 80,
+      mainhandWtype: "axe",
+      playerMp: stats.mp,
+      playerAttackMpCost: stats.mp_cost,
+    };
+    const formulation = estimateTotalDps(stats, tinyp, G, gear, base);
+    const event = estimateTotalDps(stats, tinyp, G, gear, {
+      ...base,
+      mode: "event",
+      rng: seededRng(0xfae17),
+    });
+    expect(formulation.abilityLines?.some((l) => l.key === "monster:escapist")).toBe(true);
+    expect(event.abilityLines?.some((l) => l.key === "monster:escapist")).toBe(true);
+    expect(event.totalDps / formulation.totalDps).toBeCloseTo(1, 1);
+  });
+
+  it("fieldgen dampening on tinyp removes escapist penalty and shows dampened debuff", () => {
+    const warrior = { className: "warrior", ...G.classes.warrior };
+    const gear = { mainhand: matrixItemAtLevel("axe", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: warrior,
+      level: 80,
+      gear,
+      G,
+    });
+    const tinyp = monsterToCombatEntity(G.monsters.tinyp);
+    const dampened = estimateTotalDps(stats, tinyp, G, gear, {
+      classKey: "warrior",
+      targetMonsterKey: "tinyp",
+      assumeFieldgenDampening: true,
+    });
+    const withPort = estimateTotalDps(stats, tinyp, G, gear, {
+      classKey: "warrior",
+      targetMonsterKey: "tinyp",
+    });
+    expect(dampened.debuffLines?.some((l) => l.key === "dampened")).toBe(true);
+    expect(dampened.abilityLines?.some((l) => l.key === "monster:escapist")).toBe(false);
+    expect(dampened.totalDps).toBeGreaterThan(withPort.totalDps);
+  });
 });

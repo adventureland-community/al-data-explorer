@@ -141,6 +141,7 @@ describe("monster aura abilities", () => {
     });
     expect(withPort.abilityLines?.some((l) => l.key === "monster:escapist")).toBe(true);
     expect(dampened.abilityLines?.some((l) => l.key === "monster:escapist")).toBe(false);
+    expect(dampened.debuffLines?.some((l) => l.key === "dampened")).toBe(true);
     expect(dampened.totalDps).toBeGreaterThan(withPort.totalDps);
   });
 

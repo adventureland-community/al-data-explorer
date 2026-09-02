@@ -726,6 +726,9 @@ export function estimateTotalDps(
   if (chaseUptime.abilityLines.length > 0) {
     lines.push(...chaseUptime.abilityLines);
   }
+  if (chaseUptime.debuffLines.length > 0) {
+    allDebuffs.push(...chaseUptime.debuffLines);
+  }
 
   const scaledAutoAttackDps =
     autoAttackDps * monsterAbilityFrequencyMultiplier * putridFreqMult * putridAttackMult * chaseUptimeMult;

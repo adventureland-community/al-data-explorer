@@ -1,6 +1,7 @@
 import type { CustomGData } from "../../GDataContext";
 import type { MonsterAbilityDef } from "./monsterAbilityIncoming";
 import type { TimelineTickState } from "./combatTimelineTickState";
+import { conditionDebuffLine } from "./gConditions";
 import type { MonsterKey } from "./gIndexTypes";
 import {
   playerAttackUsesProjectile,
@@ -29,6 +30,7 @@ export type MonsterChaseUptimeResult = {
   escapistActive: boolean;
   chaseUptimeMult: number;
   abilityLines: { key: string; label: string; dps: number; detail?: string }[];
+  debuffLines: { key: string; label: string; detail: string }[];
   unsimulatedEffects: { key: string; label: string; reason: string }[];
 };
 
@@ -195,6 +197,13 @@ export function resolveMonsterChaseUptime(input: MonsterChaseUptimeInput): Monst
   const escapistActive = escapistApplies(input.G, escapistCtx);
   const unsimulatedEffects = collectEscapistTargetEffects(input.G, escapistCtx);
 
+  const debuffLines: MonsterChaseUptimeResult["debuffLines"] = [];
+  if (input.assumeFieldgenDampening && targetIsEscapist(input.G, input.targetMonsterKey)) {
+    debuffLines.push(
+      conditionDebuffLine(input.G, "dampened", "fieldgen0 within 300 range — escapist port suppressed"),
+    );
+  }
+
   const abilityLines: MonsterChaseUptimeResult["abilityLines"] = [];
   let chaseUptimeMult = 1;
   const hitFrequency = input.hitFrequency ?? 0;
@@ -219,6 +228,7 @@ export function resolveMonsterChaseUptime(input: MonsterChaseUptimeInput): Monst
     escapistActive,
     chaseUptimeMult,
     abilityLines,
+    debuffLines,
     unsimulatedEffects,
   };
 }
@@ -235,4 +245,3 @@ export function applyEscapistAfterProjectileCommence(args: {
   args.tickState.escapistDowntimeMs += delay;
   args.tickState.escapistCount += 1;
 }
-
