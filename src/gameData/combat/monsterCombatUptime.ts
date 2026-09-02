@@ -112,12 +112,48 @@ export function applyWarpOnHitAfterHit(args: {
 }
 
 function escapistContextFromInput(input: MonsterChaseUptimeInput): EscapistContext {
+  return buildEscapistContext(input);
+}
+
+/** Shared escapist / projectile context for formulation and event sim. */
+export function buildEscapistContext(
+  options: Pick<
+    MonsterChaseUptimeInput,
+    "targetMonsterKey" | "classKey" | "gear" | "konamiSkin" | "assumeFieldgenDampening"
+  >,
+): EscapistContext {
   return {
-    targetMonsterKey: input.targetMonsterKey,
-    classKey: input.classKey,
-    gear: input.gear,
-    konamiSkin: input.konamiSkin,
-    assumeFieldgenDampening: input.assumeFieldgenDampening,
+    targetMonsterKey: options.targetMonsterKey,
+    classKey: options.classKey,
+    gear: options.gear,
+    konamiSkin: options.konamiSkin,
+    assumeFieldgenDampening: options.assumeFieldgenDampening,
+  };
+}
+
+/** Build chase uptime input from combat sim options (formulation + event sim). */
+export function buildMonsterChaseUptimeInput(
+  G: CustomGData,
+  options: Pick<
+    MonsterChaseUptimeInput,
+    | "targetMonsterKey"
+    | "monsterAbilities"
+    | "classKey"
+    | "gear"
+    | "konamiSkin"
+    | "assumeFieldgenDampening"
+    | "hitFrequency"
+  >,
+): MonsterChaseUptimeInput {
+  return {
+    G,
+    targetMonsterKey: options.targetMonsterKey,
+    monsterAbilities: options.monsterAbilities,
+    classKey: options.classKey,
+    gear: options.gear,
+    konamiSkin: options.konamiSkin,
+    assumeFieldgenDampening: options.assumeFieldgenDampening,
+    hitFrequency: options.hitFrequency,
   };
 }
 

@@ -69,6 +69,8 @@ export {
   resolvePurifyStripCount,
 } from "./purifyStrip";
 export {
+  buildEscapistContext,
+  buildMonsterChaseUptimeInput,
   collectEscapistTargetEffects,
   combinedCombatChaseUptimeMultiplier,
   escapistAbilityLine,

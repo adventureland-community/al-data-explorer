@@ -67,6 +67,8 @@ import { resolveCombatSimPolicy } from "./combatSimPolicy";
 import { konamiOverlayLine, applyKonamiDamageGate } from "./konamiCombat";
 import { mergeMonsterAbilities } from "./serverCombatOverrides";
 import {
+  buildEscapistContext,
+  buildMonsterChaseUptimeInput,
   resolveMonsterChaseUptime,
 } from "./monsterCombatUptime";
 import { escapistProjectileLandMultiplier } from "./projectileAttacks";
@@ -712,17 +714,18 @@ export function estimateTotalDps(
     });
   }
 
-  const chaseUptime = resolveMonsterChaseUptime({
-    G,
-    targetMonsterKey: options?.targetMonsterKey,
-    monsterAbilities: options?.monsterAbilities,
-    classKey: options?.classKey,
-    gear,
-    konamiSkin: options?.konamiSkin,
-    assumeFieldgenDampening: options?.assumeFieldgenDampening,
-    hitFrequency:
-      freq + damagingSkillLineHitFrequency(G, skillLines, options?.splashTargetCount ?? 0),
-  });
+  const chaseUptime = resolveMonsterChaseUptime(
+    buildMonsterChaseUptimeInput(G, {
+      targetMonsterKey: options?.targetMonsterKey,
+      monsterAbilities: options?.monsterAbilities,
+      classKey: options?.classKey,
+      gear,
+      konamiSkin: options?.konamiSkin,
+      assumeFieldgenDampening: options?.assumeFieldgenDampening,
+      hitFrequency:
+        freq + damagingSkillLineHitFrequency(G, skillLines, options?.splashTargetCount ?? 0),
+    }),
+  );
   const { chaseUptimeMult } = chaseUptime;
   if (chaseUptime.abilityLines.length > 0) {
     lines.push(...chaseUptime.abilityLines);
@@ -731,15 +734,15 @@ export function estimateTotalDps(
     allDebuffs.push(...chaseUptime.debuffLines);
   }
 
-  const escapistCtx = {
+  const escapistCtx = buildEscapistContext({
     targetMonsterKey: options?.targetMonsterKey,
     classKey: options?.classKey,
     gear,
     konamiSkin: options?.konamiSkin,
     assumeFieldgenDampening: options?.assumeFieldgenDampening,
-  };
+  });
   const projectileAutoLandMult = escapistProjectileLandMultiplier(G, escapistCtx, "attack");
-  if (projectileAutoLandMult < 1 && skillLines.length > 0) {
+  if (skillLines.length > 0) {
     skillLines = skillLines.map((line) => {
       if (!line.key.startsWith("skill:")) return line;
       const skillKey = line.key.slice("skill:".length);
