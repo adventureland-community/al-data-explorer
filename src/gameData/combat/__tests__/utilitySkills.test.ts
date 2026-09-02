@@ -50,7 +50,9 @@ describe("utility skill debuffs", () => {
       inventory: ["essenceofnature"],
     });
     expect(bd.debuffLines?.some((l) => l.key === "tangled")).toBe(true);
-    const tangledLine = bd.debuffLines?.find((l) => l.key === "tangled");
+    const tangledLines = bd.debuffLines?.filter((l) => l.key === "tangled") ?? [];
+    expect(tangledLines).toHaveLength(1);
+    const tangledLine = tangledLines[0];
     expect(tangledLine?.detail).toContain("~13% uptime");
     expect(bd.unsimulatedEffects?.some((e) => e.key === "skill:entangle")).toBeFalsy();
   });
