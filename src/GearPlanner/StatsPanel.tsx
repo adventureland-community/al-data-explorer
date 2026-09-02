@@ -116,6 +116,8 @@ export function StatsPanel({
   onUseSkillRotationChange,
   assumeMarked,
   onAssumeMarkedChange,
+  assumeFieldgenDampening,
+  onAssumeFieldgenDampeningChange,
   assumeConsumables,
   onAssumeConsumablesChange,
   skillInventory,
@@ -144,6 +146,8 @@ export function StatsPanel({
   onUseSkillRotationChange?: (value: boolean) => void;
   assumeMarked?: boolean;
   onAssumeMarkedChange?: (value: boolean) => void;
+  assumeFieldgenDampening?: boolean;
+  onAssumeFieldgenDampeningChange?: (value: boolean) => void;
   assumeConsumables?: boolean;
   onAssumeConsumablesChange?: (value: boolean) => void;
   skillInventory?: string[];
@@ -243,6 +247,8 @@ export function StatsPanel({
           onUseSkillRotationChange={onUseSkillRotationChange}
           assumeMarked={assumeMarked}
           onAssumeMarkedChange={onAssumeMarkedChange}
+          assumeFieldgenDampening={assumeFieldgenDampening}
+          onAssumeFieldgenDampeningChange={onAssumeFieldgenDampeningChange}
           assumeConsumables={assumeConsumables}
           onAssumeConsumablesChange={onAssumeConsumablesChange}
           skillInventory={skillInventory}

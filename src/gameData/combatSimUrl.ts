@@ -6,6 +6,7 @@ export type CombatSimUrlOptions = {
   assumeChargeBuffs?: boolean;
   useSkillRotation?: boolean;
   assumeMarked?: boolean;
+  assumeFieldgenDampening?: boolean;
   assumeConsumables?: boolean;
   comboStacks?: number;
   inventory?: string[];
@@ -26,6 +27,7 @@ export const COMBAT_SIM_DEFAULTS = {
   assumeChargeBuffs: false,
   useSkillRotation: true,
   assumeMarked: false,
+  assumeFieldgenDampening: false,
   assumeConsumables: true,
   assumeMpPotions: false,
   comboStacks: 1,
@@ -107,6 +109,9 @@ export function parseCombatSimParams(searchParams: URLSearchParams): CombatSimUr
   const assumeMarked = searchParams.has("simMarked")
     ? parseFlag(searchParams.get("simMarked"))
     : undefined;
+  const assumeFieldgenDampening = searchParams.has("simFieldgen")
+    ? parseFlag(searchParams.get("simFieldgen"))
+    : undefined;
   const assumeConsumables = searchParams.has("simConsumables")
     ? parseFlag(searchParams.get("simConsumables"))
     : undefined;
@@ -130,6 +135,7 @@ export function parseCombatSimParams(searchParams: URLSearchParams): CombatSimUr
     assumeChargeBuffs,
     useSkillRotation,
     assumeMarked,
+    assumeFieldgenDampening,
     assumeConsumables,
     comboStacks,
     inventory,
@@ -158,6 +164,9 @@ export function writeCombatSimParams(next: URLSearchParams, options: CombatSimUr
 
   if (options.assumeMarked) next.set("simMarked", "1");
   else next.delete("simMarked");
+
+  if (options.assumeFieldgenDampening) next.set("simFieldgen", "1");
+  else next.delete("simFieldgen");
 
   const consumables = options.assumeConsumables ?? COMBAT_SIM_DEFAULTS.assumeConsumables;
   if (!consumables) next.set("simConsumables", "0");

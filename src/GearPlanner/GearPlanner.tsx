@@ -68,6 +68,7 @@ export function GearPlanner() {
   const [assumeChargeBuffs, setAssumeChargeBuffs] = useState(false);
   const [useSkillRotation, setUseSkillRotation] = useState(true);
   const [assumeMarked, setAssumeMarked] = useState(false);
+  const [assumeFieldgenDampening, setAssumeFieldgenDampening] = useState(false);
   const [assumeConsumables, setAssumeConsumables] = useState(true);
   const [skillInventory, setSkillInventory] = useState<string[]>([]);
   const [throwItem, setThrowItem] = useState("");
@@ -90,6 +91,7 @@ export function GearPlanner() {
     assumeChargeBuffs,
     useSkillRotation,
     assumeMarked,
+    assumeFieldgenDampening,
     assumeConsumables,
     skillInventory,
     throwItem,
@@ -105,6 +107,7 @@ export function GearPlanner() {
     setAssumeChargeBuffs,
     setUseSkillRotation,
     setAssumeMarked,
+    setAssumeFieldgenDampening,
     setAssumeConsumables,
     setSkillInventory,
     setThrowItem,
@@ -191,6 +194,8 @@ export function GearPlanner() {
             onUseSkillRotationChange={setUseSkillRotation}
             assumeMarked={assumeMarked}
             onAssumeMarkedChange={setAssumeMarked}
+            assumeFieldgenDampening={assumeFieldgenDampening}
+            onAssumeFieldgenDampeningChange={setAssumeFieldgenDampening}
             assumeConsumables={assumeConsumables}
             onAssumeConsumablesChange={setAssumeConsumables}
             skillInventory={skillInventory}

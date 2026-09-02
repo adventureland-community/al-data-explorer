@@ -21,6 +21,7 @@ export function useGearPlannerUrlState(args: {
   assumeChargeBuffs: boolean;
   useSkillRotation: boolean;
   assumeMarked: boolean;
+  assumeFieldgenDampening: boolean;
   assumeConsumables: boolean;
   skillInventory: string[];
   throwItem: string;
@@ -36,6 +37,7 @@ export function useGearPlannerUrlState(args: {
   setAssumeChargeBuffs: (value: boolean) => void;
   setUseSkillRotation: (value: boolean) => void;
   setAssumeMarked: (value: boolean) => void;
+  setAssumeFieldgenDampening: (value: boolean) => void;
   setAssumeConsumables: (value: boolean) => void;
   setSkillInventory: (items: string[]) => void;
   setThrowItem: (item: string) => void;
@@ -66,6 +68,9 @@ export function useGearPlannerUrlState(args: {
       if (parsed.assumeChargeBuffs != null) args.setAssumeChargeBuffs(parsed.assumeChargeBuffs);
       if (parsed.useSkillRotation != null) args.setUseSkillRotation(parsed.useSkillRotation);
       if (parsed.assumeMarked != null) args.setAssumeMarked(parsed.assumeMarked);
+      if (parsed.assumeFieldgenDampening != null) {
+        args.setAssumeFieldgenDampening(parsed.assumeFieldgenDampening);
+      }
       if (parsed.assumeConsumables != null) args.setAssumeConsumables(parsed.assumeConsumables);
       if (parsed.inventory != null) args.setSkillInventory(parsed.inventory);
       if (parsed.throwItem != null) args.setThrowItem(parsed.throwItem);
@@ -96,6 +101,7 @@ export function useGearPlannerUrlState(args: {
       assumeChargeBuffs: args.assumeChargeBuffs,
       useSkillRotation: args.useSkillRotation,
       assumeMarked: args.assumeMarked,
+      assumeFieldgenDampening: args.assumeFieldgenDampening,
       assumeConsumables: args.assumeConsumables,
       inventory: args.skillInventory,
       throwItem: args.throwItem || undefined,
@@ -117,6 +123,7 @@ export function useGearPlannerUrlState(args: {
     args.assumeChargeBuffs,
     args.useSkillRotation,
     args.assumeMarked,
+    args.assumeFieldgenDampening,
     args.assumeConsumables,
     args.skillInventory,
     args.throwItem,

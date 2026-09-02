@@ -31,6 +31,7 @@ export function encodeLoadoutParam(state: LoadoutUrlState): string {
     assumeChargeBuffs: state.assumeChargeBuffs,
     useSkillRotation: state.useSkillRotation,
     assumeMarked: state.assumeMarked,
+    assumeFieldgenDampening: state.assumeFieldgenDampening,
     assumeConsumables: state.assumeConsumables,
     comboStacks: state.comboStacks,
     inventory: state.inventory,
@@ -57,6 +58,7 @@ export function decodeLoadoutParam(raw: string | null): LoadoutUrlState | null {
       assumeChargeBuffs?: boolean;
       useSkillRotation?: boolean;
       assumeMarked?: boolean;
+      assumeFieldgenDampening?: boolean;
       assumeConsumables?: boolean;
       comboStacks?: number;
       inventory?: string[];
@@ -81,6 +83,7 @@ export function decodeLoadoutParam(raw: string | null): LoadoutUrlState | null {
       assumeChargeBuffs: parsed.assumeChargeBuffs,
       useSkillRotation: parsed.useSkillRotation,
       assumeMarked: parsed.assumeMarked,
+      assumeFieldgenDampening: parsed.assumeFieldgenDampening,
       assumeConsumables: parsed.assumeConsumables,
       comboStacks:
         typeof parsed.comboStacks === "number"
@@ -126,6 +129,8 @@ export function parseGearPlannerSearchParams(
       assumeChargeBuffs: fromGear.assumeChargeBuffs ?? simFromUrl.assumeChargeBuffs,
       useSkillRotation: fromGear.useSkillRotation ?? simFromUrl.useSkillRotation,
       assumeMarked: fromGear.assumeMarked ?? simFromUrl.assumeMarked,
+      assumeFieldgenDampening:
+        fromGear.assumeFieldgenDampening ?? simFromUrl.assumeFieldgenDampening,
       assumeConsumables: fromGear.assumeConsumables ?? simFromUrl.assumeConsumables,
       comboStacks: fromGear.comboStacks ?? simFromUrl.comboStacks,
       inventory: fromGear.inventory ?? simFromUrl.inventory,
@@ -145,6 +150,7 @@ export function parseGearPlannerSearchParams(
     simFromUrl.assumeChargeBuffs != null ||
     simFromUrl.useSkillRotation != null ||
     simFromUrl.assumeMarked != null ||
+    simFromUrl.assumeFieldgenDampening != null ||
     simFromUrl.assumeConsumables != null ||
     simFromUrl.comboStacks != null ||
     simFromUrl.inventory != null ||

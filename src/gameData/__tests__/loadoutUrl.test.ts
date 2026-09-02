@@ -71,6 +71,13 @@ describe("combatSimUrl", () => {
     expect(params.get("simConsumables")).toBe("0");
   });
 
+  it("writes and parses simFieldgen for escapist dampening", () => {
+    const params = new URLSearchParams();
+    writeCombatSimParams(params, { assumeFieldgenDampening: true });
+    expect(parseCombatSimParams(params).assumeFieldgenDampening).toBe(true);
+    expect(params.get("simFieldgen")).toBe("1");
+  });
+
   it("writes and parses simMshield override", () => {
     const on = new URLSearchParams();
     writeCombatSimParams(on, { assumeMshield: true });

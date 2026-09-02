@@ -77,6 +77,8 @@ export type CombatSimPanelProps = {
   onUseSkillRotationChange?: (value: boolean) => void;
   assumeMarked?: boolean;
   onAssumeMarkedChange?: (value: boolean) => void;
+  assumeFieldgenDampening?: boolean;
+  onAssumeFieldgenDampeningChange?: (value: boolean) => void;
   assumeConsumables?: boolean;
   onAssumeConsumablesChange?: (value: boolean) => void;
   assumeMpPotions?: boolean;
@@ -445,6 +447,8 @@ export function CombatSimPanel({
   onUseSkillRotationChange,
   assumeMarked: markedProp,
   onAssumeMarkedChange,
+  assumeFieldgenDampening: fieldgenProp,
+  onAssumeFieldgenDampeningChange,
   assumeConsumables: consumablesProp,
   onAssumeConsumablesChange,
   assumeMpPotions,
@@ -523,6 +527,8 @@ export function CombatSimPanel({
     onUseSkillRotationChange,
     assumeMarked: markedProp,
     onAssumeMarkedChange,
+    assumeFieldgenDampening: fieldgenProp,
+    onAssumeFieldgenDampeningChange,
     assumeConsumables: consumablesProp,
     onAssumeConsumablesChange,
     assumeMpPotions,
