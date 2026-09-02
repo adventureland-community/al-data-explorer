@@ -202,6 +202,37 @@ describe("estimateTotalDps abilities", () => {
     expect(fireDps.totalDps).toBeGreaterThan(staffDps.totalDps);
   });
 
+  it("gear burn DPS scales with proccing skill hits in rotation", () => {
+    const rogue = { className: "rogue", ...(data.classes.rogue as object) } as never;
+    const gear = { mainhand: matrixItemAtLevel("firestars", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: rogue,
+      level: 80,
+      gear,
+      G,
+    });
+    const base = {
+      classKey: "rogue" as const,
+      playerLevel: 80,
+      mainhandWtype: "stars",
+      playerMp: stats.mp,
+      playerAttackMpCost: stats.mp_cost,
+      assumeConsumables: true,
+    };
+    const autosOnly = estimateTotalDps(stats, ent, G, gear, {
+      ...base,
+      useSkillRotation: false,
+    });
+    const withRotation = estimateTotalDps(stats, ent, G, gear, {
+      ...base,
+      useSkillRotation: true,
+    });
+    const burnAutos = autosOnly.abilityLines?.find((l) => l.key === "burn")?.dps ?? 0;
+    const burnRotation = withRotation.abilityLines?.find((l) => l.key === "burn")?.dps ?? 0;
+    expect(burnAutos).toBeGreaterThan(0);
+    expect(burnRotation).toBeGreaterThan(burnAutos);
+  });
+
   it("sparkstaff blast is unsimulated without nearby splash targets", () => {
     const gear = { mainhand: matrixItemAtLevel("sparkstaff", 0) };
     const stats = resolveCombatStatsFromLoadout({

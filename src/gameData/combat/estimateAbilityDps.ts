@@ -85,16 +85,22 @@ export function estimateAbilityDps(
     hitDamage?: number;
     /** Rogue pcoat poisonous buff uptime — guarantees poison on proccing hits while active. */
     poisonousBuffUptime?: number;
+    /**
+     * Proccing hits per second (autos + G.skills[key].procs).
+     * Defaults to auto frequency when omitted.
+     */
+    procHitFrequency?: number;
   },
 ): {
   abilityDps: number;
   lines: { key: string; label: string; dps: number; detail?: string }[];
   debuffLines: { key: string; label: string; detail: string }[];
 } {
-  const freq = source.frequency ?? 0;
+  const autoFreq = source.frequency ?? 0;
+  const procFreq = options?.procHitFrequency ?? autoFreq;
   const simDurationMs = options?.simDurationMs ?? 30_000;
   const hitDamage = options?.hitDamage ?? source.attack;
-  if (freq <= 0 || hitDamage <= 0) {
+  if (procFreq <= 0 || hitDamage <= 0) {
     return { abilityDps: 0, lines: [], debuffLines: [] };
   }
 
@@ -121,7 +127,7 @@ export function estimateAbilityDps(
           target,
           G: options?.G,
         });
-        const dps = freq * procRate * perProc;
+        const dps = procFreq * procRate * perProc;
         if (dps > 0) {
           lines.push({
             key: ability.key,
@@ -135,12 +141,12 @@ export function estimateAbilityDps(
       }
       case "sugarrush": {
         const boostedFreq = effectiveFrequencyWithSugarrush(
-          freq,
+          procFreq,
           ability.attr0,
           simDurationMs,
           options?.G,
         );
-        const extraAutoDps = hitDamage * (boostedFreq - freq);
+        const extraAutoDps = hitDamage * (boostedFreq - procFreq);
         const sugarrushDuration = options?.G
           ? sugarrushDurationMs(options.G)
           : SUGARRUSH_DURATION_MS;
@@ -215,6 +221,7 @@ export type GearProcDebuffEstimateOptions = {
   mapKey?: string;
   hitDamage: number;
   poisonousBuffUptime?: number;
+  procHitFrequency?: number;
 };
 
 /** Gear on-hit proc debuff lines — shared by formulation and event sim breakdown. */
@@ -230,6 +237,7 @@ export function gearProcDebuffLines(
     mapProc: mapProcMultipliers(params.G, params.mapKey),
     hitDamage: params.hitDamage,
     poisonousBuffUptime: params.poisonousBuffUptime,
+    procHitFrequency: params.procHitFrequency,
   });
   return debuffLines;
 }

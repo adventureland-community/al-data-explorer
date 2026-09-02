@@ -494,19 +494,6 @@ export function estimateTotalDps(
     skillRotationOn,
   );
 
-  const { abilityDps, lines, debuffLines } = estimateAbilityDps(
-    attackStatMult !== 1 ? { ...source, attack: source.attack * attackStatMult } : source,
-    effectiveTarget,
-    abilities,
-    {
-      simDurationMs,
-      G,
-      mapProc: mapProcMultipliers(G, options?.mapKey),
-      hitDamage: abilityHitDamage,
-      poisonousBuffUptime,
-    },
-  );
-
   let skillDps = 0;
   let skillLines: DpsBreakdown["abilityLines"] = [];
   let throwMonsterHeal = 0;
@@ -575,6 +562,27 @@ export function estimateTotalDps(
     }
   }
 
+  const procHitFrequency = proccingPlayerHitFrequency(
+    G,
+    freq,
+    skillLines,
+    options?.splashTargetCount ?? 0,
+  );
+
+  const { abilityDps, lines, debuffLines } = estimateAbilityDps(
+    attackStatMult !== 1 ? { ...source, attack: source.attack * attackStatMult } : source,
+    effectiveTarget,
+    abilities,
+    {
+      simDurationMs,
+      G,
+      mapProc: mapProcMultipliers(G, options?.mapKey),
+      hitDamage: abilityHitDamage,
+      poisonousBuffUptime,
+      procHitFrequency,
+    },
+  );
+
   const rogueBoost = rogueStackDpsBoost({
     classKey: options?.classKey,
     frequency: freq,
@@ -602,7 +610,7 @@ export function estimateTotalDps(
     G,
     mergeMonsterAbilities(options?.targetMonsterKey, options?.monsterAbilities),
     // After skill rotation: server putrid uses info.procs hits (autos + proccing skills).
-    proccingPlayerHitFrequency(G, freq, skillLines, options?.splashTargetCount ?? 0),
+    procHitFrequency,
     options?.targetMonsterKey,
     source,
   );
@@ -731,12 +739,6 @@ export function estimateTotalDps(
     });
   }
 
-  const procHitFrequency = proccingPlayerHitFrequency(
-    G,
-    freq,
-    skillLines,
-    options?.splashTargetCount ?? 0,
-  );
   const disabledUptime = estimateMonsterDisabledUptime({
     G,
     playerAbilities: abilities,
