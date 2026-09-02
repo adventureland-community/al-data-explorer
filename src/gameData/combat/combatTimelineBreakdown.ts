@@ -20,10 +20,6 @@ import { conditionDebuffLine, playerPoisonedFrequencyMultiplier } from "./gCondi
 import { gSkill } from "./gIndexTypes";
 import { mapProcMultipliers } from "./mapProcMultipliers";
 import { collectSkippedMonsterAbilityEffects } from "./monsterAbilityIncoming";
-import {
-  warpOnHitChance,
-} from "./monsterCombatUptime";
-import { mergeMonsterAbilities } from "./serverCombatOverrides";
 import { resolveOutgoingPlayerReflection } from "./outgoingPlayerReflection";
 import { potionSustainLines } from "./potionsAndElixirs";
 import { mentalburstSustainLine } from "./skillSustain";
@@ -381,22 +377,17 @@ export function buildCombatTimelineBreakdown(sim: CombatTimelineSimResult): DpsB
     }),
   );
   if (warpOnHitCount > 0) {
-    const warpChance = warpOnHitChance(
-      mergeMonsterAbilities(options?.targetMonsterKey, options?.monsterAbilities),
-    );
-    if (warpChance > 0) {
-      eventAbilityLines = [
-        ...eventAbilityLines,
-        {
-          key: "mability:warp_on_hit",
-          label: "Warp on hit",
-          dps: 0,
-          detail: `${warpOnHitCount} warps · ${(warpOnHitDowntimeMs / 1000).toFixed(
-            1,
-          )}s chase downtime (event sim)`,
-        },
-      ];
-    }
+    eventAbilityLines = [
+      ...eventAbilityLines,
+      {
+        key: "mability:warp_on_hit",
+        label: "Warp on hit",
+        dps: 0,
+        detail: `${warpOnHitCount} warps · ${(warpOnHitDowntimeMs / 1000).toFixed(
+          1,
+        )}s chase downtime (event sim)`,
+      },
+    ];
   }
   if (escapistCount > 0) {
     eventAbilityLines = [

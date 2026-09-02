@@ -179,6 +179,32 @@ describe("buildCombatTimelineBreakdown", () => {
     expect(bd.splashLines?.[0]?.detail).toContain("measured splash");
   });
 
+  it("adds warp_on_hit event line when warps were rolled", () => {
+    const bd = buildCombatTimelineBreakdown(
+      makeSim({
+        tickState: baseTickState({ warpOnHitCount: 3, warpOnHitDowntimeMs: 6000 }),
+      }),
+    );
+    const warp = bd.abilityLines?.find((l) => l.key === "mability:warp_on_hit");
+    expect(warp?.detail).toContain("3 warps");
+    expect(warp?.detail).toContain("event sim");
+  });
+
+  it("adds escapist event line when ports were rolled", () => {
+    const bd = buildCombatTimelineBreakdown(
+      makeSim({
+        tickState: baseTickState({
+          escapistCount: 5,
+          escapistAvoidCount: 5,
+          escapistDowntimeMs: 10_000,
+        }),
+      }),
+    );
+    const escapist = bd.abilityLines?.find((l) => l.key === "monster:escapist");
+    expect(escapist?.detail).toContain("5 ports");
+    expect(escapist?.detail).toContain("event sim");
+  });
+
   it("adds gold risk line when gold spent or stolen", () => {
     const bd = buildCombatTimelineBreakdown(
       makeSim({

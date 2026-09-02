@@ -61,6 +61,7 @@ export function warpOnHitUptimeMultiplier(
   });
 }
 
+/** Formulation overlay only — needs sustained-DPS multiplier < 1. Event sim builds measured lines in buildCombatTimelineBreakdown. */
 export function warpOnHitAbilityLine(
   warpChance: number,
   multiplier: number,
@@ -204,6 +205,7 @@ export function combinedCombatChaseUptimeMultiplier(args: {
   return 1 / (1 + downtimeFrac);
 }
 
+/** Formulation overlay only — needs sustained-DPS multiplier < 1. Event sim builds measured lines in buildCombatTimelineBreakdown. */
 export function escapistAbilityLine(
   multiplier: number,
   repositionMs = WARP_ON_HIT_REPOSITION_MS,
