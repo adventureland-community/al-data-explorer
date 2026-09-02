@@ -1,6 +1,7 @@
 import {
   attackShareOverlayDescriptor,
   comboOverlayDescriptor,
+  dynamicMobbingComboOverlayDescriptor,
   eventAttributionLine,
   fearOverlayDescriptor,
   formulationAbilityLine,
@@ -9,6 +10,13 @@ import {
 describe("combatOverlayDescriptors", () => {
   it("comboOverlayDescriptor returns null when comboMult is 1", () => {
     expect(comboOverlayDescriptor(1, 1)).toBeNull();
+  });
+
+  it("dynamicMobbingComboOverlayDescriptor returns ramping combo detail", () => {
+    const line = dynamicMobbingComboOverlayDescriptor(1.42, 12, 5);
+    expect(line?.key).toBe("combo");
+    expect(line?.detail).toContain("pack 5");
+    expect(line?.detail).toContain("12 proc hits");
   });
 
   it("fearOverlayDescriptor returns null when fearMult is 1", () => {

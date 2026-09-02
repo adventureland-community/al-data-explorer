@@ -1,42 +1,11 @@
 import { processTimelineSkillCasts } from "../combatTimelineSkillCasts";
-import { createMobbingComboState } from "../comboMobbing";
 import { createKillBuffEventState } from "../killBuffEventSim";
 import type { TimelineTickContext, TimelineTickState } from "../combatTimelineTickState";
+import { baseTimelineTickState } from "../testing/makeTimelineTickContext";
 import { loadCombatTestG } from "../testing/combatTestFixtures";
 
 function baseTickState(): TimelineTickState {
-  return {
-    nextAttackAt: 0,
-    nextSkillAt: { cburst: 0 },
-    autoDamage: 0,
-    abilityDamage: 0,
-    splashDamage: 0,
-    hits: 0,
-    physicalSkillHits: 0,
-    magicalSkillHits: 0,
-    remainingHp: 10_000,
-    rogueHitIndex: 0,
-    rogueStackBonusDamage: 0,
-    sneakBonusDamage: 0,
-    nextSneakAt: 0,
-    restoreMpAutoTotal: 0,
-    restoreMpSkillTotal: 0,
-    skillKillMpTotal: 0,
-    sustainHp: 0,
-    manastealMpTotal: 0,
-    targetMpRemaining: undefined,
-    goldSpentTotal: 0,
-    burns: [],
-    fixedDots: [],
-    sugarrushUntil: 0,
-    abilityTotals: {},
-    debuffProcCounts: {},
-    dreturnSelfDamageTotal: 0,
-    reflectionSelfDamageTotal: 0,
-    mobbingCombo: createMobbingComboState(),
-    mobbingComboMultSum: 0,
-    mobbingComboProcCount: 0,
-  };
+  return baseTimelineTickState({ nextSkillAt: { cburst: 0 } });
 }
 
 describe("processTimelineSkillCasts reflection", () => {

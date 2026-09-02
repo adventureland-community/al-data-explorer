@@ -168,4 +168,38 @@ describe("formulation vs event sim parity", () => {
     });
     expect((event.splashDps ?? 0) / (formulation.splashDps ?? 1)).toBeCloseTo(1, 1);
   });
+
+  it("warrior mobbing event sim ramps DPS above static formulation combo", () => {
+    const warrior = { className: "warrior", ...G.classes.warrior };
+    const gear = { mainhand: matrixItemAtLevel("axe", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: warrior,
+      level: 80,
+      gear,
+      G,
+    });
+    const ent = monsterToCombatEntity(G.monsters.ent);
+    const base = {
+      classKey: "warrior" as const,
+      splashTargetCount: 4,
+      comboStacks: 1,
+      durationMs: simMs,
+      playerLevel: 80,
+      mainhandWtype: "axe",
+      playerMp: stats.mp,
+      playerAttackMpCost: stats.mp_cost,
+    };
+    const formulation = estimateTotalDps(stats, ent, G, gear, base);
+    const event = estimateTotalDps(stats, ent, G, gear, {
+      ...base,
+      mode: "event",
+      rng: seededRng(0xc0ba),
+    });
+    expect(event.totalDps).toBeGreaterThan(formulation.totalDps);
+    expect(
+      event.abilityLines?.some(
+        (l) => l.key === "combo" && (l.detail?.includes("proc hits") ?? false),
+      ),
+    ).toBe(true);
+  });
 });

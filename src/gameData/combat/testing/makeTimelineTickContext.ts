@@ -1,0 +1,109 @@
+import { createKillBuffEventState } from "../killBuffEventSim";
+import type { TimelineTickContext, TimelineTickState } from "../combatTimelineTickState";
+import { createMobbingComboState } from "../comboMobbing";
+import { loadCombatTestG } from "./combatTestFixtures";
+
+export function splashArraysFromCtx(partial: Partial<TimelineTickContext>): {
+  splashFactorsPerTarget: number[];
+  splashAvoidChancesPerTarget: number[];
+} {
+  const count = partial.splashTargetCount ?? 0;
+  const factor = partial.splashFactorPerPrimaryHit ?? 0;
+  const avoid = partial.avoidChance ?? partial.target?.avoidance ?? 0;
+  return {
+    splashFactorsPerTarget:
+      partial.splashFactorsPerTarget ?? Array.from({ length: count }, () => factor),
+    splashAvoidChancesPerTarget:
+      partial.splashAvoidChancesPerTarget ?? Array.from({ length: count }, () => avoid),
+  };
+}
+
+/** Shared timeline tick context defaults for unit tests. */
+export function makeTimelineTickContext(
+  overrides: Partial<TimelineTickContext> & { rng?: () => number },
+): TimelineTickContext {
+  const G = loadCombatTestG();
+  const rng = overrides.rng ?? (() => 0.5);
+  const base = {
+    G,
+    source: { attack: 100, frequency: 10, damage_type: "physical" as const },
+    skillSource: { attack: 100, frequency: 10, damage_type: "physical" as const },
+    target: { armor: 0, resistance: 0, hp: 10_000 },
+    abilities: {},
+    rng,
+    timedSkills: [],
+    oneHp: false,
+    hitMult: 1,
+    comboMult: 1,
+    baseAutoHit: 100,
+    dynamicMobbingCombo: false,
+    scaledBaseHit: 100,
+    attackBeforeMitigationBase: 100,
+    attackBeforeMitigation: 100,
+    evasionChance: 0,
+    reflectionChance: 0,
+    missChance: 0,
+    avoidChance: 0,
+    merchantPreCapAttack: null,
+    sneakCooldownMs: 0,
+    splashTargetCount: 0,
+    splashFactorPerPrimaryHit: 0,
+    burnAbility: undefined,
+    restoreMpAttr0: 0,
+    attackMpCostAt: () => 0,
+    currentFreq: () => 10,
+    killBuffEvent: createKillBuffEventState(null, 100),
+    playerOutgoingMultAt: () => ({
+      frequencyMultiplier: 1,
+      attackMultiplier: 1,
+      skillBlockMultiplier: 1,
+    }),
+    targetAmpMultAt: () => 1,
+    forcePoison: false,
+    sugarrushDuration: 0,
+    onTargetCondition: () => {},
+  };
+  return {
+    ...base,
+    ...splashArraysFromCtx({ ...base, ...overrides }),
+    ...overrides,
+  };
+}
+
+export function baseTimelineTickState(
+  overrides: Partial<TimelineTickState> = {},
+): TimelineTickState {
+  return {
+    nextAttackAt: 0,
+    nextSkillAt: {},
+    autoDamage: 0,
+    abilityDamage: 0,
+    splashDamage: 0,
+    hits: 0,
+    physicalSkillHits: 0,
+    magicalSkillHits: 0,
+    remainingHp: 10_000,
+    rogueHitIndex: 0,
+    rogueStackBonusDamage: 0,
+    sneakBonusDamage: 0,
+    nextSneakAt: 0,
+    restoreMpAutoTotal: 0,
+    restoreMpSkillTotal: 0,
+    skillKillMpTotal: 0,
+    sustainHp: 0,
+    manastealMpTotal: 0,
+    targetMpRemaining: undefined,
+    goldSpentTotal: 0,
+    burns: [],
+    fixedDots: [],
+    sugarrushUntil: 0,
+    abilityTotals: {},
+    debuffProcCounts: {},
+    dreturnSelfDamageTotal: 0,
+    reflectionSelfDamageTotal: 0,
+    mobbingCombo: createMobbingComboState(),
+    mobbingComboMultSum: 0,
+    mobbingComboProcCount: 0,
+    ...overrides,
+  };
+}

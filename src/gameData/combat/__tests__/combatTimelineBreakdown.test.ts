@@ -2,45 +2,13 @@ import type { CombatEntity } from "../types";
 import { buildCombatTimelineBreakdown } from "../combatTimelineBreakdown";
 import type { CombatTimelineSimResult } from "../combatTimelineSimResult";
 import { createKillBuffEventState } from "../killBuffEventSim";
-import { createMobbingComboState } from "../comboMobbing";
 import { createTargetIncDmgAmpEventSim } from "../targetIncDmgAmpEventSim";
+import { baseTimelineTickState } from "../testing/makeTimelineTickContext";
 import { loadCombatTestG } from "../testing/combatTestFixtures";
 import type { TimelineTickState } from "../combatTimelineTickState";
 
 function baseTickState(overrides: Partial<TimelineTickState> = {}): TimelineTickState {
-  return {
-    nextAttackAt: 0,
-    nextSkillAt: {},
-    autoDamage: 0,
-    abilityDamage: 0,
-    splashDamage: 0,
-    hits: 0,
-    physicalSkillHits: 0,
-    magicalSkillHits: 0,
-    remainingHp: 10_000,
-    rogueHitIndex: 0,
-    rogueStackBonusDamage: 0,
-    sneakBonusDamage: 0,
-    nextSneakAt: 0,
-    restoreMpAutoTotal: 0,
-    restoreMpSkillTotal: 0,
-    skillKillMpTotal: 0,
-    sustainHp: 0,
-    manastealMpTotal: 0,
-    targetMpRemaining: undefined,
-    goldSpentTotal: 0,
-    burns: [],
-    fixedDots: [],
-    sugarrushUntil: 0,
-    abilityTotals: {},
-    debuffProcCounts: {},
-    dreturnSelfDamageTotal: 0,
-    reflectionSelfDamageTotal: 0,
-    mobbingCombo: createMobbingComboState(),
-    mobbingComboMultSum: 0,
-    mobbingComboProcCount: 0,
-    ...overrides,
-  };
+  return baseTimelineTickState(overrides);
 }
 
 function makeSim(overrides: {

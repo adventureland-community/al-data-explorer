@@ -5,6 +5,8 @@ import {
   mobbingComboEligible,
   mobPackSizeFromOptions,
   MOBBING_COMBO_STALE_MS,
+  recordMobbingComboProc,
+  resolveHitComboMult,
   useDynamicMobbingCombo,
 } from "../comboMobbing";
 import { comboDamageMultiplier } from "../comboMultiplier";
@@ -36,6 +38,26 @@ describe("comboMobbing", () => {
     expect(useDynamicMobbingCombo({ mode: "event", splashTargetCount: 3 })).toBe(true);
     expect(useDynamicMobbingCombo({ mode: "formulation", splashTargetCount: 3 })).toBe(false);
     expect(useDynamicMobbingCombo({ mode: "event", splashTargetCount: 2 })).toBe(false);
+  });
+
+  it("resolveHitComboMult uses static combo when dynamic mobbing is off", () => {
+    const state = createMobbingComboState();
+    const ctx = {
+      dynamicMobbingCombo: false,
+      comboMult: 1.5,
+      source: { attack: 100, frequency: 1, damage_type: "physical" as const },
+    };
+    expect(resolveHitComboMult(ctx, { mobbingCombo: state }, 0, true)).toBe(1.5);
+    expect(resolveHitComboMult(ctx, { mobbingCombo: state }, 0, false)).toBe(1);
+  });
+
+  it("recordMobbingComboProc tracks dynamic mobbing proc hits", () => {
+    const tickState = { mobbingComboMultSum: 0, mobbingComboProcCount: 0 };
+    recordMobbingComboProc(tickState, true, 1.4);
+    expect(tickState.mobbingComboMultSum).toBeCloseTo(1.4);
+    expect(tickState.mobbingComboProcCount).toBe(1);
+    recordMobbingComboProc(tickState, false, 2);
+    expect(tickState.mobbingComboProcCount).toBe(1);
   });
 });
 
@@ -71,5 +93,10 @@ describe("dynamic mobbing combo in estimateTotalDps event sim", () => {
     });
     expect(ramping.totalDps).toBeGreaterThan(solo.totalDps);
     expect(ramping.totalDps).toBeGreaterThan(steadyMid.totalDps);
+    expect(
+      ramping.abilityLines?.some(
+        (l) => l.key === "combo" && (l.detail?.includes("proc hits") ?? false),
+      ),
+    ).toBe(true);
   });
 });
