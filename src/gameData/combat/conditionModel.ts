@@ -184,15 +184,37 @@ export function applyBurnProc(
 
   const scale = target ? burnResistanceScale(target) : 1;
   const divider = unlimited ? 1.5 : 3;
-  const existing = burns[0]?.intensity ?? 0;
-  const intensity = Math.max(existing || 1, Math.trunc((scale * existing) / divider + hitDamage));
+  const existingBurn = burns[0];
+  const existingIntensity = existingBurn?.intensity ?? 0;
+  const existingMs = existingBurn?.msRemaining ?? 0;
+  const intensity = Math.max(existingIntensity || 1, Math.trunc((scale * existingIntensity) / divider + hitDamage));
 
-  let durationMs = G ? burnDurationMs(G) : BURN_DURATION_MS;
+  const baseDurationMs = G ? burnDurationMs(G) : BURN_DURATION_MS;
+  let durationMs = baseDurationMs;
   if (G && target) {
     durationMs *= conditionDurationResistScale(G, "burned", target);
   }
+  // Server add_condition burned: extend duration when restacking (divider 3 gear only).
+  if (divider === 3 && existingMs > 0) {
+    durationMs = Math.trunc(
+      scale *
+        Math.min(
+          12000,
+          Math.max(
+            baseDurationMs + 400,
+            Math.min(8000, baseDurationMs / 4 + (50 * hitDamage) / (existingIntensity + 200)),
+          ),
+        ),
+    );
+    if (G && target) {
+      durationMs *= conditionDurationResistScale(G, "burned", target);
+    }
+  }
+  durationMs = Math.max(existingMs, durationMs);
+
   const tickMs = G ? burnTickIntervalMs(G) : BURN_TICK_MS;
-  return [{ intensity, msRemaining: durationMs, msUntilNextTick: tickMs, tickIntervalMs: tickMs }];
+  const msUntilNextTick = existingBurn?.msUntilNextTick ?? tickMs;
+  return [{ intensity, msRemaining: durationMs, msUntilNextTick, tickIntervalMs: tickMs }];
 }
 
 /** Advance burn timers and return tick damage dealt this step. */

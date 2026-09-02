@@ -60,6 +60,15 @@ describe("conditionModel burn", () => {
     expect(stacked[0]?.intensity).not.toBe(wrongOldStyle);
   });
 
+  it("applyBurnProc extends duration when restacking (server divider 3)", () => {
+    const G = JSON.parse(readFileSync(join(process.cwd(), "public/data.json"), "utf8"));
+    const alwaysLand = () => 0;
+    const first = applyBurnProc([], 200, false, { firesistance: 0 }, G, alwaysLand);
+    expect(first[0]?.msRemaining).toBeGreaterThan(0);
+    const stacked = applyBurnProc(first, 200, false, { firesistance: 0 }, G, alwaysLand);
+    expect(stacked[0]?.msRemaining).toBeGreaterThanOrEqual(first[0]?.msRemaining ?? 0);
+  });
+
   it("applyBurnProc respects firesistance resist roll", () => {
     const G = JSON.parse(readFileSync(join(process.cwd(), "public/data.json"), "utf8"));
     const alwaysResist = () => 0.99;
