@@ -10,6 +10,7 @@ import type { MergedTimedSkill } from "./mergedTimedSkills";
 import type { PlayerOutgoingEventSim } from "./playerOutgoingEventSim";
 import type { CombatEntity } from "./types";
 import type { TotalDpsOptions } from "./totalDpsTypes";
+import type { EscapistContext } from "./projectileAttacks";
 
 /** Mutable per-timeline combat state shared by skill casts and auto-attacks. */
 export type TimelineTickState = {
@@ -51,6 +52,8 @@ export type TimelineTickState = {
   /** escapist port chase downtime added to nextAttackAt (event sim). */
   escapistDowntimeMs: number;
   escapistCount: number;
+  /** Projectile hits avoided after escapist port (target.m mismatch). */
+  escapistAvoidCount: number;
   /** Server target.combo counter for dynamic mobbing combo in event sim. */
   mobbingCombo: MobbingComboState;
   /** Sum of combo multipliers applied on dynamic mobbing proc hits (autos + proccing skills). */
@@ -109,4 +112,5 @@ export type TimelineTickContext = {
   warpOnHitChance?: number;
   /** G.monsters.*.escapist — port on projectile commence unless dampened. */
   escapistActive?: boolean;
+  escapistContext?: EscapistContext;
 };

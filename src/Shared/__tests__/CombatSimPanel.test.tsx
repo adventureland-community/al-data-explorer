@@ -321,10 +321,10 @@ describe("CombatSimPanel escapist tinyp", () => {
       </GDataContext.Provider>,
     );
 
-    expect(screen.getByTitle(/100% on projectile commence/i)).toBeInTheDocument();
+    expect(screen.getByTitle(/triggering hit avoided/i)).toBeInTheDocument();
     fireEvent.click(screen.getByLabelText(/fieldgen dampening/i));
     expect(screen.getByTitle(/fieldgen0 within 300 range/i)).toBeInTheDocument();
-    expect(screen.queryByTitle(/100% on projectile commence/i)).not.toBeInTheDocument();
+    expect(screen.queryByTitle(/triggering hit avoided/i)).not.toBeInTheDocument();
   });
 });
 

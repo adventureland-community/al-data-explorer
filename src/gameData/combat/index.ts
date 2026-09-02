@@ -82,7 +82,13 @@ export {
   type MonsterChaseUptimeResult,
 } from "./monsterCombatUptime";
 export {
+  attackUsesEscapistPort,
+  escapistProjectileCommenceAvoids,
+  escapistProjectileLandMultiplier,
+  ESCAPIST_MAGIPORT_MS,
   playerAttackUsesProjectile,
+  PROJECTILE_AVOID_DISTANCE,
+  projectileTravelMs,
   resolvePlayerProjectileKey,
   targetIsEscapist,
   type EscapistContext,

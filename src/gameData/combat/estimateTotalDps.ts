@@ -69,6 +69,7 @@ import { mergeMonsterAbilities } from "./serverCombatOverrides";
 import {
   resolveMonsterChaseUptime,
 } from "./monsterCombatUptime";
+import { escapistProjectileLandMultiplier } from "./projectileAttacks";
 import { resolveOutgoingPlayerReflection } from "./outgoingPlayerReflection";
 import { buildSplashBreakdown } from "./totalDpsSplash";
 import { simulateCombatTimeline } from "./simulateCombatTimeline";
@@ -730,13 +731,50 @@ export function estimateTotalDps(
     allDebuffs.push(...chaseUptime.debuffLines);
   }
 
+  const escapistCtx = {
+    targetMonsterKey: options?.targetMonsterKey,
+    classKey: options?.classKey,
+    gear,
+    konamiSkin: options?.konamiSkin,
+    assumeFieldgenDampening: options?.assumeFieldgenDampening,
+  };
+  const projectileAutoLandMult = escapistProjectileLandMultiplier(G, escapistCtx, "attack");
+  if (projectileAutoLandMult < 1 && skillLines.length > 0) {
+    skillLines = skillLines.map((line) => {
+      if (!line.key.startsWith("skill:")) return line;
+      const skillKey = line.key.slice("skill:".length);
+      const mult = escapistProjectileLandMultiplier(G, escapistCtx, skillKey);
+      return mult < 1 ? { ...line, dps: line.dps * mult } : line;
+    });
+    skillDps = skillLines.reduce((sum, line) => {
+      if (!line.key.startsWith("skill:")) return sum;
+      return sum + line.dps;
+    }, 0);
+  }
+
   const scaledAutoAttackDps =
-    autoAttackDps * monsterAbilityFrequencyMultiplier * putridFreqMult * putridAttackMult * chaseUptimeMult;
+    autoAttackDps *
+    monsterAbilityFrequencyMultiplier *
+    putridFreqMult *
+    putridAttackMult *
+    chaseUptimeMult *
+    projectileAutoLandMult;
   const scaledAbilityDps =
-    abilityDps * skillBlockMultiplier * putridAttackMult * putridSkillBlock * chaseUptimeMult;
-  const scaledSkillDps = skillDps * skillBlockMultiplier * putridAttackMult * putridSkillBlock * chaseUptimeMult;
+    abilityDps *
+    skillBlockMultiplier *
+    putridAttackMult *
+    putridSkillBlock *
+    chaseUptimeMult *
+    projectileAutoLandMult;
+  const scaledSkillDps =
+    skillDps * skillBlockMultiplier * putridAttackMult * putridSkillBlock * chaseUptimeMult;
   const scaledSplashDps =
-    splashDps * skillBlockMultiplier * putridAttackMult * putridSkillBlock * chaseUptimeMult;
+    splashDps *
+    skillBlockMultiplier *
+    putridAttackMult *
+    putridSkillBlock *
+    chaseUptimeMult *
+    projectileAutoLandMult;
 
   let totalDps = scaledAutoAttackDps + scaledAbilityDps + scaledSkillDps + scaledSplashDps;
 
@@ -769,8 +807,9 @@ export function estimateTotalDps(
   }
 
   let hitsToKill: number | null = null;
-  if (effectiveTarget.hp != null && effectiveTarget.hp > 0 && hitDamage > 0) {
-    hitsToKill = Math.ceil(effectiveTarget.hp / hitDamage);
+  const effectiveHitDamage = hitDamage * projectileAutoLandMult;
+  if (effectiveTarget.hp != null && effectiveTarget.hp > 0 && effectiveHitDamage > 0) {
+    hitsToKill = Math.ceil(effectiveTarget.hp / effectiveHitDamage);
   }
 
   const targetPoisoned =

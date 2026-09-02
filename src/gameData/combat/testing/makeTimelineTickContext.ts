@@ -64,6 +64,7 @@ export function makeTimelineTickContext(
     onTargetCondition: () => {},
     warpOnHitChance: 0,
     escapistActive: false,
+    escapistContext: {},
   };
   return {
     ...base,
@@ -110,6 +111,7 @@ export function baseTimelineTickState(
     warpOnHitCount: 0,
     escapistDowntimeMs: 0,
     escapistCount: 0,
+    escapistAvoidCount: 0,
     ...overrides,
   };
 }

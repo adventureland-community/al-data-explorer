@@ -11,6 +11,7 @@ import { skillReflectionCommenceAttack } from "./skillDamageMultipliers";
 import { dreturnSelfDamagePerHit, skillDreturnIAttack } from "./fearAndSneak";
 import { recordMobbingComboProc, resolveHitComboMult } from "./comboMobbing";
 import { applyWarpOnHitAfterHit, applyEscapistAfterProjectileCommence } from "./monsterCombatUptime";
+import { attackUsesEscapistPort } from "./projectileAttacks";
 import { resolveMultiTargetSkillHits } from "./outgoingHitBlockRoll";
 import { invincibleBlocksHit } from "./targetInvincible";
 
@@ -130,6 +131,11 @@ export function processTimelineSkillCasts(
     if (ctx.oneHp && dmg > 0) {
       dmg = 1;
     }
+    const skillEscapist = attackUsesEscapistPort(ctx.G, ctx.escapistContext ?? {}, skill.key);
+    if (skillEscapist && dmg > 0) {
+      dmg = 0;
+      tickState.escapistAvoidCount += 1;
+    }
     if (dmg > 0) {
       tickState.remainingHp = skill.capDealtDamage
         ? Math.max(1, tickState.remainingHp - dmg)
@@ -147,7 +153,7 @@ export function processTimelineSkillCasts(
       (tickState.abilityTotals[`skill:${skill.key}`] ?? 0) + dmg;
     tickState.nextSkillAt[skill.key] = t + skill.cooldownMs;
     applyEscapistAfterProjectileCommence({
-      escapistActive: ctx.escapistActive ?? false,
+      escapistActive: skillEscapist,
       tickState,
     });
 

@@ -59,3 +59,57 @@ export function targetIsEscapist(G: CustomGData, targetMonsterKey?: string): boo
   if (!targetMonsterKey) return false;
   return Boolean(gMonster(G, targetMonsterKey)?.escapist);
 }
+
+/** Server port_monster self-magiport duration when monster ports itself. */
+export const ESCAPIST_MAGIPORT_MS = 80;
+
+/** Server complete_attack avoid threshold (px) when target moved from aim point. */
+export const PROJECTILE_AVOID_DISTANCE = 72;
+
+/**
+ * Server: escapist port runs on projectile commence when def.projectile is set.
+ * @see adventureland_mongodb node/server.js commence_attack
+ */
+export function attackUsesEscapistPort(
+  G: CustomGData,
+  ctx: EscapistContext,
+  atype = "attack",
+): boolean {
+  if (ctx.assumeFieldgenDampening) return false;
+  if (!targetIsEscapist(G, ctx.targetMonsterKey)) return false;
+  return Boolean(resolvePlayerProjectileKey(G, { ...ctx, atype }));
+}
+
+/**
+ * Server: port_monster increments target.m at commence; complete_attack avoids when target.m != action.m.
+ * @see adventureland_mongodb node/server.js complete_attack
+ */
+export function escapistProjectileCommenceAvoids(
+  G: CustomGData,
+  ctx: EscapistContext,
+  atype = "attack",
+): boolean {
+  return attackUsesEscapistPort(G, ctx, atype);
+}
+
+/** Land multiplier for a projectile hit vs escapist (0 = avoided, 1 = full damage). */
+export function escapistProjectileLandMultiplier(
+  G: CustomGData,
+  ctx: EscapistContext,
+  atype = "attack",
+): number {
+  return escapistProjectileCommenceAvoids(G, ctx, atype) ? 0 : 1;
+}
+
+export function projectileTravelMs(
+  G: CustomGData,
+  projectileKey: string | undefined,
+  distance: number,
+): number {
+  if (!projectileKey) return 0;
+  const def = G.projectiles?.[projectileKey as keyof typeof G.projectiles] as
+    | { speed?: number; instant?: boolean }
+    | undefined;
+  if (!def || def.instant || !def.speed) return 0;
+  return Math.floor((1000 * distance) / def.speed);
+}

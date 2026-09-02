@@ -391,6 +391,7 @@ export function buildCombatTimelineRun(
     warpOnHitCount: 0,
     escapistDowntimeMs: 0,
     escapistCount: 0,
+    escapistAvoidCount: 0,
   };
 
   const potionConfig = resolvePotionSimConfig({
@@ -407,6 +408,13 @@ export function buildCombatTimelineRun(
     scalars.attackFreq *= poisonFreqMult;
   }
 
+  const escapistContext = {
+    targetMonsterKey: options?.targetMonsterKey,
+    classKey: options?.classKey,
+    gear,
+    konamiSkin: options?.konamiSkin,
+    assumeFieldgenDampening: options?.assumeFieldgenDampening,
+  };
   const chaseEvent = resolveMonsterChaseUptime({
     G,
     targetMonsterKey: options?.targetMonsterKey,
@@ -511,6 +519,7 @@ export function buildCombatTimelineRun(
     onTargetCondition,
     warpOnHitChance: warpOnHit,
     escapistActive,
+    escapistContext,
   };
 
   const sim: CombatTimelineSimResult = {

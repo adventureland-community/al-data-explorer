@@ -6,6 +6,7 @@ import type { MonsterKey } from "./gIndexTypes";
 import {
   playerAttackUsesProjectile,
   targetIsEscapist,
+  attackUsesEscapistPort,
   type EscapistContext,
   type ProjectileGear,
 } from "./projectileAttacks";
@@ -122,11 +123,7 @@ function escapistContextFromInput(input: MonsterChaseUptimeInput): EscapistConte
 
 /** G.monsters.*.escapist — server ports target on projectile commence unless dampened near fieldgen0. */
 export function escapistApplies(G: CustomGData, ctx: EscapistContext): boolean {
-  if (ctx.assumeFieldgenDampening) return false;
-  return (
-    targetIsEscapist(G, ctx.targetMonsterKey) &&
-    playerAttackUsesProjectile(G, ctx)
-  );
+  return attackUsesEscapistPort(G, ctx, "attack");
 }
 
 /**
@@ -180,7 +177,7 @@ export function escapistAbilityLine(
     key: "monster:escapist",
     label: "Escapist",
     dps: 0,
-    detail: `100% on projectile commence · ~${(repositionMs / 1000).toFixed(
+    detail: `100% on projectile commence · triggering hit avoided (m++) · ~${(repositionMs / 1000).toFixed(
       1,
     )}s chase · ${multiplier.toFixed(3)}× sustained DPS`,
   };
@@ -196,17 +193,6 @@ export function resolveMonsterChaseUptime(input: MonsterChaseUptimeInput): Monst
   const warpChance = warpOnHitChance(mergedMonsterAbilities);
   const escapistActive = escapistApplies(input.G, escapistCtx);
   const unsimulatedEffects = collectEscapistTargetEffects(input.G, escapistCtx);
-  if (escapistActive && input.targetMonsterKey) {
-    const def = input.G.monsters?.[input.targetMonsterKey as MonsterKey] as
-      | { name?: string }
-      | undefined;
-    unsimulatedEffects.push({
-      key: `monster:${input.targetMonsterKey}:escapist_avoid`,
-      label: def?.name ?? input.targetMonsterKey,
-      reason:
-        "Escapist magiport can avoid projectile hits (>72px from aim point); sim models chase downtime only",
-    });
-  }
 
   const debuffLines: MonsterChaseUptimeResult["debuffLines"] = [];
   if (input.assumeFieldgenDampening && targetIsEscapist(input.G, input.targetMonsterKey)) {

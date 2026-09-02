@@ -141,6 +141,7 @@ export function buildCombatTimelineBreakdown(sim: CombatTimelineSimResult): DpsB
     warpOnHitDowntimeMs,
     escapistCount,
     escapistDowntimeMs,
+    escapistAvoidCount,
   } = tickState;
   const avgMobbingComboMult =
     mobbingComboProcCount > 0 ? mobbingComboMultSum / mobbingComboProcCount : 1;
@@ -404,7 +405,7 @@ export function buildCombatTimelineBreakdown(sim: CombatTimelineSimResult): DpsB
         key: "monster:escapist",
         label: "Escapist",
         dps: 0,
-        detail: `${escapistCount} ports · ${(escapistDowntimeMs / 1000).toFixed(
+        detail: `${escapistCount} ports · ${escapistAvoidCount} avoided · ${(escapistDowntimeMs / 1000).toFixed(
           1,
         )}s chase downtime (event sim)`,
       },

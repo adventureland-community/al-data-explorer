@@ -84,6 +84,11 @@ export function processDueTimelineAutoAttacks(
       hit = 0;
     }
 
+    if (ctx.escapistActive) {
+      hit = 0;
+      tickState.escapistAvoidCount += 1;
+    }
+
     const hpBeforeAuto = tickState.remainingHp;
     tickState.autoDamage += hit;
     if (hit > 0) {

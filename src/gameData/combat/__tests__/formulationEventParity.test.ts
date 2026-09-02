@@ -230,7 +230,10 @@ describe("formulation vs event sim parity", () => {
     });
     expect(formulation.abilityLines?.some((l) => l.key === "monster:escapist")).toBe(true);
     expect(event.abilityLines?.some((l) => l.key === "monster:escapist")).toBe(true);
-    expect(event.totalDps / formulation.totalDps).toBeCloseTo(1, 1);
+    expect(formulation.totalDps).toBe(0);
+    expect(event.totalDps).toBe(0);
+    expect(formulation.autoAttackDps).toBe(0);
+    expect(event.autoAttackDps).toBe(0);
   });
 
   it("fieldgen dampening on tinyp removes escapist penalty and shows dampened debuff", () => {
