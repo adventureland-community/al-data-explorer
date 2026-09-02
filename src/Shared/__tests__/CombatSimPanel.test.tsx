@@ -270,6 +270,64 @@ describe("CombatSimPanel monster ability debuffs", () => {
   });
 });
 
+describe("CombatSimPanel escapist tinyp", () => {
+  const warrior = { className: "warrior", ...G.classes.warrior };
+
+  it("shows fieldgen dampening checkbox only for escapist tinyp", () => {
+    const gear = { mainhand: matrixItemAtLevel("axe", 0) };
+
+    const { unmount } = render(
+      <GDataContext.Provider value={G}>
+        <CombatSimPanel
+          G={G}
+          characterClass={warrior}
+          level={80}
+          gear={gear}
+          targetMonster="tinyp"
+        />
+      </GDataContext.Provider>,
+    );
+
+    expect(screen.getByLabelText(/fieldgen dampening/i)).toBeInTheDocument();
+    unmount();
+
+    render(
+      <GDataContext.Provider value={G}>
+        <CombatSimPanel
+          G={G}
+          characterClass={warrior}
+          level={80}
+          gear={gear}
+          targetMonster="goo"
+        />
+      </GDataContext.Provider>,
+    );
+
+    expect(screen.queryByLabelText(/fieldgen dampening/i)).not.toBeInTheDocument();
+  });
+
+  it("shows escapist uptime line vs tinyp and dampened debuff when fieldgen toggled", () => {
+    const gear = { mainhand: matrixItemAtLevel("axe", 0) };
+
+    render(
+      <GDataContext.Provider value={G}>
+        <CombatSimPanel
+          G={G}
+          characterClass={warrior}
+          level={80}
+          gear={gear}
+          targetMonster="tinyp"
+        />
+      </GDataContext.Provider>,
+    );
+
+    expect(screen.getByTitle(/100% on projectile commence/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText(/fieldgen dampening/i));
+    expect(screen.getByTitle(/fieldgen0 within 300 range/i)).toBeInTheDocument();
+    expect(screen.queryByTitle(/100% on projectile commence/i)).not.toBeInTheDocument();
+  });
+});
+
 describe("CombatSimPanel heal weapons", () => {
   it("shows heal-weapon line and 0 DPS with cupid equipped", () => {
     const ranger = { className: "ranger", ...G.classes.ranger };

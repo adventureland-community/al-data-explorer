@@ -255,5 +255,17 @@ describe("formulation vs event sim parity", () => {
     expect(dampened.debuffLines?.some((l) => l.key === "dampened")).toBe(true);
     expect(dampened.abilityLines?.some((l) => l.key === "monster:escapist")).toBe(false);
     expect(dampened.totalDps).toBeGreaterThan(withPort.totalDps);
+
+    const eventDampened = estimateTotalDps(stats, tinyp, G, gear, {
+      classKey: "warrior",
+      targetMonsterKey: "tinyp",
+      assumeFieldgenDampening: true,
+      mode: "event",
+      rng: seededRng(0xfeed),
+    });
+    expect(eventDampened.debuffLines?.some((l) => l.key === "dampened")).toBe(true);
+    expect(eventDampened.abilityLines?.some((l) => l.key === "monster:escapist") ?? false).toBe(
+      false,
+    );
   });
 });

@@ -207,6 +207,18 @@ export function buildCombatTimelineBreakdown(sim: CombatTimelineSimResult): DpsB
     debuffLines.push(...playerOutgoingEvent.debuffLines(G));
   }
   debuffLines.push(...targetIncDmgAmp.debuffLines(G));
+  const chaseDebuffs = resolveMonsterChaseUptime({
+    G,
+    targetMonsterKey: options?.targetMonsterKey,
+    monsterAbilities: options?.monsterAbilities,
+    classKey: options?.classKey,
+    gear,
+    konamiSkin: options?.konamiSkin,
+    assumeFieldgenDampening: options?.assumeFieldgenDampening,
+  }).debuffLines;
+  if (chaseDebuffs.length > 0) {
+    debuffLines.push(...chaseDebuffs);
+  }
 
   const sustainLines: DpsBreakdown["sustainLines"] = [];
   const lifestealHp = sustainHp - potionHpTotal;
