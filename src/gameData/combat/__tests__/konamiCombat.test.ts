@@ -1,6 +1,7 @@
 import { estimateTotalDps, monsterToCombatEntity, resolveCombatStatsFromLoadout } from "../index";
 import { matrixItemAtLevel } from "../resolveCombatStats";
 import {
+  applyKonamiDamageGate,
   effectiveUseSkillRotation,
   konamiBlocksSkills,
   konamiDamageAllowed,
@@ -25,6 +26,11 @@ describe("konamiCombat", () => {
   it("allows damage only vs target lock monster type", () => {
     expect(konamiDamageAllowed({ konamiSkin: true, konamiTargetLock: "ent" }, "goo")).toBe(false);
     expect(konamiDamageAllowed({ konamiSkin: true, konamiTargetLock: "ent" }, "ent")).toBe(true);
+  });
+
+  it("applyKonamiDamageGate zeros damage when locked", () => {
+    expect(applyKonamiDamageGate(120, true)).toBe(0);
+    expect(applyKonamiDamageGate(120, false)).toBe(120);
   });
 });
 

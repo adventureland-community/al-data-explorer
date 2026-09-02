@@ -39,3 +39,8 @@ export function konamiOverlayLine(
       : `Auto-attack only · hostile skills blocked (target lock: ${lock})`,
   };
 }
+
+/** Server complete_attack: konami zeros dealt damage when target lock mismatches. */
+export function applyKonamiDamageGate(damage: number, konamiLocked: boolean): number {
+  return konamiLocked ? 0 : damage;
+}

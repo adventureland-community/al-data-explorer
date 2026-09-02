@@ -65,7 +65,7 @@ import {
 } from "./monsterOnHitPlayerDebuffs";
 import { isHealAttackWeapon } from "./healAttack";
 import { resolveCombatSimPolicy } from "./combatSimPolicy";
-import { konamiOverlayLine } from "./konamiCombat";
+import { konamiOverlayLine, applyKonamiDamageGate } from "./konamiCombat";
 import { mergeMonsterAbilities } from "./serverCombatOverrides";
 import { resolveOutgoingPlayerReflection } from "./outgoingPlayerReflection";
 import { buildSplashBreakdown } from "./totalDpsSplash";
@@ -319,10 +319,8 @@ export function estimateTotalDps(
 
   const konamiLine = konamiOverlayLine(options, options?.targetMonsterKey);
   if (konamiLine) abilityLinesExtra.push(konamiLine);
-  if (konamiLocked) {
-    hitDamage = 0;
-    hitDamageBeforeReflection = 0;
-  }
+  hitDamage = applyKonamiDamageGate(hitDamage, konamiLocked);
+  hitDamageBeforeReflection = applyKonamiDamageGate(hitDamageBeforeReflection, konamiLocked);
 
   let autoAttackDps = hitDamage * freq;
   let attackMultFromBuff = 1;

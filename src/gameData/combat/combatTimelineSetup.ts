@@ -34,6 +34,7 @@ import { createPlayerOutgoingEventSim } from "./playerOutgoingEventSim";
 import { createTargetIncDmgAmpEventSim } from "./targetIncDmgAmpEventSim";
 import { purifyKillBuffConfig } from "./killBuffDps";
 import { resolveCombatSimPolicy } from "./combatSimPolicy";
+import { applyKonamiDamageGate } from "./konamiCombat";
 import { monsterGoldstealEnabled, monsterGoldstealHitLandFactor } from "./monsterGoldsteal";
 import {
   fearAttackMultiplier,
@@ -178,11 +179,9 @@ export function buildCombatTimelineRun(
     ? 1
     : perSwingHit * attackMultiplier * fearMult;
   let scaledBaseHit = dynamicMobbingCombo ? baseAutoHit : baseAutoHit * comboMult;
-  if (konamiLocked) {
-    scaledBaseHit = 0;
-    perSwingHit = 0;
-    perSwingReflectionHit = 0;
-  }
+  scaledBaseHit = applyKonamiDamageGate(scaledBaseHit, konamiLocked);
+  perSwingHit = applyKonamiDamageGate(perSwingHit, konamiLocked);
+  perSwingReflectionHit = applyKonamiDamageGate(perSwingReflectionHit, konamiLocked);
   const reflectionRiskHit = (target as { "1hp"?: boolean })["1hp"]
     ? 0
     : perSwingReflectionHit * comboMult * fearMult;
