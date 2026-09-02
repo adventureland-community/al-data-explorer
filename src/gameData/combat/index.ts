@@ -63,6 +63,11 @@ export {
   mobbingComboEligible,
   useDynamicMobbingCombo,
 } from "./comboMobbing";
+export {
+  collectModeledPurifyStripKeys,
+  isPurifyStrippableCondition,
+  resolvePurifyStripCount,
+} from "./purifyStrip";
 export { resolveBestAutoSwing, isAttackShareMultiTargetSkill } from "./attackShareDps";
 export {
   collectMonsterSpawnConditionKeys,

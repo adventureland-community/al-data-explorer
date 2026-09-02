@@ -13,6 +13,7 @@ import {
 } from "./mpPoolModel";
 import { rollMpAfterConsume } from "./restoreMp";
 import { cleaveAoeTargetMultiplier, isRangeAoeSkill, resolveSkillCastMpCost } from "./skillMpCost";
+import { resolvePurifyStripCount } from "./purifyStrip";
 import { expectedSkillDamageMultiplier, rollSkillDamageMultiplier } from "./skillDamageMultipliers";
 import {
   skillConsumeRequirementsMet,
@@ -110,6 +111,7 @@ export type TimedSkillContext = {
   assumeConsumables?: boolean;
   inventory?: string[];
   simOptions?: CombatSimOptions;
+  classKey?: string;
   /** Freeze ability attr0 from gear (snowball bonus damage vs monsters). */
   freezeAttr0?: number;
   assumeMpPotions?: boolean;
@@ -222,7 +224,10 @@ function skillToTimed(
   const aoeMult = isRangeAoeSkill(key) ? cleaveAoeTargetMultiplier(splashTargetCount) : 1;
 
   if (skill.damage && skill.damage > 0) {
-    const stripCount = key === "purify" ? ctx.simOptions?.targetStripConditionCount ?? 0 : 0;
+    const stripCount =
+      key === "purify" && ctx.G
+        ? resolvePurifyStripCount(ctx.G, { ...ctx.simOptions, classKey: ctx.classKey })
+        : 0;
     let fixedAttack = skill.damage + stripCount * 400;
     if (key === "snowball" && ctx.freezeAttr0 && ctx.freezeAttr0 > 0) {
       fixedAttack += 10 * ctx.freezeAttr0 * ctx.freezeAttr0;
@@ -412,6 +417,7 @@ export function collectTimedClassSkills(
     assumeConsumables,
     inventory,
     simOptions,
+    classKey,
     freezeAttr0,
     assumeMpPotions: assumeMpPotions ?? simOptions?.assumeMpPotions,
     G,
@@ -736,7 +742,9 @@ export function estimateTimedSkillsDps(
     let perHit = 0;
     if (entry?.damage && entry.damage > 0) {
       const stripCount =
-        skill.key === "purify" ? options.simOptions?.targetStripConditionCount ?? 0 : 0;
+        skill.key === "purify"
+          ? resolvePurifyStripCount(G, { ...options.simOptions, classKey: options.classKey })
+          : 0;
       let fixedAttack = entry.damage + stripCount * 400;
       if (skill.key === "snowball" && options.gear) {
         const freezeAttr0 =

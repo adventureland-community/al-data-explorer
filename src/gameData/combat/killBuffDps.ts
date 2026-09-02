@@ -1,6 +1,7 @@
 import { CustomGData } from "../../GDataContext";
 import { estimateHitDamage, type HitDamageTarget } from "./estimateHitDamage";
 import { resolveSkillCastMpCost } from "./skillMpCost";
+import { resolvePurifyStripCount } from "./purifyStrip";
 import type { ClassBuffUplift } from "./classBuffDps";
 import type { CombatSimOptions } from "./types";
 import { gConditionEntry, gSkill } from "./gIndexTypes";
@@ -17,7 +18,7 @@ function purifyDamagePerCast(
 ): number {
   const skill = gSkill(G, "purify");
   if (!skill?.damage) return 0;
-  const stripCount = simOptions?.targetStripConditionCount ?? 0;
+  const stripCount = resolvePurifyStripCount(G, simOptions);
   const fixedAttack = skill.damage + stripCount * 400;
   return estimateHitDamage(
     {

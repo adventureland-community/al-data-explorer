@@ -31,6 +31,8 @@ export type GConditionEntry = {
   incdmgamp?: number;
   debuff?: boolean;
   buff?: boolean;
+  /** Server purify skips persistent spawn buffs (fullguardx, etc.). */
+  persistent?: boolean;
   armor?: number;
   evasion?: number;
   resistance?: number;

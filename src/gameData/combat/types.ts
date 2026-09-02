@@ -122,7 +122,7 @@ export type CombatSimOptions = {
   inventory?: string[];
   /** Merchant throw: item name to throw (must have attack or armor). */
   throwItem?: string;
-  /** Purify: extra buffs/debuffs stripped on target (+400 pure damage each). */
+  /** Purify: extra buffs/debuffs stripped beyond modeled target debuffs (+400 pure each). */
   targetStripConditionCount?: number;
   /** Merchant gold pool for dartgun / attack gold cap (omit = unlimited). */
   playerGold?: number;

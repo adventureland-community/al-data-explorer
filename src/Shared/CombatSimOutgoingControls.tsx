@@ -248,14 +248,14 @@ export function CombatSimOutgoingControls({
           size="small"
           fullWidth
           type="number"
-          label="Purify strip count"
+          label="Extra purify strips"
           value={targetStripConditionCount > 0 ? targetStripConditionCount : ""}
           onChange={(e) =>
             setTargetStripConditionCount(
               Math.min(20, Math.max(0, Number(e.target.value) || 0)),
             )
           }
-          helperText="+400 pure per buff/debuff stripped"
+          helperText="+400 pure each · assumed target debuffs (marked, rotation debuffs) auto-included"
         />
       )}
       {characterClass.className === "merchant" && (
