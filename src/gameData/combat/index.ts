@@ -69,19 +69,24 @@ export {
   resolvePurifyStripCount,
 } from "./purifyStrip";
 export {
+  collectEscapistTargetEffects,
   combinedCombatChaseUptimeMultiplier,
   escapistAbilityLine,
   escapistApplies,
+  resolveMonsterChaseUptime,
   warpOnHitAbilityLine,
   warpOnHitChance,
   warpOnHitUptimeMultiplier,
   WARP_ON_HIT_REPOSITION_MS,
+  type MonsterChaseUptimeInput,
+  type MonsterChaseUptimeResult,
 } from "./monsterCombatUptime";
 export {
   playerAttackUsesProjectile,
   resolvePlayerProjectileKey,
-  skillAttackUsesProjectile,
   targetIsEscapist,
+  type EscapistContext,
+  type ProjectileLoadoutContext,
 } from "./projectileAttacks";
 export {
   collectModeledTargetConditionKeys,
@@ -103,7 +108,6 @@ export {
   monsterLifestealHealPerSecond,
   monsterSelfHealPerSecond,
   resolveMonsterAbilityConditionKey,
-  collectEscapistTargetEffects,
   collectSkippedMonsterAbilityEffects,
   type MonsterAbilityDef,
 } from "./monsterAbilityIncoming";

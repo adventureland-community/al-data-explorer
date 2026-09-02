@@ -325,6 +325,7 @@ function computeBreakdown(args: {
   konamiSkin: boolean;
   konamiTargetLock?: MonsterKey;
   assumeMarked: boolean;
+  assumeFieldgenDampening: boolean;
   assumeConsumables: boolean;
   potionSim: PotionSimConfig;
   assumeWithdrawal: boolean;
@@ -349,6 +350,7 @@ function computeBreakdown(args: {
     assumeChargeBuffs,
     useSkillRotation,
     assumeMarked,
+    assumeFieldgenDampening,
     assumeConsumables,
     potionSim,
     assumeWithdrawal,
@@ -379,6 +381,7 @@ function computeBreakdown(args: {
   const skillOpts = {
     useSkillRotation,
     assumeMarked,
+    assumeFieldgenDampening,
     assumeConsumables,
     potionSim,
     inventory: assumeConsumables ? undefined : skillInventory,
@@ -549,6 +552,7 @@ export function CombatSimPanel({
     assumeChargeBuffs,
     useSkillRotation,
     assumeMarked,
+    assumeFieldgenDampening,
     assumeConsumables,
     potionSim,
     assumeWithdrawal,
@@ -604,6 +608,7 @@ export function CombatSimPanel({
       assumeChargeBuffs,
       useSkillRotation,
       assumeMarked,
+      assumeFieldgenDampening,
       assumeConsumables,
       potionSim,
       assumeWithdrawal,
@@ -633,6 +638,7 @@ export function CombatSimPanel({
     assumeChargeBuffs,
     useSkillRotation,
     assumeMarked,
+    assumeFieldgenDampening,
     assumeConsumables,
     potionSim,
     assumeWithdrawal,
@@ -752,6 +758,7 @@ export function CombatSimPanel({
         assumeChargeBuffs,
         useSkillRotation,
         assumeMarked,
+        assumeFieldgenDampening,
         assumeConsumables,
         potionSim,
         assumeWithdrawal,

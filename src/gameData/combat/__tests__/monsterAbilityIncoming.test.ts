@@ -1,7 +1,7 @@
 import { readFileSync } from "fs";
 import { join } from "path";
 
-import { estimateMonsterAbilityIncoming, collectSkippedMonsterAbilityEffects, collectEscapistTargetEffects } from "../monsterAbilityIncoming";
+import { estimateMonsterAbilityIncoming, collectSkippedMonsterAbilityEffects, collectEscapistTargetEffects } from "../index";
 import {
   estimateIncomingDps,
   estimateTotalDps,
@@ -104,7 +104,7 @@ describe("monster aura abilities", () => {
       G,
     });
     expect(
-      collectEscapistTargetEffects(G, "tinyp", { classKey: "warrior", gear }),
+      collectEscapistTargetEffects(G, { targetMonsterKey: "tinyp", classKey: "warrior", gear }),
     ).toHaveLength(0);
 
     const vsGoo = estimateTotalDps(stats, goo, G, gear, {
@@ -118,7 +118,30 @@ describe("monster aura abilities", () => {
     expect(vsTinyp.abilityLines?.some((l) => l.key === "monster:escapist")).toBe(true);
     expect(vsTinyp.totalDps).toBeLessThan(vsGoo.totalDps);
     expect(vsTinyp.unsimulatedEffects?.some((e) => e.key === "monster:tinyp:escapist")).toBeFalsy();
-    expect(collectEscapistTargetEffects(G, "goo")).toHaveLength(0);
+    expect(collectEscapistTargetEffects(G, { targetMonsterKey: "goo" })).toHaveLength(0);
+  });
+
+  it("fieldgen dampening suppresses escapist chase downtime vs tinyp", () => {
+    const tinyp = monsterToCombatEntityFromG(G, G.monsters.tinyp);
+    const gear = { mainhand: matrixItemAtLevel("axe", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: warrior,
+      level: 80,
+      gear,
+      G,
+    });
+    const withPort = estimateTotalDps(stats, tinyp, G, gear, {
+      classKey: "warrior",
+      targetMonsterKey: "tinyp",
+    });
+    const dampened = estimateTotalDps(stats, tinyp, G, gear, {
+      classKey: "warrior",
+      targetMonsterKey: "tinyp",
+      assumeFieldgenDampening: true,
+    });
+    expect(withPort.abilityLines?.some((l) => l.key === "monster:escapist")).toBe(true);
+    expect(dampened.abilityLines?.some((l) => l.key === "monster:escapist")).toBe(false);
+    expect(dampened.totalDps).toBeGreaterThan(withPort.totalDps);
   });
 
   it("orboftemporal temporalsurge is flagged as spawn hasten, not gear DPS", () => {

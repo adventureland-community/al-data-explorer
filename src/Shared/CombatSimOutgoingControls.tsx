@@ -14,6 +14,7 @@ import { MonsterKey } from "typed-adventureland";
 import { CustomGData } from "../GDataContext";
 import type { LoadoutClassDef } from "../gameData/loadoutStats";
 import type { SelectedCharacterClass } from "../GearPlanner/types";
+import { targetIsEscapist } from "../gameData/combat/projectileAttacks";
 import { PotionSimPicker } from "./PotionSimPicker";
 import { SkillConsumablePicker } from "./SkillConsumablePicker";
 import { CombatSimSplashTargetOverrides } from "./CombatSimSplashTargetOverrides";
@@ -50,6 +51,7 @@ export function CombatSimOutgoingControls({
     konamiSkin,
     effectiveKonamiTargetLock,
     assumeMarked,
+    assumeFieldgenDampening,
     assumeConsumables,
     skillInventory,
     potionSim,
@@ -71,6 +73,7 @@ export function CombatSimOutgoingControls({
     setKonamiSkin,
     setKonamiTargetLock,
     setAssumeMarked,
+    setAssumeFieldgenDampening,
     setAssumeConsumables,
     setSkillInventory,
     setPotionSim,
@@ -81,6 +84,8 @@ export function CombatSimOutgoingControls({
     setThrowItem,
     setAssumeChargeBuffs,
   } = actions;
+
+  const targetIsEscapistMonster = targetIsEscapist(G, targetMonster);
 
   return (
     <>
@@ -176,6 +181,22 @@ export function CombatSimOutgoingControls({
           </Typography>
         }
       />
+      {targetIsEscapistMonster && (
+        <FormControlLabel
+          control={
+            <Checkbox
+              size="small"
+              checked={assumeFieldgenDampening}
+              onChange={(_, v) => setAssumeFieldgenDampening(v)}
+            />
+          }
+          label={
+            <Typography variant="caption" color="text.secondary">
+              Assume fieldgen dampening (suppress escapist port)
+            </Typography>
+          }
+        />
+      )}
       <FormControlLabel
         control={
           <Checkbox

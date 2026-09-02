@@ -1,6 +1,4 @@
 import type { CustomGData } from "../../GDataContext";
-import { escapistApplies } from "./monsterCombatUptime";
-import type { ProjectileGear } from "./projectileAttacks";
 import {
   conditionAffectsIncomingDps,
   conditionDebuffLine,
@@ -96,37 +94,6 @@ export function collectSkippedMonsterAbilityEffects(
     });
   }
   return rows;
-}
-
-/**
- * G.monsters.*.escapist — server teleports the monster on projectile commence unless
- * dampened near fieldgen0. Modeled when the loadout uses projectile attacks.
- */
-export function collectEscapistTargetEffects(
-  G: CustomGData,
-  targetMonsterKey?: string,
-  options?: {
-    classKey?: string;
-    gear?: ProjectileGear;
-    konamiSkin?: boolean;
-  },
-): { key: string; label: string; reason: string }[] {
-  if (!targetMonsterKey) return [];
-  const def = G.monsters?.[targetMonsterKey as MonsterKey] as
-    | { escapist?: boolean; name?: string }
-    | undefined;
-  if (!def?.escapist) return [];
-  if (escapistApplies(G, targetMonsterKey, options?.classKey, options?.gear, options?.konamiSkin)) {
-    return [];
-  }
-  return [
-    {
-      key: `monster:${targetMonsterKey}:escapist`,
-      label: def.name ?? targetMonsterKey,
-      reason:
-        "Escapist — teleports on projectile commence unless dampened (fieldgen); not modeled for this loadout",
-    },
-  ];
 }
 
 const SELF_HEAL_ABILITY_KEYS = ["self_healing", "heal", "healing"] as const;

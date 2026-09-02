@@ -1,14 +1,36 @@
 import type { CustomGData } from "../../GDataContext";
 import type { MonsterAbilityDef } from "./monsterAbilityIncoming";
 import type { TimelineTickState } from "./combatTimelineTickState";
+import type { MonsterKey } from "./gIndexTypes";
 import {
   playerAttackUsesProjectile,
   targetIsEscapist,
+  type EscapistContext,
   type ProjectileGear,
 } from "./projectileAttacks";
+import { mergeMonsterAbilities } from "./serverCombatOverrides";
 
 /** Estimated chase/re-engage time after warp_on_hit / escapist port (server has no fixed constant). */
 export const WARP_ON_HIT_REPOSITION_MS = 2000;
+
+export type MonsterChaseUptimeInput = {
+  G: CustomGData;
+  targetMonsterKey?: string;
+  monsterAbilities?: Record<string, MonsterAbilityDef>;
+  classKey?: string;
+  gear?: ProjectileGear;
+  konamiSkin?: boolean;
+  assumeFieldgenDampening?: boolean;
+  hitFrequency?: number;
+};
+
+export type MonsterChaseUptimeResult = {
+  warpChance: number;
+  escapistActive: boolean;
+  chaseUptimeMult: number;
+  abilityLines: { key: string; label: string; dps: number; detail?: string }[];
+  unsimulatedEffects: { key: string; label: string; reason: string }[];
+};
 
 /** Server: Math.random() < target.a.warp_on_hit.attr0 on surviving hits. */
 export function warpOnHitChance(
@@ -28,9 +50,12 @@ export function warpOnHitUptimeMultiplier(
   hitFrequency: number,
   repositionMs = WARP_ON_HIT_REPOSITION_MS,
 ): number {
-  if (warpChance <= 0 || hitFrequency <= 0 || repositionMs <= 0) return 1;
-  const downtimeFrac = warpChance * (repositionMs / 1000) * hitFrequency;
-  return 1 / (1 + downtimeFrac);
+  return combinedCombatChaseUptimeMultiplier({
+    warpChance,
+    escapistActive: false,
+    hitFrequency,
+    repositionMs,
+  });
 }
 
 export function warpOnHitAbilityLine(
@@ -83,18 +108,46 @@ export function applyWarpOnHitAfterHit(args: {
   args.tickState.warpOnHitCount += 1;
 }
 
+function escapistContextFromInput(input: MonsterChaseUptimeInput): EscapistContext {
+  return {
+    targetMonsterKey: input.targetMonsterKey,
+    classKey: input.classKey,
+    gear: input.gear,
+    konamiSkin: input.konamiSkin,
+    assumeFieldgenDampening: input.assumeFieldgenDampening,
+  };
+}
+
 /** G.monsters.*.escapist — server ports target on projectile commence unless dampened near fieldgen0. */
-export function escapistApplies(
-  G: CustomGData,
-  targetMonsterKey?: string,
-  classKey?: string,
-  gear?: ProjectileGear,
-  konamiSkin?: boolean,
-): boolean {
+export function escapistApplies(G: CustomGData, ctx: EscapistContext): boolean {
+  if (ctx.assumeFieldgenDampening) return false;
   return (
-    targetIsEscapist(G, targetMonsterKey) &&
-    playerAttackUsesProjectile(G, gear, classKey, konamiSkin)
+    targetIsEscapist(G, ctx.targetMonsterKey) &&
+    playerAttackUsesProjectile(G, ctx)
   );
+}
+
+/**
+ * G.monsters.*.escapist — unsimulated when escapist target but loadout cannot trigger ports.
+ */
+export function collectEscapistTargetEffects(
+  G: CustomGData,
+  ctx: EscapistContext,
+): { key: string; label: string; reason: string }[] {
+  if (!ctx.targetMonsterKey) return [];
+  const def = G.monsters?.[ctx.targetMonsterKey as MonsterKey] as
+    | { escapist?: boolean; name?: string }
+    | undefined;
+  if (!def?.escapist) return [];
+  if (escapistApplies(G, ctx)) return [];
+  return [
+    {
+      key: `monster:${ctx.targetMonsterKey}:escapist`,
+      label: def.name ?? ctx.targetMonsterKey,
+      reason:
+        "Escapist — teleports on projectile commence unless dampened (fieldgen); not modeled for this loadout",
+    },
+  ];
 }
 
 /**
@@ -131,6 +184,45 @@ export function escapistAbilityLine(
   };
 }
 
+/** Shared chase uptime for formulation, event sim, and unsimulated flags. */
+export function resolveMonsterChaseUptime(input: MonsterChaseUptimeInput): MonsterChaseUptimeResult {
+  const escapistCtx = escapistContextFromInput(input);
+  const mergedMonsterAbilities = mergeMonsterAbilities(
+    input.targetMonsterKey,
+    input.monsterAbilities,
+  );
+  const warpChance = warpOnHitChance(mergedMonsterAbilities);
+  const escapistActive = escapistApplies(input.G, escapistCtx);
+  const unsimulatedEffects = collectEscapistTargetEffects(input.G, escapistCtx);
+
+  const abilityLines: MonsterChaseUptimeResult["abilityLines"] = [];
+  let chaseUptimeMult = 1;
+  const hitFrequency = input.hitFrequency ?? 0;
+  if (hitFrequency > 0 && (warpChance > 0 || escapistActive)) {
+    chaseUptimeMult = combinedCombatChaseUptimeMultiplier({
+      warpChance,
+      escapistActive,
+      hitFrequency,
+    });
+    if (warpChance > 0 && chaseUptimeMult < 1) {
+      const warpLine = warpOnHitAbilityLine(warpChance, chaseUptimeMult);
+      if (warpLine) abilityLines.push(warpLine);
+    }
+    if (escapistActive && chaseUptimeMult < 1) {
+      const escapistLine = escapistAbilityLine(chaseUptimeMult);
+      if (escapistLine) abilityLines.push(escapistLine);
+    }
+  }
+
+  return {
+    warpChance,
+    escapistActive,
+    chaseUptimeMult,
+    abilityLines,
+    unsimulatedEffects,
+  };
+}
+
 /** Event sim: escapist port at projectile commence (always, not kill-gated). */
 export function applyEscapistAfterProjectileCommence(args: {
   escapistActive: boolean;
@@ -143,3 +235,4 @@ export function applyEscapistAfterProjectileCommence(args: {
   args.tickState.escapistDowntimeMs += delay;
   args.tickState.escapistCount += 1;
 }
+

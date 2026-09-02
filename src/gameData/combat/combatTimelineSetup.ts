@@ -36,7 +36,7 @@ import { purifyKillBuffConfig } from "./killBuffDps";
 import { resolveCombatSimPolicy } from "./combatSimPolicy";
 import { applyKonamiDamageGate } from "./konamiCombat";
 import { monsterGoldstealEnabled, monsterGoldstealHitLandFactor } from "./monsterGoldsteal";
-import { escapistApplies, warpOnHitChance } from "./monsterCombatUptime";
+import { resolveMonsterChaseUptime } from "./monsterCombatUptime";
 import { mergeMonsterAbilities } from "./serverCombatOverrides";
 import {
   fearAttackMultiplier,
@@ -407,18 +407,17 @@ export function buildCombatTimelineRun(
     scalars.attackFreq *= poisonFreqMult;
   }
 
-  const mergedMonsterAbilities = mergeMonsterAbilities(
-    options?.targetMonsterKey,
-    options?.monsterAbilities,
-  );
-  const warpOnHit = warpOnHitChance(mergedMonsterAbilities);
-  const escapistActive = escapistApplies(
+  const chaseEvent = resolveMonsterChaseUptime({
     G,
-    options?.targetMonsterKey,
-    options?.classKey,
+    targetMonsterKey: options?.targetMonsterKey,
+    monsterAbilities: options?.monsterAbilities,
+    classKey: options?.classKey,
     gear,
-    options?.konamiSkin,
-  );
+    konamiSkin: options?.konamiSkin,
+    assumeFieldgenDampening: options?.assumeFieldgenDampening,
+  });
+  const warpOnHit = chaseEvent.warpChance;
+  const escapistActive = chaseEvent.escapistActive;
 
   const playerOutgoingEvent = createPlayerOutgoingEventSim(G, {
     targetMonsterKey: options?.targetMonsterKey,

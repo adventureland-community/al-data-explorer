@@ -5,19 +5,24 @@ import { gItem, gMonster, gSkill } from "./gIndexTypes";
 
 export type ProjectileGear = { mainhand?: { name?: string } | null };
 
+export type ProjectileLoadoutContext = {
+  classKey?: string;
+  gear?: ProjectileGear;
+  konamiSkin?: boolean;
+  assumeFieldgenDampening?: boolean;
+};
+
+export type EscapistContext = ProjectileLoadoutContext & {
+  targetMonsterKey?: string;
+};
+
 /**
  * Mirror server commence_attack projectile resolution for player attackers.
  * @see adventureland_mongodb node/server.js PROJECTILE LOGIC
  */
 export function resolvePlayerProjectileKey(
   G: CustomGData,
-  args: {
-    classKey?: string;
-    gear?: ProjectileGear;
-    atype?: string;
-    attackerProjectile?: string;
-    konamiSkin?: boolean;
-  },
+  args: ProjectileLoadoutContext & { atype?: string; attackerProjectile?: string },
 ): string | undefined {
   let projectile: string | null = null;
   if (args.classKey) {
@@ -45,23 +50,9 @@ export function resolvePlayerProjectileKey(
 
 export function playerAttackUsesProjectile(
   G: CustomGData,
-  gear?: ProjectileGear,
-  classKey?: string,
-  konamiSkin?: boolean,
+  ctx: ProjectileLoadoutContext = {},
 ): boolean {
-  return Boolean(resolvePlayerProjectileKey(G, { classKey, gear, atype: "attack", konamiSkin }));
-}
-
-export function skillAttackUsesProjectile(
-  G: CustomGData,
-  skillKey: string,
-  classKey?: string,
-  gear?: ProjectileGear,
-  konamiSkin?: boolean,
-): boolean {
-  return Boolean(
-    resolvePlayerProjectileKey(G, { classKey, gear, atype: skillKey, konamiSkin }),
-  );
+  return Boolean(resolvePlayerProjectileKey(G, { ...ctx, atype: "attack" }));
 }
 
 export function targetIsEscapist(G: CustomGData, targetMonsterKey?: string): boolean {

@@ -19,12 +19,11 @@ import { playerDreturnReturnDps } from "./fearAndSneak";
 import { conditionDebuffLine, playerPoisonedFrequencyMultiplier } from "./gConditions";
 import { gSkill } from "./gIndexTypes";
 import { mapProcMultipliers } from "./mapProcMultipliers";
+import { collectSkippedMonsterAbilityEffects } from "./monsterAbilityIncoming";
 import {
   collectEscapistTargetEffects,
-  collectSkippedMonsterAbilityEffects,
-} from "./monsterAbilityIncoming";
-import {
   escapistAbilityLine,
+  resolveMonsterChaseUptime,
   warpOnHitAbilityLine,
   warpOnHitChance,
 } from "./monsterCombatUptime";
@@ -280,10 +279,12 @@ export function buildCombatTimelineBreakdown(sim: CombatTimelineSimResult): DpsB
   const eventUnsimulated = [
     ...(onHitUnsimulated ?? []),
     ...collectSkippedMonsterAbilityEffects(G, options?.monsterAbilities),
-    ...collectEscapistTargetEffects(G, options?.targetMonsterKey, {
+    ...collectEscapistTargetEffects(G, {
+      targetMonsterKey: options?.targetMonsterKey,
       classKey: options?.classKey,
       gear,
       konamiSkin: options?.konamiSkin,
+      assumeFieldgenDampening: options?.assumeFieldgenDampening,
     }),
   ];
 

@@ -23,6 +23,8 @@ type OutgoingPanelProps = {
   onUseSkillRotationChange?: (value: boolean) => void;
   assumeMarked?: boolean;
   onAssumeMarkedChange?: (value: boolean) => void;
+  assumeFieldgenDampening?: boolean;
+  onAssumeFieldgenDampeningChange?: (value: boolean) => void;
   assumeConsumables?: boolean;
   onAssumeConsumablesChange?: (value: boolean) => void;
   assumeMpPotions?: boolean;
@@ -58,6 +60,7 @@ export type CombatSimOutgoingState = {
   konamiSkin: boolean;
   effectiveKonamiTargetLock: MonsterKey | undefined;
   assumeMarked: boolean;
+  assumeFieldgenDampening: boolean;
   assumeConsumables: boolean;
   skillInventory: string[];
   potionSim: PotionSimConfig;
@@ -79,6 +82,7 @@ export type CombatSimOutgoingActions = {
   setKonamiSkin: (value: boolean) => void;
   setKonamiTargetLock: (key: MonsterKey) => void;
   setAssumeMarked: (value: boolean) => void;
+  setAssumeFieldgenDampening: (value: boolean) => void;
   setAssumeConsumables: (value: boolean) => void;
   setSkillInventory: (items: string[]) => void;
   setPotionSim: (config: PotionSimConfig) => void;
@@ -115,6 +119,8 @@ export function useCombatSimOutgoingState(
     onUseSkillRotationChange,
     assumeMarked: markedProp,
     onAssumeMarkedChange,
+    assumeFieldgenDampening: fieldgenProp,
+    onAssumeFieldgenDampeningChange,
     assumeConsumables: consumablesProp,
     onAssumeConsumablesChange,
     assumeMpPotions,
@@ -154,6 +160,11 @@ export function useCombatSimOutgoingState(
   const [internalMarked, setInternalMarked] = useState(false);
   const assumeMarked = markedProp ?? internalMarked;
   const setAssumeMarked = onAssumeMarkedChange ?? setInternalMarked;
+
+  const [internalFieldgenDampening, setInternalFieldgenDampening] = useState(false);
+  const assumeFieldgenDampening = fieldgenProp ?? internalFieldgenDampening;
+  const setAssumeFieldgenDampening =
+    onAssumeFieldgenDampeningChange ?? setInternalFieldgenDampening;
 
   const [internalConsumables, setInternalConsumables] = useState(true);
   const assumeConsumables = consumablesProp ?? internalConsumables;
@@ -286,6 +297,7 @@ export function useCombatSimOutgoingState(
       konamiSkin,
       effectiveKonamiTargetLock,
       assumeMarked,
+      assumeFieldgenDampening,
       assumeConsumables,
       skillInventory,
       potionSim,
@@ -308,6 +320,7 @@ export function useCombatSimOutgoingState(
       konamiSkin,
       effectiveKonamiTargetLock,
       assumeMarked,
+      assumeFieldgenDampening,
       assumeConsumables,
       skillInventory,
       potionSim,
@@ -331,6 +344,7 @@ export function useCombatSimOutgoingState(
       setKonamiSkin,
       setKonamiTargetLock,
       setAssumeMarked,
+      setAssumeFieldgenDampening,
       setAssumeConsumables,
       setSkillInventory,
       setPotionSim,
@@ -349,6 +363,7 @@ export function useCombatSimOutgoingState(
       setKonamiSkin,
       setKonamiTargetLock,
       setAssumeMarked,
+      setAssumeFieldgenDampening,
       setAssumeConsumables,
       setSkillInventory,
       setPotionSim,

@@ -1,10 +1,12 @@
 import {
   combinedCombatChaseUptimeMultiplier,
+  escapistApplies,
   rollWarpOnHitDowntime,
   warpOnHitChance,
   warpOnHitUptimeMultiplier,
   WARP_ON_HIT_REPOSITION_MS,
 } from "../monsterCombatUptime";
+import { loadCombatTestG } from "../testing/combatTestFixtures";
 
 describe("warp_on_hit uptime", () => {
   it("reads attr0 as probability from G monster abilities", () => {
@@ -45,5 +47,25 @@ describe("escapist uptime", () => {
       hitFrequency: 1,
     });
     expect(mult).toBeCloseTo(1 / 3, 5);
+  });
+
+  it("respects fieldgen dampening override", () => {
+    const G = loadCombatTestG();
+    expect(
+      escapistApplies(G, {
+        targetMonsterKey: "tinyp",
+        classKey: "warrior",
+        gear: { mainhand: { name: "axe" } },
+        assumeFieldgenDampening: true,
+      }),
+    ).toBe(false);
+    expect(
+      escapistApplies(G, {
+        targetMonsterKey: "tinyp",
+        classKey: "warrior",
+        gear: { mainhand: { name: "axe" } },
+        assumeFieldgenDampening: false,
+      }),
+    ).toBe(true);
   });
 });

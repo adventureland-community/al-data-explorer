@@ -56,7 +56,6 @@ import {
   monsterDegenPerSecond,
   monsterLifestealHealPerSecond,
   monsterSelfHealPerSecond,
-  collectEscapistTargetEffects,
   collectSkippedMonsterAbilityEffects,
 } from "./monsterAbilityIncoming";
 import {
@@ -68,11 +67,7 @@ import { resolveCombatSimPolicy } from "./combatSimPolicy";
 import { konamiOverlayLine, applyKonamiDamageGate } from "./konamiCombat";
 import { mergeMonsterAbilities } from "./serverCombatOverrides";
 import {
-  combinedCombatChaseUptimeMultiplier,
-  escapistAbilityLine,
-  escapistApplies,
-  warpOnHitAbilityLine,
-  warpOnHitChance,
+  resolveMonsterChaseUptime,
 } from "./monsterCombatUptime";
 import { resolveOutgoingPlayerReflection } from "./outgoingPlayerReflection";
 import { buildSplashBreakdown } from "./totalDpsSplash";
@@ -716,35 +711,20 @@ export function estimateTotalDps(
     });
   }
 
-  const mergedMonsterAbilities = mergeMonsterAbilities(
-    options?.targetMonsterKey,
-    options?.monsterAbilities,
-  );
-  const warpChance = warpOnHitChance(mergedMonsterAbilities);
-  const escapistActive = escapistApplies(
+  const chaseUptime = resolveMonsterChaseUptime({
     G,
-    options?.targetMonsterKey,
-    options?.classKey,
+    targetMonsterKey: options?.targetMonsterKey,
+    monsterAbilities: options?.monsterAbilities,
+    classKey: options?.classKey,
     gear,
-    options?.konamiSkin,
-  );
-  let chaseUptimeMult = 1;
-  if (warpChance > 0 || escapistActive) {
-    const hitFrequency =
-      freq + damagingSkillLineHitFrequency(G, skillLines, options?.splashTargetCount ?? 0);
-    chaseUptimeMult = combinedCombatChaseUptimeMultiplier({
-      warpChance,
-      escapistActive,
-      hitFrequency,
-    });
-    if (warpChance > 0 && chaseUptimeMult < 1) {
-      const warpLine = warpOnHitAbilityLine(warpChance, chaseUptimeMult);
-      if (warpLine) lines.push(warpLine);
-    }
-    if (escapistActive && chaseUptimeMult < 1) {
-      const escapistLine = escapistAbilityLine(chaseUptimeMult);
-      if (escapistLine) lines.push(escapistLine);
-    }
+    konamiSkin: options?.konamiSkin,
+    assumeFieldgenDampening: options?.assumeFieldgenDampening,
+    hitFrequency:
+      freq + damagingSkillLineHitFrequency(G, skillLines, options?.splashTargetCount ?? 0),
+  });
+  const { chaseUptimeMult } = chaseUptime;
+  if (chaseUptime.abilityLines.length > 0) {
+    lines.push(...chaseUptime.abilityLines);
   }
 
   const scaledAutoAttackDps =
@@ -839,11 +819,7 @@ export function estimateTotalDps(
     ...(unsimulatedEffects ?? []),
     ...(skillUnsimulated ?? []),
     ...collectSkippedMonsterAbilityEffects(G, options?.monsterAbilities),
-    ...collectEscapistTargetEffects(G, options?.targetMonsterKey, {
-      classKey: options?.classKey,
-      gear,
-      konamiSkin: options?.konamiSkin,
-    }),
+    ...chaseUptime.unsimulatedEffects,
   ];
 
   return collapseInvincibleBreakdown(G, effectiveTarget, {
