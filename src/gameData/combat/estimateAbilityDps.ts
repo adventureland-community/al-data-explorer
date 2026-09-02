@@ -18,6 +18,7 @@ import {
   sugarrushFrequencyBonus,
 } from "./gConditions";
 import { abilityProcRateOnMap, type MapProcMultipliers } from "./mapProcMultipliers";
+import { blendedPoisonProcRate } from "./abilityProc";
 import { gearConditionProcsBlocked } from "./targetImmunity";
 import type { CombatEntity } from "./types";
 import type { HitDamageTarget } from "./estimateHitDamage";
@@ -82,6 +83,8 @@ export function estimateAbilityDps(
      * Defaults to raw `source.attack` when omitted.
      */
     hitDamage?: number;
+    /** Rogue pcoat poisonous buff uptime — guarantees poison on proccing hits while active. */
+    poisonousBuffUptime?: number;
   },
 ): {
   abilityDps: number;
@@ -162,6 +165,19 @@ export function estimateAbilityDps(
       }
       case "debuff":
         if (procsBlocked || !onHitConditionAppliesForKey(outcome.key, hitDamage, target.hp)) break;
+        if (outcome.key === "poisoned" && ability.key === "poison") {
+          const blended = blendedPoisonProcRate(
+            procRate,
+            options?.poisonousBuffUptime ?? 0,
+          );
+          if (blended <= 0) break;
+          debuffLines.push({
+            key: outcome.key,
+            label: outcome.label,
+            detail: `${(blended * 100).toFixed(0)}% proc · ${outcome.detail}`,
+          });
+          break;
+        }
         debuffLines.push({
           key: outcome.key,
           label: outcome.label,
@@ -172,6 +188,22 @@ export function estimateAbilityDps(
       default:
         break;
     }
+  }
+
+  const poisonousBuffUptime = options?.poisonousBuffUptime ?? 0;
+  if (
+    poisonousBuffUptime > 0 &&
+    !procsBlocked &&
+    !abilities.poison &&
+    onHitConditionAppliesForKey("poisoned", hitDamage, target.hp) &&
+    !debuffLines.some((line) => line.key === "poisoned")
+  ) {
+    const cond = options?.G?.conditions?.poisoned;
+    debuffLines.push({
+      key: "poisoned",
+      label: cond?.name ?? "Poisoned",
+      detail: `${(poisonousBuffUptime * 100).toFixed(0)}% proc · pcoat poisonous buff`,
+    });
   }
 
   return { abilityDps, lines, debuffLines };

@@ -102,6 +102,19 @@ export function rollAbilityProcsOnHit(
 }
 
 /**
+ * Server commence_attack: attacker.s.poisonous guarantees poisoned on info.procs hits;
+ * gear poison still rolls when the buff is down.
+ */
+export function blendedPoisonProcRate(
+  gearPoisonProcRate: number,
+  poisonousBuffUptime: number,
+): number {
+  const gear = Math.min(1, Math.max(0, gearPoisonProcRate));
+  const uptime = Math.min(1, Math.max(0, poisonousBuffUptime));
+  return uptime + (1 - uptime) * gear;
+}
+
+/**
  * Roll gear burn on a landed hit (autos always; skills when G.skills[atype].procs).
  * Server commence_attack pushes burned via complete_attack when info.procs.
  */

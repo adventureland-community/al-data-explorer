@@ -14,6 +14,7 @@ export {
   abilityBonusOnProc,
   abilityProcRate,
   applyBurnProc,
+  blendedPoisonProcRate,
   collectSplashHitStats,
   rollAbilityProcsOnHit,
   splashRadiusFromIntensity,
@@ -200,7 +201,7 @@ export {
   manastealMpDuringCooldown,
 } from "./mpPoolModel";
 export { skillConsumeRequirementsMet, skillSlotRequirementsMet } from "./skillRequirements";
-export { estimateClassBuffUplift } from "./classBuffDps";
+export { estimateClassBuffUplift, estimatePoisonousBuffUptime } from "./classBuffDps";
 export {
   collectSlotGatedTimedSkills,
   estimateSlotGatedSkillDps,

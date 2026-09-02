@@ -34,7 +34,7 @@ import { applyComboMultiplierToSkillLines, comboDamageMultiplier } from "./combo
 import { collectRotationDebuffLines, collectRotationDebuffSchedules, dedupeDebuffLines, withAssumedTargetDebuffs } from "./targetDebuffs";
 import { immuneTargetDebuffLine, targetIsImmune } from "./targetImmunity";
 import { collapseInvincibleBreakdown, targetIsInvincible } from "./targetInvincible";
-import { estimateClassBuffUplift } from "./classBuffDps";
+import { estimateClassBuffUplift, estimatePoisonousBuffUptime } from "./classBuffDps";
 import { estimateKillBuffUplift } from "./killBuffDps";
 import { averageMerchantPreCapAttack } from "./merchantCombat";
 import { monsterGoldstealEnabled, monsterGoldstealHitLandFactor } from "./monsterGoldsteal";
@@ -478,6 +478,20 @@ export function estimateTotalDps(
   const attackStatMult = attackMultFromBuff * fearMult;
   const abilityHitDamage = hitDamage * attackMultFromBuff;
 
+  const poisonousBuffUptime =
+    skillRotationOn && rotationOptions
+      ? estimatePoisonousBuffUptime(G, {
+          classKey: rotationClassKey,
+          playerLevel: rotationOptions.playerLevel ?? 80,
+          playerMp: rotationOptions.playerMp,
+          playerAttackMpCost: effectiveAttackMpCost,
+          mpReduction: rotationOptions.mpReduction,
+          assumeConsumables: rotationOptions.assumeConsumables,
+          inventory: rotationOptions.inventory,
+          useSkillRotation: true,
+        })
+      : 0;
+
   const { abilityDps, lines, debuffLines } = estimateAbilityDps(
     attackStatMult !== 1 ? { ...source, attack: source.attack * attackStatMult } : source,
     effectiveTarget,
@@ -487,6 +501,7 @@ export function estimateTotalDps(
       G,
       mapProc: mapProcMultipliers(G, options?.mapKey),
       hitDamage: abilityHitDamage,
+      poisonousBuffUptime,
     },
   );
 
