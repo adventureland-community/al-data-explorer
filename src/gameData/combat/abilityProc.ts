@@ -10,11 +10,9 @@ import {
 } from "./conditionModel";
 import type { HitDamageTarget } from "./estimateHitDamage";
 import type { CombatEntity } from "./types";
-import type { GearAbility } from "./estimateAbilityDps";
+import { GEAR_PROC_ABILITIES, type GearAbility } from "./gearAbilityTypes";
 import { abilityProcRateOnMap, type MapProcMultipliers } from "./mapProcMultipliers";
 import type { ProccingHitTick } from "./rotationProccingHits";
-
-const PROC_ABILITIES = new Set(["burn", "poison", "freeze", "bash", "sugarrush", "weave"]);
 
 /** Base proc rate without map multipliers (attr0 / 100, capped). */
 export function abilityProcRate(ability: GearAbility): number {
@@ -64,7 +62,7 @@ export function rollAbilityProcsOnHit(
   const targetHp = procOptions?.target?.hp;
 
   for (const ability of Object.values(abilities)) {
-    if (!PROC_ABILITIES.has(ability.key)) continue;
+    if (!GEAR_PROC_ABILITIES.has(ability.key)) continue;
     if (ability.key !== "weave" && ability.attr0 <= 0) continue;
     if (ability.key !== "weave" && rng() >= abilityProcRateOnMap(ability, mapProc)) continue;
 

@@ -24,15 +24,9 @@ import { gearConditionProcsBlocked } from "./targetImmunity";
 import type { CombatEntity } from "./types";
 import type { HitDamageTarget } from "./estimateHitDamage";
 import { gSkill, type ConditionKey } from "./gIndexTypes";
+import { GEAR_PROC_ABILITIES, type GearAbility } from "./gearAbilityTypes";
 
-export type GearAbility = {
-  key: string;
-  attr0: number;
-  attr1?: number;
-  unlimited?: boolean;
-};
-
-const KNOWN_PROC_ABILITIES = new Set(["burn", "poison", "freeze", "bash", "sugarrush", "weave"]);
+export type { GearAbility } from "./gearAbilityTypes";
 
 /** Gather stacked ability attrs from equipped gear (mirrors server player.a merge). */
 export function collectGearAbilities(
@@ -115,7 +109,7 @@ export function estimateAbilityDps(
 
   for (const ability of Object.values(abilities)) {
     if (ability.attr0 <= 0 && ability.key !== "weave") continue;
-    if (!KNOWN_PROC_ABILITIES.has(ability.key)) continue;
+    if (!GEAR_PROC_ABILITIES.has(ability.key)) continue;
 
     const procRate =
       ability.key === "weave" ? 1 : abilityProcRateOnMap(ability, mapProc ?? undefined);
@@ -346,7 +340,7 @@ export function collectUnsimulatedOnHitEffects(
     if (allowed.length > 0 && classKey && !allowed.includes(classKey)) continue;
 
     const key = gItem.ability;
-    if (KNOWN_PROC_ABILITIES.has(key) || seen.has(key)) continue;
+    if (GEAR_PROC_ABILITIES.has(key) || seen.has(key)) continue;
     if (key === "restore_mp") continue;
     if (assumeChargeBuffs && (key === "power" || key === "xpower")) continue;
     const abilitySkill = gSkill(G, key);
