@@ -8,7 +8,7 @@ import {
   TableHead,
   TableRow,
 } from "@mui/material";
-import { ItemInfo, SlotType, StatType, MonsterKey } from "typed-adventureland";
+import { ItemInfo, SlotType, StatType } from "typed-adventureland";
 import { useContext } from "react";
 
 import { ATTRIBUTES } from "../constants";
@@ -16,8 +16,6 @@ import { GDataContext, MainStatType, CustomGData } from "../GDataContext";
 import { resolveCombatStatsFromLoadout } from "../gameData/combat";
 import { getItemEffects } from "../gameData/itemEffects";
 import { formatCharacterStatValue } from "../gameData/prettyNumbers";
-import { CombatSimPanel } from "../Shared/CombatSimPanel";
-import type { PotionSimConfig } from "../gameData/combat/potionsAndElixirs";
 import { SelectedCharacterClass } from "./types";
 
 const STAT_TABLE_SX = {
@@ -106,62 +104,10 @@ export function StatsPanel({
   selectedCharacterClass,
   level,
   gear,
-  targetMonster,
-  onTargetMonsterChange,
-  splashTargetCount,
-  onSplashTargetCountChange,
-  assumeChargeBuffs,
-  onAssumeChargeBuffsChange,
-  useSkillRotation,
-  onUseSkillRotationChange,
-  assumeMarked,
-  onAssumeMarkedChange,
-  assumeFieldgenDampening,
-  onAssumeFieldgenDampeningChange,
-  assumeConsumables,
-  onAssumeConsumablesChange,
-  skillInventory,
-  onSkillInventoryChange,
-  throwItem,
-  onThrowItemChange,
-  targetStripConditionCount,
-  onTargetStripConditionCountChange,
-  playerGold,
-  onPlayerGoldChange,
-  comboStacks,
-  onComboStacksChange,
-  potionSim,
-  onPotionSimChange,
 }: {
   selectedCharacterClass?: SelectedCharacterClass;
   level: number;
   gear: { [slot in SlotType]?: ItemInfo };
-  targetMonster?: MonsterKey;
-  onTargetMonsterChange?: (key: MonsterKey) => void;
-  splashTargetCount?: number;
-  onSplashTargetCountChange?: (count: number) => void;
-  assumeChargeBuffs?: boolean;
-  onAssumeChargeBuffsChange?: (value: boolean) => void;
-  useSkillRotation?: boolean;
-  onUseSkillRotationChange?: (value: boolean) => void;
-  assumeMarked?: boolean;
-  onAssumeMarkedChange?: (value: boolean) => void;
-  assumeFieldgenDampening?: boolean;
-  onAssumeFieldgenDampeningChange?: (value: boolean) => void;
-  assumeConsumables?: boolean;
-  onAssumeConsumablesChange?: (value: boolean) => void;
-  skillInventory?: string[];
-  onSkillInventoryChange?: (items: string[]) => void;
-  throwItem?: string;
-  onThrowItemChange?: (item: string) => void;
-  targetStripConditionCount?: number;
-  onTargetStripConditionCountChange?: (count: number) => void;
-  playerGold?: number;
-  onPlayerGoldChange?: (gold: number) => void;
-  comboStacks?: number;
-  onComboStacksChange?: (count: number) => void;
-  potionSim?: PotionSimConfig;
-  onPotionSimChange?: (value: PotionSimConfig) => void;
 }) {
   const G = useContext(GDataContext);
 
@@ -202,27 +148,28 @@ export function StatsPanel({
       })
     : {};
 
-  Object.entries(stats)
-    .filter(
-      ([stat, value]) =>
-        !mainStatTypes.some((x) => x === stat) &&
-        !defenseStatTypes.some((x) => x === stat) &&
-        !offenseStatTypes.some((x) => x === stat) &&
-        !otherStatTypes.some((x) => x === stat) &&
-        stat !== "hp" &&
-        stat !== "mp" &&
-        stat !== "g" &&
-        stat !== "s" &&
-        stat !== "tier" &&
-        stat !== "a" &&
-        stat !== "e" &&
-        stat !== "attr0" &&
-        stat !== "attr1" &&
-        stat !== "damage_type" &&
-        stat !== "heal" &&
-        typeof value === "number",
-    )
-    .forEach(([stat]) => otherStatTypes.push(stat as unknown as StatType));
+  const extraStatEntries = Object.entries(stats).filter(
+    ([stat, value]) =>
+      !mainStatTypes.some((x) => x === stat) &&
+      !defenseStatTypes.some((x) => x === stat) &&
+      !offenseStatTypes.some((x) => x === stat) &&
+      !otherStatTypes.some((x) => x === stat) &&
+      stat !== "hp" &&
+      stat !== "mp" &&
+      stat !== "g" &&
+      stat !== "s" &&
+      stat !== "tier" &&
+      stat !== "a" &&
+      stat !== "e" &&
+      stat !== "attr0" &&
+      stat !== "attr1" &&
+      stat !== "damage_type" &&
+      stat !== "heal" &&
+      typeof value === "number",
+  );
+  for (const [stat] of extraStatEntries) {
+    otherStatTypes.push(stat as unknown as StatType);
+  }
 
   const getStatsDescription = (key: StatType | MainStatType) => {
     const attr = ATTRIBUTES[key];
@@ -231,99 +178,61 @@ export function StatsPanel({
 
   return (
     <Grid container spacing={2}>
-      <Grid item xs={12} lg={3}>
-        <CombatSimPanel
-          G={G}
-          characterClass={selectedCharacterClass}
-          level={level}
-          gear={gear}
-          targetMonster={targetMonster}
-          onTargetMonsterChange={onTargetMonsterChange}
-          splashTargetCount={splashTargetCount}
-          onSplashTargetCountChange={onSplashTargetCountChange}
-          assumeChargeBuffs={assumeChargeBuffs}
-          onAssumeChargeBuffsChange={onAssumeChargeBuffsChange}
-          useSkillRotation={useSkillRotation}
-          onUseSkillRotationChange={onUseSkillRotationChange}
-          assumeMarked={assumeMarked}
-          onAssumeMarkedChange={onAssumeMarkedChange}
-          assumeFieldgenDampening={assumeFieldgenDampening}
-          onAssumeFieldgenDampeningChange={onAssumeFieldgenDampeningChange}
-          assumeConsumables={assumeConsumables}
-          onAssumeConsumablesChange={onAssumeConsumablesChange}
-          skillInventory={skillInventory}
-          onSkillInventoryChange={onSkillInventoryChange}
-          throwItem={throwItem}
-          onThrowItemChange={onThrowItemChange}
-          targetStripConditionCount={targetStripConditionCount}
-          onTargetStripConditionCountChange={onTargetStripConditionCountChange}
-          playerGold={playerGold}
-          onPlayerGoldChange={onPlayerGoldChange}
-          comboStacks={comboStacks}
-          onComboStacksChange={onComboStacksChange}
-          potionSim={potionSim}
-          onPotionSimChange={onPotionSimChange}
+      <Grid item xs={12} sm={6} lg={3}>
+        <StatTable
+          title="GENERAL"
+          rows={[
+            {
+              key: "hp",
+              value: String(Math.round(stats.hp ?? 0)),
+              title: getStatsDescription("hp"),
+            },
+            {
+              key: "mp",
+              value: String(Math.round(stats.mp ?? 0)),
+              title: getStatsDescription("mp"),
+            },
+            ...mainStatTypes.map((stat) => ({
+              key: stat,
+              value: String(Math.round(stats[stat] ?? 0)),
+              bold: selectedCharacterClass?.main_stat === stat,
+              title: getStatsDescription(stat),
+            })),
+          ]}
         />
       </Grid>
-      <Grid item xs={12} lg={9}>
-        <Grid container spacing={2}>
-          <Grid item xs={12} sm={6} xl={3}>
-            <StatTable
-              title="GENERAL"
-              rows={[
-                {
-                  key: "hp",
-                  value: String(Math.round(stats.hp ?? 0)),
-                  title: getStatsDescription("hp"),
-                },
-                {
-                  key: "mp",
-                  value: String(Math.round(stats.mp ?? 0)),
-                  title: getStatsDescription("mp"),
-                },
-                ...mainStatTypes.map((stat) => ({
-                  key: stat,
-                  value: String(Math.round(stats[stat] ?? 0)),
-                  bold: selectedCharacterClass?.main_stat === stat,
-                  title: getStatsDescription(stat),
-                })),
-              ]}
-            />
-          </Grid>
-          <Grid item xs={12} sm={6} xl={3}>
-            <StatTable
-              title="OFFENSE"
-              rows={offenseStatTypes.map((stat) => ({
-                key: stat,
-                value: formatCharacterStatValue(stat, stats[stat] ?? 0),
-                title: getStatsDescription(stat),
-              }))}
-            />
-          </Grid>
-          <Grid item xs={12} sm={6} xl={3}>
-            <StatTable
-              title="DEFENSE"
-              rows={defenseStatTypes.map((stat) => ({
-                key: stat,
-                value: formatCharacterStatValue(stat, stats[stat] ?? 0),
-                title: getStatsDescription(stat),
-              }))}
-            />
-          </Grid>
-          <Grid item xs={12} sm={6} xl={3}>
-            <StatTable
-              title="OTHER"
-              rows={otherStatTypes
-                .filter((stat) => stats[stat])
-                .map((stat) => ({
-                  key: stat,
-                  value: formatCharacterStatValue(stat, stats[stat] ?? 0),
-                  title: getStatsDescription(stat),
-                }))}
-            />
-            <AbilityLines gear={gear} G={G} />
-          </Grid>
-        </Grid>
+      <Grid item xs={12} sm={6} lg={3}>
+        <StatTable
+          title="OFFENSE"
+          rows={offenseStatTypes.map((stat) => ({
+            key: stat,
+            value: formatCharacterStatValue(stat, stats[stat] ?? 0),
+            title: getStatsDescription(stat),
+          }))}
+        />
+      </Grid>
+      <Grid item xs={12} sm={6} lg={3}>
+        <StatTable
+          title="DEFENSE"
+          rows={defenseStatTypes.map((stat) => ({
+            key: stat,
+            value: formatCharacterStatValue(stat, stats[stat] ?? 0),
+            title: getStatsDescription(stat),
+          }))}
+        />
+      </Grid>
+      <Grid item xs={12} sm={6} lg={3}>
+        <StatTable
+          title="OTHER"
+          rows={otherStatTypes
+            .filter((stat) => stats[stat])
+            .map((stat) => ({
+              key: stat,
+              value: formatCharacterStatValue(stat, stats[stat] ?? 0),
+              title: getStatsDescription(stat),
+            }))}
+        />
+        <AbilityLines gear={gear} G={G} />
       </Grid>
     </Grid>
   );
