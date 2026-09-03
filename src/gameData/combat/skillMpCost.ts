@@ -41,7 +41,54 @@ export function cleaveAoeTargetMultiplier(splashTargetCount: number): number {
 }
 
 /**
- * MP consumed per cast.
+ * One consume_mp bill for a skill cast.
+ * `useTargetHumanoid`: when true, restore_mp ×5 if the sim target is humanoid.
+ * PvE post-loop G.skills.mp passes null reftarget → useTargetHumanoid false.
+ */
+export type SkillCastMpConsume = {
+  rawMp: number;
+  useTargetHumanoid: boolean;
+};
+
+/**
+ * Server-shaped MP bills for one skill cast (before mp_reduction / restore_mp).
+ * Cleave: 2% attack MP per AoE commence (with target) + G.mp once (PvE: no humanoid).
+ * Shadowstrike / 3shot / 5shot / fanofknives: G.mp once (PvE: no humanoid).
+ * Other skills: G.mp once with target (humanoid applies).
+ */
+export function resolveSkillCastMpConsumes(
+  skillKey: string,
+  skill: SkillEntry,
+  attackMpCost: number,
+  options?: { splashTargetCount?: number },
+): SkillCastMpConsume[] {
+  const skillMp = skill.mp ?? 0;
+  if (skillKey === "cleave") {
+    const hits = cleaveAoeTargetMultiplier(options?.splashTargetCount ?? 0);
+    const perHit = Math.floor(attackMpCost * 0.02);
+    const bills: SkillCastMpConsume[] = [];
+    for (let i = 0; i < hits; i++) {
+      if (perHit > 0) bills.push({ rawMp: perHit, useTargetHumanoid: true });
+    }
+    if (skillMp > 0) bills.push({ rawMp: skillMp, useTargetHumanoid: false });
+    return bills;
+  }
+  if (
+    skillKey === "shadowstrike" ||
+    skillKey === "3shot" ||
+    skillKey === "5shot" ||
+    skillKey === "fanofknives"
+  ) {
+    if (skillMp <= 0) return [];
+    // use_skill post-loop consume_mp(gSkill.mp, reftarget); reftarget null in PvE.
+    return [{ rawMp: skillMp, useTargetHumanoid: false }];
+  }
+  if (skillMp <= 0) return [];
+  return [{ rawMp: skillMp, useTargetHumanoid: true }];
+}
+
+/**
+ * MP consumed per cast (after mp_reduction; before restore_mp).
  * Cleave: commence_attack sets first=true each AoE hit and bills 2% attack MP per
  * target, then use_skill consume_mp(gSkill.mp) once.
  * 3shot/5shot/fanofknives/shadowstrike: commence mp_mult is 0; use_skill bills G.mp once.
@@ -54,23 +101,14 @@ export function resolveSkillCastMpCost(
   mpReduction = 0,
   options?: { splashTargetCount?: number },
 ): number {
-  const skillMp = skill.mp ?? 0;
-  const gSkillMp =
-    skillMp > 0 ? Math.max(0, Math.floor(effectiveSkillMp(skillMp, mpReduction))) : 0;
-  if (skillKey === "cleave") {
-    const hits = cleaveAoeTargetMultiplier(options?.splashTargetCount ?? 0);
-    return Math.floor(attackMpCost * 0.02) * hits + gSkillMp;
+  const bills = resolveSkillCastMpConsumes(skillKey, skill, attackMpCost, options);
+  let total = 0;
+  for (let i = 0; i < bills.length; i++) {
+    const raw = bills[i]?.rawMp ?? 0;
+    if (raw <= 0) continue;
+    total += Math.max(0, Math.floor(effectiveSkillMp(raw, mpReduction)));
   }
-  if (
-    skillKey === "shadowstrike" ||
-    skillKey === "3shot" ||
-    skillKey === "5shot" ||
-    skillKey === "fanofknives"
-  ) {
-    return gSkillMp;
-  }
-  if (skillMp <= 0) return 0;
-  return gSkillMp;
+  return total;
 }
 
 /**

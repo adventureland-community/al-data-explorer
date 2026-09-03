@@ -21,6 +21,7 @@ import {
   cleaveAoeTargetMultiplier,
   isRangeAoeSkill,
   resolveSkillCastMpCost,
+  resolveSkillCastMpConsumes,
   skillHitsPerCast,
 } from "./skillMpCost";
 import { resolvePurifyStripCount } from "./purifyStrip";
@@ -170,20 +171,33 @@ export function isUtilityOnlySkill(key: string, skill: SkillEntry): boolean {
   return true;
 }
 
-/** Server consume_mp on skill cast (G.skills[key].mp or cleave share cost). */
-function applyTimedSkillMpCost(castMp: number, ctx: TimedSkillContext, rng: () => number): void {
-  if (!ctx.mpState || castMp <= 0) return;
-  ctx.mpState.current = rollMpAfterConsume(
-    {
-      currentMp: ctx.mpState.current,
-      rawMp: castMp,
-      maxMp: ctx.mpState.max,
-      attr0: ctx.restoreMpAttr0 ?? 0,
-      mpReduction: 0,
-      humanoidSkillTarget: Boolean(ctx.humanoidSkillTarget),
-    },
-    rng,
-  );
+/** Server consume_mp bills for a skill cast (cleave split / PvE G.mp without humanoid). */
+function applyTimedSkillMpCost(
+  skillKey: string,
+  skill: SkillEntry,
+  ctx: TimedSkillContext,
+  rng: () => number,
+): void {
+  if (!ctx.mpState) return;
+  const bills = resolveSkillCastMpConsumes(skillKey, skill, ctx.attackMpCost, {
+    splashTargetCount: ctx.splashTargetCount,
+  });
+  const humanoid = Boolean(ctx.humanoidSkillTarget);
+  for (let i = 0; i < bills.length; i++) {
+    const bill = bills[i];
+    if (!bill || bill.rawMp <= 0) continue;
+    ctx.mpState.current = rollMpAfterConsume(
+      {
+        currentMp: ctx.mpState.current,
+        rawMp: bill.rawMp,
+        maxMp: ctx.mpState.max,
+        attr0: ctx.restoreMpAttr0 ?? 0,
+        mpReduction: ctx.mpReduction,
+        humanoidSkillTarget: bill.useTargetHumanoid && humanoid,
+      },
+      rng,
+    );
+  }
 }
 
 function buildUtilityTimedSkill(
@@ -200,7 +214,7 @@ function buildUtilityTimedSkill(
     conditionOnly: true,
     castMp,
     rollDamage: (_source, _target, _mode, rng) => {
-      applyTimedSkillMpCost(castMp, ctx, rng);
+      applyTimedSkillMpCost(key, skill, ctx, rng ?? Math.random);
       return 0;
     },
   };
@@ -255,7 +269,7 @@ function skillToTimed(
       castMp,
       rollDamage: (_source, tgt, mode, rng) => {
         const roll = rng ?? Math.random;
-        applyTimedSkillMpCost(castMp, ctx, roll);
+        applyTimedSkillMpCost(key, skill, ctx, roll);
         const damageType = (skill.damage_type ?? "physical") as DamageType;
         return resolveSkillCompleteAttackHit({
           firstAttack: fixedAttack,
@@ -354,7 +368,7 @@ function skillToTimed(
     killMpGain: key === "mentalburst" ? mentalburstKillMpGain : undefined,
     rollDamage: (src, tgt, mode, rng) => {
       const roll = rng ?? Math.random;
-      applyTimedSkillMpCost(castMp, ctx, roll);
+      applyTimedSkillMpCost(key, skill, ctx, roll);
       const rolledMult = rollSkillDamageMultiplier(key, skill, roll) ?? mult;
       const skillSource = skillSourceFor(src, skill);
       return (

@@ -7,6 +7,7 @@ import {
   monsterToCombatEntity,
   resolveCombatStatsFromLoadout,
   resolveSimAttackMpCost,
+  resolveSkillCastMpConsumes,
   resolveSkillCastMpCost,
   skillHitsPerCast,
 } from "../index";
@@ -26,6 +27,30 @@ describe("skill MP costs", () => {
     expect(resolveSkillCastMpCost("cleave", skill, 100, 0, { splashTargetCount: 3 })).toBe(
       2 * 4 + 720,
     );
+  });
+
+  it("cleave 2% commence bills respect mp_reduction like consume_mp", () => {
+    const skill = G.skills.cleave;
+    // 50% reduction: floor(2*0.5)=1 per hit + floor(720*0.5)=360
+    expect(resolveSkillCastMpCost("cleave", skill, 100, 50)).toBe(1 + 360);
+    expect(resolveSkillCastMpCost("cleave", skill, 100, 50, { splashTargetCount: 1 })).toBe(
+      1 * 2 + 360,
+    );
+  });
+
+  it("cleave/shadowstrike PvE G.mp bills skip humanoid restore_mp target", () => {
+    expect(
+      resolveSkillCastMpConsumes("cleave", G.skills.cleave, 100, { splashTargetCount: 0 }),
+    ).toStrictEqual([
+      { rawMp: 2, useTargetHumanoid: true },
+      { rawMp: 720, useTargetHumanoid: false },
+    ]);
+    expect(resolveSkillCastMpConsumes("shadowstrike", G.skills.shadowstrike, 100)).toStrictEqual([
+      { rawMp: G.skills.shadowstrike.mp, useTargetHumanoid: false },
+    ]);
+    expect(resolveSkillCastMpConsumes("quickstab", G.skills.quickstab, 100)).toStrictEqual([
+      { rawMp: G.skills.quickstab.mp, useTargetHumanoid: true },
+    ]);
   });
 
   it("skillHitsPerCast mirrors server multi-target commence_attack", () => {

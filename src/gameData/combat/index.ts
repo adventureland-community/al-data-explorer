@@ -197,6 +197,7 @@ export {
   cleaveAoeTargetMultiplier,
   isRangeAoeSkill,
   resolveSkillCastMpCost,
+  resolveSkillCastMpConsumes,
   resolveSimAttackMpCost,
   skillHitsPerCast,
 } from "./skillMpCost";
