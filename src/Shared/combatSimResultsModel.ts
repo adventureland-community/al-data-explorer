@@ -42,6 +42,7 @@ const BUFF_KEYS = new Set([
   "attack_share",
   "poisonous",
   "heal_weapon",
+  "healed",
 ]);
 
 function isBuffKey(key: string): boolean {

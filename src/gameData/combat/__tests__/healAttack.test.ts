@@ -4,6 +4,7 @@ import { join } from "path";
 import {
   estimateHealHitAmount,
   estimateTotalDps,
+  isGhostMonsterTarget,
   isHealAttackWeapon,
   monsterToCombatEntity,
   resolveCombatStatsFromLoadout,
@@ -19,6 +20,11 @@ describe("healAttack helpers", () => {
     expect(G.items.cupid.damage_type).toBe("heal");
     expect(isHealAttackWeapon(G, { mainhand: matrixItemAtLevel("cupid", 0) })).toBe(true);
     expect(isHealAttackWeapon(G, { mainhand: matrixItemAtLevel("bow", 0) })).toBe(false);
+  });
+
+  it("treats G.monsters.ghost as the complete_attack ghost type", () => {
+    expect(isGhostMonsterTarget(G, "ghost")).toBe(true);
+    expect(isGhostMonsterTarget(G, "ent")).toBe(false);
   });
 
   it("heal hit uses server 0.6× and half-armor mitigation", () => {
@@ -66,5 +72,23 @@ describe("cupid vs monsters", () => {
     expect(bd.totalDps).toBe(0);
     expect(bd.hitDamage).toBe(0);
     expect(bd.abilityLines?.some((l) => l.key === "heal_weapon")).toBe(true);
+  });
+
+  it("notes server-only healed + essenceoflife drop vs ghost", () => {
+    const gear = { mainhand: matrixItemAtLevel("cupid", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: ranger,
+      level: 80,
+      gear,
+      G,
+    });
+    const ghost = monsterToCombatEntity(G.monsters.ghost);
+    const bd = estimateTotalDps(stats, ghost, G, gear, {
+      classKey: "ranger",
+      playerLevel: 80,
+      targetMonsterKey: "ghost",
+    });
+    expect(bd.totalDps).toBe(0);
+    expect(bd.abilityLines?.some((l) => l.key === "healed")).toBe(true);
   });
 });

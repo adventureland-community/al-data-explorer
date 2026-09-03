@@ -24,7 +24,17 @@ export type ServerConditionDef = {
 export const SERVER_SKILL_DEFS: Record<string, ServerSkillDef> = {};
 
 /** Server-only G.conditions entries when public export omits them (main branch only). */
-export const SERVER_CONDITION_DEFS: Record<string, ServerConditionDef> = {};
+export const SERVER_CONDITION_DEFS: Record<string, ServerConditionDef> = {
+  /**
+   * complete_attack heal path: first player heal vs monster type ghost
+   * sets target.s.healed and drops essenceoflife. Public G.conditions has no `healed`.
+   */
+  healed: {
+    name: "Healed",
+    buff: true,
+    explanation: "First heal on a ghost drops essenceoflife (complete_attack).",
+  },
+};
 
 /** Monster ability overrides when G export omits live-server abilities (main branch only). */
 export const SERVER_MONSTER_ABILITIES: Record<

@@ -3,10 +3,39 @@ import type { ItemInfo, SlotType } from "typed-adventureland";
 import type { CustomGData } from "../../GDataContext";
 import { expectedOverCompleteAttackVariance } from "./completeAttackDamage";
 import { damageMultiplier } from "./damageMultiplier";
-import { SERVER_HEAL_MULTIPLIER } from "./serverCombatOverrides";
+import { SERVER_HEAL_MULTIPLIER, serverConditionDef } from "./serverCombatOverrides";
 import type { CombatEntity } from "./types";
 
 export { SERVER_HEAL_MULTIPLIER };
+
+/**
+ * Server complete_attack: `target.type == "ghost"` (monster key).
+ * G.monsters.ghost is the only live ghost type.
+ */
+export function isGhostMonsterTarget(G: CustomGData, monsterKey: string | undefined): boolean {
+  if (!monsterKey) return false;
+  if (monsterKey === "ghost") return true;
+  const def = G.monsters[monsterKey as keyof CustomGData["monsters"]] as
+    | { type?: string }
+    | undefined;
+  return def?.type === "ghost";
+}
+
+/** Ability-line for first heal vs ghost (server-only `healed` condition). */
+export function ghostFirstHealLine(): {
+  key: string;
+  label: string;
+  dps: number;
+  detail: string;
+} {
+  const cond = serverConditionDef("healed");
+  return {
+    key: "healed",
+    label: cond?.name ?? "Healed",
+    dps: 0,
+    detail: cond?.explanation ?? "First heal on a ghost drops essenceoflife (complete_attack).",
+  };
+}
 
 /**
  * Mainhand forces heal attacks: G.items.*.damage_type === "heal" (cupid)

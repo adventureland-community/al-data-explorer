@@ -288,7 +288,13 @@ export {
   secondChanceEffectiveHpMultiplier,
   secondChanceProcRate,
 } from "./secondChance";
-export { estimateHealHitAmount, isHealAttackWeapon, SERVER_HEAL_MULTIPLIER } from "./healAttack";
+export {
+  estimateHealHitAmount,
+  isHealAttackWeapon,
+  isGhostMonsterTarget,
+  ghostFirstHealLine,
+  SERVER_HEAL_MULTIPLIER,
+} from "./healAttack";
 export {
   expectedMpDeltaFromConsume,
   restoreMpAutoUpliftPerSecond,
