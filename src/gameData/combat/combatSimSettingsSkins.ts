@@ -51,3 +51,39 @@ export function classSignatureSkillSkin(G: CustomGData, classKey: string): strin
   }
   return firstClassSkillSkin(G, classKey);
 }
+
+export function gSkillSkin(G: CustomGData, skillKey: string | undefined): string | undefined {
+  if (!skillKey) return undefined;
+  const skill = gSkill(G, skillKey) as { skin?: string } | undefined;
+  const skin = skill?.skin;
+  return gHasSkin(G, skin) ? skin : undefined;
+}
+
+/**
+ * Map Results / Metrics row keys to a G.positions skin when available.
+ * Keys follow sim conventions: `skill:cleave`, `ability-burn`, condition ids, splash `blast-sparkstaff`.
+ */
+export function resolveResultsRowSkin(G: CustomGData, key: string): string | undefined {
+  if (key === "auto") return gSkillSkin(G, "attack");
+  if (key.startsWith("skill:")) return gSkillSkin(G, key.slice("skill:".length));
+  if (key.startsWith("ability-")) {
+    const ability = key.slice("ability-".length);
+    const fromCondition = gConditionSkin(G, ability);
+    if (fromCondition) return fromCondition;
+    if (gHasSkin(G, ability)) return ability;
+    return undefined;
+  }
+  if (key.startsWith("buff:") || key.startsWith("aura:")) {
+    return gConditionSkin(G, key.slice(key.indexOf(":") + 1));
+  }
+  if (key.startsWith("blast-") || key.startsWith("explosion-")) {
+    const itemKey = key.slice(key.indexOf("-") + 1);
+    return gItemSkin(G, itemKey);
+  }
+  if (key.startsWith("mability:") || key.startsWith("monster:")) {
+    return undefined;
+  }
+  const asCondition = gConditionSkin(G, key);
+  if (asCondition) return asCondition;
+  return gSkillSkin(G, key) ?? gItemSkin(G, key);
+}

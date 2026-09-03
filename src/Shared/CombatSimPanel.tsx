@@ -198,16 +198,18 @@ function CombatStatChips({ stats }: { stats: ReturnType<typeof resolveCombatStat
 }
 
 function DpsResults({
+  G,
   breakdown,
   targetName,
   compact,
 }: {
+  G: CustomGData;
   breakdown: DpsBreakdown;
   targetName: string;
   compact?: boolean;
 }) {
   if (!compact) {
-    return <CombatSimResults breakdown={breakdown} targetName={targetName} />;
+    return <CombatSimResults G={G} breakdown={breakdown} targetName={targetName} />;
   }
   return (
     <Box sx={{ mt: 1 }}>
@@ -741,6 +743,7 @@ export function CombatSimPanel({
             <MonsterTargetPicker G={G} value={targetMonster} onChange={setTargetMonster} />
             {breakdown && (
               <DpsResults
+                G={G}
                 breakdown={breakdown}
                 targetName={monster.name ?? targetMonster}
                 compact
@@ -898,7 +901,7 @@ export function CombatSimPanel({
               />
             )}
             {tab === "results" && breakdown && (
-              <DpsResults breakdown={breakdown} targetName={monster.name ?? targetMonster} />
+              <DpsResults G={G} breakdown={breakdown} targetName={monster.name ?? targetMonster} />
             )}
             {tab === "results" && !breakdown && (
               <Typography variant="body2" color="text.secondary">

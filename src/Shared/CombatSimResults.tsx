@@ -10,7 +10,10 @@ import {
   Divider,
 } from "@mui/material";
 
+import type { CustomGData } from "../GDataContext";
 import type { DpsBreakdown } from "../gameData/combat/types";
+import { resolveResultsRowSkin } from "../gameData/combat/combatSimSettingsSkins";
+import { SkinImage } from "../ItemImage";
 import { CombatSimMetricsTable } from "./CombatSimMetricsTable";
 import { CombatSimReplay } from "./CombatSimReplay";
 import { CombatSimTimeline } from "./CombatSimTimeline";
@@ -25,10 +28,49 @@ import {
   buildResourceRows,
 } from "./combatSimResultsModel";
 
+function ResultsRowLabel({
+  G,
+  rowKey,
+  label,
+  detail,
+}: {
+  G: CustomGData;
+  rowKey: string;
+  label: string;
+  detail?: string;
+}) {
+  const skin = resolveResultsRowSkin(G, rowKey);
+  return (
+    <Box sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0 }}>
+      {skin ? (
+        <Box sx={{ flexShrink: 0, lineHeight: 0 }}>
+          <SkinImage skin={skin} size={28} alt="" />
+        </Box>
+      ) : null}
+      <Box sx={{ minWidth: 0 }}>
+        <Typography variant="body2">{label}</Typography>
+        {detail ? (
+          <Typography
+            variant="caption"
+            color="text.secondary"
+            display="block"
+            title={detail}
+            noWrap
+          >
+            {detail}
+          </Typography>
+        ) : null}
+      </Box>
+    </Box>
+  );
+}
+
 function AuraTable({
+  G,
   rows,
   empty,
 }: {
+  G: CustomGData;
   rows: {
     key: string;
     label: string;
@@ -47,7 +89,7 @@ function AuraTable({
       {rows.map((row) => (
         <tr key={row.key}>
           <td>
-            <Typography variant="body2">{row.label}</Typography>
+            <ResultsRowLabel G={G} rowKey={row.key} label={row.label} />
           </td>
           <td className="num">{row.uptimePct != null ? `${row.uptimePct.toFixed(1)}%` : "—"}</td>
           <td className="num accent">{row.dps != null ? row.dps.toFixed(1) : "—"}</td>
@@ -90,9 +132,11 @@ function Placeholder({ title, body }: { title: string; body: string }) {
  * https://github.com/wowsims/mop/tree/master/ui/core/components/detailed_results
  */
 export function CombatSimResults({
+  G,
   breakdown,
   targetName,
 }: {
+  G: CustomGData;
   breakdown: DpsBreakdown;
   targetName: string;
 }) {
@@ -166,17 +210,7 @@ export function CombatSimResults({
               {damageRows.map((row) => (
                 <tr key={row.key}>
                   <td>
-                    <Typography variant="body2">{row.label}</Typography>
-                    {row.detail ? (
-                      <Typography
-                        variant="caption"
-                        color="text.secondary"
-                        display="block"
-                        title={row.detail}
-                      >
-                        {row.detail}
-                      </Typography>
-                    ) : null}
+                    <ResultsRowLabel G={G} rowKey={row.key} label={row.label} detail={row.detail} />
                   </td>
                   <td className="num">{row.pct.toFixed(1)}%</td>
                   <td>
@@ -201,12 +235,7 @@ export function CombatSimResults({
                 Damage share
               </Typography>
               <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 1 }}>
-                Contribution by source. WowSims iteration histograms need many RNG runs (batch event
-                sims) — see{" "}
-                <Box component="span" sx={{ fontFamily: "monospace", fontSize: "0.7rem" }}>
-                  dps_histogram.ts
-                </Box>
-                .
+                Relative contribution by source for this estimate (tallest bar = highest DPS).
               </Typography>
               <Box
                 sx={{
@@ -257,6 +286,7 @@ export function CombatSimResults({
 
         {tab === "buffs" && (
           <AuraTable
+            G={G}
             rows={buffRows}
             empty="No modeled buffs on this loadout yet (combo, stacks, charge, invis, …)."
           />
@@ -264,6 +294,7 @@ export function CombatSimResults({
 
         {tab === "debuffs" && (
           <AuraTable
+            G={G}
             rows={debuffRows}
             empty="No on-hit debuffs modeled for this gear / rotation."
           />
@@ -278,7 +309,7 @@ export function CombatSimResults({
             {castRows.map((row) => (
               <tr key={row.key}>
                 <td>
-                  <Typography variant="body2">{row.label}</Typography>
+                  <ResultsRowLabel G={G} rowKey={row.key} label={row.label} />
                 </td>
                 <td>
                   <Typography
@@ -304,7 +335,7 @@ export function CombatSimResults({
             {resourceRows.map((row) => (
               <tr key={row.key}>
                 <td>
-                  <Typography variant="body2">{row.label}</Typography>
+                  <ResultsRowLabel G={G} rowKey={row.key} label={row.label} />
                 </td>
                 <td className="num">
                   {row.key === "gold" || row.key === "goldsteal"
@@ -329,8 +360,8 @@ export function CombatSimResults({
             <CombatSimTimeline log={breakdown.timelineLog} />
           ) : (
             <Placeholder
-              title="Timeline"
-              body="Switch Mode to Event sim, click Simulate, then open Timeline. You’ll get MP over time, cast markers, and buff/debuff duration bars for that one fight — same shape as WowSims’ rotation chart."
+              title="Timeline needs an event sim"
+              body="Set Mode to Event sim and click Simulate. This tab shows MP over time, cast markers, and buff/debuff duration bars for that fight."
             />
           ))}
 
@@ -342,8 +373,8 @@ export function CombatSimResults({
             <CombatSimReplay log={breakdown.timelineLog} />
           ) : (
             <Placeholder
-              title="Replay"
-              body="Switch Mode to Event sim, click Simulate, then open Replay. You’ll get a fight HUD: playhead, MP, live buffs/debuffs, and the cast stream from that iteration."
+              title="Replay needs an event sim"
+              body="Set Mode to Event sim and click Simulate. Replay is a fight HUD: playhead, MP, live buffs/debuffs, and the cast stream from that iteration."
             />
           ))}
 
@@ -369,7 +400,7 @@ export function CombatSimResults({
                     </Typography>
                   </td>
                   <td>
-                    <Typography variant="body2">{row.label}</Typography>
+                    <ResultsRowLabel G={G} rowKey={row.key} label={row.label} />
                   </td>
                   <td className="num">{row.value}</td>
                   <td>
