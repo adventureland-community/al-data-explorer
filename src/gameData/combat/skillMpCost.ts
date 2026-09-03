@@ -35,22 +35,31 @@ function effectiveSkillMp(skillMp: number, mpReduction: number): number {
   return (skillMp * (100 - mpReduction)) / 100;
 }
 
+/** Nearby mob count multiplier for cleave/shadowstrike (server hits all enemies in range). */
+export function cleaveAoeTargetMultiplier(splashTargetCount: number): number {
+  return 1 + Math.max(0, splashTargetCount);
+}
+
 /**
  * MP consumed per cast.
- * Multi-target skills zero commence `mp_cost` (cleave uses 2% attack MP on the first hit)
- * then `use_skill` still `consume_mp(gSkill.mp)` once. Other skills use G.skills[key].mp
- * in commence_attack only.
+ * Cleave: commence_attack sets first=true each AoE hit and bills 2% attack MP per
+ * target, then use_skill consume_mp(gSkill.mp) once.
+ * 3shot/5shot/fanofknives/shadowstrike: commence mp_mult is 0; use_skill bills G.mp once.
+ * Other skills: G.skills[key].mp in commence_attack only.
  */
 export function resolveSkillCastMpCost(
   skillKey: string,
   skill: SkillEntry,
   attackMpCost: number,
   mpReduction = 0,
+  options?: { splashTargetCount?: number },
 ): number {
   const skillMp = skill.mp ?? 0;
-  const fromG = skillMp > 0 ? Math.max(0, Math.floor(effectiveSkillMp(skillMp, mpReduction))) : 0;
+  const gSkillMp =
+    skillMp > 0 ? Math.max(0, Math.floor(effectiveSkillMp(skillMp, mpReduction))) : 0;
   if (skillKey === "cleave") {
-    return Math.floor(attackMpCost * 0.02) + fromG;
+    const hits = cleaveAoeTargetMultiplier(options?.splashTargetCount ?? 0);
+    return Math.floor(attackMpCost * 0.02) * hits + gSkillMp;
   }
   if (
     skillKey === "shadowstrike" ||
@@ -58,10 +67,10 @@ export function resolveSkillCastMpCost(
     skillKey === "5shot" ||
     skillKey === "fanofknives"
   ) {
-    return fromG;
+    return gSkillMp;
   }
   if (skillMp <= 0) return 0;
-  return fromG;
+  return gSkillMp;
 }
 
 /**
@@ -74,11 +83,6 @@ export function resolveSimAttackMpCost(baseAttackMpCost: number, ...deltas: numb
     cost += delta;
   }
   return Math.max(1, Math.floor(cost));
-}
-
-/** Nearby mob count multiplier for cleave/shadowstrike (server hits all enemies in range). */
-export function cleaveAoeTargetMultiplier(splashTargetCount: number): number {
-  return 1 + Math.max(0, splashTargetCount);
 }
 
 /** Server skill use: cleave and shadowstrike commence_attack every monster in range. */

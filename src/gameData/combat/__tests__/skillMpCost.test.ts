@@ -18,11 +18,14 @@ describe("skill MP costs", () => {
   const data = JSON.parse(readFileSync(join(process.cwd(), "public/data.json"), "utf8"));
   const G = data;
 
-  it("cleave costs 2% attack MP plus G.skills.cleave.mp (use_skill consume_mp)", () => {
+  it("cleave bills 2% attack MP per AoE hit plus G.skills.cleave.mp once", () => {
     const skill = G.skills.cleave;
     expect(skill.mp).toBe(720);
     expect(resolveSkillCastMpCost("cleave", skill, 50)).toBe(1 + 720);
     expect(resolveSkillCastMpCost("cleave", skill, 100)).toBe(2 + 720);
+    expect(resolveSkillCastMpCost("cleave", skill, 100, 0, { splashTargetCount: 3 })).toBe(
+      2 * 4 + 720,
+    );
   });
 
   it("skillHitsPerCast mirrors server multi-target commence_attack", () => {

@@ -224,7 +224,9 @@ function skillToTimed(
     return null;
   }
 
-  const castMp = resolveSkillCastMpCost(key, skill, attackMpCost, mpReduction);
+  const castMp = resolveSkillCastMpCost(key, skill, attackMpCost, mpReduction, {
+    splashTargetCount,
+  });
   if (key === "cburst" && playerMp != null && cburstChannelMp(playerMp) <= 0) return null;
   if (castMp > 0 && playerMp != null && castMp > playerMp) return null;
 
