@@ -8,10 +8,13 @@ import { recordMobbingComboProc, resolveHitComboMult } from "./comboMobbing";
 import { onHitSustain, rogueStackBonusAtHit, rogueStackMaxFromG } from "./hitModifiers";
 import { merchantHitWithGold } from "./merchantCombat";
 import { rollOutgoingHitOutcome } from "./outgoingHitBlockRoll";
-import { rollSplashSecondariesDamagePerTarget } from "./splashSecondary";
+import { rollSplashFromProcHits } from "./splashSecondary";
 import { rollMpAfterConsume } from "./restoreMp";
 import { invincibleBlocksHit } from "./targetInvincible";
-import { applyWarpOnHitAfterHit, applyEscapistAfterProjectileCommence } from "./monsterCombatUptime";
+import {
+  applyWarpOnHitAfterHit,
+  applyEscapistAfterProjectileCommence,
+} from "./monsterCombatUptime";
 import type { OutgoingCombatSource } from "./totalDpsTypes";
 
 /** Process all auto-attacks due at timeline time t (mutates tickState). */
@@ -168,13 +171,17 @@ export function processDueTimelineAutoAttacks(
       ctx.playerOutgoingEvent?.onProcHit(attackT, true);
     }
 
-    if (ctx.splashTargetCount > 0 && hit > 0 && ctx.splashFactorsPerTarget.length > 0) {
-      tickState.splashDamage += rollSplashSecondariesDamagePerTarget({
-        primaryHit: hit,
-        factorsPerTarget: ctx.splashFactorsPerTarget,
-        ctx: { rng: ctx.rng, avoidChances: ctx.splashAvoidChancesPerTarget },
-      });
-    }
+    tickState.splashDamage += rollSplashFromProcHits({
+      primaryHitPerTarget: hit,
+      landedHits: 1,
+      factorsPerTarget: ctx.splashFactorsPerTarget,
+      ctx: {
+        rng: ctx.rng,
+        avoidChances: ctx.splashAvoidChancesPerTarget,
+        oneHp: ctx.oneHp,
+        oneHpPerTarget: ctx.splashOneHpPerTarget,
+      },
+    });
 
     tickState.nextAttackAt = nextAutoAttackAt(attackT, freq);
     applyEscapistAfterProjectileCommence({

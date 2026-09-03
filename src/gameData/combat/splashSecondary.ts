@@ -14,12 +14,25 @@ export type SplashSecondaryRollCtx = {
 export type SplashSecondaryPerTargetRollCtx = {
   rng: () => number;
   avoidChances: number[];
+  oneHp?: boolean;
+  oneHpPerTarget?: boolean[];
 };
 
 /**
  * Server complete_attack splash secondaries reuse o_attack (first=false).
  * Each secondary rolls avoidance only — no evasion, miss, or reflection.
+ * Damage is ceil(o_attack * factor); 1hp secondaries deal 1.
+ * @see adventureland_mongodb node/server.js complete_attack ~3802–3808
  */
+export function splashSecondaryHitDamage(
+  primaryHit: number,
+  factor: number,
+  oneHp?: boolean,
+): number {
+  if (primaryHit <= 0 || factor <= 0) return 0;
+  if (oneHp) return 1;
+  return Math.ceil(primaryHit * factor) || 0;
+}
 
 /** Expected per-secondary hit rate for formulation (1 − avoidance%). */
 export function splashSecondaryAvoidFactor(target: Pick<CombatEntity, "avoidance">): number {
@@ -45,7 +58,10 @@ export function resolveSplashSecondaryTargets(
   overrides?: SplashSecondaryTarget[],
 ): SplashSecondaryTarget[] {
   if (splashTargetCount <= 0) return [];
-  return Array.from({ length: splashTargetCount }, (_, index) => overrides?.[index] ?? primaryTarget);
+  return Array.from(
+    { length: splashTargetCount },
+    (_, index) => overrides?.[index] ?? primaryTarget,
+  );
 }
 
 /** Server splash factor per target: Σ intensity × damage_multiplier(target defense) / 100 at primaryHit=1. */
@@ -78,7 +94,35 @@ export function expectedSplashDpsPerTargets(args: {
   for (let i = 0; i < targets.length; i++) {
     const factor = factorsPerTarget[i] ?? 0;
     if (factor <= 0) continue;
-    total += freq * primaryHit * factor * splashSecondaryAvoidFactor(targets[i]);
+    total +=
+      freq *
+      splashSecondaryHitDamage(primaryHit, factor, Boolean(targets[i]?.["1hp"])) *
+      splashSecondaryAvoidFactor(targets[i]);
+  }
+  return total;
+}
+
+/** Event sim with per-target splash factors and avoidance. */
+export function rollSplashSecondariesDamagePerTarget(args: {
+  primaryHit: number;
+  factorsPerTarget: number[];
+  ctx: SplashSecondaryPerTargetRollCtx;
+}): number {
+  const { primaryHit, factorsPerTarget, ctx } = args;
+  if (primaryHit <= 0 || factorsPerTarget.length === 0) return 0;
+
+  let total = 0;
+  for (let i = 0; i < factorsPerTarget.length; i++) {
+    const factor = factorsPerTarget[i] ?? 0;
+    if (factor <= 0) continue;
+    if (
+      rollAvoidanceLanded({
+        rng: ctx.rng,
+        avoidChance: ctx.avoidChances[i] ?? 0,
+      })
+    ) {
+      total += splashSecondaryHitDamage(primaryHit, factor, ctx.oneHpPerTarget?.[i] ?? ctx.oneHp);
+    }
   }
   return total;
 }
@@ -102,27 +146,27 @@ export function rollSplashSecondariesDamage(args: {
   });
 }
 
-/** Event sim with per-target splash factors and avoidance. */
-export function rollSplashSecondariesDamagePerTarget(args: {
-  primaryHit: number;
+/**
+ * Each complete_attack first-hit with procs splash-hits nearby secondaries from o_attack.
+ * Multi-target skills (cleave) roll splash once per landed primary.
+ */
+export function rollSplashFromProcHits(args: {
+  primaryHitPerTarget: number;
+  landedHits: number;
   factorsPerTarget: number[];
   ctx: SplashSecondaryPerTargetRollCtx;
 }): number {
-  const { primaryHit, factorsPerTarget, ctx } = args;
-  if (primaryHit <= 0 || factorsPerTarget.length === 0) return 0;
-
+  const { primaryHitPerTarget, landedHits, factorsPerTarget, ctx } = args;
+  if (primaryHitPerTarget <= 0 || landedHits <= 0 || factorsPerTarget.length === 0) {
+    return 0;
+  }
   let total = 0;
-  for (let i = 0; i < factorsPerTarget.length; i++) {
-    const factor = factorsPerTarget[i] ?? 0;
-    if (factor <= 0) continue;
-    if (
-      rollAvoidanceLanded({
-        rng: ctx.rng,
-        avoidChance: ctx.avoidChances[i] ?? 0,
-      })
-    ) {
-      total += primaryHit * factor;
-    }
+  for (let hit = 0; hit < landedHits; hit++) {
+    total += rollSplashSecondariesDamagePerTarget({
+      primaryHit: primaryHitPerTarget,
+      factorsPerTarget,
+      ctx,
+    });
   }
   return total;
 }

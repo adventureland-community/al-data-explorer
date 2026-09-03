@@ -295,6 +295,7 @@ export function buildCombatTimelineRun(
     splashIntensities,
   );
   const splashAvoidChancesPerTarget = splashSecondaryTargets.map((row) => row.avoidance ?? 0);
+  const splashOneHpPerTarget = splashSecondaryTargets.map((row) => Boolean(row["1hp"]));
   const splashFactorPerPrimaryHit = splashFactorsPerTarget[0] ?? totalSplashPerHit(
     collectSplashHitStats(source, target, splashIntensities, 1),
   );
@@ -524,6 +525,7 @@ export function buildCombatTimelineRun(
     splashFactorPerPrimaryHit,
     splashFactorsPerTarget,
     splashAvoidChancesPerTarget,
+    splashOneHpPerTarget,
     burnAbility,
     restoreMpAttr0,
     attackMpCostAt,

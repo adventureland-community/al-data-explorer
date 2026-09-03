@@ -17,6 +17,7 @@ import {
 } from "./monsterCombatUptime";
 import { attackUsesEscapistPort } from "./projectileAttacks";
 import { resolveMultiTargetSkillHits } from "./outgoingHitBlockRoll";
+import { rollSplashFromProcHits } from "./splashSecondary";
 import { invincibleBlocksHit } from "./targetInvincible";
 
 /** Process due skill casts at timeline time t (mutates tickState). */
@@ -190,6 +191,17 @@ export function processTimelineSkillCasts(
     ctx.killBuffEvent.onSkillHit(skill.key, dmg, hpBeforeSkill, t);
 
     if (dmg > 0 && skill.procs) {
+      tickState.splashDamage += rollSplashFromProcHits({
+        primaryHitPerTarget: landedHits > 0 ? dmg / landedHits : dmg,
+        landedHits,
+        factorsPerTarget: ctx.splashFactorsPerTarget,
+        ctx: {
+          rng: ctx.rng,
+          avoidChances: ctx.splashAvoidChancesPerTarget,
+          oneHp: ctx.oneHp,
+          oneHpPerTarget: ctx.splashOneHpPerTarget,
+        },
+      });
       const sustain = onHitSustain(ctx.source, dmg, hpBeforeSkill, tickState.targetMpRemaining);
       tickState.sustainHp += sustain.lifestealHp;
       tickState.manastealMpTotal += sustain.manastealMp;

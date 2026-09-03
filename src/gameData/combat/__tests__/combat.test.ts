@@ -15,6 +15,7 @@ import {
   totalSplashPerHit,
 } from "../index";
 import { buildSplashBreakdown } from "../totalDpsSplash";
+import { splashSecondaryHitDamage } from "../splashSecondary";
 
 function loadG() {
   return JSON.parse(readFileSync(join(process.cwd(), "public/data.json"), "utf8")) as {
@@ -297,14 +298,11 @@ describe("estimateTotalDps abilities", () => {
     const splashTargetCount = 3;
     const bd = estimateTotalDps(stats, ent, G, gear, { classKey: "mage", splashTargetCount });
     const intensities = collectSplashIntensities(gear, G, "mage", stats.damage_type);
-    const splashFactor = totalSplashPerHit(
-      collectSplashHitStats(stats, ent, intensities, 1),
-    );
+    const splashFactor = totalSplashPerHit(collectSplashHitStats(stats, ent, intensities, 1));
     const expectedSplashDps =
-      bd.hitDamage *
       stats.frequency *
       splashTargetCount *
-      splashFactor *
+      splashSecondaryHitDamage(bd.hitDamage, splashFactor) *
       avoidanceHitFactor(ent);
     expect(bd.splashDps).toBeCloseTo(expectedSplashDps, 0);
   });

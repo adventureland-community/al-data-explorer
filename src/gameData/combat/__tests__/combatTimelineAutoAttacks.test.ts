@@ -1,8 +1,6 @@
 import { processDueTimelineAutoAttacks } from "../combatTimelineAutoAttacks";
-import {
-  baseTimelineTickState,
-  makeTimelineTickContext,
-} from "../testing/makeTimelineTickContext";
+import { splashSecondaryHitDamage } from "../splashSecondary";
+import { baseTimelineTickState, makeTimelineTickContext } from "../testing/makeTimelineTickContext";
 
 describe("processDueTimelineAutoAttacks", () => {
   it("skips damage when evasion roll succeeds", () => {
@@ -145,7 +143,7 @@ describe("processDueTimelineAutoAttacks", () => {
     const primaryHit = tickState.autoDamage;
     expect(tickState.hits).toBe(1);
     expect(primaryHit).toBeGreaterThan(0);
-    expect(tickState.splashDamage).toBeCloseTo(primaryHit * 0.5 * 4, 0);
+    expect(tickState.splashDamage).toBeCloseTo(splashSecondaryHitDamage(primaryHit, 0.5) * 4, 0);
 
     roll = 0;
     const blockSecondariesRng = () => {
@@ -165,5 +163,18 @@ describe("processDueTimelineAutoAttacks", () => {
     expect(blockedState.hits).toBe(1);
     expect(blockedState.autoDamage).toBeGreaterThan(0);
     expect(blockedState.splashDamage).toBe(0);
+  });
+
+  it("1hp splash secondaries deal 1", () => {
+    const ctx = makeTimelineTickContext({
+      oneHp: true,
+      splashTargetCount: 3,
+      splashFactorPerPrimaryHit: 0.5,
+      rng: () => 0.9,
+    });
+    const tickState = baseTimelineTickState();
+    processDueTimelineAutoAttacks(0, tickState, ctx);
+    expect(tickState.hits).toBe(1);
+    expect(tickState.splashDamage).toBe(3);
   });
 });

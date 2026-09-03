@@ -98,6 +98,8 @@ export type TimelineTickContext = {
   splashFactorPerPrimaryHit: number;
   splashFactorsPerTarget: number[];
   splashAvoidChancesPerTarget: number[];
+  /** Per-secondary 1hp (defaults to primary oneHp when omitted). */
+  splashOneHpPerTarget?: boolean[];
   burnAbility: GearAbility | undefined;
   restoreMpAttr0: number;
   attackMpCostAt: (time: number) => number;

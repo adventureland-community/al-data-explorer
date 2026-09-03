@@ -6,6 +6,7 @@ import { loadCombatTestG } from "./combatTestFixtures";
 export function splashArraysFromCtx(partial: Partial<TimelineTickContext>): {
   splashFactorsPerTarget: number[];
   splashAvoidChancesPerTarget: number[];
+  splashOneHpPerTarget: boolean[];
 } {
   const count = partial.splashTargetCount ?? 0;
   const factor = partial.splashFactorPerPrimaryHit ?? 0;
@@ -15,6 +16,11 @@ export function splashArraysFromCtx(partial: Partial<TimelineTickContext>): {
       partial.splashFactorsPerTarget ?? Array.from({ length: count }, () => factor),
     splashAvoidChancesPerTarget:
       partial.splashAvoidChancesPerTarget ?? Array.from({ length: count }, () => avoid),
+    splashOneHpPerTarget:
+      partial.splashOneHpPerTarget ??
+      Array.from({ length: count }, () =>
+        Boolean(partial.oneHp ?? (partial.target as { "1hp"?: boolean } | undefined)?.["1hp"]),
+      ),
   };
 }
 

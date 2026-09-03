@@ -45,7 +45,9 @@ export type CombatEntity = {
   mp?: number;
 };
 
-export type SplashSecondaryTarget = Pick<CombatEntity, "armor" | "resistance" | "avoidance">;
+export type SplashSecondaryTarget = Pick<CombatEntity, "armor" | "resistance" | "avoidance"> & {
+  "1hp"?: boolean;
+};
 
 export type DpsBreakdown = {
   /** Expected damage per auto-attack before frequency. */

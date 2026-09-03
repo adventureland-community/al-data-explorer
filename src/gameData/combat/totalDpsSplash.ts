@@ -8,6 +8,7 @@ import {
   resolveSplashSecondaryTargets,
   splashFactorsPerTarget,
   splashSecondaryAvoidFactor,
+  splashSecondaryHitDamage,
 } from "./splashSecondary";
 import type { CombatEntity, DpsBreakdown, SplashSecondaryTarget } from "./types";
 import type { TotalDpsOptions } from "./totalDpsTypes";
@@ -27,16 +28,19 @@ function splashLineDpsPerTarget(args: {
   const { freq, primaryHitDamage, rowDamagePerTarget, perHit, factorsPerTarget, secondaryTargets } =
     args;
   return secondaryTargets.reduce((sum, secondaryTarget, index) => {
-    const rowFactor = (rowDamagePerTarget / Math.max(perHit, 1)) * (factorsPerTarget[index] ?? 0);
-    return (
-      sum + freq * primaryHitDamage * rowFactor * splashSecondaryAvoidFactor(secondaryTarget)
+    const share = rowDamagePerTarget / Math.max(perHit, 1);
+    const targetSplash = splashSecondaryHitDamage(
+      primaryHitDamage,
+      factorsPerTarget[index] ?? 0,
+      Boolean(secondaryTarget["1hp"]),
     );
+    return sum + freq * targetSplash * share * splashSecondaryAvoidFactor(secondaryTarget);
   }, 0);
 }
 
 export function buildSplashBreakdown(
   source: CombatEntity,
-  target: Pick<CombatEntity, "armor" | "resistance" | "avoidance">,
+  target: SplashSecondaryTarget,
   gear: { [slot in SlotType]?: ItemInfo },
   G: CustomGData,
   options: TotalDpsOptions | undefined,

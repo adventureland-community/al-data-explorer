@@ -1,7 +1,8 @@
 import { processTimelineSkillCasts } from "../combatTimelineSkillCasts";
+import { splashSecondaryHitDamage } from "../splashSecondary";
 import { createKillBuffEventState } from "../killBuffEventSim";
 import type { TimelineTickContext, TimelineTickState } from "../combatTimelineTickState";
-import { baseTimelineTickState } from "../testing/makeTimelineTickContext";
+import { baseTimelineTickState, makeTimelineTickContext } from "../testing/makeTimelineTickContext";
 import { loadCombatTestG } from "../testing/combatTestFixtures";
 
 function baseTickState(): TimelineTickState {
@@ -199,7 +200,7 @@ describe("processTimelineSkillCasts reflection", () => {
   it("counts multi-target physical skill hits (cleave per-target commence_attack)", () => {
     const tickState = baseTickState();
     tickState.nextSkillAt = { cleave: 0 };
-    const cleave = G.skills.cleave;
+    const { cleave } = G.skills;
     const ctx: TimelineTickContext = {
       G,
       source: { attack: 100, frequency: 1, damage_type: "physical", range: 32 },
@@ -466,5 +467,81 @@ describe("processTimelineSkillCasts sustain", () => {
 
     processTimelineSkillCasts(0, tickState, ctx);
     expect(tickState.abilityDamage).toBe(2);
+  });
+});
+
+describe("processTimelineSkillCasts splash", () => {
+  const G = loadCombatTestG();
+
+  it("splashes nearby targets on proccing skill hits from o_attack", () => {
+    const { snowball } = G.skills;
+    const ctx = makeTimelineTickContext({
+      timedSkills: [
+        {
+          key: "snowball",
+          label: snowball.name ?? "snowball",
+          cooldownMs: snowball.cooldown ?? 1000,
+          procs: true,
+          castMp: 0,
+          rollDamage: () => 101,
+        },
+      ],
+      splashTargetCount: 4,
+      splashFactorPerPrimaryHit: 0.5,
+      rng: () => 0.9,
+    });
+    const tickState = baseTimelineTickState({ nextSkillAt: { snowball: 0 } });
+    processTimelineSkillCasts(0, tickState, ctx);
+    expect(tickState.abilityDamage).toBe(101);
+    expect(tickState.splashDamage).toBe(splashSecondaryHitDamage(101, 0.5) * 4);
+  });
+
+  it("does not splash on non-proccing skills", () => {
+    const { snowball } = G.skills;
+    const ctx = makeTimelineTickContext({
+      timedSkills: [
+        {
+          key: "snowball",
+          label: snowball.name ?? "snowball",
+          cooldownMs: snowball.cooldown ?? 1000,
+          procs: false,
+          castMp: 0,
+          rollDamage: () => 101,
+        },
+      ],
+      splashTargetCount: 4,
+      splashFactorPerPrimaryHit: 0.5,
+      rng: () => 0.9,
+    });
+    const tickState = baseTimelineTickState({ nextSkillAt: { snowball: 0 } });
+    processTimelineSkillCasts(0, tickState, ctx);
+    expect(tickState.abilityDamage).toBe(101);
+    expect(tickState.splashDamage).toBe(0);
+  });
+
+  it("rolls splash once per landed cleave primary", () => {
+    const { cleave } = G.skills;
+    const ctx = makeTimelineTickContext({
+      source: { attack: 100, frequency: 1, damage_type: "physical", range: 32 },
+      skillSource: { attack: 100, frequency: 1, damage_type: "physical", range: 32 },
+      timedSkills: [
+        {
+          key: "cleave",
+          label: cleave.name ?? "cleave",
+          cooldownMs: cleave.cooldown ?? 1000,
+          procs: true,
+          castMp: 0,
+          rollDamage: () => 404,
+        },
+      ],
+      splashTargetCount: 3,
+      splashFactorPerPrimaryHit: 0.5,
+      rng: () => 0.9,
+    });
+    const tickState = baseTimelineTickState({ nextSkillAt: { cleave: 0 } });
+    processTimelineSkillCasts(0, tickState, ctx);
+    const perPrimary = 404 / 4;
+    expect(tickState.physicalSkillHits).toBe(4);
+    expect(tickState.splashDamage).toBe(splashSecondaryHitDamage(perPrimary, 0.5) * 3 * 4);
   });
 });
