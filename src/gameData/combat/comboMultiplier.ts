@@ -23,25 +23,3 @@ export function skillReceivesComboMultiplier(G: CustomGData, skillKey: string): 
   const skill = gSkill(G, skillKey);
   return Boolean(skill?.procs);
 }
-
-export type SkillDpsLine = { key: string; label: string; dps: number; detail?: string };
-
-/** Scale skill:* lines by comboMult when the skill has G.skills.*.procs. */
-export function applyComboMultiplierToSkillLines(
-  G: CustomGData,
-  lines: SkillDpsLine[],
-  comboMult: number,
-): { lines: SkillDpsLine[]; skillDps: number } {
-  if (comboMult === 1 || lines.length === 0) {
-    return { lines, skillDps: lines.reduce((sum, line) => sum + line.dps, 0) };
-  }
-
-  const scaled = lines.map((line) => {
-    if (!line.key.startsWith("skill:")) return line;
-    const skillKey = line.key.slice("skill:".length);
-    if (!skillReceivesComboMultiplier(G, skillKey)) return line;
-    return { ...line, dps: line.dps * comboMult };
-  });
-
-  return { lines: scaled, skillDps: scaled.reduce((sum, line) => sum + line.dps, 0) };
-}

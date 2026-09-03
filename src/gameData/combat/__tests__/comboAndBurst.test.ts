@@ -38,6 +38,24 @@ describe("combo in estimateTotalDps", () => {
     expect(mob.autoAttackDps).toBeGreaterThan(solo.autoAttackDps);
   });
 
+  it("formulation auto combo uses complete_attack ceil not linear multiply", () => {
+    const solo = estimateTotalDps(stats, ent, G, gear, {
+      classKey: "warrior",
+      comboStacks: 1,
+      expectedEvasion: false,
+      expectedCrit: false,
+    });
+    const mob = estimateTotalDps(stats, ent, G, gear, {
+      classKey: "warrior",
+      comboStacks: 5,
+      expectedEvasion: false,
+      expectedCrit: false,
+    });
+    expect(mob.autoAttackDps).toBeGreaterThan(solo.autoAttackDps);
+    const linear = solo.autoAttackDps * comboDamageMultiplier(5, stats.attack);
+    expect(mob.autoAttackDps).not.toBeCloseTo(linear, 5);
+  });
+
   it("combo mult skips skills without G.skills.*.procs (burst, purify)", () => {
     const mage = { className: "mage", ...data.classes.mage };
     const mageGear = { mainhand: matrixItemAtLevel("firestaff", 0) };

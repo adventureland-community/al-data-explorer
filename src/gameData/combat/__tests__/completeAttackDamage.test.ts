@@ -261,9 +261,9 @@ describe("completeAttackDamage", () => {
   });
 
   it("formulation auto stack uses complete_attack ceil not post-mitigation add", () => {
-    const unstacked = completeAttackMitigatedDamage({
+    const baseline = completeAttackMitigatedDamage({
       preComboAttack: 57,
-      comboMult: 1.6,
+      comboMult: 1,
       variance: 1,
       mitigationMult: 1,
       forMult: 1,
@@ -274,9 +274,19 @@ describe("completeAttackDamage", () => {
       target: { armor: 0 },
       comboMult: 1.6,
       mitigationMult: 1,
-      autoHitDamage: unstacked,
+      autoHitDamage: baseline,
       expectedCrit: false,
     });
+    expect(formulationAutoHitWithStack(auto, 0)).toBe(
+      completeAttackMitigatedDamage({
+        preComboAttack: 57,
+        comboMult: 1.6,
+        variance: 1,
+        mitigationMult: 1,
+        forMult: 1,
+        ampMult: 1,
+      }),
+    );
     const stacked = formulationAutoHitWithStack(auto, 3);
     expect(stacked).toBe(
       completeAttackMitigatedDamage({
@@ -288,7 +298,7 @@ describe("completeAttackDamage", () => {
         ampMult: 1,
       }),
     );
-    expect(stacked).not.toBe(unstacked + 3);
+    expect(stacked).not.toBe(baseline * 1.6 + 3);
   });
 
   it("pure skill damage is ceil(first_attack) ignoring combo and variance", () => {

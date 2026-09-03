@@ -31,7 +31,7 @@ export type FormulationAutoCompleteAttack = {
   mitigationMult: number;
   forMult: number;
   ampMult: number;
-  /** Scales complete_attack output to match formulation autoHitDamage (land factors, etc.). */
+  /** Scales complete_attack output to match formulation auto hit before combo. */
   landFactor: number;
 };
 
@@ -47,14 +47,15 @@ export type FormulationDamagingHitTimelineOptions = RotationProccingHitOptions &
 };
 
 /**
- * Land factor ties complete_attack ceil output to the same autoHitDamage the rest of
- * formulation already computed (evasion/miss/avoid/reflection/swing share).
+ * Land factor ties complete_attack ceil output to formulation autoHitDamage before combo
+ * (evasion/miss/avoid/reflection/swing share). Combo and rogue stack apply inside ceil.
  */
 export function buildFormulationAutoCompleteAttack(args: {
   source: CombatEntity;
   target: HitDamageTarget;
   comboMult: number;
   mitigationMult: number;
+  /** Formulation auto hit before combo_m / rogue stack. */
   autoHitDamage: number;
   expectedCrit?: boolean;
 }): FormulationAutoCompleteAttack {
@@ -63,9 +64,9 @@ export function buildFormulationAutoCompleteAttack(args: {
     args.source.attack * (useCrit ? expectedCritAttackMultiplier(args.source) : 1);
   const forMult = targetFortitudeMult(args.target);
   const ampMult = incDmgAmpMult(args.target);
-  const unstacked = completeAttackMitigatedDamage({
+  const baseline = completeAttackMitigatedDamage({
     preComboAttack,
-    comboMult: args.comboMult,
+    comboMult: 1,
     variance: 1,
     mitigationMult: args.mitigationMult,
     forMult,
@@ -77,7 +78,7 @@ export function buildFormulationAutoCompleteAttack(args: {
     mitigationMult: args.mitigationMult,
     forMult,
     ampMult,
-    landFactor: unstacked > 0 ? args.autoHitDamage / unstacked : 0,
+    landFactor: baseline > 0 ? args.autoHitDamage / baseline : 0,
   };
 }
 
@@ -144,16 +145,18 @@ export function buildDamagingHitTimeline(
   const applyRogueStack = options.classKey === "rogue" && !targetHasOneHp(target);
   const stackMax = rogueStackMaxFromG(G);
   let rogueHitIndex = 0;
-  const autoCompleteAttack = applyRogueStack
-    ? buildFormulationAutoCompleteAttack({
-        source,
-        target,
-        comboMult,
-        mitigationMult,
-        autoHitDamage,
-        expectedCrit: options.simOptions?.expectedCrit,
-      })
-    : null;
+  // autoHitDamage is pre-combo; bake combo (and rogue stack) through complete_attack.
+  const autoCompleteAttack =
+    applyRogueStack || comboMult !== 1
+      ? buildFormulationAutoCompleteAttack({
+          source,
+          target,
+          comboMult,
+          mitigationMult,
+          autoHitDamage,
+          expectedCrit: options.simOptions?.expectedCrit,
+        })
+      : null;
 
   const peekStackBonus = (): number =>
     applyRogueStack ? rogueStackBonusAtHit(rogueHitIndex + 1, stackMax) : 0;

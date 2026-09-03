@@ -85,6 +85,10 @@ import { escapistProjectileLandMultiplier } from "./projectileAttacks";
 import { resolveOutgoingPlayerReflection } from "./outgoingPlayerReflection";
 import { buildSplashBreakdown } from "./totalDpsSplash";
 import { simulateCombatTimeline } from "./simulateCombatTimeline";
+import {
+  buildFormulationAutoCompleteAttack,
+  formulationAutoHitWithStack,
+} from "./formulationDamagingHitTimeline";
 import type { CombatEntity, DpsBreakdown } from "./types";
 import type { OutgoingCombatSource, TotalDpsOptions } from "./totalDpsTypes";
 
@@ -283,9 +287,22 @@ export function estimateTotalDps(
   }
 
   const comboMult = comboDamageMultiplier(options?.comboStacks ?? 1, source.attack);
+  // Pre-combo hit for timeline landFactor; displayed hit uses complete_attack ceil(combo).
+  let hitDamageBeforeCombo = hitDamage;
   if (comboMult > 1) {
-    hitDamage *= comboMult;
-    hitDamageBeforeReflection *= comboMult;
+    const before = hitDamage;
+    const auto = buildFormulationAutoCompleteAttack({
+      source,
+      target: effectiveTarget,
+      comboMult,
+      mitigationMult,
+      autoHitDamage: hitDamage,
+      expectedCrit: options?.expectedCrit,
+    });
+    hitDamage = formulationAutoHitWithStack(auto, 0);
+    if (before > 0) {
+      hitDamageBeforeReflection *= hitDamage / before;
+    }
     const overlay = comboOverlayDescriptor(options?.comboStacks ?? 1, comboMult);
     if (overlay) abilityLinesExtra.push(formulationAbilityLine(overlay));
   }
@@ -323,6 +340,7 @@ export function estimateTotalDps(
   if (fearMult < 1) {
     hitDamage *= fearMult;
     hitDamageBeforeReflection *= fearMult;
+    hitDamageBeforeCombo *= fearMult;
     const overlay = fearOverlayDescriptor(fearInfo, fearMult);
     if (overlay) abilityLinesExtra.push(formulationAbilityLine(overlay));
   }
@@ -330,12 +348,14 @@ export function estimateTotalDps(
   if (targetIsInvincible(effectiveTarget)) {
     hitDamage = 0;
     hitDamageBeforeReflection = 0;
+    hitDamageBeforeCombo = 0;
   }
 
   const konamiLine = konamiOverlayLine(options, options?.targetMonsterKey);
   if (konamiLine) abilityLinesExtra.push(konamiLine);
   hitDamage = applyKonamiDamageGate(hitDamage, konamiLocked);
   hitDamageBeforeReflection = applyKonamiDamageGate(hitDamageBeforeReflection, konamiLocked);
+  hitDamageBeforeCombo = applyKonamiDamageGate(hitDamageBeforeCombo, konamiLocked);
 
   let autoAttackDps = hitDamage * freq;
   let attackMultFromBuff = 1;
@@ -451,6 +471,7 @@ export function estimateTotalDps(
     if (preCapAttack > 0 && avgPreCapAttack < preCapAttack) {
       hitDamage *= avgPreCapAttack / preCapAttack;
       hitDamageBeforeReflection *= avgPreCapAttack / preCapAttack;
+      hitDamageBeforeCombo *= avgPreCapAttack / preCapAttack;
       autoAttackDps = hitDamage * freq;
     }
     const goldDrainTotal = merchantGoldSpent + goldStolenTotal;
@@ -590,7 +611,7 @@ export function estimateTotalDps(
           throwItem: rotationOptions.throwItem,
           gear,
           autoFrequency: freq,
-          autoHitDamage: abilityHitDamage,
+          autoHitDamage: hitDamageBeforeCombo * attackMultFromBuff,
           simDurationMs,
           simOptions: options,
           comboMult,
