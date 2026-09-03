@@ -221,6 +221,7 @@ export {
 } from "./mpPoolModel";
 export { skillConsumeRequirementsMet, skillSlotRequirementsMet } from "./skillRequirements";
 export { estimateClassBuffUplift, estimatePoisonousBuffUptime } from "./classBuffDps";
+export { applySplashSustainHits } from "./splashSustain";
 export {
   collectSlotGatedTimedSkills,
   estimateSlotGatedSkillDps,

@@ -40,6 +40,10 @@ export type TimelineTickState = {
   sustainHp: number;
   manastealMpTotal: number;
   targetMpRemaining: number | undefined;
+  /** Remaining HP for splash secondaries (complete_attack lifesteal cap). */
+  splashHpRemaining: number[];
+  /** Remaining MP for splash secondaries (manasteal drain). */
+  splashMpRemaining: (number | undefined)[];
   goldRemaining?: number;
   goldSpentTotal: number;
   burns: ActiveBurn[];

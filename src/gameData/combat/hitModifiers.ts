@@ -149,19 +149,43 @@ export function buildSustainLines(
  * Server copies lifesteal/manasteal onto info only when `info.procs`
  * (`!attacker.is_player || G.skills[atype].procs`). Formulation should sum
  * sustain over that hit schedule, not autos alone.
+ * Splash secondaries also steal (complete_attack loops every splash target).
  */
 export function buildSustainLinesFromProcHits(
   source: Pick<CombatEntity, "lifesteal" | "manasteal">,
   hits: ReadonlyArray<{ hitDamage: number }>,
   durationMs: number,
   targetHp?: number,
-  options?: { targetMp?: number },
+  options?: {
+    targetMp?: number;
+    /** Splash secondary sustain (complete_attack steals on splash targets too). */
+    splashSecondaries?: ReadonlyArray<{
+      factor: number;
+      avoidFactor: number;
+      oneHp?: boolean;
+    }>;
+    splashTargetHp?: number;
+    splashTargetMp?: number;
+  },
 ): { key: string; label: string; perSecond: number; detail: string }[] {
   if (durationMs <= 0 || hits.length === 0) return [];
   let mpPool = options?.targetMp;
   let hpPool = targetHp;
   let hpTotal = 0;
   let mpTotal = 0;
+  const splashSecondaries = options?.splashSecondaries ?? [];
+  const splashHpPools =
+    splashSecondaries.length > 0
+      ? Array.from({ length: splashSecondaries.length }, () => options?.splashTargetHp ?? targetHp)
+      : [];
+  const splashMpPools =
+    splashSecondaries.length > 0
+      ? Array.from(
+          { length: splashSecondaries.length },
+          () => options?.splashTargetMp ?? options?.targetMp,
+        )
+      : [];
+  let splashHitCount = 0;
   for (let i = 0; i < hits.length; i++) {
     const hit = hits[i];
     const sustain = onHitSustain(source, hit.hitDamage, hpPool, mpPool);
@@ -173,20 +197,48 @@ export function buildSustainLinesFromProcHits(
     if (hpPool != null && hpPool > 0) {
       hpPool = Math.max(0, hpPool - hit.hitDamage);
     }
+    for (let s = 0; s < splashSecondaries.length; s++) {
+      const row = splashSecondaries[s];
+      if (!row || row.factor <= 0 || row.avoidFactor <= 0) continue;
+      // Same as splashSecondaryHitDamage — keep inline to avoid import cycle with splashSecondary.
+      const rawSplash =
+        hit.hitDamage <= 0 || row.factor <= 0
+          ? 0
+          : row.oneHp
+          ? 1
+          : Math.ceil(hit.hitDamage * row.factor) || 0;
+      const splashDmg = rawSplash * row.avoidFactor;
+      if (splashDmg <= 0) continue;
+      splashHitCount += 1;
+      const splashSustain = onHitSustain(source, splashDmg, splashHpPools[s], splashMpPools[s]);
+      hpTotal += splashSustain.lifestealHp;
+      mpTotal += splashSustain.manastealMp;
+      if (splashSustain.targetMpRemaining != null) {
+        splashMpPools[s] = splashSustain.targetMpRemaining;
+      }
+      const pool = splashHpPools[s];
+      if (pool != null && pool > 0) {
+        splashHpPools[s] = Math.max(0, pool - splashDmg);
+      }
+    }
   }
   const seconds = durationMs / 1000;
   const lines: { key: string; label: string; perSecond: number; detail: string }[] = [];
+  const hitNote =
+    splashHitCount > 0
+      ? `${hits.length} procs + ${splashHitCount} splash hits`
+      : `${hits.length} procs hits`;
   if (hpTotal > 0 && source.lifesteal) {
     lines.push({
       key: "lifesteal",
       label: "Lifesteal",
       perSecond: hpTotal / seconds,
-      detail: `${source.lifesteal}% of damage dealt · ${hits.length} procs hits`,
+      detail: `${source.lifesteal}% of damage dealt · ${hitNote}`,
     });
   }
   if (mpTotal > 0 && source.manasteal) {
     const pool = options?.targetMp;
-    let detail = `${source.manasteal}% of damage dealt · ${hits.length} procs hits`;
+    let detail = `${source.manasteal}% of damage dealt · ${hitNote}`;
     if (pool != null && pool >= 0) {
       detail =
         mpPool === 0

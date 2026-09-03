@@ -10,6 +10,7 @@ import { onHitSustain, rogueStackBonusAtHit, rogueStackMaxFromG } from "./hitMod
 import { merchantHitWithGold } from "./merchantCombat";
 import { rollOutgoingHitOutcome } from "./outgoingHitBlockRoll";
 import { rollSplashFromProcHits } from "./splashSecondary";
+import { applySplashSustainHits } from "./splashSustain";
 import { rollMpAfterConsume } from "./restoreMp";
 import { invincibleBlocksHit } from "./targetInvincible";
 import {
@@ -190,7 +191,7 @@ export function processDueTimelineAutoAttacks(
       ctx.playerOutgoingEvent?.onProcHit(attackT, true);
     }
 
-    tickState.splashDamage += rollSplashFromProcHits({
+    const splashRoll = rollSplashFromProcHits({
       primaryHitPerTarget: hit,
       landedHits: 1,
       factorsPerTarget: ctx.splashFactorsPerTarget,
@@ -200,6 +201,19 @@ export function processDueTimelineAutoAttacks(
         oneHpPerTarget: ctx.splashOneHpPerTarget,
       },
     });
+    tickState.splashDamage += splashRoll.total;
+    const splashSustain = applySplashSustainHits({
+      source: ctx.source,
+      secondaryDamages: splashRoll.secondaryDamages,
+      secondaryCount: ctx.splashFactorsPerTarget.length,
+      splashHpRemaining: tickState.splashHpRemaining,
+      splashMpRemaining: tickState.splashMpRemaining,
+    });
+    tickState.sustainHp += splashSustain.sustainHp;
+    tickState.manastealMpTotal += splashSustain.manastealMp;
+    if (mpState && splashSustain.manastealMp > 0) {
+      mpState.current = Math.min(mpState.max, mpState.current + splashSustain.manastealMp);
+    }
 
     pushTimelineEvent(tickState.timelineEvents, {
       tMs: attackT,

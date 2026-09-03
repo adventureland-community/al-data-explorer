@@ -18,7 +18,11 @@ import {
   proccingPlayerHitFrequency,
   rogueStackMaxFromG,
 } from "./hitModifiers";
-import { collectGearAbilities, estimateAbilityDps } from "./estimateAbilityDps";
+import {
+  collectGearAbilities,
+  collectSplashIntensities,
+  estimateAbilityDps,
+} from "./estimateAbilityDps";
 import { estimateSkillRotationDps } from "./skillRotationDps";
 import { formulationComboHitFrequency } from "./timedSkillRotation";
 import { estimateSkillSustainLines } from "./skillSustain";
@@ -85,6 +89,11 @@ import {
 import { escapistProjectileLandMultiplier } from "./projectileAttacks";
 import { outgoingReflectionReturn } from "./outgoingPlayerReflection";
 import { buildSplashBreakdown } from "./totalDpsSplash";
+import {
+  resolveSplashSecondaryTargets,
+  splashFactorsPerTarget,
+  splashSecondaryAvoidFactor,
+} from "./splashSecondary";
 import { simulateCombatTimeline } from "./simulateCombatTimeline";
 import {
   buildFormulationAutoCompleteAttack,
@@ -739,6 +748,29 @@ export function estimateTotalDps(
     skillRotationOn ? procHitFrequency : freq,
     skillRotationOn ? abilityHitDamage : hitDamage,
   );
+  const splashTargetCount = options?.splashTargetCount ?? 0;
+  const splashSecondariesForSustain =
+    splashTargetCount > 0
+      ? (() => {
+          const secondaries = resolveSplashSecondaryTargets(
+            effectiveTarget,
+            splashTargetCount,
+            options?.splashSecondaryTargets,
+          );
+          const intensities = collectSplashIntensities(
+            gear,
+            G,
+            options?.classKey,
+            source.damage_type,
+          );
+          const factors = splashFactorsPerTarget(source, secondaries, intensities);
+          return secondaries.map((row, index) => ({
+            factor: factors[index] ?? 0,
+            avoidFactor: splashSecondaryAvoidFactor(row),
+            oneHp: Boolean(row["1hp"]),
+          }));
+        })()
+      : [];
   const sustainLines =
     skillRotationOn && proccingHitSchedule && proccingHitSchedule.length > 0
       ? buildSustainLinesFromProcHits(
@@ -746,7 +778,12 @@ export function estimateTotalDps(
           proccingHitSchedule,
           simDurationMs,
           effectiveTarget.hp,
-          { targetMp: effectiveTarget.mp },
+          {
+            targetMp: effectiveTarget.mp,
+            splashSecondaries: splashSecondariesForSustain,
+            splashTargetHp: effectiveTarget.hp,
+            splashTargetMp: effectiveTarget.mp,
+          },
         )
       : buildSustainLines(source, hitDamage, freq, effectiveTarget.hp, {
           targetMp: effectiveTarget.mp,

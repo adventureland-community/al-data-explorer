@@ -390,6 +390,10 @@ export function buildCombatTimelineRun(
     sustainHp: 0,
     manastealMpTotal: 0,
     targetMpRemaining: target.mp,
+    splashHpRemaining: splashSecondaryTargets.map(
+      (row) => row.hp ?? target.hp ?? Number.POSITIVE_INFINITY,
+    ),
+    splashMpRemaining: splashSecondaryTargets.map((row) => row.mp ?? target.mp),
     goldRemaining: goldRemainingStart,
     goldSpentTotal: 0,
     burns: [],

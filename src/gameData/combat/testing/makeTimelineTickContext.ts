@@ -106,6 +106,8 @@ export function baseTimelineTickState(
     sustainHp: 0,
     manastealMpTotal: 0,
     targetMpRemaining: undefined,
+    splashHpRemaining: [],
+    splashMpRemaining: [],
     goldSpentTotal: 0,
     burns: [],
     fixedDots: [],

@@ -101,27 +101,41 @@ export function expectedSplashDpsPerTargets(args: {
   return total;
 }
 
+/** Event sim with per-target splash factors and avoidance. Returns damage per secondary (0 if avoided). */
+export function rollSplashSecondaryHitDamages(args: {
+  primaryHit: number;
+  factorsPerTarget: number[];
+  ctx: SplashSecondaryPerTargetRollCtx;
+}): number[] {
+  const { primaryHit, factorsPerTarget, ctx } = args;
+  if (primaryHit <= 0 || factorsPerTarget.length === 0) {
+    return factorsPerTarget.map(() => 0);
+  }
+
+  return factorsPerTarget.map((factor, i) => {
+    if (factor <= 0) return 0;
+    if (
+      !rollAvoidanceLanded({
+        rng: ctx.rng,
+        avoidChance: ctx.avoidChances[i] ?? 0,
+      })
+    ) {
+      return 0;
+    }
+    return splashSecondaryHitDamage(primaryHit, factor, ctx.oneHpPerTarget[i]);
+  });
+}
+
 /** Event sim with per-target splash factors and avoidance. */
 export function rollSplashSecondariesDamagePerTarget(args: {
   primaryHit: number;
   factorsPerTarget: number[];
   ctx: SplashSecondaryPerTargetRollCtx;
 }): number {
-  const { primaryHit, factorsPerTarget, ctx } = args;
-  if (primaryHit <= 0 || factorsPerTarget.length === 0) return 0;
-
+  const damages = rollSplashSecondaryHitDamages(args);
   let total = 0;
-  for (let i = 0; i < factorsPerTarget.length; i++) {
-    const factor = factorsPerTarget[i] ?? 0;
-    if (factor <= 0) continue;
-    if (
-      rollAvoidanceLanded({
-        rng: ctx.rng,
-        avoidChance: ctx.avoidChances[i] ?? 0,
-      })
-    ) {
-      total += splashSecondaryHitDamage(primaryHit, factor, ctx.oneHpPerTarget[i]);
-    }
+  for (let i = 0; i < damages.length; i++) {
+    total += damages[i] ?? 0;
   }
   return total;
 }
@@ -149,26 +163,33 @@ export function rollSplashSecondariesDamage(args: {
 /**
  * Each complete_attack first-hit with procs splash-hits nearby secondaries from o_attack.
  * Multi-target skills (cleave) roll splash once per landed primary.
+ * Returns total splash damage and per-secondary damages (flattened across landedHits waves).
  */
 export function rollSplashFromProcHits(args: {
   primaryHitPerTarget: number;
   landedHits: number;
   factorsPerTarget: number[];
   ctx: SplashSecondaryPerTargetRollCtx;
-}): number {
+}): { total: number; secondaryDamages: number[] } {
   const { primaryHitPerTarget, landedHits, factorsPerTarget, ctx } = args;
   if (primaryHitPerTarget <= 0 || landedHits <= 0 || factorsPerTarget.length === 0) {
-    return 0;
+    return { total: 0, secondaryDamages: [] };
   }
   let total = 0;
+  const secondaryDamages: number[] = [];
   for (let hit = 0; hit < landedHits; hit++) {
-    total += rollSplashSecondariesDamagePerTarget({
+    const wave = rollSplashSecondaryHitDamages({
       primaryHit: primaryHitPerTarget,
       factorsPerTarget,
       ctx,
     });
+    for (let i = 0; i < wave.length; i++) {
+      const dmg = wave[i] ?? 0;
+      total += dmg;
+      secondaryDamages.push(dmg);
+    }
   }
-  return total;
+  return { total, secondaryDamages };
 }
 
 /** Split measured splash DPS across blast/explosion intensity rows. */

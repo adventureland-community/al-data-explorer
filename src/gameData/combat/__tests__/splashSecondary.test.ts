@@ -133,8 +133,10 @@ describe("splashSecondary", () => {
       factorsPerTarget: [0.5],
       ctx: { avoidChances: [0], oneHpPerTarget: [false], rng: () => 0.9 },
     });
-    expect(once).toBe(51);
-    expect(four).toBe(204);
+    expect(once.total).toBe(51);
+    expect(four.total).toBe(204);
+    expect(once.secondaryDamages).toHaveLength(1);
+    expect(four.secondaryDamages).toHaveLength(4);
   });
 
   it("allocateSplashLines sums to measured splash DPS", () => {

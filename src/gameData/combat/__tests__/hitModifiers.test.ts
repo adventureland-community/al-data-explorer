@@ -196,6 +196,29 @@ describe("lifesteal on info.procs hits", () => {
     expect(lines.find((l) => l.key === "manasteal")?.detail).toMatch(/capped by monster MP 60/);
   });
 
+  it("includes expected splash secondary steals on procs hits", () => {
+    const primaryOnly = buildSustainLinesFromProcHits(
+      { lifesteal: 10 },
+      [{ hitDamage: 100 }],
+      1000,
+      10_000,
+    );
+    const withSplash = buildSustainLinesFromProcHits(
+      { lifesteal: 10 },
+      [{ hitDamage: 100 }],
+      1000,
+      10_000,
+      {
+        splashSecondaries: [{ factor: 0.5, avoidFactor: 1 }],
+        splashTargetHp: 10_000,
+      },
+    );
+    // primary 10 + splash ceil(50)*10% = 5 → 15 HP/s
+    expect(primaryOnly.find((l) => l.key === "lifesteal")?.perSecond).toBe(10);
+    expect(withSplash.find((l) => l.key === "lifesteal")?.perSecond).toBe(15);
+    expect(withSplash.find((l) => l.key === "lifesteal")?.detail).toMatch(/splash hits/);
+  });
+
   it("formulation rotation lifesteal includes proccing skill hits", () => {
     const G = JSON.parse(readFileSync(join(process.cwd(), "public/data.json"), "utf8"));
     const rogue = { className: "rogue", ...G.classes.rogue };

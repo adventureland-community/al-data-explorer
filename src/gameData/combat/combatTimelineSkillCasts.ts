@@ -19,6 +19,7 @@ import {
 import { attackUsesEscapistPort } from "./projectileAttacks";
 import { resolveMultiTargetSkillHits } from "./outgoingHitBlockRoll";
 import { rollSplashFromProcHits } from "./splashSecondary";
+import { applySplashSustainHits } from "./splashSustain";
 import { invincibleBlocksHit } from "./targetInvincible";
 
 function skillTimelineLabel(ctx: TimelineTickContext, key: string): string {
@@ -210,7 +211,7 @@ export function processTimelineSkillCasts(
     ctx.killBuffEvent.onSkillHit(skill.key, dmg, hpBeforeSkill, t);
 
     if (dmg > 0 && skill.procs) {
-      tickState.splashDamage += rollSplashFromProcHits({
+      const splashRoll = rollSplashFromProcHits({
         primaryHitPerTarget: landedHits > 0 ? dmg / landedHits : dmg,
         landedHits,
         factorsPerTarget: ctx.splashFactorsPerTarget,
@@ -220,6 +221,19 @@ export function processTimelineSkillCasts(
           oneHpPerTarget: ctx.splashOneHpPerTarget,
         },
       });
+      tickState.splashDamage += splashRoll.total;
+      const splashSustain = applySplashSustainHits({
+        source: ctx.source,
+        secondaryDamages: splashRoll.secondaryDamages,
+        secondaryCount: ctx.splashFactorsPerTarget.length,
+        splashHpRemaining: tickState.splashHpRemaining,
+        splashMpRemaining: tickState.splashMpRemaining,
+      });
+      tickState.sustainHp += splashSustain.sustainHp;
+      tickState.manastealMpTotal += splashSustain.manastealMp;
+      if (mpState && splashSustain.manastealMp > 0) {
+        mpState.current = Math.min(mpState.max, mpState.current + splashSustain.manastealMp);
+      }
       const sustain = onHitSustain(ctx.source, dmg, hpBeforeSkill, tickState.targetMpRemaining);
       tickState.sustainHp += sustain.lifestealHp;
       tickState.manastealMpTotal += sustain.manastealMp;

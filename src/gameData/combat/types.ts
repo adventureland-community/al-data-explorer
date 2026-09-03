@@ -46,7 +46,10 @@ export type CombatEntity = {
   mp?: number;
 };
 
-export type SplashSecondaryTarget = Pick<CombatEntity, "armor" | "resistance" | "avoidance"> & {
+export type SplashSecondaryTarget = Pick<
+  CombatEntity,
+  "armor" | "resistance" | "avoidance" | "hp" | "mp"
+> & {
   "1hp"?: boolean;
 };
 
