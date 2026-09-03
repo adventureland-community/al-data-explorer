@@ -2,9 +2,9 @@ import { ItemInfo, SlotType } from "typed-adventureland";
 
 import { CustomGData } from "../../GDataContext";
 import { conditionAffectsIncomingDps } from "./gConditions";
-import { critDamageMultiplier } from "./completeAttackDamage";
+import { resolveSkillCompleteAttackHit } from "./completeAttackDamage";
 import { collectGearAbilities } from "./estimateAbilityDps";
-import { estimateHitDamage, type HitDamageTarget } from "./estimateHitDamage";
+import { type HitDamageTarget } from "./estimateHitDamage";
 import {
   burstCastsInDuration,
   cburstCastsInDuration,
@@ -52,6 +52,29 @@ function skillSourceFor(source: CombatEntity, skill: SkillEntry): CombatEntity {
   return { ...source, damage_type: skill.damage_type as DamageType };
 }
 
+function skillCompleteAttackDamage(
+  firstAttack: number,
+  damageType: DamageType,
+  source: Pick<CombatEntity, "apiercing" | "rpiercing" | "crit" | "critdamage">,
+  target: HitDamageTarget,
+  simOptions: CombatSimOptions | undefined,
+  rng: () => number,
+  extra: { extraPiercing?: number; procs: boolean; aoeMult?: number },
+): number {
+  return (
+    resolveSkillCompleteAttackHit({
+      firstAttack,
+      damageType,
+      source,
+      target,
+      rng,
+      procs: extra.procs,
+      extraPiercing: extra.extraPiercing,
+      completeAttackHit: simOptions?.completeAttackHit,
+    }) * (extra.aoeMult ?? 1)
+  );
+}
+
 function mitigatedSkillHit(
   mult: number,
   source: CombatEntity,
@@ -61,13 +84,15 @@ function mitigatedSkillHit(
   useCrit: boolean,
 ): number {
   const skillSource = skillSourceFor(source, skill);
-  const { damage } = estimateHitDamage(skillSource, target, {
-    ...simOptions,
-    extraPiercing: skill.apiercing ?? 0,
-    expectedCrit: useCrit,
-    expectedEvasion: !useCrit ? false : simOptions?.expectedEvasion,
-  });
-  return damage * mult;
+  return skillCompleteAttackDamage(
+    skillSource.attack * mult,
+    skillSource.damage_type,
+    skillSource,
+    target,
+    simOptions,
+    () => 0.5,
+    { extraPiercing: skill.apiercing ?? 0, procs: useCrit },
+  );
 }
 
 function listClassSkills(
@@ -240,17 +265,12 @@ function skillToTimed(
       procs: Boolean(skill.procs),
       castMp,
       rollDamage: (_source, tgt, opts, rng) => {
-        applyTimedSkillMpCost(castMp, ctx, rng ?? Math.random);
-        const attacker: CombatEntity = {
-          attack: fixedAttack,
-          frequency: 0,
-          damage_type: (skill.damage_type ?? "physical") as DamageType,
-        };
-        return estimateHitDamage(attacker, tgt, {
-          ...opts,
-          expectedCrit: false,
-          expectedEvasion: false,
-        }).damage;
+        const roll = rng ?? Math.random;
+        applyTimedSkillMpCost(castMp, ctx, roll);
+        const damageType = (skill.damage_type ?? "physical") as DamageType;
+        return skillCompleteAttackDamage(fixedAttack, damageType, {}, tgt, opts, roll, {
+          procs: Boolean(skill.procs),
+        });
       },
     };
   }
@@ -264,6 +284,7 @@ function skillToTimed(
       cooldownMs,
       procs: false,
       rollDamage: (_source, tgt, opts, rng) => {
+        const roll = rng ?? Math.random;
         const channel =
           mpState && key === "cburst"
             ? cburstChannelMp(mpState.current)
@@ -271,15 +292,9 @@ function skillToTimed(
             ? Math.max(1, mpState.current)
             : channelMp;
         if (key === "cburst" && channel <= 0) return 0;
-        const attacker: CombatEntity = {
-          attack: channel * ratio,
-          frequency: 0,
-          damage_type: (skill.damage_type ?? "pure") as DamageType,
-        };
-        const { damage } = estimateHitDamage(attacker, tgt, {
-          ...opts,
-          expectedCrit: false,
-          expectedEvasion: false,
+        const damageType = (skill.damage_type ?? "pure") as DamageType;
+        const damage = skillCompleteAttackDamage(channel * ratio, damageType, {}, tgt, opts, roll, {
+          procs: Boolean(skill.procs),
         });
         if (mpState) {
           const attr0 = ctx.restoreMpAttr0 ?? 0;
@@ -294,7 +309,7 @@ function skillToTimed(
                 mpReduction: ctx.mpReduction,
                 humanoidSkillTarget: false,
               },
-              rng,
+              roll,
             );
             mpState.current = rollMpAfterConsume(
               {
@@ -305,7 +320,7 @@ function skillToTimed(
                 mpReduction: ctx.mpReduction,
                 humanoidSkillTarget: humanoid,
               },
-              rng,
+              roll,
             );
           } else {
             mpState.current = rollMpAfterConsume(
@@ -317,7 +332,7 @@ function skillToTimed(
                 mpReduction: ctx.mpReduction,
                 humanoidSkillTarget: humanoid,
               },
-              rng,
+              roll,
             );
           }
         }
@@ -337,21 +352,19 @@ function skillToTimed(
     castMp,
     killMpGain: key === "mentalburst" ? mentalburstKillMpGain : undefined,
     rollDamage: (src, tgt, opts, rng) => {
-      applyTimedSkillMpCost(castMp, ctx, rng ?? Math.random);
-      const rolledMult = rollSkillDamageMultiplier(key, skill, rng) ?? mult;
+      const roll = rng ?? Math.random;
+      applyTimedSkillMpCost(castMp, ctx, roll);
+      const rolledMult = rollSkillDamageMultiplier(key, skill, roll) ?? mult;
       const skillSource = skillSourceFor(src, skill);
-      let rawAttack = skillSource.attack * rolledMult;
-      // Server copies crit onto proccing skills before mitigation (commence_attack → complete_attack).
-      if (skill.procs && src.crit && rng() < (src.crit ?? 0) / 100) {
-        rawAttack *= critDamageMultiplier(src);
-      }
-      const { damage } = estimateHitDamage({ ...skillSource, attack: rawAttack }, tgt, {
-        ...opts,
-        extraPiercing: skill.apiercing ?? 0,
-        expectedCrit: false,
-        expectedEvasion: false,
-      });
-      return damage * aoeMult;
+      return skillCompleteAttackDamage(
+        skillSource.attack * rolledMult,
+        skillSource.damage_type,
+        src,
+        tgt,
+        opts,
+        roll,
+        { extraPiercing: skill.apiercing ?? 0, procs: Boolean(skill.procs), aoeMult },
+      );
     },
   };
 }
@@ -760,19 +773,15 @@ export function estimateTimedSkillsDps(
           fixedAttack += 10 * freezeAttr0 * freezeAttr0;
         }
       }
-      perHit = estimateHitDamage(
-        {
-          attack: fixedAttack,
-          frequency: 0,
-          damage_type: (entry.damage_type ?? "physical") as DamageType,
-        },
+      perHit = skillCompleteAttackDamage(
+        fixedAttack,
+        (entry.damage_type ?? "physical") as DamageType,
+        {},
         target,
-        {
-          ...options.simOptions,
-          expectedCrit: Boolean(entry.procs),
-          expectedEvasion: false,
-        },
-      ).damage;
+        options.simOptions,
+        () => 0.5,
+        { procs: Boolean(entry.procs) },
+      );
     } else if (entry?.ratio && options.playerMp) {
       const channelMp = ratioChannelMp(skill.key, entry, {
         playerMp: options.playerMp,
@@ -789,19 +798,15 @@ export function estimateTimedSkillsDps(
         G,
         simOptions: options.simOptions,
       });
-      perHit = estimateHitDamage(
-        {
-          attack: channelMp * entry.ratio,
-          frequency: 0,
-          damage_type: (entry.damage_type ?? "pure") as DamageType,
-        },
+      perHit = skillCompleteAttackDamage(
+        channelMp * entry.ratio,
+        (entry.damage_type ?? "pure") as DamageType,
+        {},
         target,
-        {
-          ...options.simOptions,
-          expectedCrit: false,
-          expectedEvasion: false,
-        },
-      ).damage;
+        options.simOptions,
+        () => 0.5,
+        { procs: Boolean(entry.procs) },
+      );
     } else {
       perHit =
         mitigatedSkillHit(mult, source, target, entry, options.simOptions, Boolean(entry?.procs)) *

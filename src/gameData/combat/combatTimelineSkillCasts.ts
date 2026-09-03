@@ -10,7 +10,10 @@ import { channelMpForSkillCast } from "./skillMpChannel";
 import { skillReflectionCommenceAttack } from "./skillDamageMultipliers";
 import { dreturnSelfDamagePerHit, skillDreturnIAttack } from "./fearAndSneak";
 import { recordMobbingComboProc, resolveHitComboMult } from "./comboMobbing";
-import { applyWarpOnHitAfterHit, applyEscapistAfterProjectileCommence } from "./monsterCombatUptime";
+import {
+  applyWarpOnHitAfterHit,
+  applyEscapistAfterProjectileCommence,
+} from "./monsterCombatUptime";
 import { attackUsesEscapistPort } from "./projectileAttacks";
 import { resolveMultiTargetSkillHits } from "./outgoingHitBlockRoll";
 import { invincibleBlocksHit } from "./targetInvincible";
@@ -64,7 +67,14 @@ export function processTimelineSkillCasts(
       Boolean(skill.procs && (ctx.dynamicMobbingCombo || ctx.comboMult !== 1)),
     );
     const skillCommenceAttack = ctx.attackBeforeMitigationBase * procComboMult;
-    let dmg = skill.rollDamage(ctx.skillSource, ctx.target, ctx.options, ctx.rng);
+    const skillHitOptions = {
+      ...ctx.options,
+      completeAttackHit: {
+        comboMult: procComboMult,
+        ampMult: ctx.targetAmpMultAt(t),
+      },
+    };
+    let dmg = skill.rollDamage(ctx.skillSource, ctx.target, skillHitOptions, ctx.rng);
     const hitsPerCast = skillHitsPerCast(ctx.G, skill.key, ctx.splashTargetCount);
     const channelMp = channelMpForSkillCast(skill.key, mpBeforeSkillCast ?? mpState?.current ?? 0);
     const commencePerTarget = skillReflectionCommenceAttack(
@@ -123,13 +133,8 @@ export function processTimelineSkillCasts(
     const outputMult = ctx.killBuffEvent.outputMult(t);
     if (outputMult !== 1) dmg *= outputMult;
     dmg *= ctx.playerOutgoingMultAt(t).attackMultiplier;
-    dmg *= ctx.targetAmpMultAt(t);
     if (dmg > 0 && skill.procs && procComboMult !== 1) {
-      dmg *= procComboMult;
       recordMobbingComboProc(tickState, ctx.dynamicMobbingCombo, procComboMult);
-    }
-    if (ctx.oneHp && dmg > 0) {
-      dmg = 1;
     }
     const skillEscapist = attackUsesEscapistPort(ctx.G, ctx.escapistContext ?? {}, skill.key);
     if (skillEscapist && dmg > 0) {

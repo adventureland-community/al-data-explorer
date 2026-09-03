@@ -1,5 +1,9 @@
-import { completeAttackMitigatedDamage, critDamageMultiplier } from "../completeAttackDamage";
-import { damageMultiplier } from "../damageMultiplier";
+import {
+  completeAttackMitigatedDamage,
+  critDamageMultiplier,
+  resolveSkillCompleteAttackHit,
+} from "../completeAttackDamage";
+import { damageMultiplier, mitigationMultiplier } from "../damageMultiplier";
 import { estimateHitDamage } from "../estimateHitDamage";
 
 describe("completeAttackDamage", () => {
@@ -21,7 +25,9 @@ describe("completeAttackDamage", () => {
       mitigationMult,
       forMult: 1,
     });
-    const critAfterMitigation = Math.ceil(Math.ceil(57 * mitigationMult) * critDamageMultiplier({ critdamage: 0 }));
+    const critAfterMitigation = Math.ceil(
+      Math.ceil(57 * mitigationMult) * critDamageMultiplier({ critdamage: 0 }),
+    );
     expect(withCeil).toBe(Math.ceil(Math.ceil(57 * 2) * mitigationMult));
     expect(withCeil).not.toBe(critAfterMitigation);
     expect(withCeil).toBeGreaterThan(withoutCritCeil);
@@ -64,5 +70,102 @@ describe("completeAttackDamage", () => {
         critApplied: false,
       }),
     ).toBe(1);
+  });
+
+  it("applies combo before mitigation ceil", () => {
+    const mit = 0.55;
+    const comboBefore = completeAttackMitigatedDamage({
+      preComboAttack: 57,
+      comboMult: 1.6,
+      variance: 1,
+      mitigationMult: mit,
+      forMult: 1,
+    });
+    const comboAfter =
+      completeAttackMitigatedDamage({
+        preComboAttack: 57,
+        comboMult: 1,
+        variance: 1,
+        mitigationMult: mit,
+        forMult: 1,
+      }) * 1.6;
+    expect(comboBefore).toBe(Math.ceil(Math.ceil(57 * 1.6) * mit));
+    expect(comboBefore).not.toBe(comboAfter);
+  });
+
+  it("skill hits use complete_attack combo-before-mitigation", () => {
+    const target = { armor: 400 };
+    const source = { apiercing: 0 };
+    const mit = mitigationMultiplier({ damage_type: "physical", apiercing: 0 }, target);
+    const hit = resolveSkillCompleteAttackHit({
+      firstAttack: 57,
+      damageType: "physical",
+      source,
+      target,
+      rng: () => 0.5,
+      procs: true,
+      completeAttackHit: { comboMult: 1.6, ampMult: 1 },
+    });
+    expect(hit).toBe(
+      completeAttackMitigatedDamage({
+        preComboAttack: 57,
+        comboMult: 1.6,
+        variance: 1,
+        mitigationMult: mit,
+        forMult: 1,
+        ampMult: 1,
+      }),
+    );
+    const afterMitigation =
+      completeAttackMitigatedDamage({
+        preComboAttack: 57,
+        comboMult: 1,
+        variance: 1,
+        mitigationMult: mit,
+        forMult: 1,
+        ampMult: 1,
+      }) * 1.6;
+    expect(hit).not.toBe(afterMitigation);
+  });
+
+  it("event proccing skill 1hp crit is 2", () => {
+    expect(
+      resolveSkillCompleteAttackHit({
+        firstAttack: 9999,
+        damageType: "physical",
+        source: { crit: 100 },
+        target: { armor: 9999, "1hp": true },
+        rng: () => 0,
+        procs: true,
+        completeAttackHit: { comboMult: 1.6, ampMult: 2 },
+      }),
+    ).toBe(2);
+  });
+
+  it("formulation proccing skill 1hp uses expected crit", () => {
+    expect(
+      resolveSkillCompleteAttackHit({
+        firstAttack: 9999,
+        damageType: "physical",
+        source: { crit: 50 },
+        target: { "1hp": true },
+        rng: () => 0.5,
+        procs: true,
+      }),
+    ).toBeCloseTo(1.5, 5);
+  });
+
+  it("pure skill damage is ceil(first_attack) ignoring combo and variance", () => {
+    expect(
+      resolveSkillCompleteAttackHit({
+        firstAttack: 10.2,
+        damageType: "pure",
+        source: { crit: 100 },
+        target: { armor: 800, incdmgamp: 50 },
+        rng: () => 0,
+        procs: false,
+        completeAttackHit: { comboMult: 1.6, ampMult: 2 },
+      }),
+    ).toBe(Math.ceil(10.2));
   });
 });

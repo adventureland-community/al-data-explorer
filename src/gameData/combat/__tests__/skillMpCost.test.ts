@@ -204,15 +204,20 @@ describe("shadowstrike AoE scaling", () => {
     expect(soloLine).toBeGreaterThan(0);
     const damageType = ent.damage_type ?? "physical";
     const fearSolo = fearAttackMultiplier(
-      fearFromTargetPack({ splashTargetCount: 0, targetDamageType: damageType, courage: stats.courage })
-        .fear,
+      fearFromTargetPack({
+        splashTargetCount: 0,
+        targetDamageType: damageType,
+        courage: stats.courage,
+      }).fear,
     );
     const fearMob = fearAttackMultiplier(
-      fearFromTargetPack({ splashTargetCount: 3, targetDamageType: damageType, courage: stats.courage })
-        .fear,
+      fearFromTargetPack({
+        splashTargetCount: 3,
+        targetDamageType: damageType,
+        courage: stats.courage,
+      }).fear,
     );
-    expect(mobLine / soloLine).toBeCloseTo(
-      cleaveAoeTargetMultiplier(3) * (fearMob / fearSolo),
-    );
+    // complete_attack ceils (fear-scaled attack) so mob/solo is not exactly linear.
+    expect(mobLine / soloLine).toBeCloseTo(cleaveAoeTargetMultiplier(3) * (fearMob / fearSolo), 1);
   });
 });

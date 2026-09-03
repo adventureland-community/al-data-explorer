@@ -164,7 +164,8 @@ describe("cleave and shadowstrike skill lines", () => {
       rng: () => 1,
     });
     const plentyQuickstab = plenty.abilityLines?.find((l) => l.key === "skill:quickstab")?.dps ?? 0;
-    const starvedQuickstab = starved.abilityLines?.find((l) => l.key === "skill:quickstab")?.dps ?? 0;
+    const starvedQuickstab =
+      starved.abilityLines?.find((l) => l.key === "skill:quickstab")?.dps ?? 0;
     expect(plentyQuickstab).toBeGreaterThan(0);
     expect(starvedQuickstab).toBeLessThan(plentyQuickstab);
   });
@@ -209,5 +210,40 @@ describe("skill procs gate crit", () => {
     const mentalWithout =
       burstWithout.abilityLines?.find((l) => l.key === "skill:mentalburst")?.dps ?? 0;
     expect(mentalWith).toBeCloseTo(mentalWithout, 5);
+  });
+});
+
+describe("timed skill complete_attack", () => {
+  const G = loadCombatTestG();
+
+  it("event supershot vs 1hp crits for 2", () => {
+    const ranger = combatTestClass(G, "ranger");
+    const gear = { mainhand: matrixItemAtLevel("bow", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: ranger,
+      level: 80,
+      gear,
+      G,
+    });
+    const critty = { ...stats, crit: 100, critdamage: 0 };
+    const oneHp = { armor: 9999, resistance: 0, hp: 1, "1hp": true as const };
+    const timed = collectTimedClassSkills(critty, oneHp, G, {
+      classKey: "ranger",
+      playerLevel: 80,
+      mainhandWtype: "bow",
+      playerMp: stats.mp,
+      playerAttackMpCost: stats.mp_cost,
+    });
+    const supershot = timed.find((skill) => skill.key === "supershot");
+    expect(supershot).toBeDefined();
+    const damage = supershot!.rollDamage(
+      critty,
+      oneHp,
+      {
+        completeAttackHit: { comboMult: 1.6, ampMult: 2 },
+      },
+      () => 0,
+    );
+    expect(damage).toBe(2);
   });
 });

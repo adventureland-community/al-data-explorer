@@ -405,4 +405,66 @@ describe("processTimelineSkillCasts sustain", () => {
     expect(tickState.sustainHp).toBe(0);
     expect(tickState.manastealMpTotal).toBe(0);
   });
+
+  it("keeps complete_attack 1hp crit damage from rollDamage", () => {
+    const tickState = baseTickState();
+    tickState.nextSkillAt = { snowball: 0 };
+    const { snowball } = G.skills;
+    const ctx: TimelineTickContext = {
+      G,
+      source: { attack: 100, frequency: 1, damage_type: "pure" },
+      skillSource: { attack: 100, frequency: 1, damage_type: "pure" },
+      target: { armor: 0, resistance: 0, hp: 1, "1hp": true },
+      abilities: {},
+      rng: () => 0.5,
+      timedSkills: [
+        {
+          key: "snowball",
+          label: snowball.name ?? "snowball",
+          cooldownMs: snowball.cooldown ?? 1000,
+          procs: false,
+          castMp: 0,
+          rollDamage: () => 2,
+        },
+      ],
+      oneHp: true,
+      hitMult: 1,
+      mitigationMult: 1,
+      forMult: 1,
+      konamiLocked: false,
+      comboMult: 1,
+      baseAutoHit: 100,
+      dynamicMobbingCombo: false,
+      scaledBaseHit: 100,
+      attackBeforeMitigationBase: 100,
+      attackBeforeMitigation: 100,
+      evasionChance: 0,
+      reflectionChance: 0,
+      missChance: 0,
+      avoidChance: 0,
+      merchantPreCapAttack: null,
+      sneakCooldownMs: 0,
+      splashTargetCount: 0,
+      splashFactorPerPrimaryHit: 0,
+      splashFactorsPerTarget: [],
+      splashAvoidChancesPerTarget: [],
+      burnAbility: undefined,
+      restoreMpAttr0: 0,
+      attackMpCostAt: () => 0,
+      currentFreq: () => 1,
+      killBuffEvent: createKillBuffEventState(null, 100),
+      playerOutgoingMultAt: () => ({
+        frequencyMultiplier: 1,
+        attackMultiplier: 1,
+        skillBlockMultiplier: 1,
+      }),
+      targetAmpMultAt: () => 1,
+      forcePoison: false,
+      sugarrushDuration: 0,
+      onTargetCondition: () => {},
+    };
+
+    processTimelineSkillCasts(0, tickState, ctx);
+    expect(tickState.abilityDamage).toBe(2);
+  });
 });

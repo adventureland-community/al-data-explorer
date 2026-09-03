@@ -1,3 +1,5 @@
+import { mitigationMultiplier } from "./damageMultiplier";
+import { incDmgAmpMult, targetFortitudeMult } from "./hitModifiers";
 import type { CombatEntity } from "./types";
 
 /** Server crit multiplier: 2 + critdamage/100. */
@@ -13,6 +15,11 @@ export function expectedCritAttackMultiplier(
   const critMult = critDamageMultiplier(source);
   const chance = source.crit / 100;
   return 1 + chance * (critMult - 1);
+}
+
+/** Server complete_attack: 0.9 + random * 0.2. */
+export function rollCompleteAttackVariance(rng: () => number): number {
+  return 0.9 + rng() * 0.2;
 }
 
 export type CompleteAttackDamageInput = {
@@ -91,4 +98,74 @@ export function resolveAutoHitDamage(options: {
   });
 
   return { hit, critApplied };
+}
+
+export type SkillCompleteAttackInput = {
+  firstAttack: number;
+  damageType: CombatEntity["damage_type"];
+  source: Pick<CombatEntity, "apiercing" | "rpiercing" | "crit" | "critdamage">;
+  target: Pick<CombatEntity, "armor" | "resistance" | "for" | "incdmgamp"> & { "1hp"?: boolean };
+  rng: () => number;
+  /** commence_attack copies crit / combo when G.skills[atype].procs. */
+  procs?: boolean;
+  extraPiercing?: number;
+  attackerIsPlayer?: boolean;
+  /** Event timeline: roll variance + binary crit. Omit for formulation expected value. */
+  completeAttackHit?: {
+    comboMult?: number;
+    ampMult?: number;
+  };
+};
+
+/**
+ * Skill hit through server complete_attack (combo×variance ceil, then mitigation, then amp, then 1hp).
+ * Pure overwrites to ceil(first_attack); 1hp still uses the crit flag.
+ * @see adventureland_mongodb node/server.js complete_attack ~3698–3801
+ */
+export function resolveSkillCompleteAttackHit(input: SkillCompleteAttackInput): number {
+  const {
+    firstAttack,
+    damageType,
+    source,
+    target,
+    rng,
+    procs,
+    extraPiercing,
+    attackerIsPlayer = true,
+    completeAttackHit,
+  } = input;
+
+  const eventRoll = completeAttackHit != null;
+  let critApplied = false;
+  let preComboAttack = firstAttack;
+
+  if (eventRoll && procs && source.crit && source.crit > 0 && rng() < source.crit / 100) {
+    preComboAttack *= critDamageMultiplier(source);
+    critApplied = true;
+  } else if (!eventRoll && procs) {
+    preComboAttack *= expectedCritAttackMultiplier(source);
+  }
+
+  if (target["1hp"]) {
+    if (eventRoll) return critApplied ? 2 : 1;
+    const chance = procs && source.crit ? source.crit / 100 : 0;
+    return 1 + chance;
+  }
+
+  if (damageType === "pure") {
+    return Math.ceil(firstAttack);
+  }
+
+  return completeAttackMitigatedDamage({
+    preComboAttack,
+    comboMult: completeAttackHit?.comboMult ?? 1,
+    variance: eventRoll ? rollCompleteAttackVariance(rng) : 1,
+    mitigationMult: mitigationMultiplier(
+      { damage_type: damageType, apiercing: source.apiercing, rpiercing: source.rpiercing },
+      target,
+      { extraPiercing },
+    ),
+    forMult: targetFortitudeMult(target, attackerIsPlayer),
+    ampMult: completeAttackHit?.ampMult ?? incDmgAmpMult(target),
+  });
 }

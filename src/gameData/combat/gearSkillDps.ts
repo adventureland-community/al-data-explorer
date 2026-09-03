@@ -1,7 +1,8 @@
 import type { ItemInfo, ItemKey, SlotType } from "typed-adventureland";
 
 import { CustomGData } from "../../GDataContext";
-import { estimateHitDamage, type HitDamageTarget } from "./estimateHitDamage";
+import { resolveSkillCompleteAttackHit } from "./completeAttackDamage";
+import { type HitDamageTarget } from "./estimateHitDamage";
 import { resolveSkillCastMpCost } from "./skillMpCost";
 import { skillSlotRequirementsMet } from "./skillRequirements";
 import { hostileSkillBlockedByImmunity } from "./targetImmunity";
@@ -62,12 +63,16 @@ export function collectSlotGatedTimedSkills(
       label: skill.name ?? key,
       cooldownMs: skill.cooldown,
       procs: Boolean(skill.procs),
-      rollDamage: (_src, tgt, opts) =>
-        estimateHitDamage({ attack: fixedAttack, frequency: 0, damage_type: damageType }, tgt, {
-          ...opts,
-          expectedCrit: false,
-          expectedEvasion: false,
-        }).damage,
+      rollDamage: (_src, tgt, opts, rng) =>
+        resolveSkillCompleteAttackHit({
+          firstAttack: fixedAttack,
+          damageType,
+          source: {},
+          target: tgt,
+          rng: rng ?? Math.random,
+          procs: Boolean(skill.procs),
+          completeAttackHit: opts?.completeAttackHit,
+        }),
     });
   }
   return skills;
