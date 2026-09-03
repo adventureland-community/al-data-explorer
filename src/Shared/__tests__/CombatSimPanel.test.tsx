@@ -82,6 +82,7 @@ describe("CombatSimPanel incoming debuffs", () => {
 
     fireEvent.click(screen.getByRole("tab", { name: /incoming/i }));
     expect(screen.getByText(/Cursed/i)).toBeInTheDocument();
+    expect(screen.getByText(/MONSTER DPS from/i)).toBeInTheDocument();
   });
 
   it("shows mana shield line on incoming tab for paladin with rotation", () => {

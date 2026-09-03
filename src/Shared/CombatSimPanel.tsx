@@ -19,7 +19,6 @@ import {
   Tabs,
   Typography,
   FormControlLabel,
-  Checkbox,
   TextField,
   Switch,
   Slider,
@@ -52,6 +51,7 @@ import { formatCharacterStatValue } from "../gameData/prettyNumbers";
 import { LoadoutClassDef } from "../gameData/loadoutStats";
 import { SelectedCharacterClass } from "../GearPlanner/types";
 import { MonsterTargetPicker } from "./MonsterTargetPicker";
+import { CombatSimIncoming } from "./CombatSimIncoming";
 import { CombatSimOutgoingControls } from "./CombatSimOutgoingControls";
 import { useCombatSimOutgoingState } from "./useCombatSimOutgoingState";
 import { type PotionSimConfig, SHORTCUT_MP_POTION_KEY } from "../gameData/combat/potionsAndElixirs";
@@ -705,80 +705,20 @@ export function CombatSimPanel({
   }
 
   const incomingPanel = incoming && combatStats && (
-    <Box>
-      <FormControlLabel
-        sx={{ mb: 0.5, display: "flex" }}
-        control={
-          <Checkbox
-            size="small"
-            checked={
-              assumeMshield ??
-              Boolean(useSkillRotation && paladinMshieldEligible(G, characterClass.className))
-            }
-            onChange={(_, v) => setAssumeMshield(v)}
-          />
-        }
-        label={
-          <Typography variant="caption" color="text.secondary">
-            Mana shield
-            {assumeMshield == null &&
-            useSkillRotation &&
-            paladinMshieldEligible(G, characterClass.className)
-              ? " (auto)"
-              : ""}
-          </Typography>
-        }
-      />
-      <StatRow label="Monster DPS" value={incoming.totalDps.toFixed(1)} />
-      <StatRow label="Hit damage" value={incoming.hitDamage.toFixed(1)} />
-      {incoming.evasionFactor < 1 && (
-        <StatRow
-          label="Your evasion"
-          value={`${((1 - incoming.evasionFactor) * 100).toFixed(0)}%`}
-          hint="Physical attacks only"
-        />
-      )}
-      {incoming.reflectionFactor < 1 && (
-        <StatRow
-          label="Reflection"
-          value={`${((1 - incoming.reflectionFactor) * 100).toFixed(0)}% blocked`}
-          hint="Magical attacks only"
-        />
-      )}
-      <StatRow label="Your HP" value={Math.round(combatStats.hp ?? 0).toString()} />
-      {incoming.hitsToKill != null && (
-        <StatRow label="Hits until defeat" value={String(incoming.hitsToKill)} />
-      )}
-      {incoming.secondsToDeath != null && (
-        <StatRow
-          label="Time until defeat"
-          value={`${incoming.secondsToDeath.toFixed(1)}s`}
-          hint={
-            incoming.riskLines?.some((l) => l.key === "reflection" || l.key === "dreturn")
-              ? "Monster DPS + reflect/dreturn self-damage"
-              : "At current monster DPS"
-          }
-        />
-      )}
-      {incoming.riskLines?.map((line) => (
-        <StatRow
-          key={line.key}
-          label={line.label}
-          value={
-            line.key === "goldsteal"
-              ? `${line.perSecond.toFixed(1)} gold/s`
-              : `${line.perSecond.toFixed(1)}/s`
-          }
-          hint={line.detail}
-        />
-      ))}
-      {incoming.debuffLines?.map((line) => (
-        <StatRow key={line.key} label={line.label} value="" hint={line.detail} />
-      ))}
-      {incoming.unsimulatedEffects?.map((fx) => (
-        <StatRow key={fx.key} label={fx.label} value="—" hint={fx.reason} />
-      ))}
-    </Box>
+    <CombatSimIncoming
+      incoming={incoming}
+      playerHp={combatStats.hp ?? 0}
+      monsterName={monster.name ?? targetMonster}
+      manaShield={{
+        checked:
+          assumeMshield ??
+          Boolean(useSkillRotation && paladinMshieldEligible(G, characterClass.className)),
+        auto:
+          assumeMshield == null &&
+          Boolean(useSkillRotation && paladinMshieldEligible(G, characterClass.className)),
+        onChange: setAssumeMshield,
+      }}
+    />
   );
 
   return (
