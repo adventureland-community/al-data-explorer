@@ -153,4 +153,32 @@ describe("dynamic mobbing combo in formulation", () => {
       ),
     ).toBe(true);
   });
+
+  it("counts rotation proc skills in the formulation combo ramp", () => {
+    const pack = {
+      classKey: "warrior" as const,
+      splashTargetCount: 3,
+      comboStacks: 1,
+      playerLevel: 80,
+      mainhandWtype: "axe",
+      playerMp: stats.mp,
+      playerAttackMpCost: stats.mp_cost,
+      durationMs: 30_000,
+    };
+    const autosOnly = estimateTotalDps(stats, ent, G, gear, pack);
+    const withRotation = estimateTotalDps(stats, ent, G, gear, {
+      ...pack,
+      useSkillRotation: true,
+    });
+    const autosHits = Number(
+      autosOnly.abilityLines?.find((l) => l.key === "combo")?.detail?.match(/(\d+) proc hits/)?.[1],
+    );
+    const rotHits = Number(
+      withRotation.abilityLines
+        ?.find((l) => l.key === "combo")
+        ?.detail?.match(/(\d+) proc hits/)?.[1],
+    );
+    expect(autosHits).toBeGreaterThan(0);
+    expect(rotHits).toBeGreaterThan(autosHits);
+  });
 });

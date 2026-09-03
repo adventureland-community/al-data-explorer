@@ -19,6 +19,7 @@ import {
 } from "./hitModifiers";
 import { collectGearAbilities, estimateAbilityDps } from "./estimateAbilityDps";
 import { estimateSkillRotationDps } from "./skillRotationDps";
+import { formulationComboHitFrequency } from "./timedSkillRotation";
 import { estimateSkillSustainLines } from "./skillSustain";
 import { potionSustainLines, resolvePotionSimConfig } from "./potionsAndElixirs";
 import {
@@ -285,7 +286,21 @@ export function estimateTotalDps(
     }
   }
 
-  const formulationCombo = resolveFormulationCombo(source.attack, freq, simDurationMs, options);
+  const formulationCombo = resolveFormulationCombo(
+    source.attack,
+    formulationComboHitFrequency(
+      freq,
+      source,
+      effectiveTarget,
+      G,
+      gear,
+      rotationClassKey,
+      rotationOptions,
+      skillRotationOn,
+    ),
+    simDurationMs,
+    options,
+  );
   const { comboMult } = formulationCombo;
   // Pre-combo hit for timeline landFactor; displayed hit uses complete_attack ceil(combo).
   let hitDamageBeforeCombo = hitDamage;

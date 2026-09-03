@@ -200,8 +200,10 @@ export {
   collectSkillUtilityDebuffSchedules,
   estimateTimedSkillsDps,
   expectedSkillDamageMultiplier,
+  formulationComboHitFrequency,
   isHostileConditionSkill,
   isMerchantUseConditionSkill,
+  proccingTimedSkillHitFrequency,
   rollSkillDamageMultiplier,
 } from "./timedSkillRotation";
 export {

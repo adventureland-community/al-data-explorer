@@ -17,7 +17,12 @@ import {
   effectiveBurstChannelMp,
 } from "./mpPoolModel";
 import { rollMpAfterConsume } from "./restoreMp";
-import { cleaveAoeTargetMultiplier, isRangeAoeSkill, resolveSkillCastMpCost } from "./skillMpCost";
+import {
+  cleaveAoeTargetMultiplier,
+  isRangeAoeSkill,
+  resolveSkillCastMpCost,
+  skillHitsPerCast,
+} from "./skillMpCost";
 import { resolvePurifyStripCount } from "./purifyStrip";
 import { expectedSkillDamageMultiplier, rollSkillDamageMultiplier } from "./skillDamageMultipliers";
 import {
@@ -483,6 +488,71 @@ export function collectTimedClassSkills(
   }
 
   return skills;
+}
+
+/** complete_attack combo advances on autos and G.skills.*.procs casts. */
+export function proccingTimedSkillHitFrequency(
+  source: CombatEntity,
+  target: HitDamageTarget,
+  G: CustomGData,
+  options: Parameters<typeof collectTimedClassSkills>[3],
+): number {
+  const splash = options.splashTargetCount ?? 0;
+  let freq = 0;
+  for (const skill of collectTimedClassSkills(source, target, G, options)) {
+    if (!skill.procs || skill.cooldownMs <= 0) continue;
+    freq += (1000 / skill.cooldownMs) * skillHitsPerCast(G, skill.key, splash);
+  }
+  return freq;
+}
+
+export function formulationComboHitFrequency(
+  autoFrequency: number,
+  source: CombatEntity,
+  target: HitDamageTarget,
+  G: CustomGData,
+  gear: { [slot in SlotType]?: ItemInfo },
+  classKey: string | undefined,
+  rotation: CombatSimOptions | undefined,
+  skillRotationOn: boolean,
+): number {
+  return (
+    autoFrequency +
+    proccingTimedSkillHitFrequencyFromRotation(
+      source,
+      target,
+      G,
+      gear,
+      classKey,
+      rotation,
+      skillRotationOn,
+    )
+  );
+}
+
+export function proccingTimedSkillHitFrequencyFromRotation(
+  source: CombatEntity,
+  target: HitDamageTarget,
+  G: CustomGData,
+  gear: { [slot in SlotType]?: ItemInfo },
+  classKey: string | undefined,
+  rotation: CombatSimOptions | undefined,
+  skillRotationOn: boolean,
+): number {
+  if (!skillRotationOn || !classKey || !rotation) return 0;
+  return proccingTimedSkillHitFrequency(source, target, G, {
+    classKey,
+    playerLevel: rotation.playerLevel ?? 80,
+    mainhandWtype: rotation.mainhandWtype,
+    playerMp: rotation.playerMp,
+    playerAttackMpCost: rotation.playerAttackMpCost,
+    mpReduction: rotation.mpReduction,
+    splashTargetCount: rotation.splashTargetCount ?? 0,
+    assumeConsumables: rotation.assumeConsumables,
+    inventory: rotation.inventory,
+    simOptions: rotation,
+    gear,
+  });
 }
 
 type UtilitySkillEligibility = {
