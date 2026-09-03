@@ -369,4 +369,38 @@ describe("completeAttackDamage", () => {
     });
     expect(hit).toBeGreaterThan(bare);
   });
+
+  it("magical ratio skills apply attacker rpiercing like commence_attack info copy", () => {
+    const resistance = 400;
+    const rp = 100;
+    const mit = damageMultiplier(resistance - 2 * rp);
+    const hit = resolveSkillCompleteAttackHit({
+      firstAttack: 1000,
+      damageType: "magical",
+      source: { rpiercing: rp },
+      target: { resistance },
+      rng: () => 0.5,
+      procs: false,
+      mode: { kind: "formulation", comboMult: 1, rogueStackBonus: 0 },
+    });
+    expect(hit).toBe(
+      expectedCompleteAttackMitigatedDamage({
+        preComboAttack: 1000,
+        comboMult: 1,
+        mitigationMult: mit,
+        forMult: 1,
+        ampMult: 1,
+      }),
+    );
+    const bare = resolveSkillCompleteAttackHit({
+      firstAttack: 1000,
+      damageType: "magical",
+      source: {},
+      target: { resistance },
+      rng: () => 0.5,
+      procs: false,
+      mode: { kind: "formulation", comboMult: 1, rogueStackBonus: 0 },
+    });
+    expect(hit).toBeGreaterThan(bare);
+  });
 });

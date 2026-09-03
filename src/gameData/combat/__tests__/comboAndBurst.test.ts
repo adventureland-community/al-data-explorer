@@ -179,4 +179,28 @@ describe("burst skill rotation", () => {
     expect(cburst?.dps).toBeGreaterThan(0);
     expect(cburst?.detail).toContain("MP channeled");
   });
+
+  it("cburst DPS scales with attacker rpiercing vs resistant targets", () => {
+    const resistant = { ...ent, resistance: 600, armor: 0 };
+    const lowRp = estimateTotalDps({ ...stats, rpiercing: 0, crit: 0 }, resistant, G, gear, {
+      classKey: "mage",
+      useSkillRotation: true,
+      playerLevel: 80,
+      playerMp: stats.mp,
+      playerAttackMpCost: stats.mp_cost,
+    });
+    const highRp = estimateTotalDps({ ...stats, rpiercing: 200, crit: 0 }, resistant, G, gear, {
+      classKey: "mage",
+      useSkillRotation: true,
+      playerLevel: 80,
+      playerMp: stats.mp,
+      playerAttackMpCost: stats.mp_cost,
+    });
+    const lowLine = lowRp.abilityLines?.find((l) => l.key === "skill:cburst")?.dps ?? 0;
+    const highLine = highRp.abilityLines?.find((l) => l.key === "skill:cburst")?.dps ?? 0;
+    expect(highLine).toBeGreaterThan(lowLine * 1.15);
+    const burstLow = lowRp.abilityLines?.find((l) => l.key === "skill:burst")?.dps ?? 0;
+    const burstHigh = highRp.abilityLines?.find((l) => l.key === "skill:burst")?.dps ?? 0;
+    expect(burstHigh).toBeCloseTo(burstLow, 5);
+  });
 });

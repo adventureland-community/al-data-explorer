@@ -293,7 +293,7 @@ function skillToTimed(
       label: skill.name ?? key,
       cooldownMs,
       procs: false,
-      rollDamage: (_source, tgt, mode, rng) => {
+      rollDamage: (src, tgt, mode, rng) => {
         const roll = rng ?? Math.random;
         const channel =
           mpState && key === "cburst"
@@ -303,10 +303,11 @@ function skillToTimed(
             : channelMp;
         if (key === "cburst" && channel <= 0) return 0;
         const damageType = (skill.damage_type ?? "pure") as DamageType;
+        // Server always copies attacker pierce onto info (cburst is magical; burst is pure).
         const damage = resolveSkillCompleteAttackHit({
           firstAttack: channel * ratio,
           damageType,
-          source: {},
+          source: src,
           target: tgt,
           rng: roll,
           mode,
@@ -890,7 +891,7 @@ export function estimateTimedSkillsDps(
       perHit = resolveSkillCompleteAttackHit({
         firstAttack: channelMp * entry.ratio,
         damageType: (entry.damage_type ?? "pure") as DamageType,
-        source: {},
+        source,
         target,
         rng: () => 0,
         mode: skillMode,
