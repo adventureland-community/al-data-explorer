@@ -1,8 +1,11 @@
 import { useMemo, useState } from "react";
 import { Box, Slider, Stack, Typography } from "@mui/material";
 
-import type { CombatTimelineLog } from "../gameData/combat/combatTimelineEvents";
+import type { CustomGData } from "../GDataContext";
+import type { CombatTimelineLog, TimelineLane } from "../gameData/combat/combatTimelineEvents";
 import { buildTimelineLanes } from "../gameData/combat/combatTimelineEvents";
+import { resolveResultsRowSkin } from "../gameData/combat/combatSimSettingsSkins";
+import { SkinImage } from "../ItemImage";
 
 const LABEL_W = 132;
 const RULER_H = 28;
@@ -29,11 +32,56 @@ const COLORS = {
   section: "rgba(255,255,255,0.38)",
 };
 
+function laneSkinKey(lane: TimelineLane): string {
+  if (lane.kind === "aura") {
+    const parts = lane.key.split(":");
+    return parts.length >= 3 ? parts.slice(2).join(":") : lane.key;
+  }
+  return lane.key;
+}
+
+function LaneLabel({ G, lane }: { G: CustomGData; lane: TimelineLane }) {
+  const skin = lane.kind === "resource" ? undefined : resolveResultsRowSkin(G, laneSkinKey(lane));
+  return (
+    <Box
+      title={lane.label}
+      sx={{
+        width: LABEL_W,
+        flexShrink: 0,
+        px: 1,
+        display: "flex",
+        alignItems: "center",
+        gap: 0.5,
+        borderRight: `1px solid ${COLORS.border}`,
+        bgcolor: COLORS.labelBg,
+        minWidth: 0,
+      }}
+    >
+      {skin ? (
+        <Box sx={{ flexShrink: 0, lineHeight: 0 }}>
+          <SkinImage skin={skin} size={18} alt="" />
+        </Box>
+      ) : null}
+      <Typography
+        variant="caption"
+        noWrap
+        sx={{
+          fontSize: "0.72rem",
+          color: "rgba(255,255,255,0.82)",
+          minWidth: 0,
+        }}
+      >
+        {lane.label}
+      </Typography>
+    </Box>
+  );
+}
+
 /**
  * WowSims-style rotation timeline: resource row, cast markers, aura duration bars.
  * One event-sim iteration (same contract as mop detailed_results/timeline.tsx).
  */
-export function CombatSimTimeline({ log }: { log: CombatTimelineLog }) {
+export function CombatSimTimeline({ G, log }: { G: CustomGData; log: CombatTimelineLog }) {
   const [pxPerSec, setPxPerSec] = useState(PX_PER_SEC_DEFAULT);
   const duration = Math.max(log.durationMs, 1);
   const widthPx = Math.max(420, (duration / 1000) * pxPerSec);
@@ -192,24 +240,7 @@ export function CombatSimTimeline({ log }: { log: CombatTimelineLog }) {
                     bgcolor: laneIndex % 2 === 0 ? COLORS.canvas : COLORS.laneAlt,
                   }}
                 >
-                  <Typography
-                    variant="caption"
-                    noWrap
-                    title={lane.label}
-                    sx={{
-                      width: LABEL_W,
-                      flexShrink: 0,
-                      px: 1.25,
-                      display: "flex",
-                      alignItems: "center",
-                      fontSize: "0.72rem",
-                      color: "rgba(255,255,255,0.82)",
-                      borderRight: `1px solid ${COLORS.border}`,
-                      bgcolor: COLORS.labelBg,
-                    }}
-                  >
-                    {lane.label}
-                  </Typography>
+                  <LaneLabel G={G} lane={lane} />
                   <Box sx={{ position: "relative", width: widthPx, height: "100%" }}>
                     {lane.kind === "resource" &&
                       lane.samples.map((sample, i) => {

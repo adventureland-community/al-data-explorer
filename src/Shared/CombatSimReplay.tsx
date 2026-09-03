@@ -12,6 +12,7 @@ import {
 } from "@mui/material";
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import type { CustomGData } from "../GDataContext";
 import type { CombatTimelineLog } from "../gameData/combat/combatTimelineEvents";
 import {
   aurasActiveAt,
@@ -20,6 +21,8 @@ import {
   recentCastsAt,
   sampleResourceAt,
 } from "../gameData/combat/combatTimelineEvents";
+import { resolveResultsRowSkin } from "../gameData/combat/combatSimSettingsSkins";
+import { SkinImage } from "../ItemImage";
 
 const SPEEDS = [0.25, 0.5, 1, 2, 4] as const;
 
@@ -30,7 +33,40 @@ function formatClock(ms: number): string {
   return `${m}:${rem.toFixed(1).padStart(4, "0")}`;
 }
 
-function AuraRow({ title, empty, items }: { title: string; empty: string; items: string[] }) {
+function AuraChip({ G, auraKey, label }: { G: CustomGData; auraKey: string; label: string }) {
+  const skin = resolveResultsRowSkin(G, auraKey);
+  return (
+    <Box
+      sx={{
+        display: "inline-flex",
+        alignItems: "center",
+        gap: 0.5,
+        px: 0.75,
+        py: 0.25,
+        borderRadius: 0.75,
+        border: "1px solid",
+        borderColor: "divider",
+        fontSize: "0.7rem",
+        bgcolor: "action.hover",
+      }}
+    >
+      {skin ? <SkinImage skin={skin} size={18} alt="" /> : null}
+      {label}
+    </Box>
+  );
+}
+
+function AuraRow({
+  G,
+  title,
+  empty,
+  items,
+}: {
+  G: CustomGData;
+  title: string;
+  empty: string;
+  items: { key: string; label: string }[];
+}) {
   return (
     <Box sx={{ mt: 1.25 }}>
       <Typography variant="caption" color="text.secondary" display="block">
@@ -42,21 +78,8 @@ function AuraRow({ title, empty, items }: { title: string; empty: string; items:
         </Typography>
       ) : (
         <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.5, mt: 0.5 }}>
-          {items.map((label) => (
-            <Box
-              key={label}
-              sx={{
-                px: 0.75,
-                py: 0.25,
-                borderRadius: 0.75,
-                border: "1px solid",
-                borderColor: "divider",
-                fontSize: "0.7rem",
-                bgcolor: "action.hover",
-              }}
-            >
-              {label}
-            </Box>
+          {items.map((item) => (
+            <AuraChip key={item.key} G={G} auraKey={item.key} label={item.label} />
           ))}
         </Box>
       )}
@@ -69,7 +92,7 @@ function AuraRow({ title, empty, items }: { title: string; empty: string; items:
  * AdventureLand has no arena positions in the log, so this is a fight HUD:
  * playhead, MP, cumulative damage, live auras, and the recent cast stream.
  */
-export function CombatSimReplay({ log }: { log: CombatTimelineLog }) {
+export function CombatSimReplay({ G, log }: { G: CustomGData; log: CombatTimelineLog }) {
   const duration = Math.max(log.durationMs, 1);
   const [tMs, setTMs] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -116,6 +139,7 @@ export function CombatSimReplay({ log }: { log: CombatTimelineLog }) {
   const targetAuras = auras.filter((a) => a.side === "target");
   const lastCast = lastCastAtOrBefore(log, tMs);
   const recent = recentCastsAt(log, tMs, 2500);
+  const lastCastSkin = lastCast ? resolveResultsRowSkin(G, lastCast.key) : undefined;
 
   return (
     <Stack spacing={1.5}>
@@ -214,7 +238,12 @@ export function CombatSimReplay({ log }: { log: CombatTimelineLog }) {
               />
             </>
           )}
-          <AuraRow title="Buffs" empty="No player auras" items={playerAuras.map((a) => a.label)} />
+          <AuraRow
+            G={G}
+            title="Buffs"
+            empty="No player auras"
+            items={playerAuras.map((a) => ({ key: a.key, label: a.label }))}
+          />
         </Box>
 
         <Box
@@ -229,27 +258,31 @@ export function CombatSimReplay({ log }: { log: CombatTimelineLog }) {
           <Typography variant="overline" color="text.secondary">
             Cast stream
           </Typography>
-          <Typography variant="body2" sx={{ mb: 1, minHeight: 24 }}>
-            {lastCast
-              ? `${lastCast.label}${
-                  lastCast.kind === "miss" ? " (miss)" : ""
-                } · ${lastCast.damage.toFixed(0)}`
-              : "Waiting for first hit…"}
-          </Typography>
+          <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 1, minHeight: 28 }}>
+            {lastCastSkin ? <SkinImage skin={lastCastSkin} size={28} alt="" /> : null}
+            <Typography variant="body2">
+              {lastCast
+                ? `${lastCast.label}${
+                    lastCast.kind === "miss" ? " (miss)" : ""
+                  } · ${lastCast.damage.toFixed(0)}`
+                : "Waiting for first hit…"}
+            </Typography>
+          </Box>
           <AuraRow
+            G={G}
             title="Debuffs"
             empty="No target auras"
-            items={targetAuras.map((a) => a.label)}
+            items={targetAuras.map((a) => ({ key: a.key, label: a.label }))}
           />
           <Box
             component="ul"
             sx={{
               m: 0,
               mt: 1,
-              pl: 2,
+              pl: 0,
+              listStyle: "none",
               maxHeight: 160,
               overflow: "auto",
-              "& li": { fontSize: "0.75rem", color: "text.secondary" },
             }}
           >
             {recent.length === 0 ? (
@@ -257,12 +290,29 @@ export function CombatSimReplay({ log }: { log: CombatTimelineLog }) {
                 No casts in the last 2.5s.
               </Typography>
             ) : (
-              [...recent].reverse().map((c) => (
-                <li key={c.id}>
-                  {formatClock(c.tMs)} · {c.label}
-                  {c.kind === "miss" ? " miss" : ` ${c.damage.toFixed(0)}`}
-                </li>
-              ))
+              [...recent].reverse().map((c) => {
+                const skin = resolveResultsRowSkin(G, c.key);
+                return (
+                  <Box
+                    component="li"
+                    key={c.id}
+                    sx={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 0.75,
+                      py: 0.35,
+                      fontSize: "0.75rem",
+                      color: "text.secondary",
+                    }}
+                  >
+                    {skin ? <SkinImage skin={skin} size={18} alt="" /> : null}
+                    <span>
+                      {formatClock(c.tMs)} · {c.label}
+                      {c.kind === "miss" ? " miss" : ` ${c.damage.toFixed(0)}`}
+                    </span>
+                  </Box>
+                );
+              })
             )}
           </Box>
         </Box>

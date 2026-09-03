@@ -357,7 +357,7 @@ export function CombatSimResults({
           (breakdown.timelineLog.casts.length > 0 ||
             breakdown.timelineLog.auras.length > 0 ||
             breakdown.timelineLog.resources.length > 0) ? (
-            <CombatSimTimeline log={breakdown.timelineLog} />
+            <CombatSimTimeline G={G} log={breakdown.timelineLog} />
           ) : (
             <Placeholder
               title="Timeline needs an event sim"
@@ -370,7 +370,7 @@ export function CombatSimResults({
           (breakdown.timelineLog.casts.length > 0 ||
             breakdown.timelineLog.auras.length > 0 ||
             breakdown.timelineLog.resources.length > 0) ? (
-            <CombatSimReplay log={breakdown.timelineLog} />
+            <CombatSimReplay G={G} log={breakdown.timelineLog} />
           ) : (
             <Placeholder
               title="Replay needs an event sim"

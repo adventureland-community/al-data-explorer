@@ -27,6 +27,7 @@ describe("combatSimSettingsSkins", () => {
   it("maps Results row keys to G skins", () => {
     expect(resolveResultsRowSkin(G, "auto")).toBe(G.skills.attack.skin);
     expect(resolveResultsRowSkin(G, "skill:cleave")).toBe(G.skills.cleave.skin);
+    expect(resolveResultsRowSkin(G, "cleave")).toBe(G.skills.cleave.skin);
     expect(resolveResultsRowSkin(G, "marked")).toBe(G.conditions.marked.skin);
     expect(resolveResultsRowSkin(G, "blast-sparkstaff")).toBe(G.items.sparkstaff.skin);
   });
