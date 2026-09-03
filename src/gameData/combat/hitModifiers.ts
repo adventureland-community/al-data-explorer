@@ -60,7 +60,7 @@ export function onHitSustain(
   targetHp?: number,
   targetMp?: number,
 ): { lifestealHp: number; manastealMp: number; targetMpRemaining?: number } {
-  const cap = targetHp != null && targetHp > 0 ? Math.min(hitDamage, targetHp) : hitDamage;
+  const cap = targetHp != null ? Math.min(hitDamage, Math.max(0, targetHp)) : hitDamage;
   const lifestealHp =
     source.lifesteal && source.lifesteal > 0 ? Math.ceil((cap * source.lifesteal) / 100) : 0;
   let manastealMp =
@@ -159,15 +159,19 @@ export function buildSustainLinesFromProcHits(
 ): { key: string; label: string; perSecond: number; detail: string }[] {
   if (durationMs <= 0 || hits.length === 0) return [];
   let mpPool = options?.targetMp;
+  let hpPool = targetHp;
   let hpTotal = 0;
   let mpTotal = 0;
   for (let i = 0; i < hits.length; i++) {
     const hit = hits[i];
-    const sustain = onHitSustain(source, hit.hitDamage, targetHp, mpPool);
+    const sustain = onHitSustain(source, hit.hitDamage, hpPool, mpPool);
     hpTotal += sustain.lifestealHp;
     mpTotal += sustain.manastealMp;
     if (sustain.targetMpRemaining != null) {
       mpPool = sustain.targetMpRemaining;
+    }
+    if (hpPool != null && hpPool > 0) {
+      hpPool = Math.max(0, hpPool - hit.hitDamage);
     }
   }
   const seconds = durationMs / 1000;

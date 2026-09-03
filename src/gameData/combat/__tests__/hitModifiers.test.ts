@@ -174,6 +174,16 @@ describe("lifesteal on info.procs hits", () => {
     expect(withSkills.find((l) => l.key === "manasteal")?.perSecond).toBe(60);
   });
 
+  it("caps sequential lifesteal by remaining target HP", () => {
+    const lines = buildSustainLinesFromProcHits(
+      { lifesteal: 50 },
+      [{ hitDamage: 100 }, { hitDamage: 100 }],
+      1000,
+      80,
+    );
+    expect(lines.find((l) => l.key === "lifesteal")?.perSecond).toBe(40);
+  });
+
   it("caps sequential manasteal by remaining target MP", () => {
     const lines = buildSustainLinesFromProcHits(
       { manasteal: 50 },
