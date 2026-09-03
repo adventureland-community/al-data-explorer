@@ -3,7 +3,7 @@ import { ItemInfo, SlotType } from "typed-adventureland";
 import { CustomGData } from "../../GDataContext";
 import { conditionAffectsIncomingDps } from "./gConditions";
 import {
-  FORMULATION_SKILL_HIT,
+  formulationSkillHitMode,
   resolveSkillCompleteAttackHit,
   type SkillCompleteAttackMode,
 } from "./completeAttackDamage";
@@ -62,6 +62,7 @@ function mitigatedSkillHit(
   target: HitDamageTarget,
   skill: SkillEntry,
   useCrit: boolean,
+  comboMult = 1,
 ): number {
   const skillSource = skillSourceFor(source, skill);
   return resolveSkillCompleteAttackHit({
@@ -70,7 +71,7 @@ function mitigatedSkillHit(
     source: skillSource,
     target,
     rng: () => 0,
-    mode: FORMULATION_SKILL_HIT,
+    mode: formulationSkillHitMode({ comboMult, procs: useCrit }),
     extraPiercing: skill.apiercing ?? 0,
     procs: useCrit,
   });
@@ -743,11 +744,14 @@ export function estimateTimedSkillsDps(
     assumeMpPotions?: boolean;
     restoreMpAttr0?: number;
     humanoidSkillTarget?: boolean;
+    /** Mobbing combo_m for G.skills.*.procs (complete_attack before ceil). */
+    comboMult?: number;
   },
 ): { skillDps: number; lines: { key: string; label: string; dps: number; detail?: string }[] } {
   const timed = collectTimedClassSkills(source, target, G, options);
   const splashTargetCount = options.splashTargetCount ?? 0;
   const simDurationMs = options.simDurationMs ?? options.simOptions?.durationMs ?? 30_000;
+  const comboMult = options.comboMult ?? 1;
   const lines: { key: string; label: string; dps: number; detail?: string }[] = [];
 
   for (const skill of timed) {
@@ -755,6 +759,8 @@ export function estimateTimedSkillsDps(
     if (!entry) continue;
     const mult = expectedSkillDamageMultiplier(skill.key, entry) ?? 1;
     const aoeMult = isRangeAoeSkill(skill.key) ? cleaveAoeTargetMultiplier(splashTargetCount) : 1;
+    const procs = Boolean(entry.procs);
+    const skillMode = formulationSkillHitMode({ comboMult, procs });
     let perHit = 0;
     if (entry?.damage && entry.damage > 0) {
       const stripCount =
@@ -775,8 +781,8 @@ export function estimateTimedSkillsDps(
         source: {},
         target,
         rng: () => 0,
-        mode: FORMULATION_SKILL_HIT,
-        procs: Boolean(entry.procs),
+        mode: skillMode,
+        procs,
       });
     } else if (entry?.ratio && options.playerMp) {
       const channelMp = ratioChannelMp(skill.key, entry, {
@@ -800,11 +806,11 @@ export function estimateTimedSkillsDps(
         source: {},
         target,
         rng: () => 0,
-        mode: FORMULATION_SKILL_HIT,
-        procs: Boolean(entry.procs),
+        mode: skillMode,
+        procs,
       });
     } else {
-      perHit = mitigatedSkillHit(mult, source, target, entry, Boolean(entry?.procs)) * aoeMult;
+      perHit = mitigatedSkillHit(mult, source, target, entry, procs, comboMult) * aoeMult;
     }
 
     let dps = (perHit * 1000) / skill.cooldownMs;

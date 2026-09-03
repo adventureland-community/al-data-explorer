@@ -155,7 +155,7 @@ describe("completeAttackDamage", () => {
         target: { "1hp": true },
         rng: () => 0.5,
         procs: true,
-        mode: { kind: "formulation", rogueStackBonus: 0 },
+        mode: { kind: "formulation", comboMult: 1, rogueStackBonus: 0 },
       }),
     ).toBeCloseTo(1.5, 5);
   });
@@ -202,7 +202,7 @@ describe("completeAttackDamage", () => {
       target,
       rng: () => 0.5,
       procs: false,
-      mode: { kind: "formulation", rogueStackBonus: 3 },
+      mode: { kind: "formulation", comboMult: 1, rogueStackBonus: 3 },
     });
     expect(stacked).toBe(
       completeAttackMitigatedDamage({
@@ -224,6 +224,40 @@ describe("completeAttackDamage", () => {
         ampMult: 1,
       }) + 3;
     expect(stacked).not.toBe(postMitigationStack);
+  });
+
+  it("formulation proccing skills apply combo before mitigation ceil", () => {
+    const target = { armor: 400 };
+    const mit = mitigationMultiplier({ damage_type: "physical", apiercing: 0 }, target);
+    const stacked = resolveSkillCompleteAttackHit({
+      firstAttack: 57,
+      damageType: "physical",
+      source: {},
+      target,
+      rng: () => 0.5,
+      procs: true,
+      mode: { kind: "formulation", comboMult: 1.6, rogueStackBonus: 0 },
+    });
+    expect(stacked).toBe(
+      completeAttackMitigatedDamage({
+        preComboAttack: 57,
+        comboMult: 1.6,
+        variance: 1,
+        mitigationMult: mit,
+        forMult: 1,
+        ampMult: 1,
+      }),
+    );
+    const postMitigationCombo =
+      completeAttackMitigatedDamage({
+        preComboAttack: 57,
+        comboMult: 1,
+        variance: 1,
+        mitigationMult: mit,
+        forMult: 1,
+        ampMult: 1,
+      }) * 1.6;
+    expect(stacked).not.toBe(postMitigationCombo);
   });
 
   it("formulation auto stack uses complete_attack ceil not post-mitigation add", () => {

@@ -92,6 +92,32 @@ describe("combo in estimateTotalDps", () => {
       expect(purifyMob).toBeCloseTo(purifySolo, 5);
     }
   });
+  it("formulation combo scales proccing skills via complete_attack not post-multiply", () => {
+    const warrior = { className: "warrior", ...data.classes.warrior };
+    const gear = { mainhand: matrixItemAtLevel("axe", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: warrior,
+      level: 80,
+      gear,
+      G,
+    });
+    const opts = {
+      classKey: "warrior" as const,
+      useSkillRotation: true,
+      playerLevel: 80,
+      mainhandWtype: "axe",
+      playerMp: stats.mp,
+      playerAttackMpCost: stats.mp_cost,
+    };
+    const solo = estimateTotalDps(stats, ent, G, gear, { ...opts, comboStacks: 1 });
+    const mob = estimateTotalDps(stats, ent, G, gear, { ...opts, comboStacks: 5 });
+    const cleaveSolo = solo.abilityLines?.find((l) => l.key === "skill:cleave")?.dps ?? 0;
+    const cleaveMob = mob.abilityLines?.find((l) => l.key === "skill:cleave")?.dps ?? 0;
+    expect(cleaveSolo).toBeGreaterThan(0);
+    expect(cleaveMob).toBeGreaterThan(cleaveSolo);
+    const linear = cleaveSolo * comboDamageMultiplier(5, stats.attack);
+    expect(cleaveMob).not.toBeCloseTo(linear, 5);
+  });
 });
 
 describe("burst skill rotation", () => {

@@ -38,6 +38,7 @@ export function estimateSkillRotationDps(
     humanoidSkillTarget?: boolean;
     assumeConsumables?: boolean;
     inventory?: string[];
+    comboMult?: number;
   },
 ): {
   skillDps: number;

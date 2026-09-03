@@ -2,6 +2,7 @@ import type { CustomGData } from "../../GDataContext";
 import {
   completeAttackMitigatedDamage,
   expectedCritAttackMultiplier,
+  formulationSkillHitMode,
   FORMULATION_SKILL_HIT,
 } from "./completeAttackDamage";
 import type { HitDamageTarget } from "./estimateHitDamage";
@@ -200,7 +201,11 @@ export function buildDamagingHitTimeline(
       const hitDamage = skill.rollDamage(
         source,
         target,
-        { kind: "formulation", rogueStackBonus: stackBonus },
+        formulationSkillHitMode({
+          comboMult,
+          rogueStackBonus: stackBonus,
+          procs: skill.procs,
+        }),
         formulationProcRng,
       );
       // rollDamage mutates mpState when castMp > 0 (same as event skill casts).

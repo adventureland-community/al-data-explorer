@@ -2,7 +2,7 @@ import type { ItemInfo, ItemKey, SlotType } from "typed-adventureland";
 
 import { CustomGData } from "../../GDataContext";
 import {
-  FORMULATION_SKILL_HIT,
+  formulationSkillHitMode,
   resolveSkillCompleteAttackHit,
   type SkillCompleteAttackMode,
 } from "./completeAttackDamage";
@@ -95,17 +95,19 @@ export function estimateSlotGatedSkillDps(
     playerAttackMpCost?: number;
     mpReduction?: number;
     simOptions?: CombatSimOptions;
+    comboMult?: number;
   },
 ): { skillDps: number; lines: { key: string; label: string; dps: number; detail?: string }[] } {
   const lines: { key: string; label: string; dps: number; detail?: string }[] = [];
   let skillDps = 0;
+  const comboMult = options.comboMult ?? 1;
 
   for (const skill of collectSlotGatedTimedSkills(G, gear, options, target)) {
     const entry = gSkill(G, skill.key);
     const perHit = skill.rollDamage(
       { attack: 0, frequency: 0, damage_type: "physical" },
       target,
-      FORMULATION_SKILL_HIT,
+      formulationSkillHitMode({ comboMult, procs: skill.procs }),
       () => 0.5,
     );
     const dps = (perHit * 1000) / skill.cooldownMs;

@@ -34,7 +34,7 @@ import {
   fearOverlayDescriptor,
   formulationAbilityLine,
 } from "./combatOverlayDescriptors";
-import { applyComboMultiplierToSkillLines, comboDamageMultiplier } from "./comboMultiplier";
+import { comboDamageMultiplier } from "./comboMultiplier";
 import {
   collectRotationDebuffLines,
   collectRotationDebuffSchedules,
@@ -533,6 +533,7 @@ export function estimateTotalDps(
       gear,
       restoreMpAttr0: abilities.restore_mp?.attr0,
       humanoidSkillTarget: Boolean(effectiveTarget.humanoid),
+      comboMult,
     });
     skillDps = rotation.skillDps;
     skillLines = rotation.lines;
@@ -545,6 +546,7 @@ export function estimateTotalDps(
       playerAttackMpCost: effectiveAttackMpCost,
       mpReduction: rot.mpReduction,
       simOptions: options,
+      comboMult,
     });
     skillDps += slotSkills.skillDps;
     skillLines = [...skillLines, ...slotSkills.lines];
@@ -563,13 +565,6 @@ export function estimateTotalDps(
     skillDps += throwSkills.skillDps;
     throwMonsterHeal = throwSkills.monsterHealPerSecond ?? 0;
     skillLines = [...skillLines, ...throwSkills.lines];
-
-    // complete_attack: combo_m only when info.procs (G.skills[atype].procs).
-    if (comboMult !== 1 && skillLines.length > 0) {
-      const scaled = applyComboMultiplierToSkillLines(G, skillLines, comboMult);
-      skillLines = scaled.lines;
-      skillDps = scaled.skillDps;
-    }
   }
 
   const procHitFrequency = proccingPlayerHitFrequency(
