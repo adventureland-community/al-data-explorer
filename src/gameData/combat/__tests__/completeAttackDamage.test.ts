@@ -2,11 +2,9 @@ import {
   completeAttackMitigatedDamage,
   critDamageMultiplier,
   resolveSkillCompleteAttackHit,
-} from "../completeAttackDamage";
-import {
   buildFormulationAutoCompleteAttack,
   formulationAutoHitWithStack,
-} from "../formulationDamagingHitTimeline";
+} from "../completeAttackDamage";
 import { damageMultiplier, mitigationMultiplier } from "../damageMultiplier";
 import { estimateHitDamage } from "../estimateHitDamage";
 

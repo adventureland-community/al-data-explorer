@@ -1,7 +1,7 @@
 import type { CustomGData } from "../../GDataContext";
 import {
-  completeAttackMitigatedDamage,
-  expectedCritAttackMultiplier,
+  buildFormulationAutoCompleteAttack,
+  formulationAutoHitWithStack,
   formulationSkillHitMode,
   FORMULATION_SKILL_HIT,
 } from "./completeAttackDamage";
@@ -9,11 +9,9 @@ import type { HitDamageTarget } from "./estimateHitDamage";
 import { collectMergedTimedSkills } from "./mergedTimedSkills";
 import { nextAutoAttackAt, timelineStepMs } from "./combatTimelineSchedule";
 import {
-  incDmgAmpMult,
   onHitSustain,
   rogueStackBonusAtHit,
   rogueStackMaxFromG,
-  targetFortitudeMult,
   targetHasOneHp,
 } from "./hitModifiers";
 import { expectedMpAfterConsume } from "./restoreMp";
@@ -25,16 +23,6 @@ export type DamagingHitScheduleTick = { atMs: number; hitDamage: number; procs: 
 /** Mid-roll for formulation skill hits with variance (cleave, shadowstrike). */
 const formulationProcRng = () => 0.5;
 
-export type FormulationAutoCompleteAttack = {
-  preComboAttack: number;
-  comboMult: number;
-  mitigationMult: number;
-  forMult: number;
-  ampMult: number;
-  /** Scales complete_attack output to match formulation auto hit before combo. */
-  landFactor: number;
-};
-
 export type FormulationDamagingHitTimelineOptions = RotationProccingHitOptions & {
   autoFrequency: number;
   autoHitDamage: number;
@@ -45,59 +33,6 @@ export type FormulationDamagingHitTimelineOptions = RotationProccingHitOptions &
   comboMult: number;
   mitigationMult: number;
 };
-
-/**
- * Land factor ties complete_attack ceil output to formulation autoHitDamage before combo
- * (evasion/miss/avoid/reflection/swing share). Combo and rogue stack apply inside ceil.
- */
-export function buildFormulationAutoCompleteAttack(args: {
-  source: CombatEntity;
-  target: HitDamageTarget;
-  comboMult: number;
-  mitigationMult: number;
-  /** Formulation auto hit before combo_m / rogue stack. */
-  autoHitDamage: number;
-  expectedCrit?: boolean;
-}): FormulationAutoCompleteAttack {
-  const useCrit = args.expectedCrit !== false;
-  const preComboAttack =
-    args.source.attack * (useCrit ? expectedCritAttackMultiplier(args.source) : 1);
-  const forMult = targetFortitudeMult(args.target);
-  const ampMult = incDmgAmpMult(args.target);
-  const baseline = completeAttackMitigatedDamage({
-    preComboAttack,
-    comboMult: 1,
-    variance: 1,
-    mitigationMult: args.mitigationMult,
-    forMult,
-    ampMult,
-  });
-  return {
-    preComboAttack,
-    comboMult: args.comboMult,
-    mitigationMult: args.mitigationMult,
-    forMult,
-    ampMult,
-    landFactor: baseline > 0 ? args.autoHitDamage / baseline : 0,
-  };
-}
-
-export function formulationAutoHitWithStack(
-  auto: FormulationAutoCompleteAttack,
-  rogueStackBonus: number,
-): number {
-  if (auto.preComboAttack <= 0 || auto.landFactor <= 0) return 0;
-  return (
-    completeAttackMitigatedDamage({
-      preComboAttack: auto.preComboAttack + Math.max(0, rogueStackBonus),
-      comboMult: auto.comboMult,
-      variance: 1,
-      mitigationMult: auto.mitigationMult,
-      forMult: auto.forMult,
-      ampMult: auto.ampMult,
-    }) * auto.landFactor
-  );
-}
 
 /**
  * MP-aware damaging hits for formulation proc/stack sims (mirrors event timeline ordering).

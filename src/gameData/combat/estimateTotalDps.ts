@@ -88,7 +88,7 @@ import { simulateCombatTimeline } from "./simulateCombatTimeline";
 import {
   buildFormulationAutoCompleteAttack,
   formulationAutoHitWithStack,
-} from "./formulationDamagingHitTimeline";
+} from "./completeAttackDamage";
 import type { CombatEntity, DpsBreakdown } from "./types";
 import type { OutgoingCombatSource, TotalDpsOptions } from "./totalDpsTypes";
 

@@ -61,7 +61,7 @@ function mitigatedSkillHit(
   source: CombatEntity,
   target: HitDamageTarget,
   skill: SkillEntry,
-  useCrit: boolean,
+  procs: boolean,
   comboMult = 1,
 ): number {
   const skillSource = skillSourceFor(source, skill);
@@ -71,9 +71,9 @@ function mitigatedSkillHit(
     source: skillSource,
     target,
     rng: () => 0,
-    mode: formulationSkillHitMode({ comboMult, procs: useCrit }),
+    mode: formulationSkillHitMode({ comboMult, procs }),
     extraPiercing: skill.apiercing ?? 0,
-    procs: useCrit,
+    procs,
   });
 }
 
