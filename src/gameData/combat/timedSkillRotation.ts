@@ -267,14 +267,15 @@ function skillToTimed(
       cooldownMs,
       procs: Boolean(skill.procs),
       castMp,
-      rollDamage: (_source, tgt, mode, rng) => {
+      rollDamage: (src, tgt, mode, rng) => {
         const roll = rng ?? Math.random;
         applyTimedSkillMpCost(key, skill, ctx, roll);
         const damageType = (skill.damage_type ?? "physical") as DamageType;
+        // Server commence_attack always copies attacker pierce onto info; procs also copy crit.
         return resolveSkillCompleteAttackHit({
           firstAttack: fixedAttack,
           damageType,
-          source: {},
+          source: src,
           target: tgt,
           rng: roll,
           mode,
@@ -864,7 +865,7 @@ export function estimateTimedSkillsDps(
       perHit = resolveSkillCompleteAttackHit({
         firstAttack: fixedAttack,
         damageType: (entry.damage_type ?? "physical") as DamageType,
-        source: {},
+        source,
         target,
         rng: () => 0,
         mode: skillMode,

@@ -631,6 +631,7 @@ export function estimateTotalDps(
       mpReduction: rot.mpReduction,
       simOptions: options,
       comboMult,
+      source,
     });
     skillDps += slotSkills.skillDps;
     skillLines = [...skillLines, ...slotSkills.lines];

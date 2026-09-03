@@ -334,4 +334,39 @@ describe("completeAttackDamage", () => {
       }),
     ).toBe(Math.ceil(10.2));
   });
+
+  it("fixed-damage skills apply attacker pierce like commence_attack info copy", () => {
+    const armor = 400;
+    const ap = 100;
+    // Server: defense - attacker.pierce - info.pierce (= 2× AP when info copies attacker).
+    const mit = damageMultiplier(armor - 2 * ap);
+    const hit = resolveSkillCompleteAttackHit({
+      firstAttack: 200,
+      damageType: "physical",
+      source: { apiercing: ap },
+      target: { armor },
+      rng: () => 0.5,
+      procs: true,
+      mode: { kind: "formulation", comboMult: 1, rogueStackBonus: 0 },
+    });
+    expect(hit).toBe(
+      expectedCompleteAttackMitigatedDamage({
+        preComboAttack: 200,
+        comboMult: 1,
+        mitigationMult: mit,
+        forMult: 1,
+        ampMult: 1,
+      }),
+    );
+    const bare = resolveSkillCompleteAttackHit({
+      firstAttack: 200,
+      damageType: "physical",
+      source: {},
+      target: { armor },
+      rng: () => 0.5,
+      procs: true,
+      mode: { kind: "formulation", comboMult: 1, rogueStackBonus: 0 },
+    });
+    expect(hit).toBeGreaterThan(bare);
+  });
 });

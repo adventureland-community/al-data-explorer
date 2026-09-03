@@ -67,11 +67,12 @@ export function collectSlotGatedTimedSkills(
       label: skill.name ?? key,
       cooldownMs: skill.cooldown,
       procs: Boolean(skill.procs),
-      rollDamage: (_src, tgt, mode, rng) =>
+      rollDamage: (src, tgt, mode, rng) =>
         resolveSkillCompleteAttackHit({
           firstAttack: fixedAttack,
           damageType,
-          source: {},
+          // Server always adds attacker apiercing/rpiercing onto info for fixed-damage skills.
+          source: src,
           target: tgt,
           rng: rng ?? Math.random,
           mode,
@@ -96,16 +97,25 @@ export function estimateSlotGatedSkillDps(
     mpReduction?: number;
     simOptions?: CombatSimOptions;
     comboMult?: number;
+    /** Attacker pierce/crit for complete_attack (server copies onto info). */
+    source?: Pick<CombatEntity, "apiercing" | "rpiercing" | "crit" | "critdamage"> &
+      Partial<Pick<CombatEntity, "attack" | "frequency" | "damage_type">>;
   },
 ): { skillDps: number; lines: { key: string; label: string; dps: number; detail?: string }[] } {
   const lines: { key: string; label: string; dps: number; detail?: string }[] = [];
   let skillDps = 0;
   const comboMult = options.comboMult ?? 1;
+  const attacker: CombatEntity = {
+    attack: 0,
+    frequency: 0,
+    damage_type: "physical",
+    ...options.source,
+  };
 
   for (const skill of collectSlotGatedTimedSkills(G, gear, options, target)) {
     const entry = gSkill(G, skill.key);
     const perHit = skill.rollDamage(
-      { attack: 0, frequency: 0, damage_type: "physical" },
+      attacker,
       target,
       formulationSkillHitMode({ comboMult, procs: skill.procs }),
       () => 0.5,

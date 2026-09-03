@@ -66,6 +66,25 @@ describe("zapperzap slot skill", () => {
     expect(withRing.lines.some((l) => l.key === "skill:zapperzap")).toBe(true);
     expect(bare.lines).toHaveLength(0);
   });
+
+  it("estimateSlotGatedSkillDps scales with attacker rpiercing", () => {
+    const resistant = { ...ent, resistance: 600 };
+    const bare = estimateSlotGatedSkillDps(
+      resistant,
+      G,
+      { ring1: matrixItemAtLevel("zapper", 0) },
+      { playerMp: 500, source: { rpiercing: 0, crit: 0 } },
+    );
+    const pierced = estimateSlotGatedSkillDps(
+      resistant,
+      G,
+      { ring1: matrixItemAtLevel("zapper", 0) },
+      { playerMp: 500, source: { rpiercing: 200, crit: 0 } },
+    );
+    const bareDps = bare.lines.find((l) => l.key === "skill:zapperzap")?.dps ?? 0;
+    const piercedDps = pierced.lines.find((l) => l.key === "skill:zapperzap")?.dps ?? 0;
+    expect(piercedDps).toBeGreaterThan(bareDps * 1.15);
+  });
 });
 
 describe("merchant throw", () => {

@@ -81,5 +81,30 @@ describe("skill consumable requirements", () => {
     expect(line).toBeDefined();
     expect(line?.dps).toBeGreaterThan(0);
     expect(bd.debuffLines?.some((l) => l.key === "poisoned")).toBe(true);
+
+    const armored = { ...ent, armor: 600 };
+    const lowPierce = estimateTotalDps({ ...stats, apiercing: 0, crit: 0 }, armored, G, gear, {
+      classKey: "ranger",
+      useSkillRotation: true,
+      playerLevel: 80,
+      mainhandWtype: "bow",
+      playerMp: stats.mp,
+      playerAttackMpCost: stats.mp_cost,
+      assumeConsumables: false,
+      inventory: ["poison"],
+    });
+    const highPierce = estimateTotalDps({ ...stats, apiercing: 200, crit: 0 }, armored, G, gear, {
+      classKey: "ranger",
+      useSkillRotation: true,
+      playerLevel: 80,
+      mainhandWtype: "bow",
+      playerMp: stats.mp,
+      playerAttackMpCost: stats.mp_cost,
+      assumeConsumables: false,
+      inventory: ["poison"],
+    });
+    const lowLine = lowPierce.abilityLines?.find((l) => l.key === "skill:poisonarrow")?.dps ?? 0;
+    const highLine = highPierce.abilityLines?.find((l) => l.key === "skill:poisonarrow")?.dps ?? 0;
+    expect(highLine).toBeGreaterThan(lowLine * 1.15);
   });
 });
