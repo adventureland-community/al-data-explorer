@@ -53,13 +53,8 @@ import { SelectedCharacterClass } from "../GearPlanner/types";
 import { MonsterTargetPicker } from "./MonsterTargetPicker";
 import { CombatSimOutgoingControls } from "./CombatSimOutgoingControls";
 import { useCombatSimOutgoingState } from "./useCombatSimOutgoingState";
-import {
-  type PotionSimConfig,
-  SHORTCUT_MP_POTION_KEY,
-} from "../gameData/combat/potionsAndElixirs";
-import {
-  resolvePlayerConditionKeys,
-} from "../gameData/combat/playerConditions";
+import { type PotionSimConfig, SHORTCUT_MP_POTION_KEY } from "../gameData/combat/potionsAndElixirs";
+import { resolvePlayerConditionKeys } from "../gameData/combat/playerConditions";
 
 export type CombatSimPanelProps = {
   G: CustomGData;
@@ -950,7 +945,6 @@ export function CombatSimPanel({
             characterClass={characterClass}
             gear={gear}
             targetMonster={targetMonster}
-            simMode={simMode}
             compact={compact}
             state={outgoingState}
             actions={outgoingActions}

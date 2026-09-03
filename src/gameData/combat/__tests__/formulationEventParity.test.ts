@@ -205,7 +205,7 @@ describe("formulation vs event sim parity", () => {
     expect((event.splashDps ?? 0) / (formulation.splashDps ?? 1)).toBeCloseTo(1, 1);
   });
 
-  it("warrior mobbing event sim ramps DPS above static formulation combo", () => {
+  it("warrior mobbing event and formulation both ramp combo when pack > 3", () => {
     const warrior = { className: "warrior", ...G.classes.warrior };
     const gear = { mainhand: matrixItemAtLevel("axe", 0) };
     const stats = resolveCombatStatsFromLoadout({
@@ -231,7 +231,12 @@ describe("formulation vs event sim parity", () => {
       mode: "event",
       rng: seededRng(0xc0ba),
     });
-    expect(event.totalDps).toBeGreaterThan(formulation.totalDps);
+    expect(event.totalDps / formulation.totalDps).toBeCloseTo(1, 1);
+    expect(
+      formulation.abilityLines?.some(
+        (l) => l.key === "combo" && (l.detail?.includes("proc hits") ?? false),
+      ),
+    ).toBe(true);
     expect(
       event.abilityLines?.some(
         (l) => l.key === "combo" && (l.detail?.includes("proc hits") ?? false),

@@ -49,11 +49,61 @@ export function comboMultiplierForMobbingHit(
   return comboDamageMultiplier(advanceMobbingCombo(state, hitTimeMs), attack);
 }
 
-/** Event sim uses dynamic ramp when pack > 3; formulation keeps the comboStacks slider. */
+/** Server ramps combo when pack > 3 (complete_attack target.targets). */
 export function useDynamicMobbingCombo(
   options?: Pick<CombatSimOptions, "splashTargetCount" | "mobPackSize"> & { mode?: TotalDpsMode },
 ): boolean {
-  return options?.mode === "event" && mobbingComboEligible(mobPackSizeFromOptions(options));
+  return mobbingComboEligible(mobPackSizeFromOptions(options));
+}
+
+/** Expected combo_m over evenly spaced hits (formulation analogue of the event ramp). */
+export function expectedMobbingComboMultiplier(
+  attack: number,
+  hitFrequency: number,
+  durationMs: number,
+): { comboMult: number; procCount: number } {
+  if (!(hitFrequency > 0) || durationMs <= 0) return { comboMult: 1, procCount: 0 };
+  const state = createMobbingComboState();
+  const intervalMs = 1000 / hitFrequency;
+  let sum = 0;
+  let procCount = 0;
+  for (let t = 0; t < durationMs; t += intervalMs) {
+    sum += comboMultiplierForMobbingHit(state, t, attack);
+    procCount += 1;
+  }
+  return { comboMult: procCount > 0 ? sum / procCount : 1, procCount };
+}
+
+export type FormulationComboResolution = {
+  comboMult: number;
+  dynamic: boolean;
+  procCount: number;
+  packSize: number;
+};
+
+/** Static slider combo, or expected pack ramp when target.targets > 3. */
+export function resolveFormulationCombo(
+  attack: number,
+  frequency: number,
+  durationMs: number,
+  options?: Pick<CombatSimOptions, "comboStacks" | "splashTargetCount" | "mobPackSize">,
+): FormulationComboResolution {
+  const packSize = mobPackSizeFromOptions(options);
+  if (mobbingComboEligible(packSize)) {
+    const expected = expectedMobbingComboMultiplier(attack, frequency, durationMs);
+    return {
+      comboMult: expected.comboMult,
+      dynamic: true,
+      procCount: expected.procCount,
+      packSize,
+    };
+  }
+  return {
+    comboMult: comboDamageMultiplier(options?.comboStacks ?? 1, attack),
+    dynamic: false,
+    procCount: 0,
+    packSize,
+  };
 }
 
 /** Static combo mult or dynamic mobbing ramp for auto-attacks and proc skills. */

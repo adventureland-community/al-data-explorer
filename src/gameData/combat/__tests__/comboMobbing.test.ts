@@ -2,6 +2,7 @@ import {
   advanceMobbingCombo,
   comboMultiplierForMobbingHit,
   createMobbingComboState,
+  expectedMobbingComboMultiplier,
   mobbingComboEligible,
   mobPackSizeFromOptions,
   MOBBING_COMBO_STALE_MS,
@@ -34,10 +35,17 @@ describe("comboMobbing", () => {
     expect(mult).toBeCloseTo(comboDamageMultiplier(2, 100), 8);
   });
 
-  it("event sim uses dynamic mobbing when pack > 3", () => {
+  it("uses dynamic mobbing when pack > 3 in both sim modes", () => {
     expect(useDynamicMobbingCombo({ mode: "event", splashTargetCount: 3 })).toBe(true);
-    expect(useDynamicMobbingCombo({ mode: "formulation", splashTargetCount: 3 })).toBe(false);
+    expect(useDynamicMobbingCombo({ mode: "formulation", splashTargetCount: 3 })).toBe(true);
     expect(useDynamicMobbingCombo({ mode: "event", splashTargetCount: 2 })).toBe(false);
+  });
+
+  it("expectedMobbingComboMultiplier averages the complete_attack ramp", () => {
+    const { comboMult, procCount } = expectedMobbingComboMultiplier(100, 1, 5000);
+    expect(procCount).toBe(5);
+    expect(comboMult).toBeGreaterThan(1);
+    expect(comboMult).toBeLessThan(comboDamageMultiplier(6, 100));
   });
 
   it("resolveHitComboMult uses static combo when dynamic mobbing is off", () => {
@@ -84,8 +92,16 @@ describe("dynamic mobbing combo in estimateTotalDps event sim", () => {
   };
 
   it("ramps DPS above solo but below steady max-stack mobbing", () => {
-    const solo = estimateTotalDps(stats, ent, G, gear, { ...base, splashTargetCount: 0, comboStacks: 1 });
-    const ramping = estimateTotalDps(stats, ent, G, gear, { ...base, splashTargetCount: 3, comboStacks: 5 });
+    const solo = estimateTotalDps(stats, ent, G, gear, {
+      ...base,
+      splashTargetCount: 0,
+      comboStacks: 1,
+    });
+    const ramping = estimateTotalDps(stats, ent, G, gear, {
+      ...base,
+      splashTargetCount: 3,
+      comboStacks: 5,
+    });
     const steadyMid = estimateTotalDps(stats, ent, G, gear, {
       ...base,
       splashTargetCount: 0,
@@ -93,6 +109,44 @@ describe("dynamic mobbing combo in estimateTotalDps event sim", () => {
     });
     expect(ramping.totalDps).toBeGreaterThan(solo.totalDps);
     expect(ramping.totalDps).toBeGreaterThanOrEqual(steadyMid.totalDps);
+    expect(
+      ramping.abilityLines?.some(
+        (l) => l.key === "combo" && (l.detail?.includes("proc hits") ?? false),
+      ),
+    ).toBe(true);
+  });
+});
+
+describe("dynamic mobbing combo in formulation", () => {
+  const G = loadCombatTestG();
+  const warrior = { className: "warrior", ...G.classes.warrior };
+  const gear = { mainhand: matrixItemAtLevel("axe", 0) };
+  const stats = resolveCombatStatsFromLoadout({
+    characterClass: warrior,
+    level: 80,
+    gear,
+    G,
+  });
+  const ent = monsterToCombatEntity(G.monsters.ent);
+
+  it("ramps when pack > 3 even if comboStacks is 1", () => {
+    const solo = estimateTotalDps(stats, ent, G, gear, {
+      classKey: "warrior",
+      splashTargetCount: 0,
+      comboStacks: 1,
+    });
+    const ramping = estimateTotalDps(stats, ent, G, gear, {
+      classKey: "warrior",
+      splashTargetCount: 3,
+      comboStacks: 1,
+    });
+    const sliderIgnored = estimateTotalDps(stats, ent, G, gear, {
+      classKey: "warrior",
+      splashTargetCount: 3,
+      comboStacks: 12,
+    });
+    expect(sliderIgnored.autoAttackDps).toBeCloseTo(ramping.autoAttackDps, 5);
+    expect(solo.abilityLines?.some((l) => l.key === "combo")).toBeFalsy();
     expect(
       ramping.abilityLines?.some(
         (l) => l.key === "combo" && (l.detail?.includes("proc hits") ?? false),

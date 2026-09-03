@@ -1,4 +1,5 @@
 import type { ResolvedAutoSwing } from "./attackShareDps";
+import type { FormulationComboResolution } from "./comboMobbing";
 
 export type CombatOverlayLine = {
   key: string;
@@ -18,7 +19,9 @@ export function dynamicMobbingComboOverlayDescriptor(
     key: "combo",
     label: "Mobbing combo",
     upliftDps: 0,
-    detail: `pack ${packSize} · ~${avgComboMult.toFixed(2)}× avg (${procCount} proc hits)${detailSuffix}`,
+    detail: `pack ${packSize} · ~${avgComboMult.toFixed(
+      2,
+    )}× avg (${procCount} proc hits)${detailSuffix}`,
   };
 }
 
@@ -34,6 +37,15 @@ export function comboOverlayDescriptor(
     upliftDps: 0,
     detail: `${comboStacks} stacks · ${comboMult.toFixed(2)}× attack${detailSuffix}`,
   };
+}
+
+export function formulationComboOverlay(
+  combo: FormulationComboResolution,
+  comboStacks: number,
+): CombatOverlayLine | null {
+  return combo.dynamic
+    ? dynamicMobbingComboOverlayDescriptor(combo.comboMult, combo.procCount, combo.packSize)
+    : comboOverlayDescriptor(comboStacks, combo.comboMult);
 }
 
 export function fearOverlayDescriptor(

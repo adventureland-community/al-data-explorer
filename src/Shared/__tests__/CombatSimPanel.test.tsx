@@ -59,13 +59,7 @@ describe("CombatSimPanel incoming debuffs", () => {
 
     render(
       <GDataContext.Provider value={G}>
-        <CombatSimPanel
-          G={G}
-          characterClass={priest}
-          level={80}
-          gear={gear}
-          useSkillRotation
-        />
+        <CombatSimPanel G={G} characterClass={priest} level={80} gear={gear} useSkillRotation />
       </GDataContext.Provider>,
     );
 
@@ -79,13 +73,7 @@ describe("CombatSimPanel incoming debuffs", () => {
 
     render(
       <GDataContext.Provider value={G}>
-        <CombatSimPanel
-          G={G}
-          characterClass={paladin}
-          level={80}
-          gear={gear}
-          useSkillRotation
-        />
+        <CombatSimPanel G={G} characterClass={paladin} level={80} gear={gear} useSkillRotation />
       </GDataContext.Provider>,
     );
 
@@ -198,13 +186,7 @@ describe("CombatSimPanel monster ability debuffs", () => {
 
     render(
       <GDataContext.Provider value={G}>
-        <CombatSimPanel
-          G={G}
-          characterClass={warrior}
-          level={80}
-          gear={gear}
-          targetMonster="a7"
-        />
+        <CombatSimPanel G={G} characterClass={warrior} level={80} gear={gear} targetMonster="a7" />
       </GDataContext.Provider>,
     );
 
@@ -363,13 +345,7 @@ describe("CombatSimPanel escapist tinyp", () => {
 
     render(
       <GDataContext.Provider value={G}>
-        <CombatSimPanel
-          G={G}
-          characterClass={warrior}
-          level={80}
-          gear={gear}
-          targetMonster="goo"
-        />
+        <CombatSimPanel G={G} characterClass={warrior} level={80} gear={gear} targetMonster="goo" />
       </GDataContext.Provider>,
     );
 
@@ -414,6 +390,20 @@ describe("CombatSimPanel dual wield", () => {
     );
 
     expect(screen.getByText(/Dual wield — offhand weapon attack at 70%/i)).toBeInTheDocument();
+  });
+});
+
+describe("CombatSimPanel mobbing combo", () => {
+  it("notes pack ramp and disables the combo slider when nearby targets are 3+", () => {
+    render(
+      <GDataContext.Provider value={G}>
+        <CombatSimPanel G={G} characterClass={mage} level={80} gear={{}} splashTargetCount={3} />
+      </GDataContext.Provider>,
+    );
+
+    expect(screen.getByText(/pack > 3 ramps combo per hit/i)).toBeInTheDocument();
+    const sliders = screen.getAllByRole("slider");
+    expect(sliders[1]).toBeDisabled();
   });
 });
 

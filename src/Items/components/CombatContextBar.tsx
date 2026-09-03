@@ -188,6 +188,9 @@ export function CombatContextBar({
         <Grid item xs={12} sm={6}>
           <Typography variant="caption" color="text.secondary" gutterBottom display="block">
             Mobbing combo stacks: {value.comboStacks}
+            {value.splashTargetCount >= 3
+              ? " · pack > 3 ramps combo per hit (server target.targets)"
+              : ""}
           </Typography>
           <Slider
             size="small"
@@ -195,6 +198,7 @@ export function CombatContextBar({
             min={1}
             max={12}
             step={1}
+            disabled={value.splashTargetCount >= 3}
             onChange={(_, v) => onChange({ ...value, comboStacks: v as number })}
             valueLabelDisplay="auto"
           />

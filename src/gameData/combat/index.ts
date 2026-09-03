@@ -72,6 +72,8 @@ export {
   mobPackSizeFromOptions,
   mobbingComboEligible,
   useDynamicMobbingCombo,
+  expectedMobbingComboMultiplier,
+  resolveFormulationCombo,
 } from "./comboMobbing";
 export {
   collectModeledPurifyStripKeys,

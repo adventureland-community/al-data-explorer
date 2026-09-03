@@ -29,11 +29,11 @@ import {
 import { resolveBestAutoSwing } from "./attackShareDps";
 import {
   attackShareOverlayDescriptor,
-  comboOverlayDescriptor,
   fearOverlayDescriptor,
   formulationAbilityLine,
+  formulationComboOverlay,
 } from "./combatOverlayDescriptors";
-import { comboDamageMultiplier } from "./comboMultiplier";
+import { resolveFormulationCombo } from "./comboMobbing";
 import {
   collectRotationDebuffLines,
   collectRotationDebuffSchedules,
@@ -285,7 +285,8 @@ export function estimateTotalDps(
     }
   }
 
-  const comboMult = comboDamageMultiplier(options?.comboStacks ?? 1, source.attack);
+  const formulationCombo = resolveFormulationCombo(source.attack, freq, simDurationMs, options);
+  const { comboMult } = formulationCombo;
   // Pre-combo hit for timeline landFactor; displayed hit uses complete_attack ceil(combo).
   let hitDamageBeforeCombo = hitDamage;
   if (comboMult > 1) {
@@ -302,7 +303,7 @@ export function estimateTotalDps(
     if (before > 0) {
       hitDamageBeforeReflection *= hitDamage / before;
     }
-    const overlay = comboOverlayDescriptor(options?.comboStacks ?? 1, comboMult);
+    const overlay = formulationComboOverlay(formulationCombo, options?.comboStacks ?? 1);
     if (overlay) abilityLinesExtra.push(formulationAbilityLine(overlay));
   }
 

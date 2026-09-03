@@ -155,6 +155,8 @@ describe("cleave AoE scaling", () => {
       playerMp: stats.mp,
       playerAttackMpCost: stats.mp_cost,
       splashTargetCount: 3,
+      // Pack of 3 does not trigger server mobbing combo (targets > 3).
+      mobPackSize: 3,
     });
     const soloCleave = solo.abilityLines?.find((l) => l.key === "skill:cleave")?.dps ?? 0;
     const mobCleave = mob.abilityLines?.find((l) => l.key === "skill:cleave")?.dps ?? 0;
@@ -198,6 +200,8 @@ describe("shadowstrike AoE scaling", () => {
       playerAttackMpCost: stats.mp_cost,
       assumeConsumables: true,
       splashTargetCount: 3,
+      // Pack of 3 does not trigger server mobbing combo (targets > 3).
+      mobPackSize: 3,
     });
     const soloLine = solo.abilityLines?.find((l) => l.key === "skill:shadowstrike")?.dps ?? 0;
     const mobLine = mob.abilityLines?.find((l) => l.key === "skill:shadowstrike")?.dps ?? 0;

@@ -26,7 +26,6 @@ export type CombatSimOutgoingControlsProps = {
   characterClass: SelectedCharacterClass | LoadoutClassDef;
   gear?: { [slot in SlotType]?: ItemInfo };
   targetMonster: MonsterKey;
-  simMode: "formulation" | "event";
   compact?: boolean;
   state: CombatSimOutgoingState;
   actions: CombatSimOutgoingActions;
@@ -38,7 +37,6 @@ export function CombatSimOutgoingControls({
   characterClass,
   gear = {},
   targetMonster,
-  simMode,
   compact = false,
   state,
   actions,
@@ -120,9 +118,7 @@ export function CombatSimOutgoingControls({
       />
       <Typography variant="caption" color="text.secondary" gutterBottom display="block">
         Mobbing combo stacks: {comboStacks}
-        {simMode === "event" && splashTargetCount >= 3
-          ? " · event sim ramps combo per hit (formulation uses slider)"
-          : ""}
+        {splashTargetCount >= 3 ? " · pack > 3 ramps combo per hit (server target.targets)" : ""}
       </Typography>
       <Slider
         size="small"
@@ -130,6 +126,7 @@ export function CombatSimOutgoingControls({
         min={1}
         max={12}
         step={1}
+        disabled={splashTargetCount >= 3}
         onChange={(_, v) => setComboStacks(v as number)}
         valueLabelDisplay="auto"
       />
@@ -281,9 +278,7 @@ export function CombatSimOutgoingControls({
           label="Extra purify strips"
           value={targetStripConditionCount > 0 ? targetStripConditionCount : ""}
           onChange={(e) =>
-            setTargetStripConditionCount(
-              Math.min(20, Math.max(0, Number(e.target.value) || 0)),
-            )
+            setTargetStripConditionCount(Math.min(20, Math.max(0, Number(e.target.value) || 0)))
           }
           helperText="+400 pure each · assumed target debuffs (marked, rotation debuffs) auto-included"
         />

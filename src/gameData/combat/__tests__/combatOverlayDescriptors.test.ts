@@ -5,6 +5,7 @@ import {
   eventAttributionLine,
   fearOverlayDescriptor,
   formulationAbilityLine,
+  formulationComboOverlay,
 } from "../combatOverlayDescriptors";
 
 describe("combatOverlayDescriptors", () => {
@@ -17,6 +18,17 @@ describe("combatOverlayDescriptors", () => {
     expect(line?.key).toBe("combo");
     expect(line?.detail).toContain("pack 5");
     expect(line?.detail).toContain("12 proc hits");
+  });
+
+  it("formulationComboOverlay uses ramp detail when dynamic", () => {
+    expect(
+      formulationComboOverlay({ comboMult: 1.4, dynamic: true, procCount: 8, packSize: 4 }, 12)
+        ?.detail,
+    ).toContain("pack 4");
+    expect(
+      formulationComboOverlay({ comboMult: 1.6, dynamic: false, procCount: 0, packSize: 1 }, 2)
+        ?.detail,
+    ).toContain("2 stacks");
   });
 
   it("fearOverlayDescriptor returns null when fearMult is 1", () => {
