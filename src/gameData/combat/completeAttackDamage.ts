@@ -1,4 +1,3 @@
-import { incDmgAmpMult } from "./hitModifiers";
 import type { CombatEntity } from "./types";
 
 /** Server crit multiplier: 2 + critdamage/100. */
@@ -92,9 +91,4 @@ export function resolveAutoHitDamage(options: {
   });
 
   return { hit, critApplied };
-}
-
-/** incDmgAmp at hit time (server applies after mitigation ceil). */
-export function targetAmpMultAt(target: { incdmgamp?: number }): number {
-  return incDmgAmpMult(target);
 }

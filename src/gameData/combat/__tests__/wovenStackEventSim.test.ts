@@ -5,6 +5,7 @@ import {
   wovenSpeedAt,
   wovenStacksAt,
 } from "../wovenStackEventSim";
+import { wovenTotalSpeedDelta } from "../gConditions";
 import { loadCombatTestG } from "../testing/combatTestFixtures";
 
 describe("woven stack event sim", () => {
@@ -16,7 +17,7 @@ describe("woven stack event sim", () => {
     expect(wovenStacksAt(state, 0)).toBe(1);
     applyWovenProc(G, state, 100, undefined, true);
     expect(wovenStacksAt(state, 100)).toBe(2);
-    expect(wovenSpeedAt(state, 100)).toBe(-6);
+    expect(wovenSpeedAt(state, 100, G)).toBe(wovenTotalSpeedDelta(2, G));
   });
 
   it("resets to 1 stack after duration expires", () => {
@@ -34,6 +35,6 @@ describe("woven stack event sim", () => {
       applyWovenProc(G, state, i, undefined, true);
     }
     expect(wovenStacksAt(state, 20)).toBe(20);
-    expect(wovenDebuffDetail(20, 25)).toContain("−3/stack");
+    expect(wovenDebuffDetail(20, 25, G)).toContain("−3/stack");
   });
 });

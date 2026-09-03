@@ -38,6 +38,7 @@ export function processDueTimelineAutoAttacks(
       applyEscapistAfterProjectileCommence({
         escapistActive: ctx.escapistActive ?? false,
         tickState,
+        repositionMs: ctx.warpRepositionMs,
       });
       continue;
     }

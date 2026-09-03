@@ -33,6 +33,8 @@ export type MonsterChaseUptimeInput = {
   disabledUptime?: number;
   /** Average woven stacks (100% weave proc). Slows monster charge-back after warp/escapist. */
   wovenStacks?: number;
+  /** Hit rate for weave stacking; defaults to hitFrequency (proccing hits when known). */
+  weaveHitFrequency?: number;
   playerAbilities?: Record<string, GearAbility>;
   targetImmune?: boolean;
 };
@@ -197,6 +199,7 @@ export function buildMonsterChaseUptimeInput(
     | "hitFrequency"
     | "disabledUptime"
     | "wovenStacks"
+    | "weaveHitFrequency"
     | "playerAbilities"
     | "targetImmune"
   >,
@@ -212,6 +215,7 @@ export function buildMonsterChaseUptimeInput(
     hitFrequency: options.hitFrequency,
     disabledUptime: options.disabledUptime,
     wovenStacks: options.wovenStacks,
+    weaveHitFrequency: options.weaveHitFrequency,
     playerAbilities: options.playerAbilities,
     targetImmune: options.targetImmune,
   };
@@ -308,7 +312,7 @@ export function resolveMonsterChaseUptime(input: MonsterChaseUptimeInput): Monst
     wovenStacksFromAbilities(
       input.G,
       input.playerAbilities,
-      hitFrequency,
+      input.weaveHitFrequency ?? hitFrequency,
       input.targetImmune,
       true,
     );

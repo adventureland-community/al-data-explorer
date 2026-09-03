@@ -209,7 +209,7 @@ export function createMonsterIncomingDebuffEventSim(
       for (const [key, count] of Object.entries(procCounts)) {
         if (!count) continue;
         if (key === "woven") {
-          lines.push(conditionDebuffLine(simG, key, wovenDebuffDetail(peakWovenStacks, count)));
+          lines.push(conditionDebuffLine(simG, key, wovenDebuffDetail(peakWovenStacks, count, simG)));
           continue;
         }
         if (!conditionAffectsIncomingDps(simG, key)) continue;

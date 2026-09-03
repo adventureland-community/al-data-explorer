@@ -6,7 +6,7 @@ import {
   WOVEN_MAX_STACKS_MONSTER,
   WOVEN_MAX_STACKS_PLAYER,
   WOVEN_SPEED_PER_STACK_SERVER,
-  wovenSpeedPenalty,
+  wovenTotalSpeedDelta,
 } from "./gConditions";
 
 export type WovenStackState = {
@@ -40,12 +40,12 @@ export function wovenStacksAt(state: WovenStackState, t: number): number {
   return t < state.until ? state.stacks : 0;
 }
 
-export function wovenSpeedAt(state: WovenStackState, t: number): number {
+export function wovenSpeedAt(state: WovenStackState, t: number, G: CustomGData): number {
   const stacks = wovenStacksAt(state, t);
-  return stacks > 0 ? wovenSpeedPenalty(stacks) : 0;
+  return stacks > 0 ? wovenTotalSpeedDelta(stacks, G) : 0;
 }
 
-export function wovenDebuffDetail(stacks: number, procCount: number): string {
-  const speed = wovenSpeedPenalty(stacks);
-  return `${procCount} procs · ~${stacks} stacks (${speed} speed, −${WOVEN_SPEED_PER_STACK_SERVER}/stack) (event sim)`;
+export function wovenDebuffDetail(stacks: number, procCount: number, G: CustomGData): string {
+  const speed = wovenTotalSpeedDelta(stacks, G);
+  return `${procCount} procs · ~${stacks} stacks (${speed} speed, −${WOVEN_SPEED_PER_STACK_SERVER}/stack + G.woven.speed) (event sim)`;
 }

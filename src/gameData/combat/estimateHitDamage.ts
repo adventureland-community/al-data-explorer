@@ -1,3 +1,4 @@
+import { expectedCritAttackMultiplier } from "./completeAttackDamage";
 import {
   avoidanceHitFactor,
   evasionHitFactor,
@@ -104,13 +105,11 @@ export function estimateHitDamage(
     options?.expectedEvasion === false ? 1 : incomingReflectionFactor(source, target);
 
   // Server: crit on raw attack before combo/variance/mitigation (complete_attack first hit).
-  let attack = source.attack;
   const useCrit = options?.expectedCrit !== false;
-  let critChance = 0;
-  if (useCrit && source.crit) {
-    const critMult = 2 + (source.critdamage ?? 0) / 100;
-    critChance = source.crit / 100;
-    attack *= 1 + critChance * (critMult - 1);
+  const critChance = useCrit && source.crit ? source.crit / 100 : 0;
+  let attack = source.attack;
+  if (useCrit) {
+    attack *= expectedCritAttackMultiplier(source);
   }
 
   let damage =

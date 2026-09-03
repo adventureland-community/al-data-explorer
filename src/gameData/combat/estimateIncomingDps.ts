@@ -6,7 +6,7 @@ import { collectGearAbilities } from "./estimateAbilityDps";
 import { estimateHitDamage } from "./estimateHitDamage";
 import { outgoingDreturnHitFrequency } from "./fearAndSneak";
 import { collectRotationProccingSkillLines } from "./rotationProccingHits";
-import { monsterIncomingDebuffImpact, type SkillUtilityDebuffSchedule, wovenStacksFromAbilities } from "./gConditions";
+import { monsterIncomingDebuffImpact, type SkillUtilityDebuffSchedule } from "./gConditions";
 import {
   createMonsterIncomingDebuffEventSim,
   createNoopMonsterIncomingDebuffEventSim,
@@ -306,12 +306,6 @@ export function estimateIncomingDps(
             classKey: options.classKey,
             gear: options.gear,
             hitFrequency: effectivePlayerHitFrequency,
-            wovenStacks: wovenStacksFromAbilities(
-              options.G,
-              options.playerAbilities,
-              effectivePlayerHitFrequency,
-              Boolean(monster.immune),
-            ),
             playerAbilities: options.playerAbilities,
             targetImmune: Boolean(monster.immune),
           }),
