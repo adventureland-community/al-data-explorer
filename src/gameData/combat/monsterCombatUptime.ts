@@ -9,7 +9,6 @@ import {
 import type { GearAbility } from "./gearAbilityTypes";
 import { gMonster, type MonsterKey } from "./gIndexTypes";
 import {
-  playerAttackUsesProjectile,
   targetIsEscapist,
   attackUsesEscapistPort,
   type EscapistContext,
