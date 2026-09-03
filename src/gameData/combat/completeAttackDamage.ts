@@ -272,8 +272,8 @@ export type FormulationAutoCompleteAttack = {
 };
 
 /**
- * Land factor ties complete_attack ceil output to formulation autoHitDamage before combo
- * (evasion/miss/avoid/reflection/swing share). Combo and rogue stack apply inside ceil.
+ * Land factor scales complete_attack output to match formulation autoHitDamage land
+ * factors (evasion/miss/avoid/reflection/swing share). Combo and rogue stack apply inside ceil.
  */
 export function buildFormulationAutoCompleteAttack(args: {
   source: CombatEntity;
