@@ -118,6 +118,10 @@ export type TimelineTickContext = {
   splashOneHpPerTarget: boolean[];
   burnAbility: GearAbility | undefined;
   restoreMpAttr0: number;
+  /** Attack-share skill replacing autos (3shot, piercingshot, …) for consume_mp. */
+  attackShareSkillKey?: string;
+  /** Target is G.monsters.*.humanoid — skill consume_mp ×5 for restore_mp. */
+  humanoidSkillTarget?: boolean;
   attackMpCostAt: (time: number) => number;
   currentFreq: (time: number) => number;
   killBuffEvent: KillBuffEventState;

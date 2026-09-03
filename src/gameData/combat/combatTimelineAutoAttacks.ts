@@ -12,6 +12,7 @@ import { rollOutgoingHitOutcome } from "./outgoingHitBlockRoll";
 import { rollSplashFromProcHits } from "./splashSecondary";
 import { applySplashSustainHits } from "./splashSustain";
 import { rollMpAfterConsume } from "./restoreMp";
+import { resolveAttackSwingMpConsumes } from "./skillMpCost";
 import { invincibleBlocksHit } from "./targetInvincible";
 import {
   applyWarpOnHitAfterHit,
@@ -124,24 +125,34 @@ export function processDueTimelineAutoAttacks(
     );
 
     const { mpState } = ctx;
-    if (mpState && ctx.attackMpCostAt(attackT) > 0) {
+    if (mpState) {
       const mpReduction =
         ctx.options?.mpReduction ?? (ctx.source as OutgoingCombatSource).mp_reduction ?? 0;
-      const before = mpState.current;
-      const spent = (ctx.attackMpCostAt(attackT) * (100 - mpReduction)) / 100;
-      const baseline = Math.max(0, before - spent);
-      mpState.current = rollMpAfterConsume(
-        {
-          currentMp: before,
-          rawMp: ctx.attackMpCostAt(attackT),
-          maxMp: mpState.max,
-          attr0: ctx.restoreMpAttr0,
-          mpReduction,
-          humanoidSkillTarget: false,
-        },
-        ctx.rng,
+      const bills = resolveAttackSwingMpConsumes(
+        ctx.G,
+        ctx.attackMpCostAt(attackT),
+        ctx.attackShareSkillKey,
       );
-      tickState.restoreMpAutoTotal += Math.max(0, mpState.current - baseline);
+      const humanoid = Boolean(ctx.humanoidSkillTarget);
+      for (let i = 0; i < bills.length; i++) {
+        const bill = bills[i];
+        if (!bill || bill.rawMp <= 0) continue;
+        const before = mpState.current;
+        const spent = (bill.rawMp * (100 - mpReduction)) / 100;
+        const baseline = Math.max(0, before - spent);
+        mpState.current = rollMpAfterConsume(
+          {
+            currentMp: before,
+            rawMp: bill.rawMp,
+            maxMp: mpState.max,
+            attr0: ctx.restoreMpAttr0,
+            mpReduction,
+            humanoidSkillTarget: bill.useTargetHumanoid && humanoid,
+          },
+          ctx.rng,
+        );
+        tickState.restoreMpAutoTotal += Math.max(0, mpState.current - baseline);
+      }
     }
 
     const sustain = onHitSustain(ctx.source, hit, hpBeforeAuto, tickState.targetMpRemaining);

@@ -9,6 +9,7 @@ import {
   resolveSimAttackMpCost,
   resolveSkillCastMpConsumes,
   resolveSkillCastMpCost,
+  resolveAttackSwingMpConsumes,
   skillHitsPerCast,
 } from "../index";
 import { matrixItemAtLevel } from "../resolveCombatStats";
@@ -48,8 +49,26 @@ describe("skill MP costs", () => {
     expect(resolveSkillCastMpConsumes("shadowstrike", G.skills.shadowstrike, 100)).toStrictEqual([
       { rawMp: G.skills.shadowstrike.mp, useTargetHumanoid: false },
     ]);
+    expect(resolveSkillCastMpConsumes("3shot", G.skills["3shot"], 100)).toStrictEqual([
+      { rawMp: G.skills["3shot"].mp, useTargetHumanoid: true },
+    ]);
+    expect(resolveSkillCastMpConsumes("fanofknives", G.skills.fanofknives, 100)).toStrictEqual([
+      { rawMp: G.skills.fanofknives.mp, useTargetHumanoid: true },
+    ]);
     expect(resolveSkillCastMpConsumes("quickstab", G.skills.quickstab, 100)).toStrictEqual([
       { rawMp: G.skills.quickstab.mp, useTargetHumanoid: true },
+    ]);
+  });
+
+  it("attack-share swings bill G.skills.mp instead of auto attack MP", () => {
+    expect(resolveAttackSwingMpConsumes(G, 50)).toStrictEqual([
+      { rawMp: 50, useTargetHumanoid: false },
+    ]);
+    expect(resolveAttackSwingMpConsumes(G, 50, "3shot")).toStrictEqual([
+      { rawMp: G.skills["3shot"].mp, useTargetHumanoid: true },
+    ]);
+    expect(resolveAttackSwingMpConsumes(G, 50, "piercingshot")).toStrictEqual([
+      { rawMp: G.skills.piercingshot.mp, useTargetHumanoid: true },
     ]);
   });
 

@@ -7,7 +7,7 @@ import {
   sugarrushAttackMpCostDeltaWeighted,
 } from "./conditionModel";
 import { estimateHitDamage, type HitDamageTarget } from "./estimateHitDamage";
-import { resolveSimAttackMpCost } from "./skillMpCost";
+import { resolveSimAttackMpCost, resolveAttackSwingMpConsumes } from "./skillMpCost";
 import {
   buildSustainLines,
   buildSustainLinesFromProcHits,
@@ -54,7 +54,7 @@ import { estimateKillBuffUplift } from "./killBuffDps";
 import { averageMerchantPreCapAttack, applyMerchantAutoAttackGate } from "./merchantCombat";
 import { monsterGoldstealEnabled, monsterGoldstealHitLandFactor } from "./monsterGoldsteal";
 import { mapProcMultipliers } from "./mapProcMultipliers";
-import { restoreMpAutoUpliftPerSecond } from "./restoreMp";
+import { restoreMpAutoUpliftPerSecond, restoreMpUpliftPerConsume } from "./restoreMp";
 import {
   estimateInvisSneakDps,
   fearAttackMultiplier,
@@ -78,6 +78,7 @@ import {
   monsterPoisonousAttackOutgoingImpact,
 } from "./monsterOnHitPlayerDebuffs";
 import { ghostFirstHealLine, isGhostMonsterTarget, isHealAttackWeapon } from "./healAttack";
+import { gSkill } from "./gIndexTypes";
 import { resolveCombatSimPolicy } from "./combatSimPolicy";
 import { konamiOverlayLine, applyKonamiDamageGate } from "./konamiCombat";
 import { mergeMonsterAbilities } from "./serverCombatOverrides";
@@ -280,6 +281,7 @@ export function estimateTotalDps(
   let hitDamageBeforeReflection = plainDamageBeforeReflection;
   let mitigationMult = plainMitigation;
   const abilityLinesExtra: { key: string; label: string; dps: number; detail?: string }[] = [];
+  let attackShareSkillKey: string | undefined;
 
   if (skillRotationOn) {
     const rot = rotationOptions!;
@@ -294,6 +296,7 @@ export function estimateTotalDps(
     hitDamage = swing.perSwingDamage;
     hitDamageBeforeReflection = swing.damageBeforeReflection;
     mitigationMult = swing.mitigationMult;
+    attackShareSkillKey = swing.skillKey;
     if (swing.skillKey && swing.perSwingDamage > plainHitDamage) {
       const overlay = attackShareOverlayDescriptor(swing, plainHitDamage);
       if (overlay) abilityLinesExtra.push(formulationAbilityLine(overlay));
@@ -664,6 +667,8 @@ export function estimateTotalDps(
           comboMult,
           mitigationMult,
           restoreMpAttr0: abilities.restore_mp?.attr0,
+          attackShareSkillKey,
+          humanoidSkillTarget: Boolean(effectiveTarget.humanoid),
         })
       : undefined;
 
@@ -806,20 +811,47 @@ export function estimateTotalDps(
   const mergedSustain = [...sustainLines, ...potionLines, ...skillSustain];
   const restoreMp = abilities.restore_mp;
   if (restoreMp && (restoreMp.attr0 ?? 0) > 0) {
-    const attackMp = effectiveAttackMpCost;
-    const uplift = restoreMpAutoUpliftPerSecond({
-      attr0: restoreMp.attr0,
-      attackMpCost: attackMp,
-      frequency: freq,
-      mpReduction: options?.mpReduction ?? (source as OutgoingCombatSource).mp_reduction,
-    });
-    if (uplift) {
-      mergedSustain.push({
-        key: "ability-restore_mp",
-        label: "Restore MP",
-        perSecond: uplift.perSecond,
-        detail: uplift.detail,
+    const mpReduction = options?.mpReduction ?? (source as OutgoingCombatSource).mp_reduction ?? 0;
+    const humanoid = Boolean(effectiveTarget.humanoid);
+    if (attackShareSkillKey) {
+      const bills = resolveAttackSwingMpConsumes(G, effectiveAttackMpCost, attackShareSkillKey);
+      let upliftPerSwing = 0;
+      for (let i = 0; i < bills.length; i++) {
+        const bill = bills[i];
+        if (!bill || bill.rawMp <= 0) continue;
+        upliftPerSwing += restoreMpUpliftPerConsume({
+          rawMp: bill.rawMp,
+          attr0: restoreMp.attr0,
+          mpReduction,
+          humanoidSkillTarget: bill.useTargetHumanoid && humanoid,
+        });
+      }
+      if (upliftPerSwing > 0 && freq > 0) {
+        const skill = gSkill(G, attackShareSkillKey);
+        mergedSustain.push({
+          key: "ability-restore_mp",
+          label: "Restore MP",
+          perSecond: upliftPerSwing * freq,
+          detail: `${skill?.name ?? attackShareSkillKey} swing MP · humanoid ×${
+            humanoid && bills.some((b) => b.useTargetHumanoid) ? 5 : 1
+          }`,
+        });
+      }
+    } else {
+      const uplift = restoreMpAutoUpliftPerSecond({
+        attr0: restoreMp.attr0,
+        attackMpCost: effectiveAttackMpCost,
+        frequency: freq,
+        mpReduction,
       });
+      if (uplift) {
+        mergedSustain.push({
+          key: "ability-restore_mp",
+          label: "Restore MP",
+          perSecond: uplift.perSecond,
+          detail: uplift.detail,
+        });
+      }
     }
   }
   const dreturnHitFrequency = outgoingDreturnHitFrequency(

@@ -53,7 +53,8 @@ export type SkillCastMpConsume = {
 /**
  * Server-shaped MP bills for one skill cast (before mp_reduction / restore_mp).
  * Cleave: 2% attack MP per AoE commence (with target) + G.mp once (PvE: no humanoid).
- * Shadowstrike / 3shot / 5shot / fanofknives: G.mp once (PvE: no humanoid).
+ * Shadowstrike: G.mp once (PvE: no humanoid — null reftarget).
+ * 3shot / 5shot / fanofknives: G.mp once with costTarget (humanoid applies).
  * Other skills: G.mp once with target (humanoid applies).
  */
 export function resolveSkillCastMpConsumes(
@@ -73,18 +74,56 @@ export function resolveSkillCastMpConsumes(
     if (skillMp > 0) bills.push({ rawMp: skillMp, useTargetHumanoid: false });
     return bills;
   }
-  if (
-    skillKey === "shadowstrike" ||
-    skillKey === "3shot" ||
-    skillKey === "5shot" ||
-    skillKey === "fanofknives"
-  ) {
+  // use_skill post-loop consume_mp(gSkill.mp, reftarget); reftarget null in PvE.
+  if (skillKey === "shadowstrike") {
     if (skillMp <= 0) return [];
-    // use_skill post-loop consume_mp(gSkill.mp, reftarget); reftarget null in PvE.
     return [{ rawMp: skillMp, useTargetHumanoid: false }];
+  }
+  // use_skill consume_mp(gSkill.mp, costTarget) — first landed target (humanoid applies).
+  if (skillKey === "3shot" || skillKey === "5shot" || skillKey === "fanofknives") {
+    if (skillMp <= 0) return [];
+    return [{ rawMp: skillMp, useTargetHumanoid: true }];
   }
   if (skillMp <= 0) return [];
   return [{ rawMp: skillMp, useTargetHumanoid: true }];
+}
+
+/**
+ * MP bills for one attack-cooldown swing: plain auto (no humanoid) or an
+ * attack-share skill (3shot / piercingshot / …) that replaces the auto.
+ */
+export function resolveAttackSwingMpConsumes(
+  G: CustomGData,
+  attackMpCost: number,
+  attackShareSkillKey?: string,
+): SkillCastMpConsume[] {
+  if (!attackShareSkillKey) {
+    if (attackMpCost <= 0) return [];
+    return [{ rawMp: attackMpCost, useTargetHumanoid: false }];
+  }
+  const skill = gSkill(G, attackShareSkillKey);
+  if (!skill) {
+    if (attackMpCost <= 0) return [];
+    return [{ rawMp: attackMpCost, useTargetHumanoid: false }];
+  }
+  return resolveSkillCastMpConsumes(attackShareSkillKey, skill, attackMpCost);
+}
+
+/** Expected raw MP cost of one attack swing after mp_reduction (before restore_mp). */
+export function resolveAttackSwingMpCost(
+  G: CustomGData,
+  attackMpCost: number,
+  mpReduction = 0,
+  attackShareSkillKey?: string,
+): number {
+  const bills = resolveAttackSwingMpConsumes(G, attackMpCost, attackShareSkillKey);
+  let total = 0;
+  for (let i = 0; i < bills.length; i++) {
+    const raw = bills[i]?.rawMp ?? 0;
+    if (raw <= 0) continue;
+    total += Math.max(0, Math.floor(effectiveSkillMp(raw, mpReduction)));
+  }
+  return total;
 }
 
 /**

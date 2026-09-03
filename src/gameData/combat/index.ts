@@ -198,6 +198,8 @@ export {
   isRangeAoeSkill,
   resolveSkillCastMpCost,
   resolveSkillCastMpConsumes,
+  resolveAttackSwingMpConsumes,
+  resolveAttackSwingMpCost,
   resolveSimAttackMpCost,
   skillHitsPerCast,
 } from "./skillMpCost";

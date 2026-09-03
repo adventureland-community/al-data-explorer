@@ -15,6 +15,7 @@ import {
   targetHasOneHp,
 } from "./hitModifiers";
 import { expectedMpAfterConsume } from "./restoreMp";
+import { resolveAttackSwingMpConsumes } from "./skillMpCost";
 import type { RotationProccingHitOptions } from "./rotationProccingHitOptions";
 import type { CombatEntity, CombatSimOptions } from "./types";
 
@@ -29,6 +30,9 @@ export type FormulationDamagingHitTimelineOptions = RotationProccingHitOptions &
   simDurationMs: number;
   simOptions?: CombatSimOptions;
   restoreMpAttr0?: number;
+  /** Attack-share skill replacing autos for consume_mp. */
+  attackShareSkillKey?: string;
+  humanoidSkillTarget?: boolean;
   /** Mobbing / static combo for complete_attack when baking rogue stack into autos. */
   comboMult: number;
   mitigationMult: number;
@@ -101,15 +105,21 @@ export function buildDamagingHitTimeline(
   };
 
   const spendAttackMp = () => {
-    if (!mpState || attackMpCost <= 0) return;
-    mpState.current = expectedMpAfterConsume({
-      currentMp: mpState.current,
-      rawMp: attackMpCost,
-      maxMp: mpState.max,
-      attr0: options.restoreMpAttr0 ?? 0,
-      mpReduction,
-      humanoidSkillTarget: false,
-    });
+    if (!mpState) return;
+    const bills = resolveAttackSwingMpConsumes(G, attackMpCost, options.attackShareSkillKey);
+    const humanoid = Boolean(options.humanoidSkillTarget);
+    for (let i = 0; i < bills.length; i++) {
+      const bill = bills[i];
+      if (!bill || bill.rawMp <= 0) continue;
+      mpState.current = expectedMpAfterConsume({
+        currentMp: mpState.current,
+        rawMp: bill.rawMp,
+        maxMp: mpState.max,
+        attr0: options.restoreMpAttr0 ?? 0,
+        mpReduction,
+        humanoidSkillTarget: bill.useTargetHumanoid && humanoid,
+      });
+    }
   };
 
   const applyHitSustain = (hitDamage: number) => {

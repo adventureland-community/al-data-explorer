@@ -564,6 +564,8 @@ export function buildCombatTimelineRun(
     splashOneHpPerTarget,
     burnAbility,
     restoreMpAttr0,
+    attackShareSkillKey: autoSwing?.skillKey,
+    humanoidSkillTarget: Boolean(target.humanoid),
     attackMpCostAt,
     currentFreq,
     killBuffEvent,
