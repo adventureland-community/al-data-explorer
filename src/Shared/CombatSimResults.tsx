@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState } from "react";
 import {
   Box,
   LinearProgress,
@@ -11,6 +11,7 @@ import {
 } from "@mui/material";
 
 import type { DpsBreakdown } from "../gameData/combat/types";
+import { CombatSimMetricsTable } from "./CombatSimMetricsTable";
 import { CombatSimReplay } from "./CombatSimReplay";
 import { CombatSimTimeline } from "./CombatSimTimeline";
 import {
@@ -23,69 +24,6 @@ import {
   buildLogRows,
   buildResourceRows,
 } from "./combatSimResultsModel";
-
-function MetricsTable({
-  headers,
-  children,
-  empty,
-  rowCount,
-}: {
-  headers: string[];
-  children: ReactNode;
-  empty: string;
-  rowCount: number;
-}) {
-  if (rowCount <= 0) {
-    return (
-      <Typography variant="body2" color="text.secondary" sx={{ py: 2 }}>
-        {empty}
-      </Typography>
-    );
-  }
-
-  return (
-    <Box
-      component="table"
-      sx={{
-        width: "100%",
-        borderCollapse: "collapse",
-        "& th": {
-          textAlign: "left",
-          fontSize: "0.7rem",
-          color: "text.secondary",
-          fontWeight: 600,
-          pb: 0.75,
-          borderBottom: 1,
-          borderColor: "divider",
-        },
-        "& td": {
-          py: 0.75,
-          verticalAlign: "top",
-          borderBottom: "1px solid",
-          borderColor: "divider",
-          fontSize: "0.8125rem",
-        },
-        "& td.num": {
-          fontVariantNumeric: "tabular-nums",
-          whiteSpace: "nowrap",
-          width: "1%",
-          pl: 1,
-        },
-        "& td.accent": { color: "success.light", fontWeight: 600 },
-        "& th:nth-of-type(n+2), & td.num": { textAlign: "right" },
-      }}
-    >
-      <thead>
-        <tr>
-          {headers.map((h) => (
-            <th key={h}>{h}</th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>{children}</tbody>
-    </Box>
-  );
-}
 
 function AuraTable({
   rows,
@@ -101,7 +39,7 @@ function AuraTable({
   empty: string;
 }) {
   return (
-    <MetricsTable
+    <CombatSimMetricsTable
       headers={["Name", "Uptime", "DPS", "Detail"]}
       empty={empty}
       rowCount={rows.length}
@@ -120,7 +58,7 @@ function AuraTable({
           </td>
         </tr>
       ))}
-    </MetricsTable>
+    </CombatSimMetricsTable>
   );
 }
 
@@ -220,7 +158,7 @@ export function CombatSimResults({
       <Box sx={{ pt: 1.25 }}>
         {tab === "damage" && (
           <Stack spacing={1.5}>
-            <MetricsTable
+            <CombatSimMetricsTable
               headers={["Name", "%", "Damage share", "DPS"]}
               empty="No damage sources yet."
               rowCount={damageRows.length}
@@ -256,7 +194,7 @@ export function CombatSimResults({
                   <td className="num accent">{row.dps.toFixed(1)}</td>
                 </tr>
               ))}
-            </MetricsTable>
+            </CombatSimMetricsTable>
 
             <Box>
               <Typography variant="subtitle2" gutterBottom>
@@ -332,7 +270,7 @@ export function CombatSimResults({
         )}
 
         {tab === "casts" && (
-          <MetricsTable
+          <CombatSimMetricsTable
             headers={["Name", "Detail", "DPS"]}
             empty="No cast sources."
             rowCount={castRows.length}
@@ -354,11 +292,11 @@ export function CombatSimResults({
                 <td className="num accent">{row.dps != null ? row.dps.toFixed(1) : "—"}</td>
               </tr>
             ))}
-          </MetricsTable>
+          </CombatSimMetricsTable>
         )}
 
         {tab === "resources" && (
-          <MetricsTable
+          <CombatSimMetricsTable
             headers={["Name", "Per second", "Detail"]}
             empty="No sustain / resource lines (lifesteal, manasteal, potions, …)."
             rowCount={resourceRows.length}
@@ -380,7 +318,7 @@ export function CombatSimResults({
                 </td>
               </tr>
             ))}
-          </MetricsTable>
+          </CombatSimMetricsTable>
         )}
 
         {tab === "timeline" &&
@@ -418,7 +356,7 @@ export function CombatSimResults({
               onChange={(e) => setLogFilter(e.target.value)}
               fullWidth
             />
-            <MetricsTable
+            <CombatSimMetricsTable
               headers={["Section", "Name", "Value", "Detail"]}
               empty="No log rows match the filter."
               rowCount={filteredLog.length}
@@ -445,7 +383,7 @@ export function CombatSimResults({
                   </td>
                 </tr>
               ))}
-            </MetricsTable>
+            </CombatSimMetricsTable>
           </Stack>
         )}
       </Box>

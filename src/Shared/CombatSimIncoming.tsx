@@ -2,68 +2,7 @@ import { Box, Checkbox, FormControlLabel, Stack, Typography } from "@mui/materia
 import type { ReactNode } from "react";
 
 import type { IncomingDpsBreakdown } from "../gameData/combat/estimateIncomingDps";
-
-function IncomingTable({
-  headers,
-  children,
-  empty,
-  rowCount,
-}: {
-  headers: string[];
-  children: ReactNode;
-  empty: string;
-  rowCount: number;
-}) {
-  if (rowCount <= 0) {
-    return (
-      <Typography variant="body2" color="text.secondary" sx={{ py: 1.5 }}>
-        {empty}
-      </Typography>
-    );
-  }
-
-  return (
-    <Box
-      component="table"
-      sx={{
-        width: "100%",
-        borderCollapse: "collapse",
-        "& th": {
-          textAlign: "left",
-          fontSize: "0.7rem",
-          color: "text.secondary",
-          fontWeight: 600,
-          pb: 0.75,
-          borderBottom: 1,
-          borderColor: "divider",
-        },
-        "& td": {
-          py: 0.75,
-          verticalAlign: "top",
-          borderBottom: "1px solid",
-          borderColor: "divider",
-          fontSize: "0.8125rem",
-        },
-        "& td.num": {
-          fontVariantNumeric: "tabular-nums",
-          whiteSpace: "nowrap",
-          width: "1%",
-          pl: 1,
-        },
-        "& th:nth-of-type(n+2), & td.num": { textAlign: "right" },
-      }}
-    >
-      <thead>
-        <tr>
-          {headers.map((h) => (
-            <th key={h}>{h}</th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>{children}</tbody>
-    </Box>
-  );
-}
+import { CombatSimMetricsTable } from "./CombatSimMetricsTable";
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -174,7 +113,7 @@ export function CombatSimIncoming({
       />
 
       <Section title="Defense">
-        <IncomingTable
+        <CombatSimMetricsTable
           headers={["Name", "Value", "Detail"]}
           empty="No defense lines."
           rowCount={defenseRows.length}
@@ -192,11 +131,11 @@ export function CombatSimIncoming({
               </td>
             </tr>
           ))}
-        </IncomingTable>
+        </CombatSimMetricsTable>
       </Section>
 
       <Section title="Debuffs">
-        <IncomingTable
+        <CombatSimMetricsTable
           headers={["Name", "Detail"]}
           empty="No incoming debuffs on you this fight."
           rowCount={debuffs.length}
@@ -213,11 +152,11 @@ export function CombatSimIncoming({
               </td>
             </tr>
           ))}
-        </IncomingTable>
+        </CombatSimMetricsTable>
       </Section>
 
       <Section title="Risk">
-        <IncomingTable
+        <CombatSimMetricsTable
           headers={["Name", "Per second", "Detail"]}
           empty="No self-damage or gold-steal risk."
           rowCount={risks.length}
@@ -239,12 +178,12 @@ export function CombatSimIncoming({
               </td>
             </tr>
           ))}
-        </IncomingTable>
+        </CombatSimMetricsTable>
       </Section>
 
       {skipped.length > 0 && (
         <Section title="Not modeled">
-          <IncomingTable headers={["Name", "Reason"]} empty="" rowCount={skipped.length}>
+          <CombatSimMetricsTable headers={["Name", "Reason"]} empty="" rowCount={skipped.length}>
             {skipped.map((fx) => (
               <tr key={fx.key}>
                 <td>
@@ -257,7 +196,7 @@ export function CombatSimIncoming({
                 </td>
               </tr>
             ))}
-          </IncomingTable>
+          </CombatSimMetricsTable>
         </Section>
       )}
     </Stack>
