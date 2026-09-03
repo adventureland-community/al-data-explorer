@@ -7,6 +7,7 @@ import {
   buildDamageRows,
   buildDebuffRows,
   buildLogRows,
+  buildResourceRows,
   parseUptimePercent,
   unionWindowDurationMs,
 } from "../combatSimResultsModel";
@@ -160,5 +161,36 @@ describe("combatSimResultsModel", () => {
     const debuffs = buildDebuffRows(withLog);
     expect(debuffs.find((r) => r.key === "poisoned")?.uptimePct).toBe(22);
     expect(debuffs.find((r) => r.key === "burned")?.uptimePct).toBeCloseTo(60);
+  });
+
+  it("aggregates timeline MP pool into avg/min/max resource rows", () => {
+    const withLog: DpsBreakdown = {
+      ...sample,
+      timelineLog: {
+        durationMs: 10_000,
+        casts: [],
+        auras: [],
+        resources: [
+          {
+            key: "mp",
+            label: "MP",
+            max: 1000,
+            samples: [
+              { tMs: 0, value: 1000 },
+              { tMs: 5000, value: 400 },
+              { tMs: 10_000, value: 400 },
+            ],
+          },
+        ],
+      },
+    };
+    const rows = buildResourceRows(withLog);
+    const mp = rows.find((r) => r.key === "pool:mp");
+    expect(mp).toBeDefined();
+    expect(mp?.avg).toBeCloseTo(700);
+    expect(mp?.min).toBe(400);
+    expect(mp?.max).toBe(1000);
+    expect(mp?.perSecond).toBeCloseTo(-60);
+    expect(rows.some((r) => r.key === "lifesteal")).toBe(true);
   });
 });

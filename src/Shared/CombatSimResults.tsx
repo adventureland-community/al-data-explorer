@@ -341,7 +341,7 @@ export function CombatSimResults({
 
         {tab === "resources" && (
           <CombatSimMetricsTable
-            headers={["Name", "Per second", "Detail"]}
+            headers={["Name", "Avg", "Min", "Max", "Per second", "Detail"]}
             empty="No sustain / resource lines (lifesteal, manasteal, potions, …)."
             rowCount={resourceRows.length}
           >
@@ -350,8 +350,13 @@ export function CombatSimResults({
                 <td>
                   <ResultsRowLabel G={G} rowKey={row.key} label={row.label} />
                 </td>
+                <td className="num">{row.avg != null ? row.avg.toFixed(0) : "—"}</td>
+                <td className="num">{row.min != null ? row.min.toFixed(0) : "—"}</td>
+                <td className="num">{row.max != null ? row.max.toFixed(0) : "—"}</td>
                 <td className="num">
-                  {row.key === "gold" || row.key === "goldsteal"
+                  {row.kind === "pool"
+                    ? `${row.perSecond >= 0 ? "+" : ""}${row.perSecond.toFixed(1)}/s`
+                    : row.key === "gold" || row.key === "goldsteal"
                     ? `${row.perSecond.toFixed(1)} gold/s`
                     : `${row.perSecond.toFixed(1)}/s`}
                 </td>

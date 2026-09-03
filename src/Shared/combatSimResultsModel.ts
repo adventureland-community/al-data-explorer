@@ -442,11 +442,86 @@ export type ResourceRow = {
   label: string;
   perSecond: number;
   detail: string;
-  kind: "gain" | "drain" | "other";
+  kind: "gain" | "drain" | "other" | "pool";
+  /** Timeline pool summary (event sim). */
+  avg?: number | null;
+  min?: number | null;
+  max?: number | null;
 };
+
+export type TimelineResourceMetrics = {
+  key: string;
+  label: string;
+  max: number;
+  avg: number;
+  min: number;
+  maxSeen: number;
+  start: number;
+  end: number;
+  netChange: number;
+};
+
+/**
+ * Time-weighted average / min / max for one timeline resource series (WowSims Resources).
+ */
+export function aggregateTimelineResourceMetrics(
+  series: { key: string; label: string; max: number; samples: { tMs: number; value: number }[] },
+  durationMs: number,
+): TimelineResourceMetrics | null {
+  if (series.samples.length === 0) return null;
+  const duration = Math.max(durationMs, 1);
+  const samples = [...series.samples].sort((a, b) => a.tMs - b.tMs);
+  const start = samples[0].value;
+  const end = samples[samples.length - 1].value;
+  let min = samples[0].value;
+  let maxSeen = samples[0].value;
+  let area = 0;
+  for (let i = 0; i < samples.length; i += 1) {
+    const cur = samples[i];
+    min = Math.min(min, cur.value);
+    maxSeen = Math.max(maxSeen, cur.value);
+    const nextT = i + 1 < samples.length ? samples[i + 1].tMs : duration;
+    const dt = Math.max(0, Math.min(duration, nextT) - Math.max(0, cur.tMs));
+    area += cur.value * dt;
+  }
+  return {
+    key: series.key,
+    label: series.label,
+    max: series.max,
+    avg: area / duration,
+    min,
+    maxSeen,
+    start,
+    end,
+    netChange: end - start,
+  };
+}
 
 export function buildResourceRows(breakdown: DpsBreakdown): ResourceRow[] {
   const rows: ResourceRow[] = [];
+  const log = breakdown.timelineLog;
+  if (log && log.resources.length > 0) {
+    for (const series of log.resources) {
+      const metrics = aggregateTimelineResourceMetrics(series, log.durationMs);
+      if (!metrics) continue;
+      const netPerSec = metrics.netChange / Math.max(log.durationMs / 1000, 0.001);
+      rows.push({
+        key: `pool:${metrics.key}`,
+        label: metrics.label,
+        perSecond: netPerSec,
+        detail: `avg ${metrics.avg.toFixed(0)} · ${metrics.min.toFixed(
+          0,
+        )}–${metrics.maxSeen.toFixed(0)} / ${metrics.max || "?"} · net ${
+          metrics.netChange >= 0 ? "+" : ""
+        }${metrics.netChange.toFixed(0)}`,
+        kind: "pool",
+        avg: metrics.avg,
+        min: metrics.min,
+        max: metrics.maxSeen,
+      });
+    }
+  }
+
   for (const line of breakdown.sustainLines ?? []) {
     rows.push({
       key: line.key,
@@ -454,6 +529,9 @@ export function buildResourceRows(breakdown: DpsBreakdown): ResourceRow[] {
       perSecond: line.perSecond,
       detail: line.detail,
       kind: line.perSecond >= 0 ? "gain" : "drain",
+      avg: null,
+      min: null,
+      max: null,
     });
   }
   for (const line of breakdown.riskLines ?? []) {
@@ -464,6 +542,9 @@ export function buildResourceRows(breakdown: DpsBreakdown): ResourceRow[] {
       perSecond: line.perSecond,
       detail: line.detail,
       kind: isGold ? "other" : line.perSecond >= 0 ? "gain" : "drain",
+      avg: null,
+      min: null,
+      max: null,
     });
   }
   return rows;
