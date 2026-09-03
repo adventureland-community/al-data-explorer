@@ -11,7 +11,6 @@ import { resolveSimAttackMpCost } from "./skillMpCost";
 import {
   buildSustainLines,
   outgoingReflectionHitFrequency,
-  playerReflectionReturnDps,
   stunDebuffLine,
   rogueStackDpsBoost,
   damagingSkillLineHitFrequency,
@@ -82,7 +81,10 @@ import {
   resolveMonsterChaseUptime,
 } from "./monsterCombatUptime";
 import { escapistProjectileLandMultiplier } from "./projectileAttacks";
-import { resolveOutgoingPlayerReflection } from "./outgoingPlayerReflection";
+import {
+  resolveOutgoingPlayerReflection,
+  playerReflectionReturnDps,
+} from "./outgoingPlayerReflection";
 import { buildSplashBreakdown } from "./totalDpsSplash";
 import { simulateCombatTimeline } from "./simulateCombatTimeline";
 import {

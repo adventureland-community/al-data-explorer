@@ -1,4 +1,10 @@
-export type { CombatEntity, CombatSimOptions, DamageType, DpsBreakdown, SplashSecondaryTarget } from "./types";
+export type {
+  CombatEntity,
+  CombatSimOptions,
+  DamageType,
+  DpsBreakdown,
+  SplashSecondaryTarget,
+} from "./types";
 export { applyItemStats, type PlayerStatBucket } from "./applyItemStats";
 export { damageMultiplier, mitigationMultiplier } from "./damageMultiplier";
 export { estimateHitDamage, pureFirstAttackDamage } from "./estimateHitDamage";
@@ -49,11 +55,14 @@ export {
   outgoingReflectionRisk,
   outgoingReflectionRiskBlended,
   incomingReflectionFactor,
-  playerReflectionReturnDps,
   rogueStackDpsBoost,
   rogueStackMaxFromG,
   targetFortitudeMult,
 } from "./hitModifiers";
+export {
+  playerReflectionReturnDps,
+  resolveOutgoingPlayerReflection,
+} from "./outgoingPlayerReflection";
 export { comboDamageMultiplier } from "./comboMultiplier";
 export {
   MOBBING_COMBO_STALE_MS,

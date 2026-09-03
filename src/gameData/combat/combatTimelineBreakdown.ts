@@ -14,7 +14,8 @@ import {
 import { buildEventSimOverlayLines, mergeEventAbilityLines } from "./eventSimOverlayLines";
 import type { HitDamageTarget } from "./estimateHitDamage";
 import { buildOutgoingCombatRiskLines } from "./outgoingCombatRiskLines";
-import { playerReflectionReturnDps, stunDebuffLine } from "./hitModifiers";
+import { playerReflectionReturnDps } from "./outgoingPlayerReflection";
+import { stunDebuffLine } from "./hitModifiers";
 import { playerDreturnReturnDps } from "./fearAndSneak";
 import { conditionDebuffLine, playerPoisonedFrequencyMultiplier } from "./gConditions";
 import { gSkill } from "./gIndexTypes";
@@ -46,7 +47,11 @@ export function buildDegenerateTimelineBreakdown(
   const { G, source, target, gear, options, abilities, scalars } = input;
   const { durationMs, scaledBaseHit, mitigationMult, attackFreq } = scalars;
   const splash = buildSplashBreakdown(source, target, gear, G, options, attackFreq, scaledBaseHit);
-  const poisonousBuffUptime = poisonousBuffUptimeFromSimOptions(G, options, Boolean(options?.useSkillRotation));
+  const poisonousBuffUptime = poisonousBuffUptimeFromSimOptions(
+    G,
+    options,
+    Boolean(options?.useSkillRotation),
+  );
   const debuffLines = gearProcDebuffLines(source, target, abilities, {
     simDurationMs: durationMs,
     G,
@@ -168,7 +173,11 @@ export function buildCombatTimelineBreakdown(sim: CombatTimelineSimResult): DpsB
     };
   });
 
-  const poisonousBuffUptime = poisonousBuffUptimeFromSimOptions(G, options, Boolean(options?.useSkillRotation));
+  const poisonousBuffUptime = poisonousBuffUptimeFromSimOptions(
+    G,
+    options,
+    Boolean(options?.useSkillRotation),
+  );
   const staticDebuffs = gearProcDebuffLines(source, target, abilities, {
     simDurationMs: durationMs,
     G,
@@ -405,9 +414,9 @@ export function buildCombatTimelineBreakdown(sim: CombatTimelineSimResult): DpsB
         key: "monster:escapist",
         label: "Escapist",
         dps: 0,
-        detail: `${escapistCount} ports · ${escapistAvoidCount} avoided · ${(escapistDowntimeMs / 1000).toFixed(
-          1,
-        )}s chase downtime (event sim)`,
+        detail: `${escapistCount} ports · ${escapistAvoidCount} avoided · ${(
+          escapistDowntimeMs / 1000
+        ).toFixed(1)}s chase downtime (event sim)`,
       },
     ];
   }
