@@ -1,7 +1,11 @@
 import { estimateTotalDps, monsterToCombatEntity } from "../index";
 import { estimateHitDamage } from "../estimateHitDamage";
 import { matrixItemAtLevel, resolveCombatStatsFromLoadout } from "../resolveCombatStats";
-import { dedupeDebuffLines, targetIncDmgAmpBonus, withAssumedTargetDebuffs } from "../targetDebuffs";
+import {
+  dedupeDebuffLines,
+  targetIncDmgAmpBonus,
+  withAssumedTargetDebuffs,
+} from "../targetDebuffs";
 import { combatTestClass, loadCombatTestG } from "../testing/combatTestFixtures";
 
 describe("dedupeDebuffLines", () => {

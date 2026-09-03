@@ -166,9 +166,9 @@ describe("monster poisonous attack → player poisoned", () => {
       targetMonsterKey: "pppompom",
     });
     expect(vsPomp.debuffLines?.some((l) => l.key === "poisoned")).toBe(true);
-    expect(
-      vsPomp.debuffLines?.find((l) => l.key === "poisoned")?.detail,
-    ).toMatch(/poisonous monster attacks/);
+    expect(vsPomp.debuffLines?.find((l) => l.key === "poisoned")?.detail).toMatch(
+      /poisonous monster attacks/,
+    );
     // Near-100% poisoned uptime → G.conditions.poisoned.frequencym 0.9
     expect(vsPomp.totalDps).toBeLessThan(plain.totalDps * 0.95);
     expect(vsPomp.totalDps).toBeGreaterThan(plain.totalDps * 0.85);
@@ -183,9 +183,9 @@ describe("monster poisonous attack → player poisoned", () => {
       playerHitFrequency: 0,
     });
     expect(withPoison.debuffLines?.some((l) => l.key === "poisoned")).toBe(true);
-    expect(
-      withPoison.debuffLines?.find((l) => l.key === "poisoned")?.detail,
-    ).toMatch(/poisonous monster attacks/);
+    expect(withPoison.debuffLines?.find((l) => l.key === "poisoned")?.detail).toMatch(
+      /poisonous monster attacks/,
+    );
   });
 
   it("event sim poisonous attacks match formulation DPS ratio vs pppompom", () => {

@@ -36,8 +36,7 @@ function makeSim(overrides: {
     damage_type: "physical" as const,
   };
   const target = { armor: 0, resistance: 0, hp: 10_000 };
-  const combatTarget =
-    overrides.combatTarget ?? ({ ...target, frequency: 1 } as CombatEntity);
+  const combatTarget = overrides.combatTarget ?? ({ ...target, frequency: 1 } as CombatEntity);
   return {
     G,
     source,

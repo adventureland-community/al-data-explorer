@@ -1,5 +1,5 @@
 import type { CustomGData } from "../../GDataContext";
-import { conditionDebuffLine, conditionLabel } from "./gConditions";
+import { conditionLabel } from "./gConditions";
 
 /** Server reserves 200 MP while mshield is active (complete_attack). */
 export const MSHIELD_MP_RESERVE_SERVER = 200;
@@ -152,7 +152,10 @@ export function simulateMshieldIncomingTimeline(options: {
   };
 }
 
-export function mshieldBuffLine(G: CustomGData, detail: string): {
+export function mshieldBuffLine(
+  G: CustomGData,
+  detail: string,
+): {
   key: string;
   label: string;
   detail: string;

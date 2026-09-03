@@ -1,9 +1,6 @@
 import { processDueTimelineAutoAttacks } from "../combatTimelineAutoAttacks";
 import { processTimelineSkillCasts } from "../combatTimelineSkillCasts";
-import {
-  baseTimelineTickState,
-  makeTimelineTickContext,
-} from "../testing/makeTimelineTickContext";
+import { baseTimelineTickState, makeTimelineTickContext } from "../testing/makeTimelineTickContext";
 
 describe("timeline tick state", () => {
   it("shares rogueHitIndex across skill casts and autos in one tick", () => {

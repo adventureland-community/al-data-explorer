@@ -21,9 +21,9 @@ describe("incomingProccingHitFrequency", () => {
       G,
     });
     const autoFreq = stats.frequency ?? 0;
-    expect(
-      incomingProccingHitFrequency(G, stats, ent, autoFreq, { useSkillRotation: false }),
-    ).toBe(autoFreq);
+    expect(incomingProccingHitFrequency(G, stats, ent, autoFreq, { useSkillRotation: false })).toBe(
+      autoFreq,
+    );
   });
 
   it("adds proccing skill hit rate for rogue rotation", () => {

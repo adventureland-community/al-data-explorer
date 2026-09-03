@@ -109,7 +109,10 @@ export function buildEventSimOverlayLines(args: {
   const overlays: EventAbilityLine[] = [];
 
   const dynamicComboOverlay =
-    dynamicMobbingCombo && avgMobbingComboMult != null && mobbingComboProcCount != null && mobPackSize != null
+    dynamicMobbingCombo &&
+    avgMobbingComboMult != null &&
+    mobbingComboProcCount != null &&
+    mobPackSize != null
       ? dynamicMobbingComboOverlayDescriptor(
           avgMobbingComboMult,
           mobbingComboProcCount,

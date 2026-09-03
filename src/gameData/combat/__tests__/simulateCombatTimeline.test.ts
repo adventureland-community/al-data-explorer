@@ -230,5 +230,4 @@ describe("simulateCombatTimeline live HP", () => {
     const mobRisk = mob.riskLines?.find((l) => l.key === "dreturn")?.perSecond ?? 0;
     expect(mobRisk).toBeGreaterThan(soloRisk);
   });
-
 });

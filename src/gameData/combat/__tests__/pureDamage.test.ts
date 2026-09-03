@@ -1,7 +1,12 @@
 import { readFileSync } from "fs";
 import { join } from "path";
 
-import { estimateHitDamage, estimateTotalDps, pureFirstAttackDamage, resolveCombatStatsFromLoadout } from "../index";
+import {
+  estimateHitDamage,
+  estimateTotalDps,
+  pureFirstAttackDamage,
+  resolveCombatStatsFromLoadout,
+} from "../index";
 import { matrixItemAtLevel, monsterToCombatEntity } from "../resolveCombatStats";
 
 describe("pure first_attack damage", () => {
@@ -10,10 +15,7 @@ describe("pure first_attack damage", () => {
 
   it("ignores incdmgamp on target", () => {
     const cursed = { ...ent, incdmgamp: 50 };
-    const pure = estimateHitDamage(
-      { attack: 2000, frequency: 0, damage_type: "pure" },
-      cursed,
-    );
+    const pure = estimateHitDamage({ attack: 2000, frequency: 0, damage_type: "pure" }, cursed);
     const magical = estimateHitDamage(
       { attack: 2000, frequency: 0, damage_type: "magical" },
       cursed,
@@ -24,10 +26,7 @@ describe("pure first_attack damage", () => {
 
   it("bypasses invincible (server resets to first_attack after invincible check)", () => {
     const invincible = { ...ent, invincible: true };
-    const pure = estimateHitDamage(
-      { attack: 2000, frequency: 0, damage_type: "pure" },
-      invincible,
-    );
+    const pure = estimateHitDamage({ attack: 2000, frequency: 0, damage_type: "pure" }, invincible);
     const magical = estimateHitDamage(
       { attack: 2000, frequency: 0, damage_type: "magical" },
       invincible,

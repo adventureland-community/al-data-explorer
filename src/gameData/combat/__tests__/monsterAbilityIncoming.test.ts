@@ -1,8 +1,10 @@
 import { readFileSync } from "fs";
 import { join } from "path";
 
-import { estimateMonsterAbilityIncoming, collectSkippedMonsterAbilityEffects, collectEscapistTargetEffects } from "../index";
 import {
+  estimateMonsterAbilityIncoming,
+  collectSkippedMonsterAbilityEffects,
+  collectEscapistTargetEffects,
   estimateIncomingDps,
   estimateTotalDps,
   monsterToCombatEntityFromG,
@@ -25,12 +27,7 @@ describe("monster aura abilities", () => {
   it("dampening_aura on a7 shows dampened debuff line", () => {
     const lucinda = G.monsters.a7;
     const monster = monsterToCombatEntityFromG(G, lucinda);
-    const result = estimateMonsterAbilityIncoming(
-      lucinda.abilities,
-      G,
-      monster,
-      player,
-    );
+    const result = estimateMonsterAbilityIncoming(lucinda.abilities, G, monster, player);
     expect(result.debuffLines.some((l) => l.key === "dampened")).toBe(true);
     expect(result.debuffLines.find((l) => l.key === "dampened")?.detail).toMatch(/300 range/);
   });
@@ -38,12 +35,7 @@ describe("monster aura abilities", () => {
   it("weakness_aura on bscorpion shows weakness debuff line", () => {
     const scorpion = G.monsters.bscorpion;
     const monster = monsterToCombatEntityFromG(G, scorpion);
-    const result = estimateMonsterAbilityIncoming(
-      scorpion.abilities,
-      G,
-      monster,
-      player,
-    );
+    const result = estimateMonsterAbilityIncoming(scorpion.abilities, G, monster, player);
     expect(result.debuffLines.some((l) => l.key === "weakness")).toBe(true);
   });
 
@@ -102,7 +94,7 @@ describe("monster aura abilities", () => {
       gear: weaver,
       G,
     });
-    const abilities = G.monsters.harpy.abilities;
+    const { abilities } = G.monsters.harpy;
     const unscaled = estimateTotalDps(stats, harpy, G, weaver, {
       classKey: "ranger",
       monsterAbilities: abilities,
@@ -191,7 +183,9 @@ describe("monster aura abilities", () => {
   it("orboftemporal temporalsurge is flagged as spawn hasten, not gear DPS", () => {
     const gear = { orb: matrixItemAtLevel("orboftemporal", 0) };
     const unsim = collectUnsimulatedOnHitEffects(gear, G, "mage", "magical");
-    const row = unsim.find((e) => e.key === "ability-temporalsurge" || e.key.includes("temporalsurge"));
+    const row = unsim.find(
+      (e) => e.key === "ability-temporalsurge" || e.key.includes("temporalsurge"),
+    );
     expect(row?.reason).toMatch(/respawn|spawn/i);
   });
 });

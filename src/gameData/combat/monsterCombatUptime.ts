@@ -86,9 +86,7 @@ export function resolveChaseRepositionMs(
 }
 
 /** Server: Math.random() < target.a.warp_on_hit.attr0 on surviving hits. */
-export function warpOnHitChance(
-  abilities: Record<string, MonsterAbilityDef> | undefined,
-): number {
+export function warpOnHitChance(abilities: Record<string, MonsterAbilityDef> | undefined): number {
   const attr0 = abilities?.warp_on_hit?.attr0;
   if (attr0 == null || attr0 <= 0) return 0;
   return attr0;
@@ -278,14 +276,16 @@ export function escapistAbilityLine(
     key: "monster:escapist",
     label: "Escapist",
     dps: 0,
-    detail: `100% on projectile commence · triggering hit avoided (m++) · ~${(repositionMs / 1000).toFixed(
-      1,
-    )}s chase · ${multiplier.toFixed(3)}× sustained DPS`,
+    detail: `100% on projectile commence · triggering hit avoided (m++) · ~${(
+      repositionMs / 1000
+    ).toFixed(1)}s chase · ${multiplier.toFixed(3)}× sustained DPS`,
   };
 }
 
 /** Shared chase uptime for formulation, event sim, and unsimulated flags. */
-export function resolveMonsterChaseUptime(input: MonsterChaseUptimeInput): MonsterChaseUptimeResult {
+export function resolveMonsterChaseUptime(
+  input: MonsterChaseUptimeInput,
+): MonsterChaseUptimeResult {
   const escapistCtx = escapistContextFromInput(input);
   const mergedMonsterAbilities = mergeMonsterAbilities(
     input.targetMonsterKey,
@@ -300,7 +300,11 @@ export function resolveMonsterChaseUptime(input: MonsterChaseUptimeInput): Monst
   const debuffLines: MonsterChaseUptimeResult["debuffLines"] = [];
   if (input.assumeFieldgenDampening && targetIsEscapist(input.G, input.targetMonsterKey)) {
     debuffLines.push(
-      conditionDebuffLine(input.G, "dampened", "fieldgen0 within 300 range — escapist port suppressed"),
+      conditionDebuffLine(
+        input.G,
+        "dampened",
+        "fieldgen0 within 300 range — escapist port suppressed",
+      ),
     );
   }
 

@@ -94,17 +94,21 @@ describe("restore_mp", () => {
     expect(eventLine!.perSecond).toBeGreaterThan(0);
     expect(eventLine!.detail).toContain("autos + skills");
 
-    const withoutGloves = estimateTotalDps(stats, ent, G, { mainhand: gear.mainhand }, {
-      classKey: "mage",
-      mode: "event",
-      durationMs: 60_000,
-      playerMp: stats.mp,
-      playerAttackMpCost: stats.mp_cost,
-      rng: () => 0.01,
-    });
-    expect(
-      withoutGloves.sustainLines?.some((l) => l.key === "ability-restore_mp"),
-    ).toBeFalsy();
+    const withoutGloves = estimateTotalDps(
+      stats,
+      ent,
+      G,
+      { mainhand: gear.mainhand },
+      {
+        classKey: "mage",
+        mode: "event",
+        durationMs: 60_000,
+        playerMp: stats.mp,
+        playerAttackMpCost: stats.mp_cost,
+        rng: () => 0.01,
+      },
+    );
+    expect(withoutGloves.sustainLines?.some((l) => l.key === "ability-restore_mp")).toBeFalsy();
   });
 
   it("marks humanoid on vampire monsters from G", () => {

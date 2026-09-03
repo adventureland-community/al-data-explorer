@@ -437,8 +437,7 @@ export function buildCombatTimelineRun(
   });
   const escapistContext = buildEscapistContext(chaseInput);
   const chaseEvent = resolveMonsterChaseUptime(chaseInput);
-  const warpOnHit = chaseEvent.warpChance;
-  const escapistActive = chaseEvent.escapistActive;
+  const { warpChance: warpOnHit, escapistActive } = chaseEvent;
 
   const playerOutgoingEvent = createPlayerOutgoingEventSim(G, {
     targetMonsterKey: options?.targetMonsterKey,
@@ -473,8 +472,8 @@ export function buildCombatTimelineRun(
 
   const targetAmpMultAt = (time: number) =>
     targetIncDmgAmp.incDmgAmpMultAt(time) / baseTargetAmpMult;
-  const onTargetCondition = (key: string, durationMs?: number) =>
-    targetIncDmgAmp.onCondition(key, loop.t, durationMs);
+  const onTargetCondition = (key: string, condDurationMs?: number) =>
+    targetIncDmgAmp.onCondition(key, loop.t, condDurationMs);
 
   const playerOutgoingMultAt = (time: number) =>
     playerOutgoingEvent?.multipliersAt(time) ?? {

@@ -1,7 +1,12 @@
 import { readFileSync } from "fs";
 import { join } from "path";
 
-import { estimateTotalDps, monsterToCombatEntity, resolveBestAutoSwing, collectUnsimulatedOnHitEffects } from "../index";
+import {
+  estimateTotalDps,
+  monsterToCombatEntity,
+  resolveBestAutoSwing,
+  collectUnsimulatedOnHitEffects,
+} from "../index";
 import { estimateHitDamage } from "../estimateHitDamage";
 import { resolveCombatStatsFromLoadout, matrixItemAtLevel } from "../resolveCombatStats";
 

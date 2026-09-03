@@ -1,7 +1,12 @@
 import { readFileSync } from "fs";
 import { join } from "path";
 
-import { estimateIncomingDps, estimateTotalDps, monsterToCombatEntity, resolveCombatStatsFromLoadout } from "../index";
+import {
+  estimateIncomingDps,
+  estimateTotalDps,
+  monsterToCombatEntity,
+  resolveCombatStatsFromLoadout,
+} from "../index";
 import { collectUnsimulatedOnHitEffects } from "../estimateAbilityDps";
 import { matrixItemAtLevel } from "../resolveCombatStats";
 import {
@@ -86,7 +91,7 @@ describe("incomingPlayerModifiers", () => {
       gear,
       G,
     });
-    const bscorpion = data.monsters.bscorpion;
+    const { bscorpion } = data.monsters;
     const mods = monsterAuraPlayerDebuffModifiers(G, bscorpion.abilities, stats, 80);
     expect(mods.lines.some((l) => l.key === "weakness")).toBe(true);
     expect(mods.armorBonus).toBeLessThan(0);
@@ -283,7 +288,7 @@ describe("monster aura outgoing impact", () => {
       gear,
       G,
     });
-    const bscorpion = data.monsters.bscorpion;
+    const { bscorpion } = data.monsters;
     const vsEnt = estimateTotalDps(stats, ent, G, gear, {
       classKey: "warrior",
       playerLevel: 80,
@@ -308,7 +313,7 @@ describe("monster aura outgoing impact", () => {
       gear,
       G,
     });
-    const xmagefz = data.monsters.xmagefz;
+    const { xmagefz } = data.monsters;
     const vsEnt = estimateTotalDps(stats, ent, G, gear, {
       classKey: "warrior",
       playerLevel: 80,
@@ -334,7 +339,7 @@ describe("monster aura outgoing impact", () => {
       G,
     });
     lowHpStats.hp = 50;
-    const xmagefz = data.monsters.xmagefz;
+    const { xmagefz } = data.monsters;
     const vsEnt = estimateTotalDps(lowHpStats, ent, G, gear, {
       classKey: "warrior",
       playerLevel: 80,
@@ -360,7 +365,7 @@ describe("monster aura outgoing impact", () => {
       gear,
       G,
     });
-    const oneeye = data.monsters.oneeye;
+    const { oneeye } = data.monsters;
     const vsEnt = estimateTotalDps(stats, ent, G, gear, {
       classKey: "warrior",
       playerLevel: 80,
@@ -383,7 +388,7 @@ describe("monster aura outgoing impact", () => {
       gear,
       G,
     });
-    const icegolem = data.monsters.icegolem;
+    const { icegolem } = data.monsters;
     const vsEnt = estimateTotalDps(stats, ent, G, gear, {
       classKey: "warrior",
       playerLevel: 80,

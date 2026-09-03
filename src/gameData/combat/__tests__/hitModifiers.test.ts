@@ -1,3 +1,5 @@
+import { readFileSync } from "fs";
+import { join } from "path";
 import {
   avoidanceHitFactor,
   averageRogueStackBonus,
@@ -15,8 +17,6 @@ import {
   resolveCombatStatsFromLoadout,
 } from "../resolveCombatStats";
 import type { CombatEntity } from "../types";
-import { readFileSync } from "fs";
-import { join } from "path";
 
 describe("miss and avoidance", () => {
   it("missHitFactor reduces expected hit rate", () => {

@@ -17,8 +17,16 @@ import {
   sugarrushDurationMs,
   sugarrushFrequencyBonus,
 } from "./gConditions";
-import { abilityProcRateOnMap, mapProcMultipliers, type MapProcMultipliers } from "./mapProcMultipliers";
-import { blendedPoisonProcRate, expectedStackedBurnDps, expectedStackedBurnDpsFromSchedule } from "./abilityProc";
+import {
+  abilityProcRateOnMap,
+  mapProcMultipliers,
+  type MapProcMultipliers,
+} from "./mapProcMultipliers";
+import {
+  blendedPoisonProcRate,
+  expectedStackedBurnDps,
+  expectedStackedBurnDpsFromSchedule,
+} from "./abilityProc";
 import type { ProccingHitTick } from "./rotationProccingHits";
 import { gearConditionProcsBlocked } from "./targetImmunity";
 import type { CombatEntity } from "./types";
@@ -186,10 +194,7 @@ export function estimateAbilityDps(
       case "debuff":
         if (procsBlocked || !onHitConditionAppliesForKey(outcome.key, hitDamage, target.hp)) break;
         if (outcome.key === "poisoned" && ability.key === "poison") {
-          const blended = blendedPoisonProcRate(
-            procRate,
-            options?.poisonousBuffUptime ?? 0,
-          );
+          const blended = blendedPoisonProcRate(procRate, options?.poisonousBuffUptime ?? 0);
           if (blended <= 0) break;
           debuffLines.push({
             key: outcome.key,

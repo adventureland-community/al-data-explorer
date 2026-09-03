@@ -1,7 +1,14 @@
 import { readFileSync } from "fs";
 import { join } from "path";
 
-import { estimateHitDamage, estimateTotalDps, monsterToCombatEntity, monsterToCombatEntityFromG, monsterSpawnConditionLines, resolveCombatStatsFromLoadout } from "../index";
+import {
+  estimateHitDamage,
+  estimateTotalDps,
+  monsterToCombatEntity,
+  monsterToCombatEntityFromG,
+  monsterSpawnConditionLines,
+  resolveCombatStatsFromLoadout,
+} from "../index";
 import { matrixItemAtLevel } from "../resolveCombatStats";
 
 describe("monster spawn conditions", () => {
@@ -16,7 +23,7 @@ describe("monster spawn conditions", () => {
   });
 
   it("dragold fullguardx from G.monsters.s applies avoidance to target entity", () => {
-    const dragold = G.monsters.dragold;
+    const { dragold } = G.monsters;
     const plain = monsterToCombatEntity(dragold);
     const guarded = monsterToCombatEntityFromG(G, dragold);
     expect(guarded.avoidance).toBeGreaterThan(plain.avoidance ?? 0);
@@ -31,7 +38,7 @@ describe("monster spawn conditions", () => {
   });
 
   it("reduces total DPS vs dragold compared to same stats without spawn conditions", () => {
-    const dragold = G.monsters.dragold;
+    const { dragold } = G.monsters;
     const plainStats = { ...dragold, s: undefined };
     const plainEnt = monsterToCombatEntity(plainStats);
     const guarded = monsterToCombatEntityFromG(G, dragold);

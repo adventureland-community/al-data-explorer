@@ -24,9 +24,7 @@ export function invincibleTargetDebuffLine(G: CustomGData): {
   return {
     key: "invincible",
     label: cond?.name ?? "Invincible",
-    detail:
-      cond?.explanation ??
-      "Direct hits deal 0 — pure skills and burn DoT still apply",
+    detail: cond?.explanation ?? "Direct hits deal 0 — pure skills and burn DoT still apply",
   };
 }
 

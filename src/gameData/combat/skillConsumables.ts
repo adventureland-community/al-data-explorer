@@ -5,9 +5,13 @@ export const SKILL_CONSUMABLE_ITEMS = [
   { key: "essenceofnature", label: "Essence of Nature" },
 ] as const;
 
-export type SkillConsumableKey = (typeof SKILL_CONSUMABLE_ITEMS)[number]["key"];
+export type SkillConsumableKey = typeof SKILL_CONSUMABLE_ITEMS[number]["key"];
 
-export function toggleSkillConsumable(inventory: string[], key: string, enabled: boolean): string[] {
+export function toggleSkillConsumable(
+  inventory: string[],
+  key: string,
+  enabled: boolean,
+): string[] {
   const set = new Set(inventory);
   if (enabled) set.add(key);
   else set.delete(key);

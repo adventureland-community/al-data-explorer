@@ -187,7 +187,10 @@ export function applyBurnProc(
   const existingBurn = burns[0];
   const existingIntensity = existingBurn?.intensity ?? 0;
   const existingMs = existingBurn?.msRemaining ?? 0;
-  const intensity = Math.max(existingIntensity || 1, Math.trunc((scale * existingIntensity) / divider + hitDamage));
+  const intensity = Math.max(
+    existingIntensity || 1,
+    Math.trunc((scale * existingIntensity) / divider + hitDamage),
+  );
 
   const baseDurationMs = G ? burnDurationMs(G) : BURN_DURATION_MS;
   let durationMs = baseDurationMs;

@@ -5,10 +5,7 @@ import type { MonsterKey } from "typed-adventureland";
 import type { CustomGData } from "../../../GDataContext";
 import type { LoadoutClassDef } from "../../loadoutStats";
 import type { MonsterAbilityDef } from "../monsterAbilityIncoming";
-import {
-  monsterToCombatEntityFromG,
-  type MonsterSpawnDef,
-} from "../monsterConditions";
+import { monsterToCombatEntityFromG, type MonsterSpawnDef } from "../monsterConditions";
 import { monsterToCombatEntity } from "../resolveCombatStats";
 import type { CombatEntity } from "../types";
 
@@ -38,10 +35,7 @@ type MonsterDefWithAbilities = MonsterSpawnDef & {
 };
 
 /** Raw G.monsters entry for a type key. */
-export function combatTestMonsterDef(
-  G: CustomGData,
-  monsterKey: string,
-): MonsterDefWithAbilities {
+export function combatTestMonsterDef(G: CustomGData, monsterKey: string): MonsterDefWithAbilities {
   return G.monsters[monsterKey as MonsterKey] as MonsterDefWithAbilities;
 }
 
@@ -77,9 +71,6 @@ export function tankyTarget<T extends object>(
 }
 
 /** Player combat entity with enough HP for incoming/outgoing proc tests. */
-export function tankyPlayer<T extends { hp?: number }>(
-  player: T,
-  hp = DEFAULT_COMBAT_TEST_HP,
-): T {
+export function tankyPlayer<T extends { hp?: number }>(player: T, hp = DEFAULT_COMBAT_TEST_HP): T {
   return { ...player, hp };
 }

@@ -8,10 +8,7 @@ import {
   monsterToCombatEntity,
   resolveCombatStatsFromLoadout,
 } from "../index";
-import {
-  collectMerchantThrowTimedSkill,
-  merchantThrowDamageDealt,
-} from "../gearSkillDps";
+import { collectMerchantThrowTimedSkill, merchantThrowDamageDealt } from "../gearSkillDps";
 import { matrixItemAtLevel } from "../resolveCombatStats";
 
 describe("zapperzap slot skill", () => {

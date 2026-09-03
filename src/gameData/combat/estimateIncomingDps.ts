@@ -50,10 +50,7 @@ import { secondChanceBuffLine, secondChanceEffectiveHpMultiplier } from "./secon
 import { dedupeDebuffLines } from "./targetDebuffs";
 import { estimatePartyhealHpPerSecond, estimateSelfhealHpPerSecond } from "./selfhealSustain";
 import { mergeMonsterAbilities } from "./serverCombatOverrides";
-import {
-  buildMonsterChaseUptimeInput,
-  resolveMonsterChaseUptime,
-} from "./monsterCombatUptime";
+import { buildMonsterChaseUptimeInput, resolveMonsterChaseUptime } from "./monsterCombatUptime";
 import { monsterGoldstealHitLandFactor, monsterGoldstealIncomingRisk } from "./monsterGoldsteal";
 import type { CombatEntity, DpsBreakdown } from "./types";
 

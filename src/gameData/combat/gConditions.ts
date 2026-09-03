@@ -563,7 +563,10 @@ export function estimateMonsterDisabledUptime(options: MonsterDisabledUptimeOpti
     const procRate = rawProcRate * applyChance;
     const durationMs =
       conditionDurationMs(G, condKey) * conditionDurationResistScale(G, condKey, targetResist);
-    applyDisablingUptime(condKey, estimateConditionUptime(procRate, playerHitFrequency, durationMs));
+    applyDisablingUptime(
+      condKey,
+      estimateConditionUptime(procRate, playerHitFrequency, durationMs),
+    );
   }
 
   if (playerStun && playerStun > 0 && playerDamageType === "physical") {

@@ -17,9 +17,15 @@ describe("formulation burn uses mitigated hit", () => {
       gear,
       G,
     });
-    const vsGoo = estimateTotalDps(stats, tankyTarget(monsterToCombatEntity(G.monsters.goo)), G, gear, {
-      classKey: "mage",
-    });
+    const vsGoo = estimateTotalDps(
+      stats,
+      tankyTarget(monsterToCombatEntity(G.monsters.goo)),
+      G,
+      gear,
+      {
+        classKey: "mage",
+      },
+    );
     const vsEnt = estimateTotalDps(stats, monsterToCombatEntity(G.monsters.ent), G, gear, {
       classKey: "mage",
     });
@@ -41,9 +47,15 @@ describe("formulation burn uses mitigated hit", () => {
       gear,
       G,
     });
-    const vsGoo = estimateTotalDps(stats, tankyTarget(monsterToCombatEntity(G.monsters.goo)), G, gear, {
-      classKey: "warrior",
-    });
+    const vsGoo = estimateTotalDps(
+      stats,
+      tankyTarget(monsterToCombatEntity(G.monsters.goo)),
+      G,
+      gear,
+      {
+        classKey: "warrior",
+      },
+    );
     const vsWolfie = estimateTotalDps(stats, monsterToCombatEntity(G.monsters.wolfie), G, gear, {
       classKey: "warrior",
     });

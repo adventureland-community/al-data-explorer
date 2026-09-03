@@ -77,7 +77,9 @@ describe("pcoat poisonous buff target poison", () => {
       assumeConsumables: true,
     });
     const gearOnlyPct = Number(
-      withoutPcoat.debuffLines?.find((line) => line.key === "poisoned")?.detail.match(/^(\d+)%/)?.[1],
+      withoutPcoat.debuffLines
+        ?.find((line) => line.key === "poisoned")
+        ?.detail.match(/^(\d+)%/)?.[1],
     );
     const blendedPct = Number(
       withPcoat.debuffLines?.find((line) => line.key === "poisoned")?.detail.match(/^(\d+)%/)?.[1],
