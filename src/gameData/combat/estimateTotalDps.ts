@@ -17,12 +17,17 @@ import {
   damagingSkillLineHitFrequency,
   proccingPlayerHitFrequency,
   rogueStackMaxFromG,
+  targetHasOneHp,
 } from "./hitModifiers";
 import { collectGearAbilities, estimateAbilityDps } from "./estimateAbilityDps";
 import { estimateSkillRotationDps } from "./skillRotationDps";
 import { estimateSkillSustainLines } from "./skillSustain";
 import { potionSustainLines, resolvePotionSimConfig } from "./potionsAndElixirs";
-import { conditionDebuffLine, estimateMonsterDisabledUptime, playerPoisonedFrequencyMultiplier } from "./gConditions";
+import {
+  conditionDebuffLine,
+  estimateMonsterDisabledUptime,
+  playerPoisonedFrequencyMultiplier,
+} from "./gConditions";
 import { resolveBestAutoSwing } from "./attackShareDps";
 import {
   attackShareOverlayDescriptor,
@@ -31,11 +36,17 @@ import {
   formulationAbilityLine,
 } from "./combatOverlayDescriptors";
 import { applyComboMultiplierToSkillLines, comboDamageMultiplier } from "./comboMultiplier";
-import { collectRotationDebuffLines, collectRotationDebuffSchedules, dedupeDebuffLines, withAssumedTargetDebuffs } from "./targetDebuffs";
+import {
+  collectRotationDebuffLines,
+  collectRotationDebuffSchedules,
+  dedupeDebuffLines,
+  withAssumedTargetDebuffs,
+} from "./targetDebuffs";
 import { immuneTargetDebuffLine, targetIsImmune } from "./targetImmunity";
 import { collapseInvincibleBreakdown, targetIsInvincible } from "./targetInvincible";
 import { estimateClassBuffUplift, poisonousBuffUptimeFromSimOptions } from "./classBuffDps";
 import { buildProccingHitSchedule } from "./rotationProccingHits";
+import { buildFormulationAutoCompleteAttack } from "./formulationDamagingHitTimeline";
 import { estimateKillBuffUplift } from "./killBuffDps";
 import { averageMerchantPreCapAttack } from "./merchantCombat";
 import { monsterGoldstealEnabled, monsterGoldstealHitLandFactor } from "./monsterGoldsteal";
@@ -589,7 +600,17 @@ export function estimateTotalDps(
           autoHitDamage: abilityHitDamage,
           simDurationMs,
           simOptions: options,
-          rogueStackHitMult: plainHitDamage / Math.max(1, source.attack),
+          autoCompleteAttack:
+            rotationClassKey === "rogue" && !targetHasOneHp(effectiveTarget as { "1hp"?: boolean })
+              ? buildFormulationAutoCompleteAttack({
+                  source: skillSourceForProcs,
+                  target: effectiveTarget,
+                  comboMult,
+                  mitigationMult,
+                  expectedCrit: options?.expectedCrit,
+                  expectedEvasion: options?.expectedEvasion,
+                })
+              : undefined,
           restoreMpAttr0: abilities.restore_mp?.attr0,
         })
       : undefined;

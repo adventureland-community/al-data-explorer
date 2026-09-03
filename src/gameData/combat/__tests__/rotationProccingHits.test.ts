@@ -88,7 +88,6 @@ describe("rotationProccingHits", () => {
       autoFrequency: 2,
       autoHitDamage: autoHit,
       simDurationMs: 10_000,
-      rogueStackHitMult: autoHit / Math.max(1, stats.attack),
     });
     const autosOnly = Math.floor(10_000 / (1000 / 2));
     expect(schedule.length).toBeGreaterThan(autosOnly);

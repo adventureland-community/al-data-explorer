@@ -1,48 +1,19 @@
-import type { ItemInfo, SlotType } from "typed-adventureland";
-
 import type { CustomGData } from "../../GDataContext";
 import type { HitDamageTarget } from "./estimateHitDamage";
-import { buildDamagingHitTimeline } from "./formulationDamagingHitTimeline";
-import { collectMergedTimedSkills } from "./mergedTimedSkills";
 import {
-  proccingPlayerHitFrequency,
-  rogueStackBonusAtHit,
-  rogueStackMaxFromG,
-} from "./hitModifiers";
+  buildDamagingHitTimeline,
+  type FormulationDamagingHitTimelineOptions,
+} from "./formulationDamagingHitTimeline";
+import { collectMergedTimedSkills } from "./mergedTimedSkills";
+import { proccingPlayerHitFrequency } from "./hitModifiers";
 import type { RotationProccingHitOptions } from "./rotationProccingHitOptions";
-import type { CombatEntity, CombatSimOptions } from "./types";
+import type { CombatEntity } from "./types";
 
 export type { RotationProccingHitOptions } from "./rotationProccingHitOptions";
 
 type ProccingSkillLine = { key: string; dps: number };
 
 export type ProccingHitTick = { atMs: number; hitDamage: number };
-
-type ScheduleTick = ProccingHitTick & { procs: boolean };
-
-function applyRogueStackToSchedule(
-  ticks: ScheduleTick[],
-  options: {
-    classKey: string;
-    rogueStackHitMult: number;
-    G: CustomGData;
-  },
-): ScheduleTick[] {
-  if (options.classKey !== "rogue" || ticks.length === 0 || options.rogueStackHitMult <= 0) {
-    return ticks;
-  }
-
-  const hitMult = options.rogueStackHitMult;
-  const stackMax = rogueStackMaxFromG(options.G);
-  let rogueHitIndex = 0;
-
-  return ticks.map((tick) => {
-    if (tick.hitDamage <= 0) return tick;
-    rogueHitIndex += 1;
-    const stackBonus = rogueStackBonusAtHit(rogueHitIndex, stackMax) * hitMult;
-    return { ...tick, hitDamage: tick.hitDamage + stackBonus };
-  });
-}
 
 function timedSkillsToProccingLines(
   skills: Array<{ key: string; conditionOnly?: boolean }>,
@@ -94,23 +65,11 @@ export function buildProccingHitSchedule(
   G: CustomGData,
   source: CombatEntity,
   target: HitDamageTarget,
-  options: RotationProccingHitOptions & {
-    autoFrequency: number;
-    autoHitDamage: number;
-    simDurationMs: number;
-    simOptions?: CombatSimOptions;
-    /** Event sim hitMult for rogue stack bonus (`baseHit / source.attack`). */
-    rogueStackHitMult?: number;
-    restoreMpAttr0?: number;
-  },
+  options: FormulationDamagingHitTimelineOptions,
 ): ProccingHitTick[] {
-  const timeline = buildDamagingHitTimeline(G, source, target, options);
-  const stacked = applyRogueStackToSchedule(timeline, {
-    classKey: options.classKey,
-    rogueStackHitMult: options.rogueStackHitMult ?? 0,
-    G,
-  });
-  return stacked.filter((tick) => tick.procs).map(({ atMs, hitDamage }) => ({ atMs, hitDamage }));
+  return buildDamagingHitTimeline(G, source, target, options)
+    .filter((tick) => tick.procs)
+    .map(({ atMs, hitDamage }) => ({ atMs, hitDamage }));
 }
 
 export { buildDamagingHitTimeline } from "./formulationDamagingHitTimeline";

@@ -3,6 +3,10 @@ import {
   critDamageMultiplier,
   resolveSkillCompleteAttackHit,
 } from "../completeAttackDamage";
+import {
+  buildFormulationAutoCompleteAttack,
+  formulationAutoHitWithStack,
+} from "../formulationDamagingHitTimeline";
 import { damageMultiplier, mitigationMultiplier } from "../damageMultiplier";
 import { estimateHitDamage } from "../estimateHitDamage";
 
@@ -166,6 +170,72 @@ describe("completeAttackDamage", () => {
       procs: false,
       mode: { kind: "event", comboMult: 1.6, ampMult: 1, rogueStackBonus: 3 },
     });
+    expect(stacked).toBe(
+      completeAttackMitigatedDamage({
+        preComboAttack: 60,
+        comboMult: 1.6,
+        variance: 1,
+        mitigationMult: 1,
+        forMult: 1,
+        ampMult: 1,
+      }),
+    );
+    const postMitigationStack =
+      completeAttackMitigatedDamage({
+        preComboAttack: 57,
+        comboMult: 1.6,
+        variance: 1,
+        mitigationMult: 1,
+        forMult: 1,
+        ampMult: 1,
+      }) + 3;
+    expect(stacked).not.toBe(postMitigationStack);
+  });
+
+  it("adds rogue stack before combo ceil on formulation skill hits", () => {
+    const target = { armor: 400 };
+    const mit = mitigationMultiplier({ damage_type: "physical", apiercing: 0 }, target);
+    const stacked = resolveSkillCompleteAttackHit({
+      firstAttack: 57,
+      damageType: "physical",
+      source: {},
+      target,
+      rng: () => 0.5,
+      procs: false,
+      mode: { kind: "formulation", rogueStackBonus: 3 },
+    });
+    expect(stacked).toBe(
+      completeAttackMitigatedDamage({
+        preComboAttack: 60,
+        comboMult: 1,
+        variance: 1,
+        mitigationMult: mit,
+        forMult: 1,
+        ampMult: 1,
+      }),
+    );
+    const postMitigationStack =
+      completeAttackMitigatedDamage({
+        preComboAttack: 57,
+        comboMult: 1,
+        variance: 1,
+        mitigationMult: mit,
+        forMult: 1,
+        ampMult: 1,
+      }) + 3;
+    expect(stacked).not.toBe(postMitigationStack);
+  });
+
+  it("formulation auto stack uses complete_attack ceil not post-mitigation add", () => {
+    const auto = buildFormulationAutoCompleteAttack({
+      source: { attack: 57, frequency: 1, damage_type: "physical" },
+      target: { armor: 0 },
+      comboMult: 1.6,
+      mitigationMult: 1,
+      expectedCrit: false,
+      expectedEvasion: false,
+    });
+    const stacked = formulationAutoHitWithStack(auto, 3);
     expect(stacked).toBe(
       completeAttackMitigatedDamage({
         preComboAttack: 60,
