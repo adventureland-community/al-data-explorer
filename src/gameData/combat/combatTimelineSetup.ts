@@ -42,7 +42,7 @@ import { createTargetIncDmgAmpEventSim } from "./targetIncDmgAmpEventSim";
 import { purifyKillBuffConfig } from "./killBuffDps";
 import { resolveCombatSimPolicy } from "./combatSimPolicy";
 import { applyKonamiDamageGate } from "./konamiCombat";
-import { merchantCanAutoAttack } from "./merchantCombat";
+import { applyMerchantAutoAttackGate } from "./merchantCombat";
 import { monsterGoldstealEnabled, monsterGoldstealHitLandFactor } from "./monsterGoldsteal";
 import {
   buildEscapistContext,
@@ -195,11 +195,14 @@ export function buildCombatTimelineRun(
   scaledBaseHit = applyKonamiDamageGate(scaledBaseHit, konamiLocked);
   perSwingHit = applyKonamiDamageGate(perSwingHit, konamiLocked);
   perSwingReflectionHit = applyKonamiDamageGate(perSwingReflectionHit, konamiLocked);
-  if (options?.classKey === "merchant" && !merchantCanAutoAttack(G, gear)) {
-    scaledBaseHit = 0;
-    perSwingHit = 0;
-    perSwingReflectionHit = 0;
-  }
+  const merchantGate = applyMerchantAutoAttackGate(G, options?.classKey, gear, {
+    hit: scaledBaseHit,
+    beforeReflection: perSwingReflectionHit,
+    beforeCombo: perSwingHit,
+  });
+  scaledBaseHit = merchantGate.hit;
+  perSwingHit = merchantGate.beforeCombo;
+  perSwingReflectionHit = merchantGate.beforeReflection;
   const reflectionRiskHit = (target as { "1hp"?: boolean })["1hp"]
     ? 0
     : perSwingReflectionHit * comboMult * fearMult;

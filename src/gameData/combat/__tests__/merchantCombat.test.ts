@@ -2,13 +2,73 @@ import { readFileSync } from "fs";
 import { join } from "path";
 
 import {
+  applyMerchantAutoAttackGate,
   averageMerchantPreCapAttack,
+  merchantCanAutoAttack,
   merchantCappedAttack,
   merchantGoldCostPerHit,
   merchantHitWithGold,
 } from "../merchantCombat";
 import { EXPECTED_MONSTER_GOLDSTEAL_PER_HIT, monsterGoldstealAmount } from "../monsterGoldsteal";
 import { matrixItemAtLevel, resolveCombatStatsFromLoadout } from "../resolveCombatStats";
+
+describe("merchant auto-attack gate", () => {
+  const G = {
+    items: {
+      dartgun: { wtype: "dartgun" },
+      blade: { wtype: "sword" },
+    },
+  } as never;
+
+  it("allows auto-attack only with dartgun", () => {
+    expect(merchantCanAutoAttack(G, { mainhand: { name: "dartgun" } as never })).toBe(true);
+    expect(merchantCanAutoAttack(G, { mainhand: { name: "blade" } as never })).toBe(false);
+    expect(merchantCanAutoAttack(G, {})).toBe(false);
+  });
+
+  it("zeros merchant hits without dartgun; leaves other classes alone", () => {
+    const blocked = applyMerchantAutoAttackGate(
+      G,
+      "merchant",
+      { mainhand: { name: "blade" } as never },
+      {
+        hit: 100,
+        beforeReflection: 110,
+        beforeCombo: 120,
+      },
+    );
+    expect(blocked).toStrictEqual({ blocked: true, hit: 0, beforeReflection: 0, beforeCombo: 0 });
+
+    const allowed = applyMerchantAutoAttackGate(
+      G,
+      "merchant",
+      { mainhand: { name: "dartgun" } as never },
+      {
+        hit: 100,
+        beforeReflection: 110,
+        beforeCombo: 120,
+      },
+    );
+    expect(allowed.blocked).toBe(false);
+    expect(allowed.hit).toBe(100);
+
+    const warrior = applyMerchantAutoAttackGate(
+      G,
+      "warrior",
+      { mainhand: { name: "blade" } as never },
+      {
+        hit: 50,
+        beforeReflection: 55,
+      },
+    );
+    expect(warrior).toStrictEqual({
+      blocked: false,
+      hit: 50,
+      beforeReflection: 55,
+      beforeCombo: 50,
+    });
+  });
+});
 
 describe("merchant gold combat", () => {
   it("caps attack at gold / 2", () => {

@@ -47,7 +47,7 @@ import { collapseInvincibleBreakdown, targetIsInvincible } from "./targetInvinci
 import { estimateClassBuffUplift, poisonousBuffUptimeFromSimOptions } from "./classBuffDps";
 import { buildProccingHitSchedule } from "./rotationProccingHits";
 import { estimateKillBuffUplift } from "./killBuffDps";
-import { averageMerchantPreCapAttack, merchantCanAutoAttack } from "./merchantCombat";
+import { averageMerchantPreCapAttack, applyMerchantAutoAttackGate } from "./merchantCombat";
 import { monsterGoldstealEnabled, monsterGoldstealHitLandFactor } from "./monsterGoldsteal";
 import { mapProcMultipliers } from "./mapProcMultipliers";
 import { restoreMpAutoUpliftPerSecond } from "./restoreMp";
@@ -377,11 +377,15 @@ export function estimateTotalDps(
   hitDamageBeforeReflection = applyKonamiDamageGate(hitDamageBeforeReflection, konamiLocked);
   hitDamageBeforeCombo = applyKonamiDamageGate(hitDamageBeforeCombo, konamiLocked);
 
-  const merchantAutoBlocked = options?.classKey === "merchant" && !merchantCanAutoAttack(G, gear);
-  if (merchantAutoBlocked) {
-    hitDamage = 0;
-    hitDamageBeforeReflection = 0;
-    hitDamageBeforeCombo = 0;
+  const merchantGate = applyMerchantAutoAttackGate(G, options?.classKey, gear, {
+    hit: hitDamage,
+    beforeReflection: hitDamageBeforeReflection,
+    beforeCombo: hitDamageBeforeCombo,
+  });
+  hitDamage = merchantGate.hit;
+  hitDamageBeforeReflection = merchantGate.beforeReflection;
+  hitDamageBeforeCombo = merchantGate.beforeCombo;
+  if (merchantGate.blocked) {
     abilityLinesExtra.push({
       key: "merchant",
       label: "Merchant",
@@ -481,7 +485,7 @@ export function estimateTotalDps(
     options.playerGold != null &&
     freq > 0 &&
     source.attack > 0 &&
-    !merchantAutoBlocked
+    !merchantGate.blocked
   ) {
     const preCapAttack = source.attack * comboMult * attackMultFromBuff * fearMult;
     const monsterAttackFrequency = options.monsterAttackFrequency ?? effectiveTarget.frequency ?? 0;

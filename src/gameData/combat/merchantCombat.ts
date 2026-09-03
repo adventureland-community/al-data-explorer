@@ -17,6 +17,24 @@ export function merchantCanAutoAttack(
   return item?.wtype === "dartgun";
 }
 
+/** Zero auto-attack damage when merchant lacks a dartgun; returns true when blocked. */
+export function applyMerchantAutoAttackGate(
+  G: CustomGData,
+  classKey: string | undefined,
+  gear: { [slot in SlotType]?: ItemInfo } | undefined,
+  hits: { hit: number; beforeReflection: number; beforeCombo?: number },
+): { blocked: boolean; hit: number; beforeReflection: number; beforeCombo: number } {
+  if (classKey === "merchant" && !merchantCanAutoAttack(G, gear)) {
+    return { blocked: true, hit: 0, beforeReflection: 0, beforeCombo: 0 };
+  }
+  return {
+    blocked: false,
+    hit: hits.hit,
+    beforeReflection: hits.beforeReflection,
+    beforeCombo: hits.beforeCombo ?? hits.hit,
+  };
+}
+
 /** Gold spent per merchant hit (server uses pre-cap attack × 2). */
 export function merchantGoldCostPerHit(preCapAttack: number): number {
   return Math.floor(preCapAttack * 2);
