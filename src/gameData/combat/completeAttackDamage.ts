@@ -100,21 +100,24 @@ export function resolveAutoHitDamage(options: {
   return { hit, critApplied };
 }
 
+/** Event rolls variance/crit; formulation uses expected crit and variance 1. */
+export type SkillCompleteAttackMode =
+  | { kind: "formulation" }
+  | { kind: "event"; comboMult: number; ampMult: number };
+
+export const FORMULATION_SKILL_HIT: SkillCompleteAttackMode = { kind: "formulation" };
+
 export type SkillCompleteAttackInput = {
   firstAttack: number;
   damageType: CombatEntity["damage_type"];
   source: Pick<CombatEntity, "apiercing" | "rpiercing" | "crit" | "critdamage">;
   target: Pick<CombatEntity, "armor" | "resistance" | "for" | "incdmgamp"> & { "1hp"?: boolean };
   rng: () => number;
+  mode: SkillCompleteAttackMode;
   /** commence_attack copies crit / combo when G.skills[atype].procs. */
   procs?: boolean;
   extraPiercing?: number;
   attackerIsPlayer?: boolean;
-  /** Event timeline: roll variance + binary crit. Omit for formulation expected value. */
-  completeAttackHit?: {
-    comboMult?: number;
-    ampMult?: number;
-  };
 };
 
 /**
@@ -129,25 +132,41 @@ export function resolveSkillCompleteAttackHit(input: SkillCompleteAttackInput): 
     source,
     target,
     rng,
+    mode,
     procs,
     extraPiercing,
     attackerIsPlayer = true,
-    completeAttackHit,
   } = input;
 
-  const eventRoll = completeAttackHit != null;
   let critApplied = false;
   let preComboAttack = firstAttack;
+  let comboMult = 1;
+  let variance = 1;
+  let ampMult = incDmgAmpMult(target);
 
-  if (eventRoll && procs && source.crit && source.crit > 0 && rng() < source.crit / 100) {
-    preComboAttack *= critDamageMultiplier(source);
-    critApplied = true;
-  } else if (!eventRoll && procs) {
-    preComboAttack *= expectedCritAttackMultiplier(source);
+  switch (mode.kind) {
+    case "event":
+      if (procs && source.crit && source.crit > 0 && rng() < source.crit / 100) {
+        preComboAttack *= critDamageMultiplier(source);
+        critApplied = true;
+      }
+      comboMult = mode.comboMult;
+      variance = rollCompleteAttackVariance(rng);
+      ampMult = mode.ampMult;
+      break;
+    case "formulation":
+      if (procs) {
+        preComboAttack *= expectedCritAttackMultiplier(source);
+      }
+      break;
+    default: {
+      const _exhaustive: never = mode;
+      return _exhaustive;
+    }
   }
 
   if (target["1hp"]) {
-    if (eventRoll) return critApplied ? 2 : 1;
+    if (mode.kind === "event") return critApplied ? 2 : 1;
     const chance = procs && source.crit ? source.crit / 100 : 0;
     return 1 + chance;
   }
@@ -158,14 +177,14 @@ export function resolveSkillCompleteAttackHit(input: SkillCompleteAttackInput): 
 
   return completeAttackMitigatedDamage({
     preComboAttack,
-    comboMult: completeAttackHit?.comboMult ?? 1,
-    variance: eventRoll ? rollCompleteAttackVariance(rng) : 1,
+    comboMult,
+    variance,
     mitigationMult: mitigationMultiplier(
       { damage_type: damageType, apiercing: source.apiercing, rpiercing: source.rpiercing },
       target,
       { extraPiercing },
     ),
     forMult: targetFortitudeMult(target, attackerIsPlayer),
-    ampMult: completeAttackHit?.ampMult ?? incDmgAmpMult(target),
+    ampMult,
   });
 }

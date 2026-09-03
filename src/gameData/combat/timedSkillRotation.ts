@@ -2,7 +2,11 @@ import { ItemInfo, SlotType } from "typed-adventureland";
 
 import { CustomGData } from "../../GDataContext";
 import { conditionAffectsIncomingDps } from "./gConditions";
-import { resolveSkillCompleteAttackHit } from "./completeAttackDamage";
+import {
+  FORMULATION_SKILL_HIT,
+  resolveSkillCompleteAttackHit,
+  type SkillCompleteAttackMode,
+} from "./completeAttackDamage";
 import { collectGearAbilities } from "./estimateAbilityDps";
 import { type HitDamageTarget } from "./estimateHitDamage";
 import {
@@ -34,7 +38,7 @@ export type TimedClassSkill = {
   rollDamage: (
     source: CombatEntity,
     target: HitDamageTarget,
-    simOptions: CombatSimOptions | undefined,
+    mode: SkillCompleteAttackMode,
     rng: () => number,
   ) => number;
   /** MP refunded on kill (e.g. mentalburst). */
@@ -52,47 +56,24 @@ function skillSourceFor(source: CombatEntity, skill: SkillEntry): CombatEntity {
   return { ...source, damage_type: skill.damage_type as DamageType };
 }
 
-function skillCompleteAttackDamage(
-  firstAttack: number,
-  damageType: DamageType,
-  source: Pick<CombatEntity, "apiercing" | "rpiercing" | "crit" | "critdamage">,
-  target: HitDamageTarget,
-  simOptions: CombatSimOptions | undefined,
-  rng: () => number,
-  extra: { extraPiercing?: number; procs: boolean; aoeMult?: number },
-): number {
-  return (
-    resolveSkillCompleteAttackHit({
-      firstAttack,
-      damageType,
-      source,
-      target,
-      rng,
-      procs: extra.procs,
-      extraPiercing: extra.extraPiercing,
-      completeAttackHit: simOptions?.completeAttackHit,
-    }) * (extra.aoeMult ?? 1)
-  );
-}
-
 function mitigatedSkillHit(
   mult: number,
   source: CombatEntity,
   target: HitDamageTarget,
   skill: SkillEntry,
-  simOptions: CombatSimOptions | undefined,
   useCrit: boolean,
 ): number {
   const skillSource = skillSourceFor(source, skill);
-  return skillCompleteAttackDamage(
-    skillSource.attack * mult,
-    skillSource.damage_type,
-    skillSource,
+  return resolveSkillCompleteAttackHit({
+    firstAttack: skillSource.attack * mult,
+    damageType: skillSource.damage_type,
+    source: skillSource,
     target,
-    simOptions,
-    () => 0.5,
-    { extraPiercing: skill.apiercing ?? 0, procs: useCrit },
-  );
+    rng: () => 0,
+    mode: FORMULATION_SKILL_HIT,
+    extraPiercing: skill.apiercing ?? 0,
+    procs: useCrit,
+  });
 }
 
 function listClassSkills(
@@ -212,7 +193,7 @@ function buildUtilityTimedSkill(
     procs: false,
     conditionOnly: true,
     castMp,
-    rollDamage: (_source, _target, _opts, rng) => {
+    rollDamage: (_source, _target, _mode, rng) => {
       applyTimedSkillMpCost(castMp, ctx, rng);
       return 0;
     },
@@ -264,11 +245,17 @@ function skillToTimed(
       cooldownMs,
       procs: Boolean(skill.procs),
       castMp,
-      rollDamage: (_source, tgt, opts, rng) => {
+      rollDamage: (_source, tgt, mode, rng) => {
         const roll = rng ?? Math.random;
         applyTimedSkillMpCost(castMp, ctx, roll);
         const damageType = (skill.damage_type ?? "physical") as DamageType;
-        return skillCompleteAttackDamage(fixedAttack, damageType, {}, tgt, opts, roll, {
+        return resolveSkillCompleteAttackHit({
+          firstAttack: fixedAttack,
+          damageType,
+          source: {},
+          target: tgt,
+          rng: roll,
+          mode,
           procs: Boolean(skill.procs),
         });
       },
@@ -283,7 +270,7 @@ function skillToTimed(
       label: skill.name ?? key,
       cooldownMs,
       procs: false,
-      rollDamage: (_source, tgt, opts, rng) => {
+      rollDamage: (_source, tgt, mode, rng) => {
         const roll = rng ?? Math.random;
         const channel =
           mpState && key === "cburst"
@@ -293,7 +280,13 @@ function skillToTimed(
             : channelMp;
         if (key === "cburst" && channel <= 0) return 0;
         const damageType = (skill.damage_type ?? "pure") as DamageType;
-        const damage = skillCompleteAttackDamage(channel * ratio, damageType, {}, tgt, opts, roll, {
+        const damage = resolveSkillCompleteAttackHit({
+          firstAttack: channel * ratio,
+          damageType,
+          source: {},
+          target: tgt,
+          rng: roll,
+          mode,
           procs: Boolean(skill.procs),
         });
         if (mpState) {
@@ -351,19 +344,22 @@ function skillToTimed(
     procs: Boolean(skill.procs),
     castMp,
     killMpGain: key === "mentalburst" ? mentalburstKillMpGain : undefined,
-    rollDamage: (src, tgt, opts, rng) => {
+    rollDamage: (src, tgt, mode, rng) => {
       const roll = rng ?? Math.random;
       applyTimedSkillMpCost(castMp, ctx, roll);
       const rolledMult = rollSkillDamageMultiplier(key, skill, roll) ?? mult;
       const skillSource = skillSourceFor(src, skill);
-      return skillCompleteAttackDamage(
-        skillSource.attack * rolledMult,
-        skillSource.damage_type,
-        src,
-        tgt,
-        opts,
-        roll,
-        { extraPiercing: skill.apiercing ?? 0, procs: Boolean(skill.procs), aoeMult },
+      return (
+        resolveSkillCompleteAttackHit({
+          firstAttack: skillSource.attack * rolledMult,
+          damageType: skillSource.damage_type,
+          source: src,
+          target: tgt,
+          rng: roll,
+          mode,
+          extraPiercing: skill.apiercing ?? 0,
+          procs: Boolean(skill.procs),
+        }) * aoeMult
       );
     },
   };
@@ -773,15 +769,15 @@ export function estimateTimedSkillsDps(
           fixedAttack += 10 * freezeAttr0 * freezeAttr0;
         }
       }
-      perHit = skillCompleteAttackDamage(
-        fixedAttack,
-        (entry.damage_type ?? "physical") as DamageType,
-        {},
+      perHit = resolveSkillCompleteAttackHit({
+        firstAttack: fixedAttack,
+        damageType: (entry.damage_type ?? "physical") as DamageType,
+        source: {},
         target,
-        options.simOptions,
-        () => 0.5,
-        { procs: Boolean(entry.procs) },
-      );
+        rng: () => 0,
+        mode: FORMULATION_SKILL_HIT,
+        procs: Boolean(entry.procs),
+      });
     } else if (entry?.ratio && options.playerMp) {
       const channelMp = ratioChannelMp(skill.key, entry, {
         playerMp: options.playerMp,
@@ -798,19 +794,17 @@ export function estimateTimedSkillsDps(
         G,
         simOptions: options.simOptions,
       });
-      perHit = skillCompleteAttackDamage(
-        channelMp * entry.ratio,
-        (entry.damage_type ?? "pure") as DamageType,
-        {},
+      perHit = resolveSkillCompleteAttackHit({
+        firstAttack: channelMp * entry.ratio,
+        damageType: (entry.damage_type ?? "pure") as DamageType,
+        source: {},
         target,
-        options.simOptions,
-        () => 0.5,
-        { procs: Boolean(entry.procs) },
-      );
+        rng: () => 0,
+        mode: FORMULATION_SKILL_HIT,
+        procs: Boolean(entry.procs),
+      });
     } else {
-      perHit =
-        mitigatedSkillHit(mult, source, target, entry, options.simOptions, Boolean(entry?.procs)) *
-        aoeMult;
+      perHit = mitigatedSkillHit(mult, source, target, entry, Boolean(entry?.procs)) * aoeMult;
     }
 
     let dps = (perHit * 1000) / skill.cooldownMs;

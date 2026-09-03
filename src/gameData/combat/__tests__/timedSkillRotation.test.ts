@@ -240,7 +240,9 @@ describe("timed skill complete_attack", () => {
       critty,
       oneHp,
       {
-        completeAttackHit: { comboMult: 1.6, ampMult: 2 },
+        kind: "event",
+        comboMult: 1.6,
+        ampMult: 2,
       },
       () => 0,
     );

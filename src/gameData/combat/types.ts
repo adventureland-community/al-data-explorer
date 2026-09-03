@@ -142,12 +142,4 @@ export type CombatSimOptions = {
   mapKey?: string;
   /** G.monsters key for spawn conditions and monster-specific overrides. */
   targetMonsterKey?: MonsterKey;
-  /**
-   * Event-sim per-hit complete_attack extras for skill.rollDamage.
-   * Presence selects rolled variance/crit; omit for formulation expected value.
-   */
-  completeAttackHit?: {
-    comboMult?: number;
-    ampMult?: number;
-  };
 };

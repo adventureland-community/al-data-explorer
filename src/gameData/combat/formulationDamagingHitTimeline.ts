@@ -1,4 +1,5 @@
 import type { CustomGData } from "../../GDataContext";
+import { FORMULATION_SKILL_HIT } from "./completeAttackDamage";
 import type { HitDamageTarget } from "./estimateHitDamage";
 import { collectMergedTimedSkills } from "./mergedTimedSkills";
 import { nextAutoAttackAt, timelineStepMs } from "./combatTimelineSchedule";
@@ -35,9 +36,7 @@ export function buildDamagingHitTimeline(
   const mpReduction = options.mpReduction ?? 0;
   const attackMpCost = options.playerAttackMpCost ?? 1;
   const mpState =
-    options.playerMp != null
-      ? { current: options.playerMp, max: options.playerMp }
-      : undefined;
+    options.playerMp != null ? { current: options.playerMp, max: options.playerMp } : undefined;
 
   const merged = collectMergedTimedSkills(G, source, target, options.gear ?? {}, {
     classKey: options.classKey,
@@ -93,7 +92,7 @@ export function buildDamagingHitTimeline(
       if ("conditionOnly" in skill && skill.conditionOnly) {
         const castMp = skill.castMp ?? 0;
         if (mpState && castMp > mpState.current) continue;
-        skill.rollDamage(source, target, options.simOptions, formulationProcRng);
+        skill.rollDamage(source, target, FORMULATION_SKILL_HIT, formulationProcRng);
         nextSkillAt[skill.key] = t + skill.cooldownMs;
         continue;
       }
@@ -101,7 +100,7 @@ export function buildDamagingHitTimeline(
       const castMp = "castMp" in skill ? skill.castMp ?? 0 : 0;
       if (mpState && castMp > 0 && castMp > mpState.current) continue;
 
-      const hitDamage = skill.rollDamage(source, target, options.simOptions, formulationProcRng);
+      const hitDamage = skill.rollDamage(source, target, FORMULATION_SKILL_HIT, formulationProcRng);
       // rollDamage mutates mpState when castMp > 0 (same as event skill casts).
       if (hitDamage > 0) {
         ticks.push({ atMs: t, hitDamage, procs: skill.procs });

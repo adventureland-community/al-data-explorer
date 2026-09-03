@@ -104,7 +104,7 @@ describe("completeAttackDamage", () => {
       target,
       rng: () => 0.5,
       procs: true,
-      completeAttackHit: { comboMult: 1.6, ampMult: 1 },
+      mode: { kind: "event", comboMult: 1.6, ampMult: 1 },
     });
     expect(hit).toBe(
       completeAttackMitigatedDamage({
@@ -137,7 +137,7 @@ describe("completeAttackDamage", () => {
         target: { armor: 9999, "1hp": true },
         rng: () => 0,
         procs: true,
-        completeAttackHit: { comboMult: 1.6, ampMult: 2 },
+        mode: { kind: "event", comboMult: 1.6, ampMult: 2 },
       }),
     ).toBe(2);
   });
@@ -151,6 +151,7 @@ describe("completeAttackDamage", () => {
         target: { "1hp": true },
         rng: () => 0.5,
         procs: true,
+        mode: { kind: "formulation" },
       }),
     ).toBeCloseTo(1.5, 5);
   });
@@ -164,7 +165,7 @@ describe("completeAttackDamage", () => {
         target: { armor: 800, incdmgamp: 50 },
         rng: () => 0,
         procs: false,
-        completeAttackHit: { comboMult: 1.6, ampMult: 2 },
+        mode: { kind: "event", comboMult: 1.6, ampMult: 2 },
       }),
     ).toBe(Math.ceil(10.2));
   });

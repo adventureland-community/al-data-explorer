@@ -1,3 +1,4 @@
+import { FORMULATION_SKILL_HIT } from "./completeAttackDamage";
 import { applyFixedConditionDot, recordSkillConditionProc } from "./conditionModel";
 import { applyTimelineOnHitProcs, targetAtHp } from "./combatTimelineHitProcs";
 import type { TimelineTickContext, TimelineTickState } from "./combatTimelineTickState";
@@ -39,7 +40,7 @@ export function processTimelineSkillCasts(
         continue;
       }
       const hpBeforeUtility = tickState.remainingHp;
-      skill.rollDamage(ctx.skillSource, ctx.target, ctx.options, ctx.rng);
+      skill.rollDamage(ctx.skillSource, ctx.target, FORMULATION_SKILL_HIT, ctx.rng);
       const procTarget = targetAtHp(ctx.target, hpBeforeUtility);
       recordSkillConditionProc(
         ctx.G,
@@ -67,14 +68,16 @@ export function processTimelineSkillCasts(
       Boolean(skill.procs && (ctx.dynamicMobbingCombo || ctx.comboMult !== 1)),
     );
     const skillCommenceAttack = ctx.attackBeforeMitigationBase * procComboMult;
-    const skillHitOptions = {
-      ...ctx.options,
-      completeAttackHit: {
+    let dmg = skill.rollDamage(
+      ctx.skillSource,
+      ctx.target,
+      {
+        kind: "event",
         comboMult: procComboMult,
         ampMult: ctx.targetAmpMultAt(t),
       },
-    };
-    let dmg = skill.rollDamage(ctx.skillSource, ctx.target, skillHitOptions, ctx.rng);
+      ctx.rng,
+    );
     const hitsPerCast = skillHitsPerCast(ctx.G, skill.key, ctx.splashTargetCount);
     const channelMp = channelMpForSkillCast(skill.key, mpBeforeSkillCast ?? mpState?.current ?? 0);
     const commencePerTarget = skillReflectionCommenceAttack(

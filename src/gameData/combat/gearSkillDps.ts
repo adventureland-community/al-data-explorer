@@ -1,7 +1,11 @@
 import type { ItemInfo, ItemKey, SlotType } from "typed-adventureland";
 
 import { CustomGData } from "../../GDataContext";
-import { resolveSkillCompleteAttackHit } from "./completeAttackDamage";
+import {
+  FORMULATION_SKILL_HIT,
+  resolveSkillCompleteAttackHit,
+  type SkillCompleteAttackMode,
+} from "./completeAttackDamage";
 import { type HitDamageTarget } from "./estimateHitDamage";
 import { resolveSkillCastMpCost } from "./skillMpCost";
 import { skillSlotRequirementsMet } from "./skillRequirements";
@@ -17,7 +21,7 @@ export type SlotTimedSkill = {
   rollDamage: (
     source: CombatEntity,
     target: HitDamageTarget,
-    simOptions: CombatSimOptions | undefined,
+    mode: SkillCompleteAttackMode,
     rng: () => number,
   ) => number;
   killMpGain?: (hitDamage: number, targetHpBeforeHit: number) => number | null;
@@ -63,15 +67,15 @@ export function collectSlotGatedTimedSkills(
       label: skill.name ?? key,
       cooldownMs: skill.cooldown,
       procs: Boolean(skill.procs),
-      rollDamage: (_src, tgt, opts, rng) =>
+      rollDamage: (_src, tgt, mode, rng) =>
         resolveSkillCompleteAttackHit({
           firstAttack: fixedAttack,
           damageType,
           source: {},
           target: tgt,
           rng: rng ?? Math.random,
+          mode,
           procs: Boolean(skill.procs),
-          completeAttackHit: opts?.completeAttackHit,
         }),
     });
   }
@@ -101,8 +105,8 @@ export function estimateSlotGatedSkillDps(
     const perHit = skill.rollDamage(
       { attack: 0, frequency: 0, damage_type: "physical" },
       target,
-      options.simOptions,
-      Math.random,
+      FORMULATION_SKILL_HIT,
+      () => 0.5,
     );
     const dps = (perHit * 1000) / skill.cooldownMs;
     if (dps <= 0) continue;
@@ -216,7 +220,7 @@ export function collectMerchantThrowTimedSkill(
     cooldownMs,
     procs: false,
     throwItemKey: itemKey,
-    rollDamage: (_src, tgt, _opts, rng) => {
+    rollDamage: (_src, tgt, _mode, rng) => {
       if (immune || tgt.immune) return 0;
       if (itemKey === "essenceoffire") return 0;
       if (itemKey === "essenceoflife") return 0;
