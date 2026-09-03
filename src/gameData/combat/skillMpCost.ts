@@ -36,8 +36,10 @@ function effectiveSkillMp(skillMp: number, mpReduction: number): number {
 }
 
 /**
- * MP consumed per cast (complete_attack SKILL MP + attack-share overrides).
- * @param attackMpCost Player attack MP cost after calculateAttackMpCost.
+ * MP consumed per cast.
+ * Multi-target skills zero commence `mp_cost` (cleave uses 2% attack MP on the first hit)
+ * then `use_skill` still `consume_mp(gSkill.mp)` once. Other skills use G.skills[key].mp
+ * in commence_attack only.
  */
 export function resolveSkillCastMpCost(
   skillKey: string,
@@ -45,8 +47,10 @@ export function resolveSkillCastMpCost(
   attackMpCost: number,
   mpReduction = 0,
 ): number {
+  const skillMp = skill.mp ?? 0;
+  const fromG = skillMp > 0 ? Math.max(0, Math.floor(effectiveSkillMp(skillMp, mpReduction))) : 0;
   if (skillKey === "cleave") {
-    return Math.floor(attackMpCost * 0.02);
+    return Math.floor(attackMpCost * 0.02) + fromG;
   }
   if (
     skillKey === "shadowstrike" ||
@@ -54,12 +58,10 @@ export function resolveSkillCastMpCost(
     skillKey === "5shot" ||
     skillKey === "fanofknives"
   ) {
-    return 0;
+    return fromG;
   }
-
-  const skillMp = skill.mp ?? 0;
   if (skillMp <= 0) return 0;
-  return Math.max(0, Math.floor(effectiveSkillMp(skillMp, mpReduction)));
+  return fromG;
 }
 
 /**

@@ -18,10 +18,11 @@ describe("skill MP costs", () => {
   const data = JSON.parse(readFileSync(join(process.cwd(), "public/data.json"), "utf8"));
   const G = data;
 
-  it("cleave costs 2% of attack MP, not full skill MP", () => {
+  it("cleave costs 2% attack MP plus G.skills.cleave.mp (use_skill consume_mp)", () => {
     const skill = G.skills.cleave;
-    expect(resolveSkillCastMpCost("cleave", skill, 50)).toBe(1);
-    expect(resolveSkillCastMpCost("cleave", skill, 100)).toBe(2);
+    expect(skill.mp).toBe(720);
+    expect(resolveSkillCastMpCost("cleave", skill, 50)).toBe(1 + 720);
+    expect(resolveSkillCastMpCost("cleave", skill, 100)).toBe(2 + 720);
   });
 
   it("skillHitsPerCast mirrors server multi-target commence_attack", () => {
@@ -33,9 +34,15 @@ describe("skill MP costs", () => {
     expect(skillHitsPerCast(G, "burst", 3)).toBe(1);
   });
 
-  it("shadowstrike costs no MP on cast", () => {
-    const skill = G.skills.shadowstrike;
-    expect(resolveSkillCastMpCost("shadowstrike", skill, 100)).toBe(0);
+  it("3shot/5shot/fanofknives/shadowstrike charge G.skills.mp once (commence mp_mult is 0)", () => {
+    expect(resolveSkillCastMpCost("3shot", G.skills["3shot"], 100)).toBe(G.skills["3shot"].mp);
+    expect(resolveSkillCastMpCost("5shot", G.skills["5shot"], 100)).toBe(G.skills["5shot"].mp);
+    expect(resolveSkillCastMpCost("fanofknives", G.skills.fanofknives, 100)).toBe(
+      G.skills.fanofknives.mp,
+    );
+    expect(resolveSkillCastMpCost("shadowstrike", G.skills.shadowstrike, 100)).toBe(
+      G.skills.shadowstrike.mp,
+    );
   });
 
   it("resolveSimAttackMpCost applies buff deltas and floors at 1", () => {
