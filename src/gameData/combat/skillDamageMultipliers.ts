@@ -22,7 +22,8 @@ export function rollSkillDamageMultiplier(
 
 /** Expected multiplier for formulation (no RNG). */
 export function expectedSkillDamageMultiplier(skillKey: string, skill: SkillEntry): number | null {
-  if (skillKey === "cleave") return 0.45;
+  // Server: 0.1 + Math.random()*0.8 → E = 0.1 + 0.4 = 0.5 (not midpoint of [0.1,0.9]).
+  if (skillKey === "cleave") return 0.5;
   if (skillKey === "shadowstrike") return 0.8 * (0.95 + 0.05 * 12);
   if (skill.damage_multiplier) return skill.damage_multiplier;
   return null;

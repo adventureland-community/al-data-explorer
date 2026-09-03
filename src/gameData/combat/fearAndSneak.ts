@@ -124,7 +124,7 @@ export function skillDreturnIAttack(
 }
 
 /**
- * Dreturn risk with per-skill commence_attack i_attack (cleave 0.45×, quickstab mult, …).
+ * Dreturn risk with per-skill commence_attack i_attack (cleave 0.5× expected, quickstab mult, …).
  */
 export function outgoingDreturnRiskBlended(
   G: CustomGData,

@@ -15,9 +15,9 @@ import {
 describe("timed skill damage multipliers", () => {
   const G = loadCombatTestG();
 
-  it("cleave uses server random range average 0.45", () => {
+  it("cleave uses server random range average 0.5", () => {
     const skill = G.skills.cleave;
-    expect(expectedSkillDamageMultiplier("cleave", skill)).toBeCloseTo(0.45);
+    expect(expectedSkillDamageMultiplier("cleave", skill)).toBeCloseTo(0.5);
     expect(rollSkillDamageMultiplier("cleave", skill, () => 0)).toBeCloseTo(0.1);
     expect(rollSkillDamageMultiplier("cleave", skill, () => 1)).toBeCloseTo(0.9);
   });

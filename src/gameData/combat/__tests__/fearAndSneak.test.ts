@@ -298,7 +298,7 @@ describe("fear and sneak in total DPS", () => {
     const source = { damage_type: "physical" as const, attack: 1000, range: 32 };
     const target = { dreturn: 30 };
     const cleaveOnly = outgoingDreturnRiskBlended(G, source, target, 1000, 0, lines, 0);
-    const cleavePerHit = Math.ceil(1000 * 0.45 * 0.3);
+    const cleavePerHit = Math.ceil(1000 * 0.5 * 0.3);
     const autoPerHit = Math.ceil(1000 * 0.3);
     expect(cleavePerHit).toBeLessThan(autoPerHit);
     expect(cleaveOnly?.perSecond).toBeCloseTo(
