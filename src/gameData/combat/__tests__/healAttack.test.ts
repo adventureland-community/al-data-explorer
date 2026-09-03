@@ -24,15 +24,23 @@ describe("healAttack helpers", () => {
   it("heal hit uses server 0.6× and half-armor mitigation", () => {
     const heal = estimateHealHitAmount({ attack: 1000, apiercing: 0 }, { armor: 0 });
     expect(SERVER_HEAL_MULTIPLIER).toBe(0.6);
-    expect(heal).toBe(Math.ceil(0.6 * 1000 * damageMultiplier(0)));
+    const preVariance = 0.6 * 1000 * damageMultiplier(0);
+    // E[ceil(preVariance * V)] over U[0.9,1.1], not ceil(preVariance) at V=1.
+    expect(heal).toBeGreaterThan(0);
+    expect(heal).not.toBe(Math.ceil(preVariance));
+    expect(heal).toBeCloseTo(preVariance, 0);
   });
 
   it("applies healm when target is poisoned", () => {
     const clean = estimateHealHitAmount({ attack: 1000 }, { armor: 0 });
-    const poisoned = estimateHealHitAmount({ attack: 1000 }, { armor: 0 }, {
-      targetPoisoned: true,
-      healm: 0.25,
-    });
+    const poisoned = estimateHealHitAmount(
+      { attack: 1000 },
+      { armor: 0 },
+      {
+        targetPoisoned: true,
+        healm: 0.25,
+      },
+    );
     expect(poisoned).toBe(Math.round(clean * 0.25));
   });
 });

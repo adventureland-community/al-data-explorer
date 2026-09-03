@@ -1,6 +1,7 @@
 import type { ItemInfo, SlotType } from "typed-adventureland";
 
 import type { CustomGData } from "../../GDataContext";
+import { expectedOverCompleteAttackVariance } from "./completeAttackDamage";
 import { damageMultiplier } from "./damageMultiplier";
 import { SERVER_HEAL_MULTIPLIER } from "./serverCombatOverrides";
 import type { CombatEntity } from "./types";
@@ -33,7 +34,8 @@ export function estimateHealHitAmount(
 ): number {
   const defense = (target.armor ?? 0) - (source.apiercing ?? 0);
   const mult = damageMultiplier(defense / 2);
-  let heal = Math.ceil(SERVER_HEAL_MULTIPLIER * source.attack * mult);
+  const preVariance = SERVER_HEAL_MULTIPLIER * source.attack * mult;
+  let heal = expectedOverCompleteAttackVariance((variance) => Math.ceil(preVariance * variance));
   if (options?.targetPoisoned) {
     const healm = options.healm ?? 0.25;
     heal = Math.round(heal * healm);

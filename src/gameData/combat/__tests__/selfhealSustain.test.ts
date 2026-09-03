@@ -2,6 +2,7 @@ import { readFileSync } from "fs";
 import { join } from "path";
 
 import {
+  estimateHealHitAmount,
   estimateIncomingDps,
   estimatePartyhealHpPerSecond,
   estimateSelfhealHpPerSecond,
@@ -32,8 +33,9 @@ describe("paladin selfheal", () => {
     const player = { armor: 0, apiercing: 0 };
     const result = estimateSelfhealHpPerSecond(G, 80, player);
     expect(result).not.toBeNull();
-    const expectedPerCast = Math.ceil(SERVER_HEAL_MULTIPLIER * 800 * damageMultiplier(0));
+    const expectedPerCast = estimateHealHitAmount({ attack: 800, apiercing: 0 }, { armor: 0 });
     expect(result!.perCast).toBe(expectedPerCast);
+    expect(expectedPerCast).not.toBe(Math.ceil(SERVER_HEAL_MULTIPLIER * 800 * damageMultiplier(0)));
     expect(result!.perSecond).toBeCloseTo((expectedPerCast * 1000) / 1200, 5);
   });
 

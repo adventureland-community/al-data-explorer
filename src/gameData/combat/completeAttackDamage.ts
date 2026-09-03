@@ -18,9 +18,13 @@ export function expectedCritAttackMultiplier(
   return 1 + chance * (critMult - 1);
 }
 
+/** Server complete_attack variance: U[min, min+width] = U[0.9, 1.1]. */
+export const COMPLETE_ATTACK_VARIANCE_MIN = 0.9;
+export const COMPLETE_ATTACK_VARIANCE_WIDTH = 0.2;
+
 /** Server complete_attack: 0.9 + random * 0.2. */
 export function rollCompleteAttackVariance(rng: () => number): number {
-  return 0.9 + rng() * 0.2;
+  return COMPLETE_ATTACK_VARIANCE_MIN + rng() * COMPLETE_ATTACK_VARIANCE_WIDTH;
 }
 
 export type CompleteAttackDamageInput = {
@@ -67,6 +71,16 @@ export function completeAttackMitigatedDamage(input: CompleteAttackDamageInput):
 /** Midpoint samples over server variance U[0.9, 1.1] for formulation expectation. */
 const FORMULATION_VARIANCE_SAMPLES = 20;
 
+/** Midpoint Riemann expectation of `fn(variance)` over complete_attack variance. */
+export function expectedOverCompleteAttackVariance(fn: (variance: number) => number): number {
+  let sum = 0;
+  for (let i = 0; i < FORMULATION_VARIANCE_SAMPLES; i++) {
+    const u = (i + 0.5) / FORMULATION_VARIANCE_SAMPLES;
+    sum += fn(COMPLETE_ATTACK_VARIANCE_MIN + COMPLETE_ATTACK_VARIANCE_WIDTH * u);
+  }
+  return sum / FORMULATION_VARIANCE_SAMPLES;
+}
+
 /**
  * Expected complete_attack mitigated damage over variance U[0.9, 1.1].
  * Ceil makes E[f(V)] ≠ f(1); formulation uses this instead of variance=1.
@@ -79,14 +93,14 @@ export function expectedCompleteAttackMitigatedDamage(
   }
   // Server: (attack && random*0.2) || 0 → variance stays 0.9 when attack is 0.
   if (!(input.preComboAttack > 0)) {
-    return completeAttackMitigatedDamage({ ...input, variance: 0.9 });
+    return completeAttackMitigatedDamage({
+      ...input,
+      variance: COMPLETE_ATTACK_VARIANCE_MIN,
+    });
   }
-  let sum = 0;
-  for (let i = 0; i < FORMULATION_VARIANCE_SAMPLES; i++) {
-    const variance = 0.9 + (0.2 * (i + 0.5)) / FORMULATION_VARIANCE_SAMPLES;
-    sum += completeAttackMitigatedDamage({ ...input, variance });
-  }
-  return sum / FORMULATION_VARIANCE_SAMPLES;
+  return expectedOverCompleteAttackVariance((variance) =>
+    completeAttackMitigatedDamage({ ...input, variance }),
+  );
 }
 
 /** Resolve auto-attack hit in event sim using server complete_attack ordering. */
@@ -184,7 +198,7 @@ export function resolveSkillCompleteAttackHit(input: SkillCompleteAttackInput): 
   let critApplied = false;
   let preComboAttack = firstAttack;
   let comboMult = 1;
-  let variance = 1;
+  let variance = COMPLETE_ATTACK_VARIANCE_MIN;
   let ampMult = incDmgAmpMult(target);
 
   switch (mode.kind) {
