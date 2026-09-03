@@ -5,44 +5,60 @@ export function CombatSimIconToggle({
   selected,
   onToggle,
   label,
+  caption,
   disabled,
   children,
 }: {
   selected: boolean;
   onToggle: () => void;
   label: string;
+  caption?: string;
   disabled?: boolean;
   children: ReactNode;
 }) {
   return (
     <Box
-      component="button"
-      type="button"
-      aria-pressed={selected}
-      aria-label={label}
-      title={label}
-      disabled={disabled}
-      onClick={onToggle}
-      sx={{
-        width: 52,
-        height: 52,
-        p: 0.5,
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        borderRadius: 1,
-        border: "2px solid",
-        borderColor: selected ? "warning.main" : "divider",
-        bgcolor: selected ? "action.selected" : "background.paper",
-        opacity: disabled ? 0.4 : selected ? 1 : 0.5,
-        cursor: disabled ? "default" : "pointer",
-        boxShadow: selected ? "0 0 0 1px rgba(255, 167, 38, 0.35)" : "none",
-        "&:hover": disabled
-          ? undefined
-          : { opacity: 1, borderColor: selected ? "warning.light" : "text.secondary" },
-      }}
+      sx={{ display: "flex", flexDirection: "column", alignItems: "center", width: 64, gap: 0.25 }}
     >
-      {children}
+      <Box
+        component="button"
+        type="button"
+        aria-pressed={selected}
+        aria-label={label}
+        title={label}
+        disabled={disabled}
+        onClick={onToggle}
+        sx={{
+          width: 52,
+          height: 52,
+          p: 0.5,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          borderRadius: 1,
+          border: "2px solid",
+          borderColor: selected ? "warning.main" : "divider",
+          bgcolor: selected ? "action.selected" : "background.paper",
+          opacity: disabled ? 0.4 : selected ? 1 : 0.5,
+          cursor: disabled ? "default" : "pointer",
+          boxShadow: selected ? "0 0 0 1px rgba(255, 167, 38, 0.35)" : "none",
+          "&:hover": disabled
+            ? undefined
+            : { opacity: 1, borderColor: selected ? "warning.light" : "text.secondary" },
+        }}
+      >
+        {children}
+      </Box>
+      {caption ? (
+        <Typography
+          variant="caption"
+          color={selected ? "text.primary" : "text.secondary"}
+          sx={{ fontSize: "0.65rem", lineHeight: 1.15, textAlign: "center", width: "100%" }}
+          noWrap
+        >
+          {caption}
+        </Typography>
+      ) : null}
     </Box>
   );
 }

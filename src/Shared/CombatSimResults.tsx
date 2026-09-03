@@ -392,7 +392,7 @@ export function CombatSimResults({
           ) : (
             <Placeholder
               title="Timeline"
-              body="Switch Mode to Event sim (30s), click Simulate, then open Timeline. You’ll get MP over time, cast markers, and buff/debuff duration bars for that one fight — same shape as WowSims’ rotation chart."
+              body="Switch Mode to Event sim, click Simulate, then open Timeline. You’ll get MP over time, cast markers, and buff/debuff duration bars for that one fight — same shape as WowSims’ rotation chart."
             />
           ))}
 
@@ -405,7 +405,7 @@ export function CombatSimResults({
           ) : (
             <Placeholder
               title="Replay"
-              body="Switch Mode to Event sim (30s), click Simulate, then open Replay. You’ll get a fight HUD: playhead, MP, live buffs/debuffs, and the cast stream from that iteration."
+              body="Switch Mode to Event sim, click Simulate, then open Replay. You’ll get a fight HUD: playhead, MP, live buffs/debuffs, and the cast stream from that iteration."
             />
           ))}
 

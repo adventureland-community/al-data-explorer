@@ -47,6 +47,7 @@ describe("CombatSimPanel potion UX", () => {
     expect(screen.getByText(/^Buffs$/i)).toBeInTheDocument();
     expect(screen.getByText(/^Consumables$/i)).toBeInTheDocument();
     expect(screen.getByText(/Rotation \/ other/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Fight duration/i)).toBeInTheDocument();
   });
 
   it("calls onChange when chuck toggle is clicked", () => {
@@ -429,8 +430,7 @@ describe("CombatSimPanel mobbing combo", () => {
     );
 
     expect(screen.getByText(/pack > 3 ramps combo per hit/i)).toBeInTheDocument();
-    const sliders = screen.getAllByRole("slider");
-    expect(sliders[1]).toBeDisabled();
+    expect(screen.getByRole("slider", { name: /Mobbing combo stacks/i })).toBeDisabled();
   });
 });
 

@@ -22,6 +22,7 @@ import {
   Checkbox,
   TextField,
   Switch,
+  Slider,
 } from "@mui/material";
 import { ItemInfo, MonsterKey, SlotType } from "typed-adventureland";
 import { useMemo, useState } from "react";
@@ -242,6 +243,7 @@ function computeBreakdown(args: {
   targetMonsterKey?: MonsterKey;
   mapKey?: string;
   splashSecondaryTargets?: SplashSecondaryTarget[];
+  durationMs?: number;
 }): DpsBreakdown {
   const {
     characterClass,
@@ -270,6 +272,7 @@ function computeBreakdown(args: {
     targetMonsterKey,
     mapKey,
     splashSecondaryTargets,
+    durationMs,
   } = args;
   const stats = resolveCombatStatsFromLoadout({
     characterClass,
@@ -309,7 +312,7 @@ function computeBreakdown(args: {
     simMode === "event"
       ? {
           mode: "event" as const,
-          durationMs: 30_000,
+          durationMs: durationMs ?? 30_000,
           classKey: characterClass.className,
           splashTargetCount,
           assumeChargeBuffs,
@@ -397,6 +400,7 @@ export function CombatSimPanel({
   const procMaps = useMemo(() => mapsWithProcMultipliers(G), [G]);
 
   const [simMode, setSimMode] = useState<"formulation" | "event">("formulation");
+  const [eventDurationMs, setEventDurationMs] = useState(30_000);
   const [eventBreakdown, setEventBreakdown] = useState<DpsBreakdown | null>(null);
   const [tab, setTab] = useState<"settings" | "results" | "incoming">("settings");
   const [internalMshieldOverride, setInternalMshieldOverride] = useState<boolean | undefined>(
@@ -532,6 +536,7 @@ export function CombatSimPanel({
       targetMonsterKey: targetMonster,
       mapKey,
       splashSecondaryTargets,
+      durationMs: eventDurationMs,
     });
     const spawnLines = monsterSpawnConditionLines(G, monster);
     if (!bd || spawnLines.length === 0) return bd;
@@ -563,6 +568,7 @@ export function CombatSimPanel({
     mapKey,
     monster,
     splashSecondaryTargets,
+    eventDurationMs,
   ]);
 
   const incoming = useMemo(() => {
@@ -614,7 +620,7 @@ export function CombatSimPanel({
         targetMonsterKey: targetMonster,
         mapKey,
         mode: simMode,
-        durationMs: simMode === "event" ? 30_000 : undefined,
+        durationMs: simMode === "event" ? eventDurationMs : undefined,
         rng: simMode === "event" ? () => 0.5 : undefined,
       },
     );
@@ -636,6 +642,7 @@ export function CombatSimPanel({
     monsterLevel,
     monsterGrow,
     simMode,
+    eventDurationMs,
   ]);
 
   const statWeights = useMemo(() => {
@@ -682,6 +689,7 @@ export function CombatSimPanel({
         targetMonsterKey: targetMonster,
         mapKey,
         splashSecondaryTargets,
+        durationMs: eventDurationMs,
       }),
     );
   };
@@ -824,7 +832,7 @@ export function CombatSimPanel({
                   }}
                 >
                   <MenuItem value="formulation">Quick estimate</MenuItem>
-                  <MenuItem value="event">Event sim (30s)</MenuItem>
+                  <MenuItem value="event">Event sim ({eventDurationMs / 1000}s)</MenuItem>
                 </Select>
               </FormControl>
               {simMode === "event" && (
@@ -928,6 +936,23 @@ export function CombatSimPanel({
                       }
                       label="Grow-pack scaling"
                     />
+                    <Typography variant="caption" color="text.secondary" display="block">
+                      Fight duration: {eventDurationMs / 1000}s (Event sim)
+                    </Typography>
+                    <Slider
+                      size="small"
+                      min={5}
+                      max={120}
+                      step={5}
+                      value={eventDurationMs / 1000}
+                      aria-label="Fight duration"
+                      valueLabelDisplay="auto"
+                      valueLabelFormat={(s) => `${s}s`}
+                      onChange={(_, v) => {
+                        setEventDurationMs((v as number) * 1000);
+                        setEventBreakdown(null);
+                      }}
+                    />
                   </Stack>
                 }
               />
@@ -964,7 +989,7 @@ export function CombatSimPanel({
               <ShieldIcon sx={{ fontSize: 16, color: "text.secondary", mt: 0.2 }} />
               <Typography variant="caption" color="text.secondary">
                 Settings is Encounter / Consumables / Buffs / Rotation. Results is Damage through
-                Replay. Quick mode uses expected crit; Event sim rolls a 30s fight.
+                Replay. Quick mode uses expected crit; Event sim rolls the fight duration you set.
               </Typography>
             </Box>
           </Stack>

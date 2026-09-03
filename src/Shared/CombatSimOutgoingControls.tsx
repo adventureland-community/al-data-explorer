@@ -119,6 +119,7 @@ export function CombatSimOutgoingControls({
         min={0}
         max={5}
         step={1}
+        aria-label="Nearby splash targets"
         onChange={(_, v) => setSplashTargetCount(v as number)}
         valueLabelDisplay="auto"
       />
@@ -143,6 +144,7 @@ export function CombatSimOutgoingControls({
         max={12}
         step={1}
         disabled={splashTargetCount >= 3}
+        aria-label="Mobbing combo stacks"
         onChange={(_, v) => setComboStacks(v as number)}
         valueLabelDisplay="auto"
       />
@@ -238,119 +240,52 @@ export function CombatSimOutgoingControls({
   );
 
   const buffsBody = (
-    <Stack spacing={1}>
-      <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75 }}>
-        <CombatSimIconToggle
-          selected={assumeMarked}
-          onToggle={() => setAssumeMarked(!assumeMarked)}
-          label="Hunter's mark"
-        >
-          <CombatSimLetterGlyph text="MK" />
-        </CombatSimIconToggle>
-        <CombatSimIconToggle
-          selected={assumeChargeBuffs}
-          onToggle={() => setAssumeChargeBuffs(!assumeChargeBuffs)}
-          label="Power glove"
-        >
-          <CombatSimLetterGlyph text="PG" />
-        </CombatSimIconToggle>
-        {targetIsEscapistMonster && (
-          <CombatSimIconToggle
-            selected={assumeFieldgenDampening}
-            onToggle={() => setAssumeFieldgenDampening(!assumeFieldgenDampening)}
-            label="Fieldgen"
-          >
-            <CombatSimLetterGlyph text="FG" />
-          </CombatSimIconToggle>
-        )}
-        {targetRbuffKey && (
-          <CombatSimIconToggle
-            selected={assumeMonsterRbuff}
-            onToggle={() => setAssumeMonsterRbuff(!assumeMonsterRbuff)}
-            label={rbuffName ? `Kill buff ${rbuffName}` : "Kill buff"}
-          >
-            <CombatSimLetterGlyph text="KB" />
-          </CombatSimIconToggle>
-        )}
-        <CombatSimIconToggle
-          selected={assumeWithdrawal}
-          onToggle={() => setAssumeWithdrawal(!assumeWithdrawal)}
-          label="Withdrawal"
-        >
-          <CombatSimLetterGlyph text="WD" />
-        </CombatSimIconToggle>
-      </Box>
-      <FormControlLabel
-        control={
-          <Checkbox size="small" checked={assumeMarked} onChange={(_, v) => setAssumeMarked(v)} />
-        }
-        label={
-          <Typography variant="caption" color="text.secondary">
-            Assume hunter&apos;s mark on target (+10% damage)
-          </Typography>
-        }
-      />
+    <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75 }}>
+      <CombatSimIconToggle
+        selected={assumeMarked}
+        onToggle={() => setAssumeMarked(!assumeMarked)}
+        label="Assume hunter's mark on target (+10% damage)"
+        caption="Mark"
+      >
+        <CombatSimLetterGlyph text="MK" />
+      </CombatSimIconToggle>
+      <CombatSimIconToggle
+        selected={assumeChargeBuffs}
+        onToggle={() => setAssumeChargeBuffs(!assumeChargeBuffs)}
+        label="Assume power glove buff active"
+        caption="Glove"
+      >
+        <CombatSimLetterGlyph text="PG" />
+      </CombatSimIconToggle>
       {targetIsEscapistMonster && (
-        <FormControlLabel
-          control={
-            <Checkbox
-              size="small"
-              checked={assumeFieldgenDampening}
-              onChange={(_, v) => setAssumeFieldgenDampening(v)}
-            />
-          }
-          label={
-            <Typography variant="caption" color="text.secondary">
-              Assume fieldgen dampening (suppress escapist port)
-            </Typography>
-          }
-        />
+        <CombatSimIconToggle
+          selected={assumeFieldgenDampening}
+          onToggle={() => setAssumeFieldgenDampening(!assumeFieldgenDampening)}
+          label="Assume fieldgen dampening (suppress escapist port)"
+          caption="Fieldgen"
+        >
+          <CombatSimLetterGlyph text="FG" />
+        </CombatSimIconToggle>
       )}
-      <FormControlLabel
-        control={
-          <Checkbox
-            size="small"
-            checked={assumeWithdrawal}
-            onChange={(_, v) => setAssumeWithdrawal(v)}
-          />
-        }
-        label={
-          <Typography variant="caption" color="text.secondary">
-            Assume elixir withdrawal debuff on stats
-          </Typography>
-        }
-      />
       {targetRbuffKey && (
-        <FormControlLabel
-          control={
-            <Checkbox
-              size="small"
-              checked={assumeMonsterRbuff}
-              onChange={(_, v) => setAssumeMonsterRbuff(v)}
-            />
-          }
-          label={
-            <Typography variant="caption" color="text.secondary">
-              Assume kill buff ({rbuffName})
-            </Typography>
-          }
-        />
+        <CombatSimIconToggle
+          selected={assumeMonsterRbuff}
+          onToggle={() => setAssumeMonsterRbuff(!assumeMonsterRbuff)}
+          label={`Assume kill buff (${rbuffName})`}
+          caption="Kill buff"
+        >
+          <CombatSimLetterGlyph text="KB" />
+        </CombatSimIconToggle>
       )}
-      <FormControlLabel
-        control={
-          <Checkbox
-            size="small"
-            checked={assumeChargeBuffs}
-            onChange={(_, v) => setAssumeChargeBuffs(v)}
-          />
-        }
-        label={
-          <Typography variant="caption" color="text.secondary">
-            Assume power glove buff active
-          </Typography>
-        }
-      />
-    </Stack>
+      <CombatSimIconToggle
+        selected={assumeWithdrawal}
+        onToggle={() => setAssumeWithdrawal(!assumeWithdrawal)}
+        label="Assume elixir withdrawal debuff on stats"
+        caption="Withdraw"
+      >
+        <CombatSimLetterGlyph text="WD" />
+      </CombatSimIconToggle>
+    </Box>
   );
 
   const consumablesBody = (
