@@ -47,6 +47,7 @@ export {
 } from "./conditionModel";
 export {
   buildSustainLines,
+  buildSustainLinesFromProcHits,
   avoidanceHitFactor,
   evasionHitFactor,
   incDmgAmpMult,

@@ -3,6 +3,8 @@ import { join } from "path";
 import {
   avoidanceHitFactor,
   averageRogueStackBonus,
+  buildSustainLines,
+  buildSustainLinesFromProcHits,
   evasionHitFactor,
   incDmgAmpMult,
   missHitFactor,
@@ -154,5 +156,66 @@ describe("rogue stack formulation", () => {
     const stackAutosOnly = autosOnly.abilityLines?.find((l) => l.key === "stack")?.dps ?? 0;
     expect(stackWithSkills).toBeGreaterThan(stackAutosOnly);
     expect(withSkills.abilityLines?.find((l) => l.key === "stack")?.detail).toContain("skills");
+  });
+});
+
+describe("lifesteal on info.procs hits", () => {
+  it("sums ceil sustain across the proc schedule, not autos alone", () => {
+    const source = { lifesteal: 10, manasteal: 20 };
+    const autoOnly = buildSustainLines(source, 100, 1, 10_000);
+    const withSkills = buildSustainLinesFromProcHits(
+      source,
+      [{ hitDamage: 100 }, { hitDamage: 200 }],
+      1000,
+      10_000,
+    );
+    expect(autoOnly.find((l) => l.key === "lifesteal")?.perSecond).toBe(10);
+    expect(withSkills.find((l) => l.key === "lifesteal")?.perSecond).toBe(30);
+    expect(withSkills.find((l) => l.key === "manasteal")?.perSecond).toBe(60);
+  });
+
+  it("caps sequential manasteal by remaining target MP", () => {
+    const lines = buildSustainLinesFromProcHits(
+      { manasteal: 50 },
+      [{ hitDamage: 100 }, { hitDamage: 100 }],
+      1000,
+      10_000,
+      { targetMp: 60 },
+    );
+    expect(lines.find((l) => l.key === "manasteal")?.perSecond).toBe(60);
+    expect(lines.find((l) => l.key === "manasteal")?.detail).toMatch(/capped by monster MP 60/);
+  });
+
+  it("formulation rotation lifesteal includes proccing skill hits", () => {
+    const G = JSON.parse(readFileSync(join(process.cwd(), "public/data.json"), "utf8"));
+    const rogue = { className: "rogue", ...G.classes.rogue };
+    const gear = { mainhand: matrixItemAtLevel("dagger", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: rogue,
+      level: 80,
+      gear,
+      G,
+    });
+    stats.lifesteal = 10;
+    const ent = monsterToCombatEntity(G.monsters.ent);
+    const withSkills = estimateTotalDps(stats, ent, G, gear, {
+      classKey: "rogue",
+      useSkillRotation: true,
+      playerLevel: 80,
+      mainhandWtype: "dagger",
+      playerMp: stats.mp,
+      playerAttackMpCost: stats.mp_cost,
+    });
+    const autosOnly = estimateTotalDps(stats, ent, G, gear, {
+      classKey: "rogue",
+      useSkillRotation: false,
+      playerLevel: 80,
+    });
+    const lsSkills = withSkills.sustainLines?.find((l) => l.key === "lifesteal")?.perSecond ?? 0;
+    const lsAutos = autosOnly.sustainLines?.find((l) => l.key === "lifesteal")?.perSecond ?? 0;
+    expect(lsSkills).toBeGreaterThan(lsAutos);
+    expect(withSkills.sustainLines?.find((l) => l.key === "lifesteal")?.detail).toMatch(
+      /procs hits/,
+    );
   });
 });

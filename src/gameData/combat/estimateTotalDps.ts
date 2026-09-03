@@ -10,6 +10,7 @@ import { estimateHitDamage, type HitDamageTarget } from "./estimateHitDamage";
 import { resolveSimAttackMpCost } from "./skillMpCost";
 import {
   buildSustainLines,
+  buildSustainLinesFromProcHits,
   outgoingReflectionHitFrequency,
   stunDebuffLine,
   rogueStackDpsBoost,
@@ -720,10 +721,19 @@ export function estimateTotalDps(
     skillRotationOn ? procHitFrequency : freq,
     skillRotationOn ? abilityHitDamage : hitDamage,
   );
-  const sustainLines = buildSustainLines(source, hitDamage, freq, effectiveTarget.hp, {
-    targetMp: effectiveTarget.mp,
-    durationMs: simDurationMs,
-  });
+  const sustainLines =
+    skillRotationOn && proccingHitSchedule && proccingHitSchedule.length > 0
+      ? buildSustainLinesFromProcHits(
+          source,
+          proccingHitSchedule,
+          simDurationMs,
+          effectiveTarget.hp,
+          { targetMp: effectiveTarget.mp },
+        )
+      : buildSustainLines(source, hitDamage, freq, effectiveTarget.hp, {
+          targetMp: effectiveTarget.mp,
+          durationMs: simDurationMs,
+        });
   const potionLines = potionSustainLines(G, resolvePotionSimConfig(options));
   const skillSustain = estimateSkillSustainLines(source, effectiveTarget, G, {
     classKey: options?.classKey,

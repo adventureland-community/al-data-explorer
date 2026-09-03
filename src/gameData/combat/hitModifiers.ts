@@ -145,6 +145,60 @@ export function buildSustainLines(
   return lines;
 }
 
+/**
+ * Server copies lifesteal/manasteal onto info only when `info.procs`
+ * (`!attacker.is_player || G.skills[atype].procs`). Formulation should sum
+ * sustain over that hit schedule, not autos alone.
+ */
+export function buildSustainLinesFromProcHits(
+  source: Pick<CombatEntity, "lifesteal" | "manasteal">,
+  hits: ReadonlyArray<{ hitDamage: number }>,
+  durationMs: number,
+  targetHp?: number,
+  options?: { targetMp?: number },
+): { key: string; label: string; perSecond: number; detail: string }[] {
+  if (durationMs <= 0 || hits.length === 0) return [];
+  let mpPool = options?.targetMp;
+  let hpTotal = 0;
+  let mpTotal = 0;
+  for (let i = 0; i < hits.length; i++) {
+    const hit = hits[i];
+    const sustain = onHitSustain(source, hit.hitDamage, targetHp, mpPool);
+    hpTotal += sustain.lifestealHp;
+    mpTotal += sustain.manastealMp;
+    if (sustain.targetMpRemaining != null) {
+      mpPool = sustain.targetMpRemaining;
+    }
+  }
+  const seconds = durationMs / 1000;
+  const lines: { key: string; label: string; perSecond: number; detail: string }[] = [];
+  if (hpTotal > 0 && source.lifesteal) {
+    lines.push({
+      key: "lifesteal",
+      label: "Lifesteal",
+      perSecond: hpTotal / seconds,
+      detail: `${source.lifesteal}% of damage dealt · ${hits.length} procs hits`,
+    });
+  }
+  if (mpTotal > 0 && source.manasteal) {
+    const pool = options?.targetMp;
+    let detail = `${source.manasteal}% of damage dealt · ${hits.length} procs hits`;
+    if (pool != null && pool >= 0) {
+      detail =
+        mpPool === 0
+          ? `${source.manasteal}% · capped by monster MP ${pool}`
+          : `${source.manasteal}% of damage dealt · monster MP ${pool}`;
+    }
+    lines.push({
+      key: "manasteal",
+      label: "Manasteal",
+      perSecond: mpTotal / seconds,
+      detail,
+    });
+  }
+  return lines;
+}
+
 export function stunDebuffLine(
   source: Pick<CombatEntity, "stun" | "damage_type">,
 ): { key: string; label: string; detail: string } | null {
