@@ -1,6 +1,7 @@
 import {
   completeAttackMitigatedDamage,
   critDamageMultiplier,
+  expectedCompleteAttackMitigatedDamage,
   resolveSkillCompleteAttackHit,
   buildFormulationAutoCompleteAttack,
   formulationAutoHitWithStack,
@@ -203,20 +204,18 @@ describe("completeAttackDamage", () => {
       mode: { kind: "formulation", comboMult: 1, rogueStackBonus: 3 },
     });
     expect(stacked).toBe(
-      completeAttackMitigatedDamage({
+      expectedCompleteAttackMitigatedDamage({
         preComboAttack: 60,
         comboMult: 1,
-        variance: 1,
         mitigationMult: mit,
         forMult: 1,
         ampMult: 1,
       }),
     );
     const postMitigationStack =
-      completeAttackMitigatedDamage({
+      expectedCompleteAttackMitigatedDamage({
         preComboAttack: 57,
         comboMult: 1,
-        variance: 1,
         mitigationMult: mit,
         forMult: 1,
         ampMult: 1,
@@ -237,20 +236,18 @@ describe("completeAttackDamage", () => {
       mode: { kind: "formulation", comboMult: 1.6, rogueStackBonus: 0 },
     });
     expect(stacked).toBe(
-      completeAttackMitigatedDamage({
+      expectedCompleteAttackMitigatedDamage({
         preComboAttack: 57,
         comboMult: 1.6,
-        variance: 1,
         mitigationMult: mit,
         forMult: 1,
         ampMult: 1,
       }),
     );
     const postMitigationCombo =
-      completeAttackMitigatedDamage({
+      expectedCompleteAttackMitigatedDamage({
         preComboAttack: 57,
         comboMult: 1,
-        variance: 1,
         mitigationMult: mit,
         forMult: 1,
         ampMult: 1,
@@ -259,10 +256,9 @@ describe("completeAttackDamage", () => {
   });
 
   it("formulation auto stack uses complete_attack ceil not post-mitigation add", () => {
-    const baseline = completeAttackMitigatedDamage({
+    const baseline = expectedCompleteAttackMitigatedDamage({
       preComboAttack: 57,
       comboMult: 1,
-      variance: 1,
       mitigationMult: 1,
       forMult: 1,
       ampMult: 1,
@@ -276,10 +272,9 @@ describe("completeAttackDamage", () => {
       expectedCrit: false,
     });
     expect(formulationAutoHitWithStack(auto, 0)).toBe(
-      completeAttackMitigatedDamage({
+      expectedCompleteAttackMitigatedDamage({
         preComboAttack: 57,
         comboMult: 1.6,
-        variance: 1,
         mitigationMult: 1,
         forMult: 1,
         ampMult: 1,
@@ -287,16 +282,34 @@ describe("completeAttackDamage", () => {
     );
     const stacked = formulationAutoHitWithStack(auto, 3);
     expect(stacked).toBe(
-      completeAttackMitigatedDamage({
+      expectedCompleteAttackMitigatedDamage({
         preComboAttack: 60,
         comboMult: 1.6,
-        variance: 1,
         mitigationMult: 1,
         forMult: 1,
         ampMult: 1,
       }),
     );
     expect(stacked).not.toBe(baseline * 1.6 + 3);
+  });
+
+  it("formulation expected damage differs from variance=1 ceil when bias matters", () => {
+    const atMid = completeAttackMitigatedDamage({
+      preComboAttack: 57,
+      comboMult: 1.6,
+      variance: 1,
+      mitigationMult: 1,
+      forMult: 1,
+      ampMult: 1,
+    });
+    const expected = expectedCompleteAttackMitigatedDamage({
+      preComboAttack: 57,
+      comboMult: 1.6,
+      mitigationMult: 1,
+      forMult: 1,
+      ampMult: 1,
+    });
+    expect(expected).not.toBe(atMid);
   });
 
   it("pure skill damage is ceil(first_attack) ignoring combo and variance", () => {

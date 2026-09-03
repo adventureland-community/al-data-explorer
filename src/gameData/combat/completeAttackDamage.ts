@@ -64,6 +64,31 @@ export function completeAttackMitigatedDamage(input: CompleteAttackDamageInput):
   return Math.ceil(attack) || 0;
 }
 
+/** Midpoint samples over server variance U[0.9, 1.1] for formulation expectation. */
+const FORMULATION_VARIANCE_SAMPLES = 20;
+
+/**
+ * Expected complete_attack mitigated damage over variance U[0.9, 1.1].
+ * Ceil makes E[f(V)] ≠ f(1); formulation uses this instead of variance=1.
+ */
+export function expectedCompleteAttackMitigatedDamage(
+  input: Omit<CompleteAttackDamageInput, "variance">,
+): number {
+  if (input.oneHp) {
+    return completeAttackMitigatedDamage({ ...input, variance: 1 });
+  }
+  // Server: (attack && random*0.2) || 0 → variance stays 0.9 when attack is 0.
+  if (!(input.preComboAttack > 0)) {
+    return completeAttackMitigatedDamage({ ...input, variance: 0.9 });
+  }
+  let sum = 0;
+  for (let i = 0; i < FORMULATION_VARIANCE_SAMPLES; i++) {
+    const variance = 0.9 + (0.2 * (i + 0.5)) / FORMULATION_VARIANCE_SAMPLES;
+    sum += completeAttackMitigatedDamage({ ...input, variance });
+  }
+  return sum / FORMULATION_VARIANCE_SAMPLES;
+}
+
 /** Resolve auto-attack hit in event sim using server complete_attack ordering. */
 export function resolveAutoHitDamage(options: {
   attackBeforeMitigationBase: number;
@@ -101,7 +126,7 @@ export function resolveAutoHitDamage(options: {
   return { hit, critApplied };
 }
 
-/** Event rolls variance/crit; formulation uses expected crit and variance 1. */
+/** Event rolls variance/crit; formulation uses expected crit and E[complete_attack] over variance. */
 export type SkillCompleteAttackMode =
   | { kind: "formulation"; comboMult: number; rogueStackBonus: number }
   | { kind: "event"; comboMult: number; ampMult: number; rogueStackBonus: number };
@@ -200,10 +225,9 @@ export function resolveSkillCompleteAttackHit(input: SkillCompleteAttackInput): 
     return Math.ceil(firstAttack);
   }
 
-  return completeAttackMitigatedDamage({
+  const mitigatedInput = {
     preComboAttack,
     comboMult,
-    variance,
     mitigationMult: mitigationMultiplier(
       { damage_type: damageType, apiercing: source.apiercing, rpiercing: source.rpiercing },
       target,
@@ -211,6 +235,15 @@ export function resolveSkillCompleteAttackHit(input: SkillCompleteAttackInput): 
     ),
     forMult: targetFortitudeMult(target, attackerIsPlayer),
     ampMult,
+  };
+
+  if (mode.kind === "formulation") {
+    return expectedCompleteAttackMitigatedDamage(mitigatedInput);
+  }
+
+  return completeAttackMitigatedDamage({
+    ...mitigatedInput,
+    variance,
   });
 }
 
@@ -242,10 +275,9 @@ export function buildFormulationAutoCompleteAttack(args: {
     args.source.attack * (useCrit ? expectedCritAttackMultiplier(args.source) : 1);
   const forMult = targetFortitudeMult(args.target);
   const ampMult = incDmgAmpMult(args.target);
-  const baseline = completeAttackMitigatedDamage({
+  const baseline = expectedCompleteAttackMitigatedDamage({
     preComboAttack,
     comboMult: 1,
-    variance: 1,
     mitigationMult: args.mitigationMult,
     forMult,
     ampMult,
@@ -266,10 +298,9 @@ export function formulationAutoHitWithStack(
 ): number {
   if (auto.preComboAttack <= 0 || auto.landFactor <= 0) return 0;
   return (
-    completeAttackMitigatedDamage({
+    expectedCompleteAttackMitigatedDamage({
       preComboAttack: auto.preComboAttack + Math.max(0, rogueStackBonus),
       comboMult: auto.comboMult,
-      variance: 1,
       mitigationMult: auto.mitigationMult,
       forMult: auto.forMult,
       ampMult: auto.ampMult,
