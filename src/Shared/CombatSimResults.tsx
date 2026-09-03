@@ -1,5 +1,14 @@
 import { useMemo, useState } from "react";
-import { Box, Stack, Tab, Tabs, TextField, Typography, Divider } from "@mui/material";
+import {
+  Box,
+  LinearProgress,
+  Stack,
+  Tab,
+  Tabs,
+  TextField,
+  Typography,
+  Divider,
+} from "@mui/material";
 
 import type { CustomGData } from "../GDataContext";
 import type { DpsBreakdown } from "../gameData/combat/types";
@@ -73,7 +82,7 @@ function AuraTable({
 }) {
   return (
     <CombatSimMetricsTable
-      headers={["Name", "Uptime", "DPS", "Detail"]}
+      headers={["Name", "Uptime", "", "DPS", "Detail"]}
       empty={empty}
       rowCount={rows.length}
     >
@@ -83,6 +92,24 @@ function AuraTable({
             <ResultsRowLabel G={G} rowKey={row.key} label={row.label} />
           </td>
           <td className="num">{row.uptimePct != null ? `${row.uptimePct.toFixed(1)}%` : "—"}</td>
+          <td style={{ minWidth: 72, width: "18%" }}>
+            {row.uptimePct != null ? (
+              <LinearProgress
+                variant="determinate"
+                value={Math.max(0, Math.min(100, row.uptimePct))}
+                sx={{
+                  height: 8,
+                  borderRadius: 1,
+                  bgcolor: "action.hover",
+                  "& .MuiLinearProgress-bar": { bgcolor: "info.main" },
+                }}
+              />
+            ) : (
+              <Typography variant="caption" color="text.disabled">
+                —
+              </Typography>
+            )}
+          </td>
           <td className="num accent">{row.dps != null ? row.dps.toFixed(1) : "—"}</td>
           <td>
             <Typography variant="caption" color="text.secondary" title={row.detail || undefined}>

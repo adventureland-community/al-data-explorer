@@ -139,6 +139,67 @@ export function aggregateTimelineCastMetrics(log: CombatTimelineLog): TimelineCa
   return rows;
 }
 
+export type TimelineAuraUptime = {
+  key: string;
+  label: string;
+  side: "player" | "target";
+  uptimePct: number;
+  activeMs: number;
+};
+
+/** Union duration of [start,end) windows clamped to [0, durationMs]. */
+export function unionWindowDurationMs(
+  windows: { startMs: number; endMs: number }[],
+  durationMs: number,
+): number {
+  if (durationMs <= 0 || windows.length === 0) return 0;
+  const clamped = windows
+    .map((w) => ({
+      startMs: Math.max(0, Math.min(durationMs, w.startMs)),
+      endMs: Math.max(0, Math.min(durationMs, w.endMs)),
+    }))
+    .filter((w) => w.endMs > w.startMs)
+    .sort((a, b) => a.startMs - b.startMs || a.endMs - b.endMs);
+  if (clamped.length === 0) return 0;
+
+  let active = 0;
+  let curStart = clamped[0].startMs;
+  let curEnd = clamped[0].endMs;
+  for (let i = 1; i < clamped.length; i += 1) {
+    const w = clamped[i];
+    if (w.startMs <= curEnd) {
+      curEnd = Math.max(curEnd, w.endMs);
+    } else {
+      active += curEnd - curStart;
+      curStart = w.startMs;
+      curEnd = w.endMs;
+    }
+  }
+  active += curEnd - curStart;
+  return active;
+}
+
+/**
+ * Aggregate timeline aura windows into WowSims-style uptime % (player = buffs, target = debuffs).
+ */
+export function aggregateTimelineAuraUptime(log: CombatTimelineLog): TimelineAuraUptime[] {
+  const durationMs = Math.max(log.durationMs, 1);
+  const rows: TimelineAuraUptime[] = [];
+  for (const series of log.auras) {
+    const activeMs = unionWindowDurationMs(series.windows, durationMs);
+    if (activeMs <= 0) continue;
+    rows.push({
+      key: series.key,
+      label: series.label,
+      side: series.side,
+      activeMs,
+      uptimePct: (activeMs / durationMs) * 100,
+    });
+  }
+  rows.sort((a, b) => b.uptimePct - a.uptimePct || a.label.localeCompare(b.label));
+  return rows;
+}
+
 function castMetricsByKey(breakdown: DpsBreakdown): Map<string, TimelineCastMetrics> {
   const map = new Map<string, TimelineCastMetrics>();
   const log = breakdown.timelineLog;
@@ -147,6 +208,31 @@ function castMetricsByKey(breakdown: DpsBreakdown): Map<string, TimelineCastMetr
     map.set(row.key, row);
   }
   return map;
+}
+
+function auraUptimeByKey(
+  breakdown: DpsBreakdown,
+  side: "player" | "target",
+): Map<string, TimelineAuraUptime> {
+  const map = new Map<string, TimelineAuraUptime>();
+  const log = breakdown.timelineLog;
+  if (!log || log.auras.length === 0) return map;
+  for (const row of aggregateTimelineAuraUptime(log)) {
+    if (row.side !== side) continue;
+    map.set(row.key, row);
+  }
+  return map;
+}
+
+/** Prefer timeline-measured uptime when present; else parse detail strings. */
+function resolveAuraUptimePct(
+  key: string,
+  detail: string | undefined,
+  timeline: Map<string, TimelineAuraUptime>,
+): number | null {
+  const fromLog = timeline.get(key);
+  if (fromLog) return fromLog.uptimePct;
+  return parseUptimePercent(detail);
 }
 
 /** Build WowSims-style damage rows sorted by DPS descending. */
@@ -215,7 +301,9 @@ export type AuraRow = {
 };
 
 export function buildBuffRows(breakdown: DpsBreakdown): AuraRow[] {
+  const timeline = auraUptimeByKey(breakdown, "player");
   const rows: AuraRow[] = [];
+  const seen = new Set<string>();
   for (const line of breakdown.abilityLines ?? []) {
     if (!isBuffKey(line.key) && line.dps > 0) continue;
     if (!isBuffKey(line.key) && line.dps <= 0 && isSkillKey(line.key)) continue;
@@ -229,25 +317,55 @@ export function buildBuffRows(breakdown: DpsBreakdown): AuraRow[] {
         continue;
       }
     }
+    seen.add(line.key);
     rows.push({
       key: line.key,
       label: line.label,
       detail: line.detail ?? "",
-      uptimePct: parseUptimePercent(line.detail),
+      uptimePct: resolveAuraUptimePct(line.key, line.detail, timeline),
       dps: line.dps > 0 ? line.dps : null,
     });
   }
+  for (const aura of timeline.values()) {
+    if (seen.has(aura.key)) continue;
+    rows.push({
+      key: aura.key,
+      label: aura.label,
+      detail: `~${aura.uptimePct.toFixed(1)}% uptime (timeline)`,
+      uptimePct: aura.uptimePct,
+      dps: null,
+    });
+  }
+  rows.sort((a, b) => (b.uptimePct ?? -1) - (a.uptimePct ?? -1) || a.label.localeCompare(b.label));
   return rows;
 }
 
 export function buildDebuffRows(breakdown: DpsBreakdown): AuraRow[] {
-  return (breakdown.debuffLines ?? []).map((line) => ({
-    key: line.key,
-    label: line.label,
-    detail: line.detail,
-    uptimePct: parseUptimePercent(line.detail),
-    dps: null,
-  }));
+  const timeline = auraUptimeByKey(breakdown, "target");
+  const rows: AuraRow[] = [];
+  const seen = new Set<string>();
+  for (const line of breakdown.debuffLines ?? []) {
+    seen.add(line.key);
+    rows.push({
+      key: line.key,
+      label: line.label,
+      detail: line.detail,
+      uptimePct: resolveAuraUptimePct(line.key, line.detail, timeline),
+      dps: null,
+    });
+  }
+  for (const aura of timeline.values()) {
+    if (seen.has(aura.key)) continue;
+    rows.push({
+      key: aura.key,
+      label: aura.label,
+      detail: `~${aura.uptimePct.toFixed(1)}% uptime (timeline)`,
+      uptimePct: aura.uptimePct,
+      dps: null,
+    });
+  }
+  rows.sort((a, b) => (b.uptimePct ?? -1) - (a.uptimePct ?? -1) || a.label.localeCompare(b.label));
+  return rows;
 }
 
 export type CastRow = {

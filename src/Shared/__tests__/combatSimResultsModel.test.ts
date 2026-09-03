@@ -1,5 +1,6 @@
 import { DpsBreakdown } from "../../gameData/combat/types";
 import {
+  aggregateTimelineAuraUptime,
   aggregateTimelineCastMetrics,
   buildBuffRows,
   buildCastRows,
@@ -7,6 +8,7 @@ import {
   buildDebuffRows,
   buildLogRows,
   parseUptimePercent,
+  unionWindowDurationMs,
 } from "../combatSimResultsModel";
 
 const sample: DpsBreakdown = {
@@ -108,5 +110,55 @@ describe("combatSimResultsModel", () => {
     const casts = buildCastRows(withLog);
     expect(casts.find((r) => r.key === "auto")?.cpm).toBeCloseTo(2);
     expect(casts.find((r) => r.key === "skill:fireball")?.casts).toBe(1);
+  });
+
+  it("unions overlapping aura windows for uptime", () => {
+    expect(
+      unionWindowDurationMs(
+        [
+          { startMs: 0, endMs: 4000 },
+          { startMs: 2000, endMs: 6000 },
+          { startMs: 8000, endMs: 9000 },
+        ],
+        10_000,
+      ),
+    ).toBe(7000);
+  });
+
+  it("enriches buff/debuff uptime from timeline auras", () => {
+    const withLog: DpsBreakdown = {
+      ...sample,
+      timelineLog: {
+        durationMs: 10_000,
+        casts: [],
+        auras: [
+          {
+            key: "combo",
+            label: "Combo",
+            side: "player",
+            windows: [{ startMs: 0, endMs: 5000, ticks: [] }],
+          },
+          {
+            key: "burned",
+            label: "Burned",
+            side: "target",
+            windows: [
+              { startMs: 0, endMs: 4000, ticks: [] },
+              { startMs: 2000, endMs: 6000, ticks: [] },
+            ],
+          },
+        ],
+        resources: [],
+      },
+    };
+    const auraMetrics = aggregateTimelineAuraUptime(withLog.timelineLog!);
+    expect(auraMetrics.find((a) => a.key === "burned")?.uptimePct).toBeCloseTo(60);
+
+    const buffs = buildBuffRows(withLog);
+    expect(buffs.find((r) => r.key === "combo")?.uptimePct).toBeCloseTo(50);
+
+    const debuffs = buildDebuffRows(withLog);
+    expect(debuffs.find((r) => r.key === "poisoned")?.uptimePct).toBe(22);
+    expect(debuffs.find((r) => r.key === "burned")?.uptimePct).toBeCloseTo(60);
   });
 });
