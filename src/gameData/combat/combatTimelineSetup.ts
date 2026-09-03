@@ -396,6 +396,7 @@ export function buildCombatTimelineRun(
     escapistDowntimeMs: 0,
     escapistCount: 0,
     escapistAvoidCount: 0,
+    timelineEvents: [],
   };
 
   const potionConfig = resolvePotionSimConfig({

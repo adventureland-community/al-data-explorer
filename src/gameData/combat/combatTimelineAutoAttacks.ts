@@ -3,6 +3,7 @@ import { resolveAutoHitDamage } from "./completeAttackDamage";
 import { nextAutoAttackAt } from "./combatTimelineSchedule";
 import { applyTimelineOnHitProcs, targetAtHp } from "./combatTimelineHitProcs";
 import type { TimelineTickContext, TimelineTickState } from "./combatTimelineTickState";
+import { pushTimelineEvent } from "./combatTimelineEvents";
 import { INVIS_SNEAK_MULTIPLIER, dreturnSelfDamagePerHit } from "./fearAndSneak";
 import { recordMobbingComboProc, resolveHitComboMult } from "./comboMobbing";
 import { onHitSustain, rogueStackBonusAtHit, rogueStackMaxFromG } from "./hitModifiers";
@@ -37,6 +38,13 @@ export function processDueTimelineAutoAttacks(
     const outcome = rollOutgoingHitOutcome(ctx, ctx.source.damage_type, commenceAttack);
     if (!outcome.landed) {
       tickState.reflectionSelfDamageTotal += outcome.reflectionSelfDamage;
+      pushTimelineEvent(tickState.timelineEvents, {
+        tMs: attackT,
+        kind: "miss",
+        key: "auto",
+        label: "Auto attack",
+        damage: 0,
+      });
       tickState.nextAttackAt = nextAutoAttackAt(attackT, freq);
       applyEscapistAfterProjectileCommence({
         escapistActive: ctx.escapistActive ?? false,
@@ -180,6 +188,14 @@ export function processDueTimelineAutoAttacks(
         avoidChances: ctx.splashAvoidChancesPerTarget,
         oneHpPerTarget: ctx.splashOneHpPerTarget,
       },
+    });
+
+    pushTimelineEvent(tickState.timelineEvents, {
+      tMs: attackT,
+      kind: "auto",
+      key: "auto",
+      label: "Auto attack",
+      damage: hit,
     });
 
     tickState.nextAttackAt = nextAutoAttackAt(attackT, freq);

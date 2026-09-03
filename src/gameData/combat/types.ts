@@ -1,4 +1,5 @@
 import type { MonsterKey } from "typed-adventureland";
+import type { CombatTimelineEvent } from "./combatTimelineEvents";
 
 export type DamageType = "physical" | "magical" | "pure";
 
@@ -83,6 +84,11 @@ export type DpsBreakdown = {
   /** Set when breakdown comes from event simulation. */
   simDurationMs?: number;
   simIterations?: number;
+  /**
+   * Event-sim cast/hit markers for Results → Timeline (one iteration).
+   * Absent on formulation breakdowns.
+   */
+  timelineEvents?: CombatTimelineEvent[];
 };
 
 export type CombatSimOptions = {

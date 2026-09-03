@@ -11,6 +11,7 @@ import {
 } from "@mui/material";
 
 import type { DpsBreakdown } from "../gameData/combat/types";
+import { CombatSimTimeline } from "./CombatSimTimeline";
 import {
   RESULTS_TABS,
   type ResultsTabId,
@@ -21,6 +22,128 @@ import {
   buildLogRows,
   buildResourceRows,
 } from "./combatSimResultsModel";
+
+function MetricsTable({
+  headers,
+  children,
+  empty,
+  rowCount,
+}: {
+  headers: string[];
+  children: ReactNode;
+  empty: string;
+  rowCount: number;
+}) {
+  if (rowCount <= 0) {
+    return (
+      <Typography variant="body2" color="text.secondary" sx={{ py: 2 }}>
+        {empty}
+      </Typography>
+    );
+  }
+
+  return (
+    <Box
+      component="table"
+      sx={{
+        width: "100%",
+        borderCollapse: "collapse",
+        "& th": {
+          textAlign: "left",
+          fontSize: "0.7rem",
+          color: "text.secondary",
+          fontWeight: 600,
+          pb: 0.75,
+          borderBottom: 1,
+          borderColor: "divider",
+        },
+        "& td": {
+          py: 0.75,
+          verticalAlign: "top",
+          borderBottom: "1px solid",
+          borderColor: "divider",
+          fontSize: "0.8125rem",
+        },
+        "& td.num": {
+          fontVariantNumeric: "tabular-nums",
+          whiteSpace: "nowrap",
+          width: "1%",
+          pl: 1,
+        },
+        "& td.accent": { color: "success.light", fontWeight: 600 },
+        "& th:nth-of-type(n+2), & td.num": { textAlign: "right" },
+      }}
+    >
+      <thead>
+        <tr>
+          {headers.map((h) => (
+            <th key={h}>{h}</th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>{children}</tbody>
+    </Box>
+  );
+}
+
+function AuraTable({
+  rows,
+  empty,
+}: {
+  rows: {
+    key: string;
+    label: string;
+    detail: string;
+    uptimePct: number | null;
+    dps: number | null;
+  }[];
+  empty: string;
+}) {
+  return (
+    <MetricsTable
+      headers={["Name", "Uptime", "DPS", "Detail"]}
+      empty={empty}
+      rowCount={rows.length}
+    >
+      {rows.map((row) => (
+        <tr key={row.key}>
+          <td>
+            <Typography variant="body2">{row.label}</Typography>
+          </td>
+          <td className="num">{row.uptimePct != null ? `${row.uptimePct.toFixed(1)}%` : "—"}</td>
+          <td className="num accent">{row.dps != null ? row.dps.toFixed(1) : "—"}</td>
+          <td>
+            <Typography variant="caption" color="text.secondary" title={row.detail || undefined}>
+              {row.detail || "—"}
+            </Typography>
+          </td>
+        </tr>
+      ))}
+    </MetricsTable>
+  );
+}
+
+function Placeholder({ title, body }: { title: string; body: string }) {
+  return (
+    <Box
+      sx={{
+        py: 3,
+        px: 2,
+        border: 1,
+        borderColor: "divider",
+        borderRadius: 1,
+        bgcolor: "action.hover",
+      }}
+    >
+      <Typography variant="subtitle2" gutterBottom>
+        {title}
+      </Typography>
+      <Typography variant="body2" color="text.secondary">
+        {body}
+      </Typography>
+    </Box>
+  );
+}
 
 /**
  * WowSims-style Results sub-tabs for the combat sim.
@@ -259,17 +382,23 @@ export function CombatSimResults({
           </MetricsTable>
         )}
 
-        {tab === "timeline" && (
-          <Placeholder
-            title="Timeline"
-            body="WowSims draws a Gantt of casts, auras, and resources over one iteration (timeline.tsx). Our event sim already ticks; wiring a visual timeline is next once we expose a tick log from the sim."
-          />
-        )}
+        {tab === "timeline" &&
+          (breakdown.timelineEvents && breakdown.timelineEvents.length > 0 ? (
+            <CombatSimTimeline
+              events={breakdown.timelineEvents}
+              durationMs={breakdown.simDurationMs ?? 30_000}
+            />
+          ) : (
+            <Placeholder
+              title="Timeline"
+              body="Run Mode → Event sim (30s) → Simulate to record one fight's auto-attacks and skill casts. Aura windows and Replay HUD come after that (WowSims timeline.tsx / combat_replay.tsx)."
+            />
+          ))}
 
         {tab === "replay" && (
           <Placeholder
             title="Replay"
-            body="WowSims combat_replay.tsx plays back one fight with HUD, buffs, and resources. Needs the same tick / aura log as Timeline."
+            body="Needs the same tick log as Timeline. After Timeline markers feel solid, Replay can play them back with a simple HUD."
           />
         )}
 
@@ -313,128 +442,6 @@ export function CombatSimResults({
           </Stack>
         )}
       </Box>
-    </Box>
-  );
-}
-
-function AuraTable({
-  rows,
-  empty,
-}: {
-  rows: {
-    key: string;
-    label: string;
-    detail: string;
-    uptimePct: number | null;
-    dps: number | null;
-  }[];
-  empty: string;
-}) {
-  return (
-    <MetricsTable
-      headers={["Name", "Uptime", "DPS", "Detail"]}
-      empty={empty}
-      rowCount={rows.length}
-    >
-      {rows.map((row) => (
-        <tr key={row.key}>
-          <td>
-            <Typography variant="body2">{row.label}</Typography>
-          </td>
-          <td className="num">{row.uptimePct != null ? `${row.uptimePct.toFixed(1)}%` : "—"}</td>
-          <td className="num accent">{row.dps != null ? row.dps.toFixed(1) : "—"}</td>
-          <td>
-            <Typography variant="caption" color="text.secondary" title={row.detail || undefined}>
-              {row.detail || "—"}
-            </Typography>
-          </td>
-        </tr>
-      ))}
-    </MetricsTable>
-  );
-}
-
-function MetricsTable({
-  headers,
-  children,
-  empty,
-  rowCount,
-}: {
-  headers: string[];
-  children: ReactNode;
-  empty: string;
-  rowCount: number;
-}) {
-  if (rowCount <= 0) {
-    return (
-      <Typography variant="body2" color="text.secondary" sx={{ py: 2 }}>
-        {empty}
-      </Typography>
-    );
-  }
-
-  return (
-    <Box
-      component="table"
-      sx={{
-        width: "100%",
-        borderCollapse: "collapse",
-        "& th": {
-          textAlign: "left",
-          fontSize: "0.7rem",
-          color: "text.secondary",
-          fontWeight: 600,
-          pb: 0.75,
-          borderBottom: 1,
-          borderColor: "divider",
-        },
-        "& td": {
-          py: 0.75,
-          verticalAlign: "top",
-          borderBottom: "1px solid",
-          borderColor: "divider",
-          fontSize: "0.8125rem",
-        },
-        "& td.num": {
-          fontVariantNumeric: "tabular-nums",
-          whiteSpace: "nowrap",
-          width: "1%",
-          pl: 1,
-        },
-        "& td.accent": { color: "success.light", fontWeight: 600 },
-        "& th:nth-of-type(n+2), & td.num": { textAlign: "right" },
-      }}
-    >
-      <thead>
-        <tr>
-          {headers.map((h) => (
-            <th key={h}>{h}</th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>{children}</tbody>
-    </Box>
-  );
-}
-
-function Placeholder({ title, body }: { title: string; body: string }) {
-  return (
-    <Box
-      sx={{
-        py: 3,
-        px: 2,
-        border: 1,
-        borderColor: "divider",
-        borderRadius: 1,
-        bgcolor: "action.hover",
-      }}
-    >
-      <Typography variant="subtitle2" gutterBottom>
-        {title}
-      </Typography>
-      <Typography variant="body2" color="text.secondary">
-        {body}
-      </Typography>
     </Box>
   );
 }

@@ -455,5 +455,7 @@ export function buildCombatTimelineBreakdown(sim: CombatTimelineSimResult): DpsB
     unsimulatedEffects: eventUnsimulated.length ? eventUnsimulated : undefined,
     simDurationMs: durationMs,
     simIterations: hits,
+    timelineEvents:
+      tickState.timelineEvents.length > 0 ? tickState.timelineEvents.slice() : undefined,
   });
 }

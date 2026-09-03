@@ -2,6 +2,7 @@ import { FORMULATION_SKILL_HIT } from "./completeAttackDamage";
 import { applyFixedConditionDot, recordSkillConditionProc } from "./conditionModel";
 import { applyTimelineOnHitProcs, targetAtHp } from "./combatTimelineHitProcs";
 import type { TimelineTickContext, TimelineTickState } from "./combatTimelineTickState";
+import { pushTimelineEvent } from "./combatTimelineEvents";
 import type { SlotTimedSkill } from "./gearSkillDps";
 import { applySkillKillMpGain } from "./skillSustain";
 import { onHitSustain, rogueStackBonusAtHit, rogueStackMaxFromG } from "./hitModifiers";
@@ -19,6 +20,10 @@ import { attackUsesEscapistPort } from "./projectileAttacks";
 import { resolveMultiTargetSkillHits } from "./outgoingHitBlockRoll";
 import { rollSplashFromProcHits } from "./splashSecondary";
 import { invincibleBlocksHit } from "./targetInvincible";
+
+function skillTimelineLabel(ctx: TimelineTickContext, key: string): string {
+  return gSkill(ctx.G, key)?.name ?? key;
+}
 
 /** Process due skill casts at timeline time t (mutates tickState). */
 export function processTimelineSkillCasts(
@@ -52,6 +57,13 @@ export function processTimelineSkillCasts(
         "utility",
         ctx.onTargetCondition,
       );
+      pushTimelineEvent(tickState.timelineEvents, {
+        tMs: t,
+        kind: "skill",
+        key: skill.key,
+        label: skillTimelineLabel(ctx, skill.key),
+        damage: 0,
+      });
       tickState.nextSkillAt[skill.key] = t + skill.cooldownMs;
       continue;
     }
@@ -167,6 +179,13 @@ export function processTimelineSkillCasts(
     tickState.abilityDamage += dmg;
     tickState.abilityTotals[`skill:${skill.key}`] =
       (tickState.abilityTotals[`skill:${skill.key}`] ?? 0) + dmg;
+    pushTimelineEvent(tickState.timelineEvents, {
+      tMs: t,
+      kind: "skill",
+      key: skill.key,
+      label: skillTimelineLabel(ctx, skill.key),
+      damage: dmg,
+    });
     tickState.nextSkillAt[skill.key] = t + skill.cooldownMs;
     applyEscapistAfterProjectileCommence({
       escapistActive: skillEscapist,

@@ -121,6 +121,7 @@ export function baseTimelineTickState(
     escapistDowntimeMs: 0,
     escapistCount: 0,
     escapistAvoidCount: 0,
+    timelineEvents: [],
     ...overrides,
   };
 }

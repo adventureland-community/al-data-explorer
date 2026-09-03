@@ -8,6 +8,7 @@ import type { HitDamageTarget } from "./estimateHitDamage";
 import type { KillBuffEventState } from "./killBuffEventSim";
 import type { MergedTimedSkill } from "./mergedTimedSkills";
 import type { PlayerOutgoingEventSim } from "./playerOutgoingEventSim";
+import type { CombatTimelineEvent } from "./combatTimelineEvents";
 import type { CombatEntity } from "./types";
 import type { TotalDpsOptions } from "./totalDpsTypes";
 import type { EscapistContext } from "./projectileAttacks";
@@ -59,6 +60,8 @@ export type TimelineTickState = {
   /** Sum of combo multipliers applied on dynamic mobbing proc hits (autos + proccing skills). */
   mobbingComboMultSum: number;
   mobbingComboProcCount: number;
+  /** WowSims-style cast/hit log for the Results Timeline tab. */
+  timelineEvents: CombatTimelineEvent[];
 };
 
 /** Read-only timeline context built once before the main loop. */
