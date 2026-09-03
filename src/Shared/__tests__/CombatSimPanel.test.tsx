@@ -10,6 +10,11 @@ import { matrixItemAtLevel } from "../../gameData/combat/resolveCombatStats";
 const G = JSON.parse(readFileSync(join(process.cwd(), "public/data.json"), "utf8"));
 const mage = { className: "mage", ...G.classes.mage };
 
+/** Open a WowSims-style Results sub-tab (Damage / Buffs / Debuffs / …). */
+function openResultsTab(name: RegExp) {
+  fireEvent.click(screen.getByRole("tab", { name }));
+}
+
 function renderPanel(potionSim = DEFAULT_POTION_SIM, onPotionSimChange = jest.fn()) {
   return render(
     <GDataContext.Provider value={G}>
@@ -122,6 +127,7 @@ describe("CombatSimPanel monster ability debuffs", () => {
       </GDataContext.Provider>,
     );
 
+    openResultsTab(/^Debuffs$/i);
     expect(screen.getByText(/Deepfreezed/i)).toBeInTheDocument();
   });
 
@@ -140,6 +146,7 @@ describe("CombatSimPanel monster ability debuffs", () => {
       </GDataContext.Provider>,
     );
 
+    openResultsTab(/^Debuffs$/i);
     expect(screen.getByText(/Full Guard/i)).toBeInTheDocument();
   });
 
@@ -158,6 +165,7 @@ describe("CombatSimPanel monster ability debuffs", () => {
       </GDataContext.Provider>,
     );
 
+    openResultsTab(/^Debuffs$/i);
     expect(screen.getAllByTitle(/on hit from target/i).length).toBeGreaterThanOrEqual(2);
     expect(screen.getAllByText(/Poison/i).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText(/Cursed/i)).toBeInTheDocument();
@@ -178,6 +186,7 @@ describe("CombatSimPanel monster ability debuffs", () => {
       </GDataContext.Provider>,
     );
 
+    openResultsTab(/^Debuffs$/i);
     expect(screen.getAllByText(/Stunned/i).length).toBeGreaterThanOrEqual(1);
   });
 
@@ -271,7 +280,8 @@ describe("CombatSimPanel rogue pcoat poison", () => {
       </GDataContext.Provider>,
     );
 
-    expect(screen.getByText(/Poisonous/i)).toBeInTheDocument();
+    openResultsTab(/^Debuffs$/i);
+    expect(screen.getAllByText(/Poisonous/i).length).toBeGreaterThan(0);
     expect(screen.getByTitle(/% proc · pcoat poisonous buff/i)).toBeInTheDocument();
   });
 });
@@ -295,6 +305,7 @@ describe("CombatSimPanel harpy warp_on_hit", () => {
       </GDataContext.Provider>,
     );
 
+    openResultsTab(/^Damage$/i);
     expect(screen.getByText(/Warp on hit/i)).toBeInTheDocument();
     expect(screen.getByTitle(/chase/i)).toBeInTheDocument();
   });
@@ -318,6 +329,7 @@ describe("CombatSimPanel mage entangle debuffs", () => {
       </GDataContext.Provider>,
     );
 
+    openResultsTab(/^Debuffs$/i);
     expect(screen.getAllByText(/Tangled/i)).toHaveLength(1);
   });
 });
@@ -367,9 +379,12 @@ describe("CombatSimPanel escapist tinyp", () => {
       </GDataContext.Provider>,
     );
 
+    openResultsTab(/^Damage$/i);
     expect(screen.getByTitle(/triggering hit avoided/i)).toBeInTheDocument();
     fireEvent.click(screen.getByLabelText(/fieldgen dampening/i));
+    openResultsTab(/^Debuffs$/i);
     expect(screen.getByTitle(/fieldgen0 within 300 range/i)).toBeInTheDocument();
+    openResultsTab(/^Damage$/i);
     expect(screen.queryByTitle(/triggering hit avoided/i)).not.toBeInTheDocument();
   });
 });
@@ -420,7 +435,8 @@ describe("CombatSimPanel heal weapons", () => {
 
     expect(screen.getByText(/TOTAL DPS/i)).toBeInTheDocument();
     expect(screen.getAllByText("0.0").length).toBeGreaterThan(0);
-    expect(screen.getByText(/Cupid/i)).toBeInTheDocument();
+    openResultsTab(/^Buffs$/i);
+    expect(screen.getAllByText(/Cupid/i).length).toBeGreaterThan(0);
     expect(screen.getByTitle(/Heal attacks restore HP/i)).toBeInTheDocument();
   });
 });

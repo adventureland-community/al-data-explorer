@@ -9,7 +9,6 @@ import {
   Box,
   Button,
   Chip,
-  Divider,
   FormControl,
   InputLabel,
   MenuItem,
@@ -28,6 +27,7 @@ import { ItemInfo, MonsterKey, SlotType } from "typed-adventureland";
 import { useMemo, useState } from "react";
 
 import { CustomGData } from "../GDataContext";
+import { CombatSimResults } from "./CombatSimResults";
 import {
   DpsBreakdown,
   chargeBuffFrequencyBonus,
@@ -205,105 +205,12 @@ function DpsResults({
   targetName: string;
   compact?: boolean;
 }) {
+  if (!compact) {
+    return <CombatSimResults breakdown={breakdown} targetName={targetName} />;
+  }
   return (
     <Box sx={{ mt: 1 }}>
       <HeroDps value={breakdown.totalDps} label={`TOTAL DPS vs ${targetName}`} />
-
-      {!compact && (
-        <Box sx={{ mt: 1.25 }}>
-          <StatRow label="Auto attack" value={breakdown.autoAttackDps.toFixed(1)} />
-          {breakdown.abilityDps > 0 && (
-            <StatRow label="Abilities" value={breakdown.abilityDps.toFixed(1)} />
-          )}
-          {(breakdown.splashDps ?? 0) > 0 && (
-            <StatRow label="Splash (nearby)" value={(breakdown.splashDps ?? 0).toFixed(1)} />
-          )}
-          {breakdown.splashLines?.map((line) => (
-            <StatRow
-              key={line.key}
-              label={`  ${line.label}`}
-              value={line.dps.toFixed(1)}
-              hint={line.detail}
-            />
-          ))}
-          {breakdown.abilityLines?.map((line) => (
-            <StatRow
-              key={line.key}
-              label={`  ${line.label}`}
-              value={line.dps.toFixed(1)}
-              hint={line.detail ?? "Estimated ability contribution"}
-            />
-          ))}
-          {breakdown.debuffLines?.map((line) => (
-            <StatRow key={line.key} label={`  ${line.label}`} value="—" hint={line.detail} />
-          ))}
-          {breakdown.sustainLines?.map((line) => (
-            <StatRow
-              key={line.key}
-              label={`  ${line.label}`}
-              value={`${line.perSecond.toFixed(1)}/s`}
-              hint={line.detail}
-            />
-          ))}
-          {breakdown.riskLines?.map((line) => (
-            <StatRow
-              key={line.key}
-              label={`  ${line.label}`}
-              value={
-                line.key === "goldsteal" || line.key === "gold"
-                  ? `${line.perSecond.toFixed(1)} gold/s`
-                  : `${line.perSecond.toFixed(1)}/s`
-              }
-              hint={line.detail}
-            />
-          ))}
-          {breakdown.unsimulatedEffects?.map((fx) => (
-            <StatRow key={fx.key} label={`  ${fx.label}`} value="—" hint={fx.reason} />
-          ))}
-          <Divider sx={{ my: 0.75 }} />
-          <StatRow
-            label="Hit damage"
-            value={breakdown.hitDamage.toFixed(1)}
-            hint="Expected per auto-attack after mitigation"
-          />
-          <StatRow
-            label="Mitigation"
-            value={`${(breakdown.mitigationMult * 100).toFixed(1)}%`}
-            hint="Damage multiplier after armor/resistance and piercing"
-          />
-          {breakdown.hitsToKill != null && (
-            <StatRow label="Hits to kill" value={String(breakdown.hitsToKill)} />
-          )}
-          {breakdown.secondsToKill != null && (
-            <StatRow
-              label="Time to kill"
-              value={`${breakdown.secondsToKill.toFixed(1)}s`}
-              hint={
-                breakdown.monsterHealPerSecond
-                  ? `Net of ${breakdown.monsterHealPerSecond.toFixed(0)} monster heal/s`
-                  : "HP ÷ total DPS"
-              }
-            />
-          )}
-          {breakdown.secondsToKill == null &&
-            breakdown.monsterHealPerSecond != null &&
-            breakdown.monsterHealPerSecond > 0 && (
-              <StatRow
-                label="Time to kill"
-                value="—"
-                hint={`Monster heals ${breakdown.monsterHealPerSecond.toFixed(0)}/s ≥ your DPS`}
-              />
-            )}
-          {breakdown.simDurationMs != null && (
-            <StatRow
-              label="Sim"
-              value={`${breakdown.simIterations ?? 0} hits / ${(
-                breakdown.simDurationMs / 1000
-              ).toFixed(0)}s`}
-            />
-          )}
-        </Box>
-      )}
     </Box>
   );
 }
