@@ -465,8 +465,19 @@ export function proccingPlayerHitFrequency(
   autoFrequency: number,
   skillLines: { key: string; dps: number }[] | undefined,
   splashTargetCount = 0,
+  attackShareSkillKey?: string,
 ): number {
-  return autoFrequency + proccingSkillLineHitFrequency(G, skillLines, splashTargetCount);
+  let autoProcFrequency = autoFrequency;
+  if (attackShareSkillKey) {
+    const skill = gSkill(G, attackShareSkillKey);
+    if (!skill?.procs) {
+      autoProcFrequency = 0;
+    } else {
+      autoProcFrequency =
+        autoFrequency * skillHitsPerCast(G, attackShareSkillKey, splashTargetCount);
+    }
+  }
+  return autoProcFrequency + proccingSkillLineHitFrequency(G, skillLines, splashTargetCount);
 }
 
 export function rogueStackDpsBoost(args: {

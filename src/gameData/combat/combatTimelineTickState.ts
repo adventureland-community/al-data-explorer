@@ -120,6 +120,10 @@ export type TimelineTickContext = {
   restoreMpAttr0: number;
   /** Attack-share skill replacing autos (3shot, piercingshot, …) for consume_mp. */
   attackShareSkillKey?: string;
+  /** commence_attack count per attack swing (3shot multi-target). */
+  attackShareHitsPerSwing?: number;
+  /** G.skills[attackShare].procs — false skips lifesteal/burn/splash on the swing. */
+  attackShareProcs?: boolean;
   /** Target is G.monsters.*.humanoid — skill consume_mp ×5 for restore_mp. */
   humanoidSkillTarget?: boolean;
   attackMpCostAt: (time: number) => number;

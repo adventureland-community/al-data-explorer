@@ -114,7 +114,13 @@ export {
   collectModeledTargetConditionKeys,
   type ModeledTargetDebuffOptions,
 } from "./targetDebuffs";
-export { resolveBestAutoSwing, isAttackShareMultiTargetSkill } from "./attackShareDps";
+export {
+  resolveBestAutoSwing,
+  isAttackShareMultiTargetSkill,
+  attackShareHitsPerSwing,
+  attackShareSwingProcs,
+  attackShareTargetCount,
+} from "./attackShareDps";
 export {
   merchantCanAutoAttack,
   applyMerchantAutoAttackGate,

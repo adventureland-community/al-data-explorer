@@ -1,12 +1,17 @@
 import type { ItemInfo, SlotType } from "typed-adventureland";
 import { CustomGData } from "../../GDataContext";
 import { estimateHitDamage, type HitDamageTarget } from "./estimateHitDamage";
+import { gSkill, type SkillEntry, type SkillKey } from "./gIndexTypes";
+import { skillHitsPerCast } from "./skillMpCost";
 import { skillSlotRequirementsMet, skillWtypeMatches } from "./skillRequirements";
 import { hostileSkillBlockedByImmunity } from "./targetImmunity";
 import type { CombatEntity, CombatSimOptions } from "./types";
-import type { SkillEntry, SkillKey } from "./gIndexTypes";
 
-function multiTargetCount(skillKey: string, skill: SkillEntry, splashTargetCount: number): number {
+export function attackShareTargetCount(
+  skillKey: string,
+  skill: SkillEntry,
+  splashTargetCount: number,
+): number {
   const maxTargets = skill.max_targets ?? (skillKey === "3shot" ? 3 : skillKey === "5shot" ? 5 : 1);
   if (maxTargets <= 1) return 1;
   return 1 + Math.min(maxTargets - 1, Math.max(0, splashTargetCount));
@@ -19,7 +24,7 @@ function swingDamageForSkill(
   target: HitDamageTarget,
   splashTargetCount: number,
   simOptions?: CombatSimOptions,
-): { damage: number; damageBeforeReflection: number; mitigationMult: number } {
+): { damage: number; damageBeforeReflection: number; mitigationMult: number; targets: number } {
   const mult = skill.damage_multiplier ?? 1;
   const skillSource: CombatEntity = { ...source };
 
@@ -37,11 +42,12 @@ function swingDamageForSkill(
     // Server only attaches crit when G.skills[atype].procs is set (fanofknives has no procs).
     expectedCrit: Boolean(skill.procs) && simOptions?.expectedCrit !== false,
   });
-  const targets = multiTargetCount(skillKey, skill, splashTargetCount);
+  const targets = attackShareTargetCount(skillKey, skill, splashTargetCount);
   return {
     damage: baseHit * mult * targets,
     damageBeforeReflection: damageBeforeReflection * mult * targets,
     mitigationMult,
+    targets,
   };
 }
 
@@ -51,6 +57,25 @@ export function isAttackShareMultiTargetSkill(skill: SkillEntry): boolean {
   return Boolean(skill.multi || skill.max_targets);
 }
 
+/**
+ * complete_attack count per attack-cooldown swing when an attack-share skill replaces autos.
+ * Plain autos → 1. Proccing multi-shot → N (each target is its own commence).
+ */
+export function attackShareHitsPerSwing(
+  G: CustomGData,
+  skillKey: string | undefined,
+  splashTargetCount = 0,
+): number {
+  if (!skillKey) return 1;
+  return Math.max(1, skillHitsPerCast(G, skillKey, splashTargetCount));
+}
+
+/** Whether the attack-share swing copies info.procs (lifesteal, burn, explosion, …). */
+export function attackShareSwingProcs(G: CustomGData, skillKey: string | undefined): boolean {
+  if (!skillKey) return true;
+  return Boolean(gSkill(G, skillKey)?.procs);
+}
+
 export type ResolvedAutoSwing = {
   perSwingDamage: number;
   damageBeforeReflection: number;
@@ -58,6 +83,10 @@ export type ResolvedAutoSwing = {
   skillKey?: string;
   skillLabel?: string;
   skillDetail?: string;
+  /** commence_attack resolutions per swing (3shot → up to 3). */
+  hitsPerSwing?: number;
+  /** G.skills[skill].procs — false for fanofknives. */
+  procs?: boolean;
 };
 
 /**
@@ -84,6 +113,8 @@ export function resolveBestAutoSwing(
     perSwingDamage: plain.damage,
     damageBeforeReflection: plain.damageBeforeReflection,
     mitigationMult: plain.mitigationMult,
+    hitsPerSwing: 1,
+    procs: true,
   };
 
   for (const [key, skill] of Object.entries(G.skills) as [SkillKey, SkillEntry][]) {
@@ -99,7 +130,7 @@ export function resolveBestAutoSwing(
     const swing = swingDamageForSkill(key, skill, source, target, splashTargetCount, simOptions);
     if (swing.damage <= best.perSwingDamage) continue;
 
-    const targets = multiTargetCount(key, skill, splashTargetCount);
+    const { targets } = swing;
     const mult = skill.damage_multiplier ?? 1;
     const targetNote = targets > 1 ? ` · ${targets} targets` : "";
     const pierceNote = skill.apiercing ? ` · +${skill.apiercing} AP` : "";
@@ -111,6 +142,8 @@ export function resolveBestAutoSwing(
       skillKey: key,
       skillLabel: skill.name ?? key,
       skillDetail: `${mult}× attack${pierceNote}${targetNote} (replaces autos)`,
+      hitsPerSwing: targets,
+      procs: Boolean(skill.procs),
     };
   }
 

@@ -130,7 +130,8 @@ export function resolveAttackSwingMpCost(
  * MP consumed per cast (after mp_reduction; before restore_mp).
  * Cleave: commence_attack sets first=true each AoE hit and bills 2% attack MP per
  * target, then use_skill consume_mp(gSkill.mp) once.
- * 3shot/5shot/fanofknives/shadowstrike: commence mp_mult is 0; use_skill bills G.mp once.
+ * 3shot/5shot/fanofknives/shadowstrike: commence mp_mult is 0; use_skill bills G.mp once
+ * (3shot/5shot/fanofknives with costTarget → humanoid; shadowstrike PvE reftarget null).
  * Other skills: G.skills[key].mp in commence_attack only.
  */
 export function resolveSkillCastMpCost(

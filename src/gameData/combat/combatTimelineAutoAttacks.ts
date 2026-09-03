@@ -155,75 +155,87 @@ export function processDueTimelineAutoAttacks(
       }
     }
 
-    const sustain = onHitSustain(ctx.source, hit, hpBeforeAuto, tickState.targetMpRemaining);
-    tickState.sustainHp += sustain.lifestealHp;
-    tickState.manastealMpTotal += sustain.manastealMp;
-    if (sustain.targetMpRemaining != null) {
-      tickState.targetMpRemaining = sustain.targetMpRemaining;
-    }
-    if (mpState && sustain.manastealMp > 0) {
-      mpState.current = Math.min(mpState.max, mpState.current + sustain.manastealMp);
-    }
+    // Attack-share multi-target (3shot/5shot): each target is its own commence_attack
+    // with info.procs. fanofknives has no procs → no lifesteal / burn / splash.
+    const swingProcs = ctx.attackShareProcs !== false;
+    const hitsPerSwing = Math.max(1, ctx.attackShareHitsPerSwing ?? 1);
+    if (swingProcs && hit > 0) {
+      const perTargetHit = hit / hitsPerSwing;
+      for (let i = 0; i < hitsPerSwing; i++) {
+        const sustain = onHitSustain(
+          ctx.source,
+          perTargetHit,
+          hpBeforeAuto,
+          tickState.targetMpRemaining,
+        );
+        tickState.sustainHp += sustain.lifestealHp;
+        tickState.manastealMpTotal += sustain.manastealMp;
+        if (sustain.targetMpRemaining != null) {
+          tickState.targetMpRemaining = sustain.targetMpRemaining;
+        }
+        if (mpState && sustain.manastealMp > 0) {
+          mpState.current = Math.min(mpState.max, mpState.current + sustain.manastealMp);
+        }
 
-    const procTarget = targetAtHp(ctx.target, hpBeforeAuto);
-    const procOutcome = applyTimelineOnHitProcs({
-      hitDamage: hit,
-      t: attackT,
-      procTarget,
-      burns: tickState.burns,
-      burnAbility: ctx.burnAbility,
-      G: ctx.G,
-      source: ctx.source,
-      abilities: ctx.abilities,
-      rng: ctx.rng,
-      forcePoison: ctx.forcePoison,
-      mapKey: ctx.options?.mapKey,
-      abilityTotals: tickState.abilityTotals,
-      debuffProcCounts: tickState.debuffProcCounts,
-      onTargetCondition: ctx.onTargetCondition,
-      sugarrushUntil: tickState.sugarrushUntil,
-      sugarrushDuration: ctx.sugarrushDuration,
-    });
-    tickState.burns = procOutcome.burns;
-    tickState.abilityDamage += procOutcome.extraAbilityDamage;
-    if (procOutcome.sugarrushUntil > tickState.sugarrushUntil) {
-      const label = ctx.G.conditions?.sugarrush?.name ?? "Sugar Rush";
-      applyTimelineAura(
-        tickState.timelineAuras,
-        "sugarrush",
-        label,
-        "player",
-        attackT,
-        procOutcome.sugarrushUntil,
-      );
-    }
-    tickState.sugarrushUntil = procOutcome.sugarrushUntil;
-    if (hit > 0) {
-      ctx.playerOutgoingEvent?.onProcHit(attackT, true);
-    }
+        const procTarget = targetAtHp(ctx.target, hpBeforeAuto);
+        const procOutcome = applyTimelineOnHitProcs({
+          hitDamage: perTargetHit,
+          t: attackT,
+          procTarget,
+          burns: tickState.burns,
+          burnAbility: ctx.burnAbility,
+          G: ctx.G,
+          source: ctx.source,
+          abilities: ctx.abilities,
+          rng: ctx.rng,
+          forcePoison: ctx.forcePoison,
+          mapKey: ctx.options?.mapKey,
+          abilityTotals: tickState.abilityTotals,
+          debuffProcCounts: tickState.debuffProcCounts,
+          onTargetCondition: ctx.onTargetCondition,
+          sugarrushUntil: tickState.sugarrushUntil,
+          sugarrushDuration: ctx.sugarrushDuration,
+        });
+        tickState.burns = procOutcome.burns;
+        tickState.abilityDamage += procOutcome.extraAbilityDamage;
+        if (procOutcome.sugarrushUntil > tickState.sugarrushUntil) {
+          const label = ctx.G.conditions?.sugarrush?.name ?? "Sugar Rush";
+          applyTimelineAura(
+            tickState.timelineAuras,
+            "sugarrush",
+            label,
+            "player",
+            attackT,
+            procOutcome.sugarrushUntil,
+          );
+        }
+        tickState.sugarrushUntil = procOutcome.sugarrushUntil;
+        ctx.playerOutgoingEvent?.onProcHit(attackT, true);
 
-    const splashRoll = rollSplashFromProcHits({
-      primaryHitPerTarget: hit,
-      landedHits: 1,
-      factorsPerTarget: ctx.splashFactorsPerTarget,
-      ctx: {
-        rng: ctx.rng,
-        avoidChances: ctx.splashAvoidChancesPerTarget,
-        oneHpPerTarget: ctx.splashOneHpPerTarget,
-      },
-    });
-    tickState.splashDamage += splashRoll.total;
-    const splashSustain = applySplashSustainHits({
-      source: ctx.source,
-      secondaryDamages: splashRoll.secondaryDamages,
-      secondaryCount: ctx.splashFactorsPerTarget.length,
-      splashHpRemaining: tickState.splashHpRemaining,
-      splashMpRemaining: tickState.splashMpRemaining,
-    });
-    tickState.sustainHp += splashSustain.sustainHp;
-    tickState.manastealMpTotal += splashSustain.manastealMp;
-    if (mpState && splashSustain.manastealMp > 0) {
-      mpState.current = Math.min(mpState.max, mpState.current + splashSustain.manastealMp);
+        const splashRoll = rollSplashFromProcHits({
+          primaryHitPerTarget: perTargetHit,
+          landedHits: 1,
+          factorsPerTarget: ctx.splashFactorsPerTarget,
+          ctx: {
+            rng: ctx.rng,
+            avoidChances: ctx.splashAvoidChancesPerTarget,
+            oneHpPerTarget: ctx.splashOneHpPerTarget,
+          },
+        });
+        tickState.splashDamage += splashRoll.total;
+        const splashSustain = applySplashSustainHits({
+          source: ctx.source,
+          secondaryDamages: splashRoll.secondaryDamages,
+          secondaryCount: ctx.splashFactorsPerTarget.length,
+          splashHpRemaining: tickState.splashHpRemaining,
+          splashMpRemaining: tickState.splashMpRemaining,
+        });
+        tickState.sustainHp += splashSustain.sustainHp;
+        tickState.manastealMpTotal += splashSustain.manastealMp;
+        if (mpState && splashSustain.manastealMp > 0) {
+          mpState.current = Math.min(mpState.max, mpState.current + splashSustain.manastealMp);
+        }
+      }
     }
 
     pushTimelineEvent(tickState.timelineEvents, {

@@ -51,10 +51,16 @@ export function rotationProccingHitFrequency(
   source: CombatEntity,
   target: HitDamageTarget,
   autoFrequency: number,
-  options: RotationProccingHitOptions,
+  options: RotationProccingHitOptions & { attackShareSkillKey?: string },
 ): number {
   const lines = collectRotationProccingSkillLines(G, source, target, options);
-  return proccingPlayerHitFrequency(G, autoFrequency, lines, options.splashTargetCount ?? 0);
+  return proccingPlayerHitFrequency(
+    G,
+    autoFrequency,
+    lines,
+    options.splashTargetCount ?? 0,
+    options.attackShareSkillKey,
+  );
 }
 
 /**

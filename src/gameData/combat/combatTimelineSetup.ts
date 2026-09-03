@@ -565,6 +565,8 @@ export function buildCombatTimelineRun(
     burnAbility,
     restoreMpAttr0,
     attackShareSkillKey: autoSwing?.skillKey,
+    attackShareHitsPerSwing: autoSwing?.hitsPerSwing ?? 1,
+    attackShareProcs: autoSwing?.procs ?? true,
     humanoidSkillTarget: Boolean(target.humanoid),
     attackMpCostAt,
     currentFreq,

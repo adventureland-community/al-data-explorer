@@ -7,7 +7,11 @@ import {
   sugarrushAttackMpCostDeltaWeighted,
 } from "./conditionModel";
 import { estimateHitDamage, type HitDamageTarget } from "./estimateHitDamage";
-import { resolveSimAttackMpCost, resolveAttackSwingMpConsumes } from "./skillMpCost";
+import {
+  resolveSimAttackMpCost,
+  resolveAttackSwingMpConsumes,
+  skillHitsPerCast,
+} from "./skillMpCost";
 import {
   buildSustainLines,
   buildSustainLinesFromProcHits,
@@ -32,7 +36,7 @@ import {
   estimateMonsterDisabledUptime,
   playerPoisonedFrequencyMultiplier,
 } from "./gConditions";
-import { resolveBestAutoSwing } from "./attackShareDps";
+import { resolveBestAutoSwing, attackShareSwingProcs } from "./attackShareDps";
 import {
   attackShareOverlayDescriptor,
   fearOverlayDescriptor,
@@ -558,6 +562,15 @@ export function estimateTotalDps(
   // Burn intensity uses mitigated expected hit (complete_attack → add_condition burned), not raw attack.
   const attackStatMult = attackMultFromBuff * fearMult;
   const abilityHitDamage = hitDamage * attackMultFromBuff;
+  const attackShareHits = Math.max(
+    1,
+    attackShareSkillKey
+      ? skillHitsPerCast(G, attackShareSkillKey, options?.splashTargetCount ?? 0)
+      : 1,
+  );
+  const attackShareProcs = attackShareSwingProcs(G, attackShareSkillKey);
+  const perTargetAbilityHit =
+    attackShareProcs && attackShareHits > 1 ? abilityHitDamage / attackShareHits : abilityHitDamage;
 
   const poisonousBuffUptime = poisonousBuffUptimeFromSimOptions(
     G,
@@ -643,6 +656,7 @@ export function estimateTotalDps(
     freq,
     skillLines,
     options?.splashTargetCount ?? 0,
+    attackShareSkillKey,
   );
 
   const skillSourceForProcs =
@@ -668,6 +682,8 @@ export function estimateTotalDps(
           mitigationMult,
           restoreMpAttr0: abilities.restore_mp?.attr0,
           attackShareSkillKey,
+          attackShareHitsPerSwing: attackShareHits,
+          attackShareProcs,
           humanoidSkillTarget: Boolean(effectiveTarget.humanoid),
         })
       : undefined;
@@ -680,7 +696,7 @@ export function estimateTotalDps(
       simDurationMs,
       G,
       mapProc: mapProcMultipliers(G, options?.mapKey),
-      hitDamage: abilityHitDamage,
+      hitDamage: perTargetAbilityHit,
       poisonousBuffUptime,
       procHitFrequency,
       proccingHitSchedule,
@@ -751,7 +767,7 @@ export function estimateTotalDps(
     options,
     // Server splash is on every complete_attack first-hit with procs (autos + proccing skills).
     skillRotationOn ? procHitFrequency : freq,
-    skillRotationOn ? abilityHitDamage : hitDamage,
+    skillRotationOn ? perTargetAbilityHit : hitDamage,
   );
   const splashTargetCount = options?.splashTargetCount ?? 0;
   const splashSecondariesForSustain =

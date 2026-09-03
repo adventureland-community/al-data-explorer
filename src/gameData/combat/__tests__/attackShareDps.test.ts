@@ -64,6 +64,9 @@ describe("resolveBestAutoSwing", () => {
       splashTargetCount: 2,
     });
     expect(mobbing.perSwingDamage).toBeGreaterThan(solo.perSwingDamage);
+    expect(mobbing.skillKey).toBe("3shot");
+    expect(mobbing.hitsPerSwing).toBe(3);
+    expect(mobbing.procs).toBe(true);
   });
 });
 
@@ -91,6 +94,35 @@ describe("attack-share in estimateTotalDps", () => {
     const plain = estimateTotalDps(stats, armored, G, gear, { classKey: "ranger" });
     expect(withShare.abilityLines?.some((l) => l.key === "skill:piercingshot")).toBe(true);
     expect(withShare.autoAttackDps).toBeGreaterThan(plain.autoAttackDps);
+  });
+
+  it("3shot multi-target scales lifesteal with nearby commence_attack hits", () => {
+    const leech = { ...stats, lifesteal: 20 };
+    const mpCost = (stats as { mp_cost?: number }).mp_cost ?? 1;
+    const solo = estimateTotalDps(leech, ent, G, gear, {
+      classKey: "ranger",
+      useSkillRotation: true,
+      playerLevel: 80,
+      mainhandWtype: "bow",
+      splashTargetCount: 0,
+      playerMp: leech.mp,
+      playerAttackMpCost: mpCost,
+    });
+    const pack = estimateTotalDps(leech, ent, G, gear, {
+      classKey: "ranger",
+      useSkillRotation: true,
+      playerLevel: 80,
+      mainhandWtype: "bow",
+      splashTargetCount: 2,
+      playerMp: leech.mp,
+      playerAttackMpCost: mpCost,
+    });
+    expect(pack.abilityLines?.some((l) => l.key === "skill:3shot")).toBe(true);
+    const lsSolo = solo.sustainLines?.find((l) => l.key === "lifesteal")?.perSecond ?? 0;
+    const lsPack = pack.sustainLines?.find((l) => l.key === "lifesteal")?.perSecond ?? 0;
+    // Fear from the pack cuts attack, but three proccing commence_attacks still beat a solo auto.
+    expect(lsPack).toBeGreaterThan(lsSolo);
+    expect(pack.sustainLines?.find((l) => l.key === "lifesteal")?.detail).toMatch(/procs/);
   });
 });
 
@@ -124,6 +156,7 @@ describe("fanofknives belt requirement", () => {
       gear: { mainhand: dagger },
     });
     expect(withBelt.skillKey).toBe("fanofknives");
+    expect(withBelt.procs).toBe(false);
     expect(withoutBelt.skillKey).not.toBe("fanofknives");
   });
 

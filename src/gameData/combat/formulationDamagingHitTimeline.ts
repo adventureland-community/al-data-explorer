@@ -33,6 +33,10 @@ export type FormulationDamagingHitTimelineOptions = RotationProccingHitOptions &
   /** Attack-share skill replacing autos for consume_mp. */
   attackShareSkillKey?: string;
   humanoidSkillTarget?: boolean;
+  /** commence_attack count per attack swing when attack-share is multi-target. */
+  attackShareHitsPerSwing?: number;
+  /** G.skills[attackShare].procs — false skips sustain/proc ticks. */
+  attackShareProcs?: boolean;
   /** Mobbing / static combo for complete_attack when baking rogue stack into autos. */
   comboMult: number;
   mitigationMult: number;
@@ -171,9 +175,16 @@ export function buildDamagingHitTimeline(
         ? formulationAutoHitWithStack(autoCompleteAttack, stackBonus)
         : autoHitDamage;
       commitStackIfLanded(hitDamage);
-      ticks.push({ atMs: t, hitDamage, procs: true });
+      const swingProcs = options.attackShareProcs !== false;
+      const hitsPerSwing = Math.max(1, options.attackShareHitsPerSwing ?? 1);
+      const perTarget = hitDamage / hitsPerSwing;
+      if (swingProcs) {
+        for (let i = 0; i < hitsPerSwing; i++) {
+          ticks.push({ atMs: t, hitDamage: perTarget, procs: true });
+          applyHitSustain(perTarget);
+        }
+      }
       spendAttackMp();
-      applyHitSustain(hitDamage);
       nextAutoAt = nextAutoAttackAt(t, autoFrequency);
     }
 
