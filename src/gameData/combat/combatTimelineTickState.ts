@@ -74,6 +74,12 @@ export type TimelineTickContext = {
   mpState?: { current: number; max: number };
   oneHp: boolean;
   hitMult: number;
+  /** Armor/resistance multiplier only (complete_attack mitigation step). */
+  mitigationMult: number;
+  /** Player vs target FOR multiplier (complete_attack dmg_mult). */
+  forMult: number;
+  /** Konami target-lock mismatch zeros dealt damage (complete_attack). */
+  konamiLocked: boolean;
   comboMult: number;
   /** Auto hit at comboMult=1 (dynamic mobbing applies combo per hit in event sim). */
   baseAutoHit: number;

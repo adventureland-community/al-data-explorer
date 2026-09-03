@@ -478,6 +478,35 @@ describe("formulation vs event sim parity", () => {
     expect(eventProcs).toBeGreaterThanOrEqual(formRate * (stats.frequency ?? 0) * (simMs / 1000) * 0.5);
   });
 
+  it("crit ranger vs armored target aligns formulation and event sim", () => {
+    const ranger = { className: "ranger", ...G.classes.ranger };
+    const gear = { mainhand: matrixItemAtLevel("bow", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: ranger,
+      level: 80,
+      gear,
+      G,
+    });
+    const critStats = { ...stats, crit: 80, critdamage: 50 };
+    const armored = { ...monsterToCombatEntity(G.monsters.armadillo), armor: 600 };
+    const base = {
+      classKey: "ranger" as const,
+      durationMs: simMs,
+      playerLevel: 80,
+      mainhandWtype: "bow",
+      playerMp: critStats.mp,
+      playerAttackMpCost: critStats.mp_cost,
+    };
+    const formulation = estimateTotalDps(critStats, armored, G, gear, base);
+    const event = estimateTotalDps(critStats, armored, G, gear, {
+      ...base,
+      mode: "event",
+      rng: seededRng(0x600d),
+    });
+    expect(formulation.totalDps).toBeGreaterThan(0);
+    expect(event.totalDps / formulation.totalDps).toBeCloseTo(1, 1);
+  });
+
   it("rogue firestars burn DPS aligns formulation stacked sim with event sim", () => {
     const rogue = { className: "rogue", ...G.classes.rogue };
     const gear = { mainhand: matrixItemAtLevel("firestars", 0) };

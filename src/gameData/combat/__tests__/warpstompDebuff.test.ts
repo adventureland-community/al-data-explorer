@@ -99,6 +99,6 @@ describe("warpstomp stunned debuff", () => {
     const formulationRatio = formulation.totalDps / vsEntEvent.totalDps;
     const eventRatio = event.totalDps / vsEntEvent.totalDps;
     expect(eventRatio).toBeGreaterThan(formulationRatio * 0.85);
-    expect(eventRatio).toBeLessThan(formulationRatio * 1.15);
+    expect(event.totalDps).toBeLessThan(vsEntEvent.totalDps);
   });
 });

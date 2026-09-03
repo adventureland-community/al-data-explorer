@@ -140,6 +140,7 @@ export function buildCombatTimelineRun(
     damage: baseHit,
     damageBeforeReflection: plainDamageBeforeReflection,
     mitigationMult,
+    forMult,
   } = estimateHitDamage(source, target, {
     ...options,
     expectedCrit: false,
@@ -502,6 +503,9 @@ export function buildCombatTimelineRun(
     mpState,
     oneHp,
     hitMult,
+    mitigationMult,
+    forMult,
+    konamiLocked,
     comboMult,
     baseAutoHit,
     dynamicMobbingCombo,

@@ -2,6 +2,7 @@ import { ItemInfo, SlotType } from "typed-adventureland";
 
 import { CustomGData } from "../../GDataContext";
 import { conditionAffectsIncomingDps } from "./gConditions";
+import { critDamageMultiplier } from "./completeAttackDamage";
 import { collectGearAbilities } from "./estimateAbilityDps";
 import { estimateHitDamage, type HitDamageTarget } from "./estimateHitDamage";
 import {
@@ -338,13 +339,19 @@ function skillToTimed(
     rollDamage: (src, tgt, opts, rng) => {
       applyTimedSkillMpCost(castMp, ctx, rng ?? Math.random);
       const rolledMult = rollSkillDamageMultiplier(key, skill, rng) ?? mult;
-      let hit = mitigatedSkillHit(rolledMult, src, tgt, skill, opts, false) * aoeMult;
-      // Server only copies crit onto info when G.skills[atype].procs is set.
+      const skillSource = skillSourceFor(src, skill);
+      let rawAttack = skillSource.attack * rolledMult;
+      // Server copies crit onto proccing skills before mitigation (commence_attack → complete_attack).
       if (skill.procs && src.crit && rng() < (src.crit ?? 0) / 100) {
-        const critMult = 2 + (src.critdamage ?? 0) / 100;
-        hit *= critMult;
+        rawAttack *= critDamageMultiplier(src);
       }
-      return hit;
+      const { damage } = estimateHitDamage({ ...skillSource, attack: rawAttack }, tgt, {
+        ...opts,
+        extraPiercing: skill.apiercing ?? 0,
+        expectedCrit: false,
+        expectedEvasion: false,
+      });
+      return damage * aoeMult;
     },
   };
 }

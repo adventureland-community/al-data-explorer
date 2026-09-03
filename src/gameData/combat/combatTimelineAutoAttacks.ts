@@ -1,3 +1,5 @@
+import { applyKonamiDamageGate } from "./konamiCombat";
+import { resolveAutoHitDamage } from "./completeAttackDamage";
 import { nextAutoAttackAt } from "./combatTimelineSchedule";
 import { applyTimelineOnHitProcs, targetAtHp } from "./combatTimelineHitProcs";
 import type { TimelineTickContext, TimelineTickState } from "./combatTimelineTickState";
@@ -40,6 +42,16 @@ export function processDueTimelineAutoAttacks(
       continue;
     }
 
+    const ampMult = ctx.targetAmpMultAt(attackT);
+    const postHitMult =
+      ctx.playerOutgoingMultAt(attackT).attackMultiplier * ctx.killBuffEvent.outputMult(attackT);
+
+    let rogueStackBonus = 0;
+    if (ctx.options?.classKey === "rogue" && !ctx.oneHp) {
+      tickState.rogueHitIndex += 1;
+      rogueStackBonus = rogueStackBonusAtHit(tickState.rogueHitIndex, rogueStackMaxFromG(ctx.G));
+    }
+
     let hitScale = 1;
     if (ctx.merchantPreCapAttack != null && tickState.goldRemaining != null) {
       const merchantHit = merchantHitWithGold(ctx.merchantPreCapAttack, tickState.goldRemaining);
@@ -47,37 +59,33 @@ export function processDueTimelineAutoAttacks(
       tickState.goldSpentTotal += merchantHit.goldSpent;
       tickState.goldRemaining = merchantHit.goldRemaining;
     }
-    const outputMult = ctx.killBuffEvent.outputMult(attackT);
-    let hit = (ctx.dynamicMobbingCombo ? ctx.baseAutoHit : ctx.scaledBaseHit) * variance * hitScale * outputMult;
+
+    const { hit: resolvedHit } = resolveAutoHitDamage({
+      attackBeforeMitigationBase: ctx.attackBeforeMitigationBase,
+      comboMult: comboMultThisHit,
+      variance,
+      mitigationMult: ctx.mitigationMult,
+      forMult: ctx.forMult,
+      ampMult,
+      source: ctx.source,
+      rng: ctx.rng,
+      oneHp: ctx.oneHp,
+      rogueStackBonus,
+    });
+
+    let hit = applyKonamiDamageGate(resolvedHit * hitScale * postHitMult, ctx.konamiLocked);
     if (ctx.dynamicMobbingCombo) {
-      hit *= comboMultThisHit;
       recordMobbingComboProc(tickState, ctx.dynamicMobbingCombo, comboMultThisHit);
     }
-    hit *= ctx.playerOutgoingMultAt(attackT).attackMultiplier;
-    hit *= ctx.targetAmpMultAt(attackT);
+
+    if (rogueStackBonus > 0) {
+      tickState.rogueStackBonusDamage += rogueStackBonus * ctx.hitMult;
+    }
 
     if (ctx.sneakCooldownMs > 0 && attackT >= tickState.nextSneakAt) {
       tickState.sneakBonusDamage += hit * (INVIS_SNEAK_MULTIPLIER - 1);
       hit *= INVIS_SNEAK_MULTIPLIER;
       tickState.nextSneakAt = attackT + ctx.sneakCooldownMs;
-    }
-
-    if (ctx.source.crit && ctx.rng() < ctx.source.crit / 100) {
-      const critMult = 2 + (ctx.source.critdamage ?? 0) / 100;
-      hit *= critMult;
-      if (ctx.oneHp) {
-        hit = 2;
-      }
-    } else if (ctx.oneHp) {
-      hit = 1;
-    }
-
-    if (ctx.options?.classKey === "rogue" && !ctx.oneHp) {
-      tickState.rogueHitIndex += 1;
-      const stackBonus =
-        rogueStackBonusAtHit(tickState.rogueHitIndex, rogueStackMaxFromG(ctx.G)) * ctx.hitMult;
-      tickState.rogueStackBonusDamage += stackBonus;
-      hit += stackBonus;
     }
 
     if (invincibleBlocksHit(ctx.target, ctx.source.damage_type)) {
@@ -94,7 +102,7 @@ export function processDueTimelineAutoAttacks(
     if (hit > 0) {
       tickState.remainingHp = Math.max(0, tickState.remainingHp - hit);
     }
-    ctx.killBuffEvent.recordAutoHit(hit, outputMult);
+    ctx.killBuffEvent.recordAutoHit(hit, postHitMult);
     tickState.hits += 1;
     tickState.dreturnSelfDamageTotal += dreturnSelfDamagePerHit(
       ctx.source,

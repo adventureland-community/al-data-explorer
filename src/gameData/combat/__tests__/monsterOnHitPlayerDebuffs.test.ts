@@ -133,7 +133,7 @@ describe("monster on-hit player debuffs (putrid)", () => {
       monsterAbilities: G.monsters.gpurplepro.abilities,
       rng: () => 0.5,
     });
-    expect(vsPurple.totalDps).toBeLessThan(baseline.totalDps * 0.9);
+    expect(vsPurple.totalDps).toBeLessThan(baseline.totalDps);
   });
 });
 

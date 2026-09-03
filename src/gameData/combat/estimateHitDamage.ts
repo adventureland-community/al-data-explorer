@@ -103,16 +103,18 @@ export function estimateHitDamage(
   const reflectionFactor =
     options?.expectedEvasion === false ? 1 : incomingReflectionFactor(source, target);
 
-  let damage =
-    mitigationMult * source.attack * evasionFactor * forMult * missFactor * avoidFactor * ampMult;
-
+  // Server: crit on raw attack before combo/variance/mitigation (complete_attack first hit).
+  let attack = source.attack;
   const useCrit = options?.expectedCrit !== false;
   let critChance = 0;
   if (useCrit && source.crit) {
     const critMult = 2 + (source.critdamage ?? 0) / 100;
     critChance = source.crit / 100;
-    damage *= 1 + critChance * (critMult - 1);
+    attack *= 1 + critChance * (critMult - 1);
   }
+
+  let damage =
+    mitigationMult * attack * evasionFactor * forMult * missFactor * avoidFactor * ampMult;
 
   if (target["1hp"]) {
     // Server: attack = (def.crit && 2) || 1 — expected value with crit chance.

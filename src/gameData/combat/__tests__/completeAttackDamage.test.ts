@@ -1,0 +1,68 @@
+import { completeAttackMitigatedDamage, critDamageMultiplier } from "../completeAttackDamage";
+import { damageMultiplier } from "../damageMultiplier";
+import { estimateHitDamage } from "../estimateHitDamage";
+
+describe("completeAttackDamage", () => {
+  it("matches server ceil ordering: crit before mitigation", () => {
+    const mitigationMult = 0.55;
+    const preComboAttack = 57 * critDamageMultiplier({ critdamage: 0 });
+    const withCeil = completeAttackMitigatedDamage({
+      preComboAttack,
+      comboMult: 1,
+      variance: 1,
+      mitigationMult,
+      forMult: 1,
+      critApplied: true,
+    });
+    const withoutCritCeil = completeAttackMitigatedDamage({
+      preComboAttack: 57,
+      comboMult: 1,
+      variance: 1,
+      mitigationMult,
+      forMult: 1,
+    });
+    const critAfterMitigation = Math.ceil(Math.ceil(57 * mitigationMult) * critDamageMultiplier({ critdamage: 0 }));
+    expect(withCeil).toBe(Math.ceil(Math.ceil(57 * 2) * mitigationMult));
+    expect(withCeil).not.toBe(critAfterMitigation);
+    expect(withCeil).toBeGreaterThan(withoutCritCeil);
+  });
+
+  it("estimateHitDamage applies expected crit before mitigation", () => {
+    const source = {
+      attack: 100,
+      frequency: 1,
+      damage_type: "physical" as const,
+      crit: 100,
+      critdamage: 0,
+    };
+    const target = { armor: 400, resistance: 0 };
+    const mitigated = damageMultiplier(400);
+    const { damage } = estimateHitDamage(source, target, { expectedEvasion: false });
+    expect(damage).toBeCloseTo(Math.ceil(100 * 2 * mitigated), 0);
+  });
+
+  it("1hp targets collapse to 2 on crit", () => {
+    expect(
+      completeAttackMitigatedDamage({
+        preComboAttack: 9999,
+        comboMult: 1,
+        variance: 1,
+        mitigationMult: 0.1,
+        forMult: 1,
+        oneHp: true,
+        critApplied: true,
+      }),
+    ).toBe(2);
+    expect(
+      completeAttackMitigatedDamage({
+        preComboAttack: 9999,
+        comboMult: 1,
+        variance: 1,
+        mitigationMult: 0.1,
+        forMult: 1,
+        oneHp: true,
+        critApplied: false,
+      }),
+    ).toBe(1);
+  });
+});
