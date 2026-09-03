@@ -7,6 +7,10 @@ import {
   outgoingReflectionRisk,
   playerReflectionReturnDps,
 } from "../index";
+import {
+  expectedCompleteAttackMitigatedDamage,
+  expectedOverCompleteAttackVariance,
+} from "../completeAttackDamage";
 import { resolveCombatStatsFromLoadout, matrixItemAtLevel } from "../resolveCombatStats";
 import { collectSkillUtilityDebuffSchedules } from "../timedSkillRotation";
 import {
@@ -609,7 +613,17 @@ describe("reflection helpers", () => {
       { reflection: 30 },
       { attack: 1000, frequency: 2, damage_type: "magical" },
     );
-    expect(magical?.dps).toBeCloseTo(0.3 * 1000 * 2, 5);
+    const core = expectedOverCompleteAttackVariance((rewriteVariance) =>
+      expectedCompleteAttackMitigatedDamage({
+        preComboAttack: Math.ceil(1000 * rewriteVariance) || 0,
+        comboMult: 1,
+        mitigationMult: 1,
+        forMult: 1,
+        ampMult: 1,
+      }),
+    );
+    expect(magical?.dps).toBeCloseTo(0.3 * core * 2, 5);
+    expect(magical?.dps).not.toBeCloseTo(0.3 * 1000 * 2, 5);
     expect(
       playerReflectionReturnDps(
         { reflection: 30 },

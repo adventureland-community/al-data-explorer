@@ -2,6 +2,10 @@ import type { ItemInfo, SlotType } from "typed-adventureland";
 
 import type { CustomGData } from "../../GDataContext";
 import type { PlayerStatBucket } from "./applyItemStats";
+import {
+  expectedCompleteAttackMitigatedDamage,
+  expectedOverCompleteAttackVariance,
+} from "./completeAttackDamage";
 import { damageMultiplier } from "./damageMultiplier";
 import { avoidanceHitFactor, incDmgAmpMult, targetFortitudeMult } from "./hitModifiers";
 import { estimateIncomingClassBuffModifiers } from "./incomingPlayerModifiers";
@@ -40,9 +44,9 @@ export function resolveOutgoingPlayerReflection(
 
 /**
  * Expected DPS dealt back to a magical monster when player reflection procs.
- * Server complete_attack: on resistance-defense reflect, rewrite attack ≈ monster.attack
- * (variance averages to 1), swap roles, then land as magical vs monster resistance with
- * pierce = player.rpiercing + spawn info.rpiercing (monster).
+ * Server complete_attack: rewrite attack = ceil(i_attack × variance), swap roles, then
+ * complete_attack again as magical vs monster resistance
+ * (pierce = player.rpiercing + spawn info.rpiercing).
  */
 export function playerReflectionReturnDps(
   player: Pick<CombatEntity, "reflection" | "rpiercing">,
@@ -74,10 +78,19 @@ export function playerReflectionReturnDps(
   const avoidFactor = avoidanceHitFactor(monster);
   const ampMult = incDmgAmpMult(monster);
 
-  let hitDamage = monsterAttack * mit * forMult * avoidFactor * ampMult;
-  if (monster["1hp"]) {
-    hitDamage = 1;
-  }
+  const landed = monster["1hp"]
+    ? 1
+    : expectedOverCompleteAttackVariance((rewriteVariance) => {
+        const rewritten = Math.ceil(monsterAttack * rewriteVariance) || 0;
+        return expectedCompleteAttackMitigatedDamage({
+          preComboAttack: rewritten,
+          comboMult: 1,
+          mitigationMult: mit,
+          forMult,
+          ampMult,
+        });
+      });
+  const hitDamage = landed * avoidFactor;
 
   const dps = hitDamage * frequency * chance;
   if (dps <= 0) return null;
