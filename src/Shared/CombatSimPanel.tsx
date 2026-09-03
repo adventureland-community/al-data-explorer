@@ -398,7 +398,7 @@ export function CombatSimPanel({
 
   const [simMode, setSimMode] = useState<"formulation" | "event">("formulation");
   const [eventBreakdown, setEventBreakdown] = useState<DpsBreakdown | null>(null);
-  const [tab, setTab] = useState<"outgoing" | "incoming">("outgoing");
+  const [tab, setTab] = useState<"settings" | "results" | "incoming">("settings");
   const [internalMshieldOverride, setInternalMshieldOverride] = useState<boolean | undefined>(
     undefined,
   );
@@ -800,18 +800,19 @@ export function CombatSimPanel({
             )}
           </>
         ) : (
-          <Box
-            sx={{
-              display: "grid",
-              gap: 2,
-              gridTemplateColumns: { xs: "1fr", md: "minmax(280px, 1fr) minmax(320px, 1.15fr)" },
-              alignItems: "start",
-            }}
-          >
-            <Stack spacing={1.25}>
-              <MonsterTargetPicker G={G} value={targetMonster} onChange={setTargetMonster} />
-              {combatStats && <CombatStatChips stats={combatStats} />}
-              <FormControl fullWidth size="small">
+          <Stack spacing={1.5}>
+            <Box
+              sx={{
+                display: "grid",
+                gap: 1.25,
+                gridTemplateColumns: {
+                  xs: "1fr",
+                  sm: "minmax(160px, 220px) minmax(140px, 1fr) auto",
+                },
+                alignItems: "center",
+              }}
+            >
+              <FormControl size="small">
                 <InputLabel id="combat-mode-label">Mode</InputLabel>
                 <Select
                   labelId="combat-mode-label"
@@ -830,111 +831,34 @@ export function CombatSimPanel({
                 <Button
                   variant="contained"
                   size="small"
-                  fullWidth
                   startIcon={<AutoFixHighIcon />}
                   onClick={runEventSim}
+                  sx={{ justifySelf: { sm: "start" } }}
                 >
                   Simulate
                 </Button>
               )}
-              <Tabs
-                value={tab}
-                onChange={(_, v) => setTab(v)}
-                variant="fullWidth"
-                sx={{ minHeight: 36, "& .MuiTab-root": { minHeight: 36, py: 0.5 } }}
-              >
-                <Tab value="outgoing" label="Outgoing" />
-                <Tab value="incoming" label="Incoming" />
-              </Tabs>
-              {tab === "outgoing" && breakdown && (
-                <DpsResults breakdown={breakdown} targetName={monster.name ?? targetMonster} />
-              )}
-              {tab === "incoming" && incomingPanel}
-              {statWeights.length > 0 && (
-                <Accordion disableGutters elevation={0} sx={{ bgcolor: "transparent" }}>
-                  <AccordionSummary expandIcon={<ExpandMoreIcon />} sx={{ minHeight: 36, px: 0 }}>
-                    <Typography variant="caption" color="text.secondary">
-                      Stat weights (DPS per +10)
-                    </Typography>
-                  </AccordionSummary>
-                  <AccordionDetails sx={{ px: 0, pt: 0 }}>
-                    {statWeights.map((row) => (
-                      <StatRow
-                        key={row.stat}
-                        label={row.label}
-                        value={`+${row.dpsPer10.toFixed(1)}`}
-                        hint={`+${row.dpsPerPoint.toFixed(2)} per point`}
-                      />
-                    ))}
-                  </AccordionDetails>
-                </Accordion>
-              )}
-              <Box sx={{ display: "flex", alignItems: "flex-start", gap: 0.75 }}>
-                <ShieldIcon sx={{ fontSize: 16, color: "text.secondary", mt: 0.2 }} />
-                <Typography variant="caption" color="text.secondary">
-                  Quick mode uses expected crit. Event sim rolls variance, crits, and ability procs
-                  over 30 seconds.
-                </Typography>
-              </Box>
-            </Stack>
-            <Stack spacing={1.25}>
-              <Box
-                sx={{
-                  display: "grid",
-                  gap: 1.25,
-                  gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" },
-                }}
-              >
-                <TextField
-                  size="small"
-                  type="number"
-                  label="Monster level"
-                  value={monsterLevel}
-                  inputProps={{ min: 1, max: 100, step: 1 }}
-                  onChange={(e) => {
-                    const n = Number(e.target.value);
-                    setMonsterLevel(Number.isFinite(n) && n >= 1 ? Math.floor(n) : 1);
-                  }}
-                  helperText="Server caps combat scaling at level 12"
-                />
-                {procMaps.length > 0 && (
-                  <FormControl size="small" fullWidth>
-                    <InputLabel id="combat-sim-map-label">Map (proc rates)</InputLabel>
-                    <Select
-                      labelId="combat-sim-map-label"
-                      label="Map (proc rates)"
-                      value={mapKey ?? ""}
-                      onChange={(e) => {
-                        const v = e.target.value as string;
-                        setMapKey(v || undefined);
-                      }}
-                    >
-                      <MenuItem value="">
-                        <em>Default (1× freeze/poison/burn)</em>
-                      </MenuItem>
-                      {procMaps.map((row) => (
-                        <MenuItem key={row.key} value={row.key}>
-                          {row.name} · freeze {row.multipliers.freeze}× · burn{" "}
-                          {row.multipliers.burn}×
-                          {row.multipliers.poison !== 1
-                            ? ` · poison ${row.multipliers.poison}×`
-                            : ""}
-                        </MenuItem>
-                      ))}
-                    </Select>
-                  </FormControl>
-                )}
-              </Box>
-              <FormControlLabel
-                control={
-                  <Switch
-                    size="small"
-                    checked={monsterGrow}
-                    onChange={(_, checked) => setMonsterGrow(checked)}
+              {breakdown && (
+                <Box sx={{ gridColumn: { xs: "1", sm: "3" }, minWidth: 140 }}>
+                  <HeroDps
+                    value={breakdown.totalDps}
+                    label={`TOTAL DPS vs ${monster.name ?? targetMonster}`}
                   />
-                }
-                label="Grow-pack scaling"
-              />
+                </Box>
+              )}
+            </Box>
+            {combatStats && <CombatStatChips stats={combatStats} />}
+            <Tabs
+              value={tab}
+              onChange={(_, v) => setTab(v)}
+              variant="fullWidth"
+              sx={{ minHeight: 36, "& .MuiTab-root": { minHeight: 36, py: 0.5 } }}
+            >
+              <Tab value="settings" label="Settings" />
+              <Tab value="results" label="Results" />
+              <Tab value="incoming" label="Incoming" />
+            </Tabs>
+            {tab === "settings" && (
               <CombatSimOutgoingControls
                 G={G}
                 characterClass={characterClass}
@@ -944,9 +868,106 @@ export function CombatSimPanel({
                 state={outgoingState}
                 actions={outgoingActions}
                 splashRadiusHint={splashRadiusHint}
+                encounterSlot={
+                  <Stack spacing={1.25} sx={{ mb: 1 }}>
+                    <MonsterTargetPicker G={G} value={targetMonster} onChange={setTargetMonster} />
+                    <Box
+                      sx={{
+                        display: "grid",
+                        gap: 1.25,
+                        gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" },
+                      }}
+                    >
+                      <TextField
+                        size="small"
+                        type="number"
+                        label="Monster level"
+                        value={monsterLevel}
+                        inputProps={{ min: 1, max: 100, step: 1 }}
+                        onChange={(e) => {
+                          const n = Number(e.target.value);
+                          setMonsterLevel(Number.isFinite(n) && n >= 1 ? Math.floor(n) : 1);
+                        }}
+                        helperText="Server caps combat scaling at level 12"
+                      />
+                      {procMaps.length > 0 && (
+                        <FormControl size="small" fullWidth>
+                          <InputLabel id="combat-sim-map-label">Map (proc rates)</InputLabel>
+                          <Select
+                            labelId="combat-sim-map-label"
+                            label="Map (proc rates)"
+                            value={mapKey ?? ""}
+                            onChange={(e) => {
+                              const v = e.target.value as string;
+                              setMapKey(v || undefined);
+                            }}
+                          >
+                            <MenuItem value="">
+                              <em>Default (1× freeze/poison/burn)</em>
+                            </MenuItem>
+                            {procMaps.map((row) => (
+                              <MenuItem key={row.key} value={row.key}>
+                                {row.name} · freeze {row.multipliers.freeze}× · burn{" "}
+                                {row.multipliers.burn}×
+                                {row.multipliers.poison !== 1
+                                  ? ` · poison ${row.multipliers.poison}×`
+                                  : ""}
+                              </MenuItem>
+                            ))}
+                          </Select>
+                        </FormControl>
+                      )}
+                    </Box>
+                    <FormControlLabel
+                      control={
+                        <Switch
+                          size="small"
+                          checked={monsterGrow}
+                          onChange={(_, checked) => setMonsterGrow(checked)}
+                        />
+                      }
+                      label="Grow-pack scaling"
+                    />
+                  </Stack>
+                }
               />
-            </Stack>
-          </Box>
+            )}
+            {tab === "results" && breakdown && (
+              <DpsResults breakdown={breakdown} targetName={monster.name ?? targetMonster} />
+            )}
+            {tab === "results" && !breakdown && (
+              <Typography variant="body2" color="text.secondary">
+                No estimate yet. Pick a class and gear on the planner, then read Results here.
+              </Typography>
+            )}
+            {tab === "incoming" && incomingPanel}
+            {statWeights.length > 0 && tab === "settings" && (
+              <Accordion disableGutters elevation={0} sx={{ bgcolor: "transparent" }}>
+                <AccordionSummary expandIcon={<ExpandMoreIcon />} sx={{ minHeight: 36, px: 0 }}>
+                  <Typography variant="caption" color="text.secondary">
+                    Stat weights (DPS per +10)
+                  </Typography>
+                </AccordionSummary>
+                <AccordionDetails sx={{ px: 0, pt: 0 }}>
+                  {statWeights.map((row) => (
+                    <StatRow
+                      key={row.stat}
+                      label={row.label}
+                      value={`+${row.dpsPer10.toFixed(1)}`}
+                      hint={`+${row.dpsPerPoint.toFixed(2)} per point`}
+                    />
+                  ))}
+                </AccordionDetails>
+              </Accordion>
+            )}
+            <Box sx={{ display: "flex", alignItems: "flex-start", gap: 0.75 }}>
+              <ShieldIcon sx={{ fontSize: 16, color: "text.secondary", mt: 0.2 }} />
+              <Typography variant="caption" color="text.secondary">
+                Settings is Encounter / Consumables / Buffs / Rotation. Results is Damage through
+                Replay. Quick mode uses expected crit; Event sim rolls a 30s fight.
+              </Typography>
+            </Box>
+          </Stack>
         )}
       </Stack>
     </Paper>

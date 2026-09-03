@@ -253,3 +253,72 @@ export function buildTimelineLanesFromCasts(events: CombatTimelineEvent[]): Time
     resources: [],
   }).filter((l): l is TimelineCastLane => l.kind === "cast");
 }
+
+/** Linear interpolate a resource series at fight time (Replay HUD). */
+export function sampleResourceAt(series: TimelineResourceSeries | undefined, tMs: number): number {
+  if (!series || series.samples.length === 0) return 0;
+  const { samples } = series;
+  if (tMs <= samples[0].tMs) return samples[0].value;
+  let prev = samples[0];
+  for (let i = 1; i < samples.length; i += 1) {
+    const next = samples[i];
+    if (tMs <= next.tMs) {
+      const span = next.tMs - prev.tMs;
+      if (span <= 0) return next.value;
+      const u = (tMs - prev.tMs) / span;
+      return prev.value + (next.value - prev.value) * u;
+    }
+    prev = next;
+  }
+  return prev.value;
+}
+
+export function aurasActiveAt(log: CombatTimelineLog, tMs: number): TimelineAuraSeries[] {
+  const out: TimelineAuraSeries[] = [];
+  for (const aura of log.auras) {
+    let active = false;
+    for (const w of aura.windows) {
+      if (tMs >= w.startMs && tMs < w.endMs) {
+        active = true;
+        break;
+      }
+    }
+    if (active) out.push(aura);
+  }
+  return out;
+}
+
+export function lastCastAtOrBefore(
+  log: CombatTimelineLog,
+  tMs: number,
+): CombatTimelineEvent | null {
+  let last: CombatTimelineEvent | null = null;
+  for (const cast of log.casts) {
+    if (cast.tMs > tMs) break;
+    last = cast;
+  }
+  return last;
+}
+
+export function recentCastsAt(
+  log: CombatTimelineLog,
+  tMs: number,
+  lookbackMs: number,
+): CombatTimelineEvent[] {
+  const start = tMs - lookbackMs;
+  const out: CombatTimelineEvent[] = [];
+  for (const cast of log.casts) {
+    if (cast.tMs > tMs) break;
+    if (cast.tMs >= start) out.push(cast);
+  }
+  return out;
+}
+
+export function damageDealtUpTo(log: CombatTimelineLog, tMs: number): number {
+  let sum = 0;
+  for (const cast of log.casts) {
+    if (cast.tMs > tMs) break;
+    sum += cast.damage;
+  }
+  return sum;
+}

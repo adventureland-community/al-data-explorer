@@ -1,10 +1,15 @@
 import {
   TIMELINE_EVENT_CAP,
   applyTimelineAura,
+  aurasActiveAt,
   buildTimelineLanes,
   createTimelineAuraBook,
+  damageDealtUpTo,
   finalizeTimelineAuras,
+  lastCastAtOrBefore,
   pushTimelineEvent,
+  recentCastsAt,
+  sampleResourceAt,
   type CombatTimelineEvent,
 } from "../combatTimelineEvents";
 import { estimateTotalDps, monsterToCombatEntity, resolveCombatStatsFromLoadout } from "../index";
@@ -34,6 +39,41 @@ describe("combatTimelineEvents", () => {
     const series = finalizeTimelineAuras(book, 30_000);
     expect(series).toHaveLength(1);
     expect(series[0].windows).toEqual([{ startMs: 0, endMs: 8000, ticks: [] }]);
+  });
+
+  it("samples replay HUD helpers at a playhead", () => {
+    const log = {
+      durationMs: 4000,
+      casts: [
+        { id: 0, tMs: 0, kind: "auto" as const, key: "auto", label: "Auto", damage: 10 },
+        { id: 1, tMs: 2000, kind: "skill" as const, key: "burst", label: "Burst", damage: 40 },
+      ],
+      auras: [
+        {
+          key: "cursed",
+          label: "Cursed",
+          side: "target" as const,
+          windows: [{ startMs: 500, endMs: 2500, ticks: [] }],
+        },
+      ],
+      resources: [
+        {
+          key: "mp",
+          label: "MP",
+          max: 100,
+          samples: [
+            { tMs: 0, value: 100 },
+            { tMs: 2000, value: 0 },
+          ],
+        },
+      ],
+    };
+    expect(sampleResourceAt(log.resources[0], 1000)).toBe(50);
+    expect(aurasActiveAt(log, 1000).map((a) => a.key)).toEqual(["cursed"]);
+    expect(aurasActiveAt(log, 3000)).toHaveLength(0);
+    expect(lastCastAtOrBefore(log, 1500)?.label).toBe("Auto");
+    expect(recentCastsAt(log, 2100, 500).map((c) => c.key)).toEqual(["burst"]);
+    expect(damageDealtUpTo(log, 2500)).toBe(50);
   });
 
   it("groups casts, auras, and resources into ordered lanes", () => {

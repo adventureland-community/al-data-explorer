@@ -11,6 +11,7 @@ import {
 } from "@mui/material";
 
 import type { DpsBreakdown } from "../gameData/combat/types";
+import { CombatSimReplay } from "./CombatSimReplay";
 import { CombatSimTimeline } from "./CombatSimTimeline";
 import {
   RESULTS_TABS,
@@ -395,12 +396,18 @@ export function CombatSimResults({
             />
           ))}
 
-        {tab === "replay" && (
-          <Placeholder
-            title="Replay"
-            body="Replay will play back the same timeline log (casts + auras + MP). Timeline has to stay solid first."
-          />
-        )}
+        {tab === "replay" &&
+          (breakdown.timelineLog &&
+          (breakdown.timelineLog.casts.length > 0 ||
+            breakdown.timelineLog.auras.length > 0 ||
+            breakdown.timelineLog.resources.length > 0) ? (
+            <CombatSimReplay log={breakdown.timelineLog} />
+          ) : (
+            <Placeholder
+              title="Replay"
+              body="Switch Mode to Event sim (30s), click Simulate, then open Replay. You’ll get a fight HUD: playhead, MP, live buffs/debuffs, and the cast stream from that iteration."
+            />
+          ))}
 
         {tab === "log" && (
           <Stack spacing={1}>

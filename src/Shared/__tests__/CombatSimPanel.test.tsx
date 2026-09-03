@@ -12,6 +12,7 @@ const mage = { className: "mage", ...G.classes.mage };
 
 /** Open a WowSims-style Results sub-tab (Damage / Buffs / Debuffs / …). */
 function openResultsTab(name: RegExp) {
+  fireEvent.click(screen.getByRole("tab", { name: /^Results$/i }));
   fireEvent.click(screen.getByRole("tab", { name }));
 }
 
@@ -33,9 +34,19 @@ function renderPanel(potionSim = DEFAULT_POTION_SIM, onPotionSimChange = jest.fn
 describe("CombatSimPanel potion UX", () => {
   it("shows potion picker with MP and HP dropdowns", () => {
     renderPanel();
-    expect(screen.getByLabelText(/MP potion/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/HP potion/i)).toBeInTheDocument();
+    expect(screen.getByLabelText("MP potion")).toBeInTheDocument();
+    expect(screen.getByLabelText("HP potion")).toBeInTheDocument();
     expect(screen.getByText(/Chuck potions during combat/i)).toBeInTheDocument();
+  });
+
+  it("shows WowSims-style Settings groups on the Settings tab", () => {
+    renderPanel();
+    expect(screen.getByRole("tab", { name: /^Settings$/i })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /^Results$/i })).toBeInTheDocument();
+    expect(screen.getByText(/^Encounter$/i)).toBeInTheDocument();
+    expect(screen.getByText(/^Buffs$/i)).toBeInTheDocument();
+    expect(screen.getByText(/^Consumables$/i)).toBeInTheDocument();
+    expect(screen.getByText(/Rotation \/ other/i)).toBeInTheDocument();
   });
 
   it("calls onChange when chuck toggle is clicked", () => {
@@ -381,6 +392,7 @@ describe("CombatSimPanel escapist tinyp", () => {
 
     openResultsTab(/^Damage$/i);
     expect(screen.getByTitle(/triggering hit avoided/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: /^Settings$/i }));
     fireEvent.click(screen.getByLabelText(/fieldgen dampening/i));
     openResultsTab(/^Debuffs$/i);
     expect(screen.getByTitle(/fieldgen0 within 300 range/i)).toBeInTheDocument();

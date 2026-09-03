@@ -1,4 +1,5 @@
 import {
+  Box,
   FormControl,
   FormControlLabel,
   Checkbox,
@@ -8,6 +9,7 @@ import {
   Stack,
   Typography,
 } from "@mui/material";
+import type { ItemKey } from "typed-adventureland";
 
 import type { CustomGData } from "../GDataContext";
 import {
@@ -16,6 +18,8 @@ import {
   SHORTCUT_HP_POTION_KEY,
   SHORTCUT_MP_POTION_KEY,
 } from "../gameData/combat/potionsAndElixirs";
+import { ItemImage } from "../ItemImage";
+import { CombatSimIconToggle, CombatSimLetterGlyph } from "./CombatSimIconToggle";
 
 export type PotionSimPickerProps = {
   G: CustomGData;
@@ -35,13 +39,49 @@ function formatPotionOption(
   return `${label} (+${restore} ${unit} / ${(cooldownMs / 1000).toFixed(1)}s)`;
 }
 
+function selectPotion(value: PotionSimConfig, key: string, resource: "hp" | "mp"): PotionSimConfig {
+  const field = resource === "mp" ? "mpPotion" : "hpPotion";
+  const current = value[field];
+  const nextKey = current === key ? null : key;
+  return { ...value, enabled: true, [field]: nextKey };
+}
+
 export function PotionSimPicker({ G, value, onChange, compact }: PotionSimPickerProps) {
   const potions = listCombatPotions(G);
   const hpOptions = potions.filter((p) => p.resource === "hp");
   const mpOptions = potions.filter((p) => p.resource === "mp");
+  const iconPotions = potions.filter(
+    (p) => p.key !== SHORTCUT_MP_POTION_KEY && p.key !== SHORTCUT_HP_POTION_KEY,
+  );
 
   return (
     <Stack spacing={0.75} sx={{ mt: 0.5 }}>
+      <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75 }}>
+        <CombatSimIconToggle
+          selected={value.mpPotion === SHORTCUT_MP_POTION_KEY}
+          label="MP hotkey"
+          onToggle={() => onChange(selectPotion(value, SHORTCUT_MP_POTION_KEY, "mp"))}
+        >
+          <CombatSimLetterGlyph text="MP" />
+        </CombatSimIconToggle>
+        <CombatSimIconToggle
+          selected={value.hpPotion === SHORTCUT_HP_POTION_KEY}
+          label="HP hotkey"
+          onToggle={() => onChange(selectPotion(value, SHORTCUT_HP_POTION_KEY, "hp"))}
+        >
+          <CombatSimLetterGlyph text="HP" />
+        </CombatSimIconToggle>
+        {iconPotions.map((p) => (
+          <CombatSimIconToggle
+            key={p.key}
+            selected={p.resource === "mp" ? value.mpPotion === p.key : value.hpPotion === p.key}
+            label={`${p.label} (+${p.restore} ${p.resource.toUpperCase()})`}
+            onToggle={() => onChange(selectPotion(value, p.key, p.resource))}
+          >
+            <ItemImage itemName={p.key as ItemKey} size={compact ? 32 : 40} />
+          </CombatSimIconToggle>
+        ))}
+      </Box>
       <FormControlLabel
         control={
           <Checkbox
