@@ -35,10 +35,10 @@ describe("comboMobbing", () => {
     expect(mult).toBeCloseTo(comboDamageMultiplier(2, 100), 8);
   });
 
-  it("uses dynamic mobbing when pack > 3 in both sim modes", () => {
-    expect(useDynamicMobbingCombo({ mode: "event", splashTargetCount: 3 })).toBe(true);
-    expect(useDynamicMobbingCombo({ mode: "formulation", splashTargetCount: 3 })).toBe(true);
-    expect(useDynamicMobbingCombo({ mode: "event", splashTargetCount: 2 })).toBe(false);
+  it("uses dynamic mobbing when pack > 3", () => {
+    expect(useDynamicMobbingCombo({ splashTargetCount: 3 })).toBe(true);
+    expect(useDynamicMobbingCombo({ splashTargetCount: 2 })).toBe(false);
+    expect(useDynamicMobbingCombo({ mobPackSize: 4 })).toBe(true);
   });
 
   it("expectedMobbingComboMultiplier averages the complete_attack ramp", () => {

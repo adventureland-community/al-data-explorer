@@ -1,7 +1,6 @@
 import type { TimelineTickContext, TimelineTickState } from "./combatTimelineTickState";
 import { comboDamageMultiplier } from "./comboMultiplier";
 import type { CombatSimOptions } from "./types";
-import type { TotalDpsMode } from "./totalDpsTypes";
 
 /** Server resets target.combo when last_combo is older than 5s. */
 export const MOBBING_COMBO_STALE_MS = 5000;
@@ -51,7 +50,7 @@ export function comboMultiplierForMobbingHit(
 
 /** Server ramps combo when pack > 3 (complete_attack target.targets). */
 export function useDynamicMobbingCombo(
-  options?: Pick<CombatSimOptions, "splashTargetCount" | "mobPackSize"> & { mode?: TotalDpsMode },
+  options?: Pick<CombatSimOptions, "splashTargetCount" | "mobPackSize">,
 ): boolean {
   return mobbingComboEligible(mobPackSizeFromOptions(options));
 }
