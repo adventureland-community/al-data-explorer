@@ -10,7 +10,11 @@ import { skillHitsPerCast } from "./skillMpCost";
 import { gSkill } from "./gIndexTypes";
 import { channelMpForSkillCast } from "./skillMpChannel";
 import { skillReflectionCommenceAttack } from "./skillDamageMultipliers";
-import { dreturnSelfDamagePerHit, skillDreturnIAttack } from "./fearAndSneak";
+import {
+  dreturnSelfDamagePerHit,
+  skillDreturnIAttack,
+  INVIS_SNEAK_MULTIPLIER,
+} from "./fearAndSneak";
 import { recordMobbingComboProc, resolveHitComboMult } from "./comboMobbing";
 import {
   applyWarpOnHitAfterHit,
@@ -162,6 +166,13 @@ export function processTimelineSkillCasts(
     if (skillEscapist && dmg > 0) {
       dmg = 0;
       tickState.escapistAvoidCount += 1;
+    }
+    // Server: s.invis → attack ×1.25; multi-target skills set halt so resend skips and
+    // every commence in the cast keeps the sneak attack (cleave/shadowstrike/3shot/…).
+    if (ctx.sneakCooldownMs > 0 && t >= tickState.nextSneakAt && dmg > 0) {
+      tickState.sneakBonusDamage += dmg * (INVIS_SNEAK_MULTIPLIER - 1);
+      dmg *= INVIS_SNEAK_MULTIPLIER;
+      tickState.nextSneakAt = t + ctx.sneakCooldownMs;
     }
     if (dmg > 0) {
       tickState.remainingHp = skill.capDealtDamage

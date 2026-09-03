@@ -552,3 +552,65 @@ describe("processTimelineSkillCasts splash", () => {
     expect(tickState.splashDamage).toBe(splashSecondaryHitDamage(perPrimary, 0.5) * 3 * 4);
   });
 });
+
+describe("processTimelineSkillCasts invis sneak", () => {
+  const G = loadCombatTestG();
+
+  it("applies 1.25× sneak to skill casts while halt AoE keeps attack buff", () => {
+    const { shadowstrike } = G.skills;
+    const ctx = makeTimelineTickContext({
+      source: { attack: 100, frequency: 1, damage_type: "physical", range: 32 },
+      skillSource: { attack: 100, frequency: 1, damage_type: "physical", range: 32 },
+      timedSkills: [
+        {
+          key: "shadowstrike",
+          label: shadowstrike.name ?? "shadowstrike",
+          cooldownMs: shadowstrike.cooldown ?? 1000,
+          procs: true,
+          castMp: 0,
+          rollDamage: () => 400,
+        },
+      ],
+      sneakCooldownMs: 12_000,
+      rng: () => 0.9,
+    });
+    const tickState = baseTimelineTickState({
+      nextSkillAt: { shadowstrike: 0 },
+      nextSneakAt: 0,
+    });
+    processTimelineSkillCasts(0, tickState, ctx);
+    expect(tickState.abilityDamage).toBe(500);
+    expect(tickState.sneakBonusDamage).toBe(100);
+    expect(tickState.nextSneakAt).toBe(12_000);
+  });
+
+  it("does not re-apply sneak before reuse cooldown", () => {
+    const { quickstab } = G.skills;
+    const ctx = makeTimelineTickContext({
+      source: { attack: 100, frequency: 1, damage_type: "physical", range: 32 },
+      skillSource: { attack: 100, frequency: 1, damage_type: "physical", range: 32 },
+      timedSkills: [
+        {
+          key: "quickstab",
+          label: quickstab.name ?? "quickstab",
+          cooldownMs: 100,
+          procs: true,
+          castMp: 0,
+          rollDamage: () => 200,
+        },
+      ],
+      sneakCooldownMs: 12_000,
+      rng: () => 0.9,
+    });
+    const tickState = baseTimelineTickState({
+      nextSkillAt: { quickstab: 0 },
+      nextSneakAt: 0,
+    });
+    processTimelineSkillCasts(0, tickState, ctx);
+    expect(tickState.abilityDamage).toBe(250);
+    tickState.nextSkillAt.quickstab = 100;
+    processTimelineSkillCasts(100, tickState, ctx);
+    expect(tickState.abilityDamage).toBe(450);
+    expect(tickState.sneakBonusDamage).toBe(50);
+  });
+});

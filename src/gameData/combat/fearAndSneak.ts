@@ -53,8 +53,9 @@ export const INVIS_SNEAK_MULTIPLIER = 1.25;
 export const INVIS_REUSE_COOLDOWN_MS = 12_000;
 
 /**
- * Sustained DPS from periodic sneak hits.
+ * Sustained DPS from periodic sneak hits (autos or skills that reveal invis).
  * Extra damage per cycle = (1.25 − 1) × hitDamage every reuse_cooldown.
+ * Event sim also applies this to skill casts (halt keeps ×1.25 across AoE hits).
  */
 export function estimateInvisSneakDps(args: {
   classKey?: string;
@@ -71,7 +72,9 @@ export function estimateInvisSneakDps(args: {
   if (dps <= 0) return null;
   return {
     dps,
-    detail: `${INVIS_SNEAK_MULTIPLIER}× sneak hit every ${(cd / 1000).toFixed(0)}s (invis reuse)`,
+    detail: `${INVIS_SNEAK_MULTIPLIER}× sneak on reveal every ${(cd / 1000).toFixed(
+      0,
+    )}s (autos or skills; halt AoE keeps buff)`,
   };
 }
 
