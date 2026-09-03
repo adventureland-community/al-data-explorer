@@ -1,5 +1,5 @@
 import type { MonsterKey } from "typed-adventureland";
-import type { CombatTimelineEvent } from "./combatTimelineEvents";
+import type { CombatTimelineEvent, CombatTimelineLog } from "./combatTimelineEvents";
 
 export type DamageType = "physical" | "magical" | "pure";
 
@@ -85,8 +85,12 @@ export type DpsBreakdown = {
   simDurationMs?: number;
   simIterations?: number;
   /**
-   * Event-sim cast/hit markers for Results → Timeline (one iteration).
+   * Event-sim Timeline log (casts, aura windows, resources) for one iteration.
    * Absent on formulation breakdowns.
+   */
+  timelineLog?: CombatTimelineLog;
+  /**
+   * @deprecated Prefer timelineLog.casts — kept for older callers.
    */
   timelineEvents?: CombatTimelineEvent[];
 };

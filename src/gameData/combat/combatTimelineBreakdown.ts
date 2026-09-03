@@ -6,6 +6,7 @@ import { mobPackSizeFromOptions } from "./comboMobbing";
 import { allocateSplashLines } from "./splashSecondary";
 import { withEventDebuffProcCounts } from "./combatTimelineHitProcs";
 import type { CombatTimelineSimResult, CombatTimelineSimScalars } from "./combatTimelineSimResult";
+import { finalizeTimelineAuras } from "./combatTimelineEvents";
 import {
   collectGearAbilities,
   collectUnsimulatedOnHitEffects,
@@ -455,6 +456,22 @@ export function buildCombatTimelineBreakdown(sim: CombatTimelineSimResult): DpsB
     unsimulatedEffects: eventUnsimulated.length ? eventUnsimulated : undefined,
     simDurationMs: durationMs,
     simIterations: hits,
+    timelineLog: {
+      durationMs,
+      casts: tickState.timelineEvents.slice(),
+      auras: finalizeTimelineAuras(tickState.timelineAuras, durationMs),
+      resources:
+        tickState.timelineMpMax > 0 && tickState.timelineMpSamples.length > 0
+          ? [
+              {
+                key: "mp",
+                label: "MP",
+                max: tickState.timelineMpMax,
+                samples: tickState.timelineMpSamples.slice(),
+              },
+            ]
+          : [],
+    },
     timelineEvents:
       tickState.timelineEvents.length > 0 ? tickState.timelineEvents.slice() : undefined,
   });

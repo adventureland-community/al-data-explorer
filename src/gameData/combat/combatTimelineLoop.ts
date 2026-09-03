@@ -5,15 +5,35 @@ import type { CombatTimelineSimResult } from "./combatTimelineSimResult";
 import { timelineStepMs } from "./combatTimelineSchedule";
 import { applyMonsterGoldstealHit } from "./monsterGoldsteal";
 import { effectivePotionRestore } from "./potionsAndElixirs";
+import {
+  applyTimelineAura,
+  noteTimelineAuraTick,
+  pushTimelineResourceSample,
+} from "./combatTimelineEvents";
 
 /** Advance the event timeline until durationMs, mutating sim totals and tick state. */
 export function runCombatTimelineLoop(sim: CombatTimelineSimResult): void {
-  const { loop, tickState, tickCtx, totals, chargeBuffEvent, killBuffEvent, target } = sim;
+  const { loop, tickState, tickCtx, totals, chargeBuffEvent, killBuffEvent, target, G } = sim;
   const { durationMs } = sim.scalars;
+  const chargeLabel = G.skills?.xpower?.name ?? G.skills?.power?.name ?? "Charge buff";
 
   while (loop.t < durationMs) {
     sim.playerOutgoingEvent?.tick(loop.t);
     chargeBuffEvent?.tick(loop.t);
+
+    if (chargeBuffEvent) {
+      const stepGuess = timelineStepMs(loop.t, durationMs, tickState.nextAttackAt);
+      if (chargeBuffEvent.frequencyBonusAt(loop.t) > 0) {
+        applyTimelineAura(
+          tickState.timelineAuras,
+          "charge",
+          chargeLabel,
+          "player",
+          loop.t,
+          loop.t + stepGuess,
+        );
+      }
+    }
 
     while (
       loop.monsterGoldsteal &&
@@ -32,12 +52,22 @@ export function runCombatTimelineLoop(sim: CombatTimelineSimResult): void {
     if (loop.poisonousSchedule && loop.t >= loop.nextPcoatAt) {
       loop.poisonousUntil = loop.t + loop.poisonousSchedule.durationMs;
       loop.nextPcoatAt = loop.t + loop.poisonousSchedule.cooldownMs;
+      const poisonousLabel = G.conditions?.poisonous?.name ?? "Poisonous";
+      applyTimelineAura(
+        tickState.timelineAuras,
+        "poisonous",
+        poisonousLabel,
+        "player",
+        loop.t,
+        loop.poisonousUntil,
+      );
     }
 
     if (loop.mpPotionDef && loop.mpState && loop.t >= loop.nextPotionAt) {
       const restored = effectivePotionRestore(loop.mpPotionDef, sim.G, sim.potionConfig.poisoned);
       loop.mpState.current = Math.min(loop.mpState.max, loop.mpState.current + restored);
       loop.nextPotionAt = loop.t + loop.mpPotionDef.cooldownMs;
+      pushTimelineResourceSample(tickState.timelineMpSamples, loop.t, loop.mpState.current);
     }
     if (loop.hpPotionDef && loop.t >= loop.nextHpPotionAt) {
       loop.nextHpPotionAt = loop.t + loop.hpPotionDef.cooldownMs;
@@ -50,6 +80,10 @@ export function runCombatTimelineLoop(sim: CombatTimelineSimResult): void {
     processTimelineSkillCasts(loop.t, tickState, tickCtx);
     processDueTimelineAutoAttacks(loop.t, tickState, tickCtx);
 
+    if (loop.mpState) {
+      pushTimelineResourceSample(tickState.timelineMpSamples, loop.t, loop.mpState.current);
+    }
+
     const stepMs = timelineStepMs(loop.t, durationMs, tickState.nextAttackAt);
 
     const burnTick = tickBurnDoTs(tickState.burns, stepMs);
@@ -58,6 +92,10 @@ export function runCombatTimelineLoop(sim: CombatTimelineSimResult): void {
     if (burnTick.damage > 0) {
       tickState.abilityTotals.burn = (tickState.abilityTotals.burn ?? 0) + burnTick.damage;
       tickState.remainingHp = Math.max(0, tickState.remainingHp - burnTick.damage);
+      const burnedLabel = G.conditions?.burned?.name ?? "Burned";
+      const burnEnd = loop.t + Math.max(stepMs, ...tickState.burns.map((b) => b.msRemaining), 0);
+      applyTimelineAura(tickState.timelineAuras, "burned", burnedLabel, "target", loop.t, burnEnd);
+      noteTimelineAuraTick(tickState.timelineAuras, "burned", loop.t);
     }
 
     const fixedDotTick = tickFixedDoTs(tickState.fixedDots, stepMs);
@@ -81,5 +119,9 @@ export function runCombatTimelineLoop(sim: CombatTimelineSimResult): void {
     }
 
     loop.t += stepMs;
+  }
+
+  if (loop.mpState) {
+    pushTimelineResourceSample(tickState.timelineMpSamples, durationMs, loop.mpState.current, 0);
   }
 }

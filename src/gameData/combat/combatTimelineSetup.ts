@@ -15,6 +15,7 @@ import { createChargeBuffEventSim } from "./chargeBuffEventSim";
 import { buildDegenerateTimelineBreakdown } from "./combatTimelineBreakdown";
 import type { CombatTimelineRun, CombatTimelineSimResult } from "./combatTimelineSimResult";
 import type { TimelineTickContext } from "./combatTimelineTickState";
+import { createTimelineAuraBook, applyTimelineAura } from "./combatTimelineEvents";
 import { estimateHitDamage, type HitDamageTarget } from "./estimateHitDamage";
 import { resolveSimAttackMpCost } from "./skillMpCost";
 import { collectGearAbilities, collectSplashIntensities } from "./estimateAbilityDps";
@@ -23,6 +24,7 @@ import {
   playerPoisonedFrequencyMultiplier,
   sugarrushDurationMs,
   sugarrushFrequencyBonus,
+  conditionDurationMs,
 } from "./gConditions";
 import { resolveBestAutoSwing, type ResolvedAutoSwing } from "./attackShareDps";
 import { comboDamageMultiplier } from "./comboMultiplier";
@@ -396,8 +398,19 @@ export function buildCombatTimelineRun(
     escapistDowntimeMs: 0,
     escapistCount: 0,
     escapistAvoidCount: 0,
-    timelineEvents: [],
+    timelineEvents: [] as import("./combatTimelineEvents").CombatTimelineEvent[],
+    timelineAuras: createTimelineAuraBook(),
+    timelineMpSamples: [] as import("./combatTimelineEvents").TimelineResourceSample[],
+    timelineMpMax: mpState?.max ?? 0,
   };
+
+  if (mpState) {
+    tickState.timelineMpSamples.push({ tMs: 0, value: mpState.current });
+  }
+  if (options?.assumeMarked) {
+    const markedLabel = G.conditions?.marked?.name ?? "Marked";
+    applyTimelineAura(tickState.timelineAuras, "marked", markedLabel, "target", 0, durationMs);
+  }
 
   const potionConfig = resolvePotionSimConfig({
     potionSim: options?.potionSim,
@@ -473,8 +486,13 @@ export function buildCombatTimelineRun(
 
   const targetAmpMultAt = (time: number) =>
     targetIncDmgAmp.incDmgAmpMultAt(time) / baseTargetAmpMult;
-  const onTargetCondition = (key: string, condDurationMs?: number) =>
+  const onTargetCondition = (key: string, condDurationMs?: number) => {
     targetIncDmgAmp.onCondition(key, loop.t, condDurationMs);
+    const durationMs = condDurationMs ?? conditionDurationMs(G, key);
+    if (durationMs <= 0) return;
+    const label = G.conditions?.[key as keyof typeof G.conditions]?.name ?? key;
+    applyTimelineAura(tickState.timelineAuras, key, label, "target", loop.t, loop.t + durationMs);
+  };
 
   const playerOutgoingMultAt = (time: number) =>
     playerOutgoingEvent?.multipliersAt(time) ?? {

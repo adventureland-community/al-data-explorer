@@ -1,6 +1,7 @@
 import { createKillBuffEventState } from "../killBuffEventSim";
 import type { TimelineTickContext, TimelineTickState } from "../combatTimelineTickState";
 import { createMobbingComboState } from "../comboMobbing";
+import { createTimelineAuraBook } from "../combatTimelineEvents";
 import { loadCombatTestG } from "./combatTestFixtures";
 
 export function splashArraysFromCtx(partial: Partial<TimelineTickContext>): {
@@ -122,6 +123,9 @@ export function baseTimelineTickState(
     escapistCount: 0,
     escapistAvoidCount: 0,
     timelineEvents: [],
+    timelineAuras: createTimelineAuraBook(),
+    timelineMpSamples: [],
+    timelineMpMax: 0,
     ...overrides,
   };
 }

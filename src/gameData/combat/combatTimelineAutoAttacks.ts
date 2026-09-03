@@ -3,7 +3,7 @@ import { resolveAutoHitDamage } from "./completeAttackDamage";
 import { nextAutoAttackAt } from "./combatTimelineSchedule";
 import { applyTimelineOnHitProcs, targetAtHp } from "./combatTimelineHitProcs";
 import type { TimelineTickContext, TimelineTickState } from "./combatTimelineTickState";
-import { pushTimelineEvent } from "./combatTimelineEvents";
+import { pushTimelineEvent, applyTimelineAura } from "./combatTimelineEvents";
 import { INVIS_SNEAK_MULTIPLIER, dreturnSelfDamagePerHit } from "./fearAndSneak";
 import { recordMobbingComboProc, resolveHitComboMult } from "./comboMobbing";
 import { onHitSustain, rogueStackBonusAtHit, rogueStackMaxFromG } from "./hitModifiers";
@@ -174,6 +174,17 @@ export function processDueTimelineAutoAttacks(
     });
     tickState.burns = procOutcome.burns;
     tickState.abilityDamage += procOutcome.extraAbilityDamage;
+    if (procOutcome.sugarrushUntil > tickState.sugarrushUntil) {
+      const label = ctx.G.conditions?.sugarrush?.name ?? "Sugar Rush";
+      applyTimelineAura(
+        tickState.timelineAuras,
+        "sugarrush",
+        label,
+        "player",
+        attackT,
+        procOutcome.sugarrushUntil,
+      );
+    }
     tickState.sugarrushUntil = procOutcome.sugarrushUntil;
     if (hit > 0) {
       ctx.playerOutgoingEvent?.onProcHit(attackT, true);

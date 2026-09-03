@@ -2,7 +2,7 @@ import { FORMULATION_SKILL_HIT } from "./completeAttackDamage";
 import { applyFixedConditionDot, recordSkillConditionProc } from "./conditionModel";
 import { applyTimelineOnHitProcs, targetAtHp } from "./combatTimelineHitProcs";
 import type { TimelineTickContext, TimelineTickState } from "./combatTimelineTickState";
-import { pushTimelineEvent } from "./combatTimelineEvents";
+import { pushTimelineEvent, applyTimelineAura } from "./combatTimelineEvents";
 import type { SlotTimedSkill } from "./gearSkillDps";
 import { applySkillKillMpGain } from "./skillSustain";
 import { onHitSustain, rogueStackBonusAtHit, rogueStackMaxFromG } from "./hitModifiers";
@@ -263,6 +263,17 @@ export function processTimelineSkillCasts(
         });
         tickState.burns = procOutcome.burns;
         tickState.abilityDamage += procOutcome.extraAbilityDamage;
+        if (procOutcome.sugarrushUntil > tickState.sugarrushUntil) {
+          const label = ctx.G.conditions?.sugarrush?.name ?? "Sugar Rush";
+          applyTimelineAura(
+            tickState.timelineAuras,
+            "sugarrush",
+            label,
+            "player",
+            t,
+            procOutcome.sugarrushUntil,
+          );
+        }
         tickState.sugarrushUntil = procOutcome.sugarrushUntil;
       }
       ctx.playerOutgoingEvent?.onProcHit(t, Boolean(skill.procs));

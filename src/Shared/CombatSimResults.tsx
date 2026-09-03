@@ -383,22 +383,22 @@ export function CombatSimResults({
         )}
 
         {tab === "timeline" &&
-          (breakdown.timelineEvents && breakdown.timelineEvents.length > 0 ? (
-            <CombatSimTimeline
-              events={breakdown.timelineEvents}
-              durationMs={breakdown.simDurationMs ?? 30_000}
-            />
+          (breakdown.timelineLog &&
+          (breakdown.timelineLog.casts.length > 0 ||
+            breakdown.timelineLog.auras.length > 0 ||
+            breakdown.timelineLog.resources.length > 0) ? (
+            <CombatSimTimeline log={breakdown.timelineLog} />
           ) : (
             <Placeholder
               title="Timeline"
-              body="Run Mode → Event sim (30s) → Simulate to record one fight's auto-attacks and skill casts. Aura windows and Replay HUD come after that (WowSims timeline.tsx / combat_replay.tsx)."
+              body="Switch Mode to Event sim (30s), click Simulate, then open Timeline. You’ll get MP over time, cast markers, and buff/debuff duration bars for that one fight — same shape as WowSims’ rotation chart."
             />
           ))}
 
         {tab === "replay" && (
           <Placeholder
             title="Replay"
-            body="Needs the same tick log as Timeline. After Timeline markers feel solid, Replay can play them back with a simple HUD."
+            body="Replay will play back the same timeline log (casts + auras + MP). Timeline has to stay solid first."
           />
         )}
 

@@ -1,137 +1,326 @@
-import { Box, Typography } from "@mui/material";
+import { useMemo, useState } from "react";
+import { Box, Slider, Stack, Typography } from "@mui/material";
 
-import type { CombatTimelineEvent } from "../gameData/combat/combatTimelineEvents";
+import type { CombatTimelineLog } from "../gameData/combat/combatTimelineEvents";
 import { buildTimelineLanes } from "../gameData/combat/combatTimelineEvents";
 
-const LANE_H = 28;
-const LABEL_W = 120;
-const CHART_H_PAD = 8;
+const LABEL_W = 132;
+const RULER_H = 28;
+const CAST_LANE_H = 32;
+const AURA_LANE_H = 26;
+const RESOURCE_LANE_H = 44;
+const PX_PER_SEC_DEFAULT = 28;
+const PX_PER_SEC_MIN = 12;
+const PX_PER_SEC_MAX = 64;
+
+const COLORS = {
+  canvas: "#12141a",
+  laneAlt: "#161922",
+  labelBg: "#1a1d26",
+  border: "rgba(255,255,255,0.08)",
+  ruler: "rgba(255,255,255,0.45)",
+  mp: "#2E93fA",
+  auraPlayer: "rgba(30, 135, 240, 0.72)",
+  auraTarget: "rgba(237, 86, 83, 0.65)",
+  auraTick: "rgba(255,255,255,0.55)",
+  auto: "#f0b429",
+  skill: "#5b8def",
+  miss: "#e05555",
+  section: "rgba(255,255,255,0.38)",
+};
 
 /**
- * WowSims-inspired cast timeline (one event-sim iteration).
- * Full aura Gantt is later; this shows auto + skill markers.
+ * WowSims-style rotation timeline: resource row, cast markers, aura duration bars.
+ * One event-sim iteration (same contract as mop detailed_results/timeline.tsx).
  */
-export function CombatSimTimeline({
-  events,
-  durationMs,
-}: {
-  events: CombatTimelineEvent[];
-  durationMs: number;
-}) {
-  const lanes = buildTimelineLanes(events);
-  const duration = Math.max(durationMs, 1);
-  const widthPx = Math.max(480, Math.min(1200, Math.round(duration / 25)));
+export function CombatSimTimeline({ log }: { log: CombatTimelineLog }) {
+  const [pxPerSec, setPxPerSec] = useState(PX_PER_SEC_DEFAULT);
+  const duration = Math.max(log.durationMs, 1);
+  const widthPx = Math.max(420, (duration / 1000) * pxPerSec);
+  const lanes = useMemo(() => buildTimelineLanes(log), [log]);
+  const sections = useMemo(() => {
+    const out: { section: string; lane: typeof lanes[number] }[] = [];
+    let last = "";
+    for (const lane of lanes) {
+      const section =
+        lane.kind === "resource"
+          ? "Resources"
+          : lane.kind === "cast"
+          ? "Casts"
+          : lane.side === "player"
+          ? "Buffs"
+          : "Debuffs";
+      out.push({ section: section !== last ? section : "", lane });
+      last = section || last;
+    }
+    return out;
+  }, [lanes]);
+
+  const secondMarks = useMemo(() => {
+    const secs = Math.ceil(duration / 1000);
+    const step = secs > 60 ? 10 : secs > 20 ? 5 : 1;
+    const marks: number[] = [];
+    for (let s = 0; s <= secs; s += step) {
+      marks.push(s);
+    }
+    return marks;
+  }, [duration]);
 
   if (lanes.length === 0) {
     return (
       <Typography variant="body2" color="text.secondary" sx={{ py: 2 }}>
-        No cast markers in this run.
+        This run produced no timeline markers.
       </Typography>
     );
   }
 
   return (
-    <Box>
-      <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 1 }}>
-        One event-sim iteration · {events.length} markers · {(duration / 1000).toFixed(0)}s. Scroll
-        horizontally. Aura windows and Replay HUD come next.
-      </Typography>
+    <Stack spacing={1.25}>
+      <Box
+        sx={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 2,
+          flexWrap: "wrap",
+        }}
+      >
+        <Typography variant="caption" color="text.secondary">
+          One iteration · {log.casts.length} casts · {log.auras.length} auras ·{" "}
+          {(duration / 1000).toFixed(0)}s
+        </Typography>
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, minWidth: 200 }}>
+          <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: "nowrap" }}>
+            Zoom
+          </Typography>
+          <Slider
+            size="small"
+            value={pxPerSec}
+            min={PX_PER_SEC_MIN}
+            max={PX_PER_SEC_MAX}
+            onChange={(_, v) => setPxPerSec(v as number)}
+            sx={{ width: 120 }}
+            aria-label="Timeline zoom"
+          />
+        </Box>
+      </Box>
+
       <Box
         sx={{
           overflowX: "auto",
-          border: 1,
-          borderColor: "divider",
+          border: `1px solid ${COLORS.border}`,
           borderRadius: 1,
-          bgcolor: "background.paper",
+          bgcolor: COLORS.canvas,
         }}
       >
-        <Box sx={{ position: "relative", minWidth: LABEL_W + widthPx, pb: 2 }}>
+        <Box sx={{ position: "relative", minWidth: LABEL_W + widthPx }}>
           <Box
             sx={{
               display: "flex",
-              borderBottom: 1,
-              borderColor: "divider",
-              pl: `${LABEL_W}px`,
-              height: 22,
+              height: RULER_H,
+              borderBottom: `1px solid ${COLORS.border}`,
+              position: "sticky",
+              top: 0,
+              zIndex: 2,
+              bgcolor: COLORS.labelBg,
             }}
           >
-            {[0, 0.25, 0.5, 0.75, 1].map((f) => (
-              <Typography
-                key={f}
-                variant="caption"
-                color="text.secondary"
-                sx={{
-                  position: "absolute",
-                  left: LABEL_W + f * widthPx,
-                  transform: "translateX(-50%)",
-                  fontSize: "0.65rem",
-                }}
-              >
-                {(f * duration) / 1000}s
-              </Typography>
-            ))}
-          </Box>
-          {lanes.map((lane) => (
             <Box
-              key={lane.key}
-              sx={{
-                display: "flex",
-                alignItems: "stretch",
-                height: LANE_H,
-                borderBottom: "1px solid",
-                borderColor: "divider",
-              }}
-            >
-              <Typography
-                variant="caption"
-                sx={{
-                  width: LABEL_W,
-                  flexShrink: 0,
-                  px: 1,
-                  display: "flex",
-                  alignItems: "center",
-                  fontSize: "0.7rem",
-                  borderRight: 1,
-                  borderColor: "divider",
-                  bgcolor: "action.hover",
-                }}
-                noWrap
-                title={lane.label}
-              >
-                {lane.label}
-              </Typography>
-              <Box sx={{ position: "relative", flex: 1, minWidth: widthPx }}>
-                {lane.events.map((ev) => {
-                  const left = (ev.tMs / duration) * widthPx;
-                  const isMiss = ev.kind === "miss";
-                  return (
-                    <Box
-                      key={ev.id}
-                      title={`${ev.label} @ ${(ev.tMs / 1000).toFixed(2)}s${
-                        ev.damage > 0 ? ` · ${ev.damage.toFixed(0)} dmg` : isMiss ? " · miss" : ""
-                      }`}
-                      sx={{
-                        position: "absolute",
-                        left,
-                        top: CHART_H_PAD,
-                        width: 6,
-                        height: LANE_H - CHART_H_PAD * 2,
-                        borderRadius: 0.5,
-                        bgcolor: isMiss
-                          ? "error.main"
-                          : ev.kind === "auto"
-                          ? "warning.main"
-                          : "primary.main",
-                        opacity: 0.9,
-                      }}
-                    />
-                  );
-                })}
-              </Box>
+              sx={{ width: LABEL_W, flexShrink: 0, borderRight: `1px solid ${COLORS.border}` }}
+            />
+            <Box sx={{ position: "relative", width: widthPx, height: "100%" }}>
+              {secondMarks.map((s) => (
+                <Box
+                  key={s}
+                  sx={{
+                    position: "absolute",
+                    left: (s * 1000 * widthPx) / duration,
+                    top: 0,
+                    bottom: 0,
+                    borderLeft: `1px solid ${COLORS.border}`,
+                    pl: 0.5,
+                  }}
+                >
+                  <Typography
+                    variant="caption"
+                    sx={{ color: COLORS.ruler, fontSize: "0.65rem", lineHeight: `${RULER_H}px` }}
+                  >
+                    {s}s
+                  </Typography>
+                </Box>
+              ))}
             </Box>
-          ))}
+          </Box>
+
+          {sections.map(({ section, lane }, laneIndex) => {
+            const laneH =
+              lane.kind === "resource"
+                ? RESOURCE_LANE_H
+                : lane.kind === "aura"
+                ? AURA_LANE_H
+                : CAST_LANE_H;
+
+            return (
+              <Box key={lane.key}>
+                {section ? (
+                  <Box
+                    sx={{
+                      pl: 1.5,
+                      py: 0.4,
+                      bgcolor: COLORS.labelBg,
+                      borderBottom: `1px solid ${COLORS.border}`,
+                    }}
+                  >
+                    <Typography
+                      variant="caption"
+                      sx={{
+                        color: COLORS.section,
+                        fontSize: "0.65rem",
+                        letterSpacing: "0.08em",
+                        textTransform: "uppercase",
+                      }}
+                    >
+                      {section}
+                    </Typography>
+                  </Box>
+                ) : null}
+                <Box
+                  sx={{
+                    display: "flex",
+                    height: laneH,
+                    borderBottom: `1px solid ${COLORS.border}`,
+                    bgcolor: laneIndex % 2 === 0 ? COLORS.canvas : COLORS.laneAlt,
+                  }}
+                >
+                  <Typography
+                    variant="caption"
+                    noWrap
+                    title={lane.label}
+                    sx={{
+                      width: LABEL_W,
+                      flexShrink: 0,
+                      px: 1.25,
+                      display: "flex",
+                      alignItems: "center",
+                      fontSize: "0.72rem",
+                      color: "rgba(255,255,255,0.82)",
+                      borderRight: `1px solid ${COLORS.border}`,
+                      bgcolor: COLORS.labelBg,
+                    }}
+                  >
+                    {lane.label}
+                  </Typography>
+                  <Box sx={{ position: "relative", width: widthPx, height: "100%" }}>
+                    {lane.kind === "resource" &&
+                      lane.samples.map((sample, i) => {
+                        const next = lane.samples[i + 1];
+                        const x0 = (sample.tMs / duration) * widthPx;
+                        const x1 = next ? (next.tMs / duration) * widthPx : widthPx;
+                        const h =
+                          lane.max > 0
+                            ? Math.max(2, (sample.value / lane.max) * (RESOURCE_LANE_H - 10))
+                            : 2;
+                        return (
+                          <Box
+                            key={`${sample.tMs}-${sample.value}`}
+                            title={`MP ${sample.value.toFixed(0)} / ${lane.max} @ ${(
+                              sample.tMs / 1000
+                            ).toFixed(2)}s`}
+                            sx={{
+                              position: "absolute",
+                              left: x0,
+                              width: Math.max(1, x1 - x0),
+                              bottom: 4,
+                              height: h,
+                              bgcolor: COLORS.mp,
+                              opacity: 0.85,
+                              borderRadius: "1px 1px 0 0",
+                            }}
+                          />
+                        );
+                      })}
+
+                    {lane.kind === "cast" &&
+                      lane.events.map((ev) => {
+                        const left = (ev.tMs / duration) * widthPx;
+                        const color =
+                          ev.kind === "miss"
+                            ? COLORS.miss
+                            : ev.kind === "auto"
+                            ? COLORS.auto
+                            : COLORS.skill;
+                        return (
+                          <Box
+                            key={ev.id}
+                            title={`${ev.label} @ ${(ev.tMs / 1000).toFixed(2)}s${
+                              ev.damage > 0
+                                ? ` · ${ev.damage.toFixed(0)} dmg`
+                                : ev.kind === "miss"
+                                ? " · miss"
+                                : ""
+                            }`}
+                            sx={{
+                              position: "absolute",
+                              left: left - 5,
+                              top: "50%",
+                              width: 10,
+                              height: 10,
+                              transform: "translateY(-50%) rotate(45deg)",
+                              bgcolor: color,
+                              border: "1px solid rgba(0,0,0,0.35)",
+                              boxShadow: "0 0 0 1px rgba(255,255,255,0.12)",
+                            }}
+                          />
+                        );
+                      })}
+
+                    {lane.kind === "aura" &&
+                      lane.windows.map((win) => {
+                        const left = (win.startMs / duration) * widthPx;
+                        const w = Math.max(2, ((win.endMs - win.startMs) / duration) * widthPx);
+                        return (
+                          <Box
+                            key={`${win.startMs}-${win.endMs}`}
+                            sx={{ position: "absolute", inset: 0 }}
+                          >
+                            <Box
+                              title={`${lane.label} ${(win.startMs / 1000).toFixed(1)}s–${(
+                                win.endMs / 1000
+                              ).toFixed(1)}s`}
+                              sx={{
+                                position: "absolute",
+                                left,
+                                top: 6,
+                                width: w,
+                                height: AURA_LANE_H - 12,
+                                bgcolor:
+                                  lane.side === "player" ? COLORS.auraPlayer : COLORS.auraTarget,
+                                borderRadius: 0.5,
+                              }}
+                            />
+                            {win.ticks.map((tick) => (
+                              <Box
+                                key={tick}
+                                sx={{
+                                  position: "absolute",
+                                  left: (tick / duration) * widthPx,
+                                  top: 5,
+                                  width: 1,
+                                  height: AURA_LANE_H - 10,
+                                  bgcolor: COLORS.auraTick,
+                                }}
+                              />
+                            ))}
+                          </Box>
+                        );
+                      })}
+                  </Box>
+                </Box>
+              </Box>
+            );
+          })}
         </Box>
       </Box>
-    </Box>
+    </Stack>
   );
 }

@@ -1,5 +1,7 @@
-/** Max events kept per event-sim run (30s fights stay well under this). */
+/** Max cast markers kept per event-sim run. */
 export const TIMELINE_EVENT_CAP = 2500;
+/** Max MP samples (dense fights stay well under this). */
+export const TIMELINE_RESOURCE_SAMPLE_CAP = 1200;
 
 export type CombatTimelineEventKind = "auto" | "skill" | "miss";
 
@@ -12,7 +14,139 @@ export type CombatTimelineEvent = {
   damage: number;
 };
 
-/** Append a timeline marker; no-ops once the cap is reached. */
+export type TimelineAuraSide = "player" | "target";
+
+export type TimelineAuraWindow = {
+  startMs: number;
+  endMs: number;
+  /** DoT / periodic tick times within the window (optional). */
+  ticks: number[];
+};
+
+export type TimelineAuraSeries = {
+  key: string;
+  label: string;
+  side: TimelineAuraSide;
+  windows: TimelineAuraWindow[];
+};
+
+export type TimelineResourceSample = {
+  tMs: number;
+  value: number;
+};
+
+export type TimelineResourceSeries = {
+  key: string;
+  label: string;
+  max: number;
+  samples: TimelineResourceSample[];
+};
+
+/** Full WowSims-shaped log for one event-sim iteration. */
+export type CombatTimelineLog = {
+  durationMs: number;
+  casts: CombatTimelineEvent[];
+  auras: TimelineAuraSeries[];
+  resources: TimelineResourceSeries[];
+};
+
+type OpenAura = {
+  label: string;
+  side: TimelineAuraSide;
+  startMs: number;
+  endMs: number;
+  ticks: number[];
+};
+
+/** Mutable aura bookkeeping during the event loop. */
+export type TimelineAuraBook = {
+  open: Record<string, OpenAura>;
+  closed: TimelineAuraSeries[];
+};
+
+export function createTimelineAuraBook(): TimelineAuraBook {
+  return { open: {}, closed: [] };
+}
+
+function pushClosedAura(book: TimelineAuraBook, key: string, open: OpenAura): void {
+  book.closed.push({
+    key,
+    label: open.label,
+    side: open.side,
+    windows: [{ startMs: open.startMs, endMs: open.endMs, ticks: open.ticks }],
+  });
+}
+
+/**
+ * Apply or refresh an aura window. Overlapping/adjacent refreshes merge into one bar
+ * (WowSims aura uptime style).
+ */
+export function applyTimelineAura(
+  book: TimelineAuraBook,
+  key: string,
+  label: string,
+  side: TimelineAuraSide,
+  tMs: number,
+  endMs: number,
+): void {
+  if (endMs <= tMs) return;
+  const existing = book.open[key];
+  if (existing && existing.side === side && tMs <= existing.endMs + 1) {
+    existing.endMs = Math.max(existing.endMs, endMs);
+    existing.label = label;
+    return;
+  }
+  if (existing) {
+    pushClosedAura(book, key, existing);
+  }
+  book.open[key] = { label, side, startMs: tMs, endMs, ticks: [] };
+}
+
+/** Record a periodic tick on an active aura (e.g. burn). */
+export function noteTimelineAuraTick(book: TimelineAuraBook, key: string, tMs: number): void {
+  const existing = book.open[key];
+  if (!existing) return;
+  if (existing.ticks.length === 0 || existing.ticks[existing.ticks.length - 1] !== tMs) {
+    existing.ticks.push(tMs);
+  }
+}
+
+export function finalizeTimelineAuras(
+  book: TimelineAuraBook,
+  durationMs: number,
+): TimelineAuraSeries[] {
+  for (const [key, open] of Object.entries(book.open)) {
+    open.endMs = Math.min(open.endMs, durationMs);
+    if (open.endMs > open.startMs) {
+      pushClosedAura(book, key, open);
+    }
+  }
+  book.open = {};
+  const byKey = new Map<string, TimelineAuraSeries>();
+  for (const series of book.closed) {
+    const prev = byKey.get(series.key);
+    if (!prev) {
+      byKey.set(series.key, {
+        key: series.key,
+        label: series.label,
+        side: series.side,
+        windows: [...series.windows],
+      });
+      continue;
+    }
+    for (const w of series.windows) {
+      prev.windows.push(w);
+    }
+  }
+  const out = [...byKey.values()];
+  out.sort((a, b) => {
+    if (a.side !== b.side) return a.side === "player" ? -1 : 1;
+    return a.label.localeCompare(b.label);
+  });
+  return out;
+}
+
+/** Append a cast/miss marker; no-ops once the cap is reached. */
 export function pushTimelineEvent(
   events: CombatTimelineEvent[] | undefined,
   event: Omit<CombatTimelineEvent, "id">,
@@ -22,30 +156,100 @@ export function pushTimelineEvent(
   events.push({ ...event, id: events.length });
 }
 
-export type TimelineLane = {
+/** Sample MP (or other pool) when value changes or enough time has passed. */
+export function pushTimelineResourceSample(
+  samples: TimelineResourceSample[],
+  tMs: number,
+  value: number,
+  minGapMs = 100,
+): void {
+  if (samples.length >= TIMELINE_RESOURCE_SAMPLE_CAP) return;
+  const last = samples[samples.length - 1];
+  if (last && last.value === value && tMs - last.tMs < minGapMs) return;
+  samples.push({ tMs, value });
+}
+
+export type TimelineCastLane = {
   key: string;
   label: string;
+  kind: "cast";
   events: CombatTimelineEvent[];
 };
 
-/** Group events into Gantt rows (auto / miss share a lane; skills by key). */
-export function buildTimelineLanes(events: CombatTimelineEvent[]): TimelineLane[] {
-  const byKey = new Map<string, TimelineLane>();
-  for (const ev of events) {
+export type TimelineAuraLane = {
+  key: string;
+  label: string;
+  kind: "aura";
+  side: TimelineAuraSide;
+  windows: TimelineAuraWindow[];
+};
+
+export type TimelineResourceLane = {
+  key: string;
+  label: string;
+  kind: "resource";
+  max: number;
+  samples: TimelineResourceSample[];
+};
+
+export type TimelineLane = TimelineCastLane | TimelineAuraLane | TimelineResourceLane;
+
+/** Build ordered lanes for the rotation chart (resources → casts → buffs → debuffs). */
+export function buildTimelineLanes(log: CombatTimelineLog): TimelineLane[] {
+  const lanes: TimelineLane[] = [];
+
+  for (const res of log.resources) {
+    if (res.samples.length === 0) continue;
+    lanes.push({
+      key: `res:${res.key}`,
+      label: res.label,
+      kind: "resource",
+      max: res.max,
+      samples: res.samples,
+    });
+  }
+
+  const castByKey = new Map<string, TimelineCastLane>();
+  for (const ev of log.casts) {
     const laneKey = ev.kind === "miss" ? "auto" : ev.key;
-    const laneLabel = ev.kind === "miss" ? "Auto attack" : ev.label;
-    let lane = byKey.get(laneKey);
+    const laneLabel = ev.kind === "miss" || ev.kind === "auto" ? "Auto attack" : ev.label;
+    let lane = castByKey.get(laneKey);
     if (!lane) {
-      lane = { key: laneKey, label: laneLabel, events: [] };
-      byKey.set(laneKey, lane);
+      lane = { key: laneKey, label: laneLabel, kind: "cast", events: [] };
+      castByKey.set(laneKey, lane);
     }
     lane.events.push(ev);
   }
-  const lanes = [...byKey.values()];
-  lanes.sort((a, b) => {
+  const castLanes = [...castByKey.values()];
+  castLanes.sort((a, b) => {
     if (a.key === "auto") return -1;
     if (b.key === "auto") return 1;
     return a.label.localeCompare(b.label);
   });
+  for (const lane of castLanes) {
+    lanes.push(lane);
+  }
+
+  for (const aura of log.auras) {
+    if (aura.windows.length === 0) continue;
+    lanes.push({
+      key: `aura:${aura.side}:${aura.key}`,
+      label: aura.label,
+      kind: "aura",
+      side: aura.side,
+      windows: aura.windows,
+    });
+  }
+
   return lanes;
+}
+
+/** @deprecated Prefer buildTimelineLanes(CombatTimelineLog). */
+export function buildTimelineLanesFromCasts(events: CombatTimelineEvent[]): TimelineCastLane[] {
+  return buildTimelineLanes({
+    durationMs: 0,
+    casts: events,
+    auras: [],
+    resources: [],
+  }).filter((l): l is TimelineCastLane => l.kind === "cast");
 }
