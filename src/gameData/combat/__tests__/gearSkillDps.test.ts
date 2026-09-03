@@ -402,6 +402,42 @@ describe("class buff coverage", () => {
     );
   });
 
+  it("merchant without dartgun has zero auto-attack DPS (server commence_attack)", () => {
+    const merchant = { className: "merchant", ...data.classes.merchant };
+    const blade = { mainhand: matrixItemAtLevel("blade", 0) };
+    const dart = { mainhand: matrixItemAtLevel("dartgun", 0) };
+    const bladeStats = resolveCombatStatsFromLoadout({
+      characterClass: merchant,
+      level: 85,
+      gear: blade,
+      G,
+    });
+    const dartStats = resolveCombatStatsFromLoadout({
+      characterClass: merchant,
+      level: 85,
+      gear: dart,
+      G,
+    });
+    const noDart = estimateTotalDps(bladeStats, ent, G, blade, {
+      classKey: "merchant",
+      useSkillRotation: true,
+      playerLevel: 85,
+      playerMp: bladeStats.mp,
+      playerAttackMpCost: bladeStats.mp_cost,
+    });
+    const withDart = estimateTotalDps(dartStats, ent, G, dart, {
+      classKey: "merchant",
+      useSkillRotation: true,
+      playerLevel: 85,
+      playerMp: dartStats.mp,
+      playerAttackMpCost: dartStats.mp_cost,
+      playerGold: 50_000_000,
+    });
+    expect(noDart.autoAttackDps).toBe(0);
+    expect(noDart.abilityLines?.some((l) => l.key === "merchant")).toBe(true);
+    expect(withDart.autoAttackDps).toBeGreaterThan(0);
+  });
+
   it("merchant dartgun gold pool caps auto-attack DPS", () => {
     const merchant = { className: "merchant", ...data.classes.merchant };
     const gear = { mainhand: matrixItemAtLevel("dartgun", 0) };

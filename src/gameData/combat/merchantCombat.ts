@@ -1,4 +1,21 @@
+import type { ItemInfo, SlotType } from "typed-adventureland";
+
+import type { CustomGData } from "../../GDataContext";
 import { applyMonsterGoldstealHit } from "./monsterGoldsteal";
+
+/**
+ * Server commence_attack: merchants may only auto-attack with a dartgun
+ * (or cast skills marked merchant_use).
+ */
+export function merchantCanAutoAttack(
+  G: CustomGData,
+  gear?: { [slot in SlotType]?: ItemInfo },
+): boolean {
+  const main = gear?.mainhand?.name;
+  if (!main) return false;
+  const item = G.items[main as keyof typeof G.items] as { wtype?: string } | undefined;
+  return item?.wtype === "dartgun";
+}
 
 /** Gold spent per merchant hit (server uses pre-cap attack × 2). */
 export function merchantGoldCostPerHit(preCapAttack: number): number {

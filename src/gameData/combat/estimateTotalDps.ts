@@ -47,7 +47,7 @@ import { collapseInvincibleBreakdown, targetIsInvincible } from "./targetInvinci
 import { estimateClassBuffUplift, poisonousBuffUptimeFromSimOptions } from "./classBuffDps";
 import { buildProccingHitSchedule } from "./rotationProccingHits";
 import { estimateKillBuffUplift } from "./killBuffDps";
-import { averageMerchantPreCapAttack } from "./merchantCombat";
+import { averageMerchantPreCapAttack, merchantCanAutoAttack } from "./merchantCombat";
 import { monsterGoldstealEnabled, monsterGoldstealHitLandFactor } from "./monsterGoldsteal";
 import { mapProcMultipliers } from "./mapProcMultipliers";
 import { restoreMpAutoUpliftPerSecond } from "./restoreMp";
@@ -377,6 +377,19 @@ export function estimateTotalDps(
   hitDamageBeforeReflection = applyKonamiDamageGate(hitDamageBeforeReflection, konamiLocked);
   hitDamageBeforeCombo = applyKonamiDamageGate(hitDamageBeforeCombo, konamiLocked);
 
+  const merchantAutoBlocked = options?.classKey === "merchant" && !merchantCanAutoAttack(G, gear);
+  if (merchantAutoBlocked) {
+    hitDamage = 0;
+    hitDamageBeforeReflection = 0;
+    hitDamageBeforeCombo = 0;
+    abilityLinesExtra.push({
+      key: "merchant",
+      label: "Merchant",
+      dps: 0,
+      detail: "Auto-attack requires dartgun (server commence_attack)",
+    });
+  }
+
   let autoAttackDps = hitDamage * freq;
   let attackMultFromBuff = 1;
   let effectiveAttackMpCost =
@@ -467,7 +480,8 @@ export function estimateTotalDps(
     options?.classKey === "merchant" &&
     options.playerGold != null &&
     freq > 0 &&
-    source.attack > 0
+    source.attack > 0 &&
+    !merchantAutoBlocked
   ) {
     const preCapAttack = source.attack * comboMult * attackMultFromBuff * fearMult;
     const monsterAttackFrequency = options.monsterAttackFrequency ?? effectiveTarget.frequency ?? 0;

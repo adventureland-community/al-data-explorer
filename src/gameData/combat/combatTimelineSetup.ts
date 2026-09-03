@@ -42,6 +42,7 @@ import { createTargetIncDmgAmpEventSim } from "./targetIncDmgAmpEventSim";
 import { purifyKillBuffConfig } from "./killBuffDps";
 import { resolveCombatSimPolicy } from "./combatSimPolicy";
 import { applyKonamiDamageGate } from "./konamiCombat";
+import { merchantCanAutoAttack } from "./merchantCombat";
 import { monsterGoldstealEnabled, monsterGoldstealHitLandFactor } from "./monsterGoldsteal";
 import {
   buildEscapistContext,
@@ -194,6 +195,11 @@ export function buildCombatTimelineRun(
   scaledBaseHit = applyKonamiDamageGate(scaledBaseHit, konamiLocked);
   perSwingHit = applyKonamiDamageGate(perSwingHit, konamiLocked);
   perSwingReflectionHit = applyKonamiDamageGate(perSwingReflectionHit, konamiLocked);
+  if (options?.classKey === "merchant" && !merchantCanAutoAttack(G, gear)) {
+    scaledBaseHit = 0;
+    perSwingHit = 0;
+    perSwingReflectionHit = 0;
+  }
   const reflectionRiskHit = (target as { "1hp"?: boolean })["1hp"]
     ? 0
     : perSwingReflectionHit * comboMult * fearMult;
@@ -488,10 +494,17 @@ export function buildCombatTimelineRun(
     targetIncDmgAmp.incDmgAmpMultAt(time) / baseTargetAmpMult;
   const onTargetCondition = (key: string, condDurationMs?: number) => {
     targetIncDmgAmp.onCondition(key, loop.t, condDurationMs);
-    const durationMs = condDurationMs ?? conditionDurationMs(G, key);
-    if (durationMs <= 0) return;
+    const auraDurationMs = condDurationMs ?? conditionDurationMs(G, key);
+    if (auraDurationMs <= 0) return;
     const label = G.conditions?.[key as keyof typeof G.conditions]?.name ?? key;
-    applyTimelineAura(tickState.timelineAuras, key, label, "target", loop.t, loop.t + durationMs);
+    applyTimelineAura(
+      tickState.timelineAuras,
+      key,
+      label,
+      "target",
+      loop.t,
+      loop.t + auraDurationMs,
+    );
   };
 
   const playerOutgoingMultAt = (time: number) =>

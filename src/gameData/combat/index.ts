@@ -115,6 +115,7 @@ export {
   type ModeledTargetDebuffOptions,
 } from "./targetDebuffs";
 export { resolveBestAutoSwing, isAttackShareMultiTargetSkill } from "./attackShareDps";
+export { merchantCanAutoAttack, merchantHitWithGold } from "./merchantCombat";
 export {
   collectMonsterSpawnConditionKeys,
   monsterSpawnConditionLines,

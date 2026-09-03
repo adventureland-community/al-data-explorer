@@ -17,6 +17,7 @@ import type { LoadoutClassDef } from "../gameData/loadoutStats";
 import { isDualWieldWeaponLoadout } from "../gameData/loadoutStats";
 import type { SelectedCharacterClass } from "../GearPlanner/types";
 import { targetIsEscapist } from "../gameData/combat/projectileAttacks";
+import { merchantCanAutoAttack } from "../gameData/combat/merchantCombat";
 import { PotionSimPicker } from "./PotionSimPicker";
 import { SkillConsumablePicker } from "./SkillConsumablePicker";
 import { CombatSimSplashTargetOverrides } from "./CombatSimSplashTargetOverrides";
@@ -204,6 +205,11 @@ export function CombatSimOutgoingControls({
       {dualWield && (
         <Typography variant="caption" color="text.secondary" display="block">
           Dual wield — offhand weapon attack at 70% (server item_attack merge)
+        </Typography>
+      )}
+      {characterClass.className === "merchant" && !merchantCanAutoAttack(G, gear) && (
+        <Typography variant="caption" color="warning.main" display="block">
+          Merchant auto-attack needs a dartgun — without one, only merchant_use skills fire
         </Typography>
       )}
       {characterClass.className === "merchant" && (
