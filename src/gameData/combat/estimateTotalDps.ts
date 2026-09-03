@@ -81,10 +81,7 @@ import {
   resolveMonsterChaseUptime,
 } from "./monsterCombatUptime";
 import { escapistProjectileLandMultiplier } from "./projectileAttacks";
-import {
-  resolveOutgoingPlayerReflection,
-  playerReflectionReturnDps,
-} from "./outgoingPlayerReflection";
+import { outgoingReflectionReturn } from "./outgoingPlayerReflection";
 import { buildSplashBreakdown } from "./totalDpsSplash";
 import { simulateCombatTimeline } from "./simulateCombatTimeline";
 import {
@@ -883,11 +880,7 @@ export function estimateTotalDps(
 
   let totalDps = scaledAutoAttackDps + scaledAbilityDps + scaledSkillDps + scaledSplashDps;
 
-  const reflectReflection = resolveOutgoingPlayerReflection(source, G, gear, options);
-  const reflectReturn = playerReflectionReturnDps(
-    { reflection: reflectReflection, rpiercing: source.rpiercing },
-    effectiveTarget,
-  );
+  const reflectReturn = outgoingReflectionReturn(source, effectiveTarget, G, gear, options);
   const reflectDps = reflectReturn?.dps ?? 0;
   if (reflectReturn) {
     lines.push({

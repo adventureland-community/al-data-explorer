@@ -14,13 +14,12 @@ import {
 import { buildEventSimOverlayLines, mergeEventAbilityLines } from "./eventSimOverlayLines";
 import type { HitDamageTarget } from "./estimateHitDamage";
 import { buildOutgoingCombatRiskLines } from "./outgoingCombatRiskLines";
-import { playerReflectionReturnDps } from "./outgoingPlayerReflection";
+import { outgoingReflectionReturn } from "./outgoingPlayerReflection";
 import { stunDebuffLine } from "./hitModifiers";
 import { playerDreturnReturnDps } from "./fearAndSneak";
 import { conditionDebuffLine, playerPoisonedFrequencyMultiplier } from "./gConditions";
 import { gSkill } from "./gIndexTypes";
 import { collectSkippedMonsterAbilityEffects } from "./monsterAbilityIncoming";
-import { resolveOutgoingPlayerReflection } from "./outgoingPlayerReflection";
 import { potionSustainLines } from "./potionsAndElixirs";
 import { mentalburstSustainLine } from "./skillSustain";
 import { poisonousBuffUptimeFromSimOptions } from "./classBuffDps";
@@ -354,11 +353,7 @@ export function buildCombatTimelineBreakdown(sim: CombatTimelineSimResult): DpsB
   const scaledEventSplashDps = splashDps * eventSkillMult;
   const scaledEventAutoDps = autoAttackDps * eventFreqMult;
 
-  const eventReflectReflection = resolveOutgoingPlayerReflection(source, G, gear, options);
-  const eventReflectReturn = playerReflectionReturnDps(
-    { reflection: eventReflectReflection, rpiercing: source.rpiercing },
-    combatTarget,
-  );
+  const eventReflectReturn = outgoingReflectionReturn(source, combatTarget, G, gear, options);
   const eventReflectDps = eventReflectReturn?.dps ?? 0;
   const eventDreturnReturn = playerDreturnReturnDps({ dreturn: source.dreturn }, combatTarget);
   const eventDreturnDps = eventDreturnReturn?.dps ?? 0;

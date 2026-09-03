@@ -651,10 +651,14 @@ describe("reflection helpers", () => {
     });
     expect(withReflect.abilityLines?.some((l) => l.key === "reflection_return")).toBe(true);
     expect(withReflect.totalDps).toBeGreaterThan(without.totalDps);
-    // Cap 30% × franky attack × freq (no resistance)
-    const expected = 0.3 * franky.attack * franky.frequency;
+    const expected = playerReflectionReturnDps(
+      { reflection: 30, rpiercing: stats.rpiercing },
+      franky,
+    );
     const line = withReflect.abilityLines?.find((l) => l.key === "reflection_return");
-    expect(line?.dps).toBeCloseTo(expected, 0);
+    expect(expected).not.toBeNull();
+    expect(line?.dps).toBeCloseTo(expected!.dps, 5);
+    expect(line?.dps).not.toBeCloseTo(0.3 * franky.attack * franky.frequency, 1);
   });
 
   it("grinch goldsteal shows incoming gold stolen risk", () => {

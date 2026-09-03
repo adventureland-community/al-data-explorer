@@ -100,3 +100,15 @@ export function playerReflectionReturnDps(
     detail: `${reflection}% reflect · ~${hitDamage.toFixed(0)} vs monster (${frequency}/s)`,
   };
 }
+
+/** Cap player reflection, then expected return DPS vs a magical monster. */
+export function outgoingReflectionReturn(
+  source: CombatEntity,
+  monster: Parameters<typeof playerReflectionReturnDps>[1],
+  G: CustomGData,
+  gear: { [slot in SlotType]?: ItemInfo },
+  options?: TotalDpsOptions,
+): ReturnType<typeof playerReflectionReturnDps> {
+  const reflection = resolveOutgoingPlayerReflection(source, G, gear, options);
+  return playerReflectionReturnDps({ reflection, rpiercing: source.rpiercing }, monster);
+}
