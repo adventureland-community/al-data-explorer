@@ -624,6 +624,7 @@ export function CombatSimPanel({
         mode: simMode,
         durationMs: simMode === "event" ? eventDurationMs : undefined,
         rng: simMode === "event" ? () => 0.5 : undefined,
+        splashTargetCount,
       },
     );
   }, [
@@ -645,6 +646,7 @@ export function CombatSimPanel({
     monsterGrow,
     simMode,
     eventDurationMs,
+    splashTargetCount,
   ]);
 
   const statWeights = useMemo(() => {

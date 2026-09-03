@@ -66,12 +66,18 @@ export function CombatSimIncoming({
     });
   }
   if (incoming.secondsToDeath != null) {
+    const hasRisk = incoming.riskLines?.some((l) => l.key === "reflection" || l.key === "dreturn");
+    const hasLifesteal = incoming.sustainLines?.some((l) => l.key === "lifesteal");
     defenseRows.push({
       key: "ttd",
       label: "Time until defeat",
       value: `${incoming.secondsToDeath.toFixed(1)}s`,
-      detail: incoming.riskLines?.some((l) => l.key === "reflection" || l.key === "dreturn")
-        ? "Monster DPS + reflect/dreturn self-damage"
+      detail: hasRisk
+        ? hasLifesteal
+          ? "Monster DPS + reflect/dreturn − lifesteal HPS"
+          : "Monster DPS + reflect/dreturn self-damage"
+        : hasLifesteal
+        ? "Monster DPS − lifesteal HPS"
         : "At current monster DPS",
     });
   }

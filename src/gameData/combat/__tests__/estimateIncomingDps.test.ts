@@ -770,3 +770,51 @@ describe("incoming putrid procs gate", () => {
     expect(rotProcs).toBeGreaterThan(autosProcs);
   });
 });
+
+describe("incoming TTD includes outgoing lifesteal", () => {
+  const G = loadCombatTestG();
+
+  it("extends secondsToDeath when the player has lifesteal", () => {
+    const warrior = combatTestClass(G, "warrior");
+    const gear = { mainhand: matrixItemAtLevel("blade", 0) };
+    const base = resolveCombatStatsFromLoadout({
+      characterClass: warrior,
+      level: 80,
+      gear,
+      G,
+    });
+    const withLs = { ...base, lifesteal: 40, hp: 2000 };
+    const withoutLs = { ...base, lifesteal: 0, hp: 2000 };
+    const bruiser = {
+      ...combatTestMonsterEntityPlain(G, "goo"),
+      attack: 800,
+      frequency: 1.5,
+      armor: 0,
+      resistance: 0,
+      hp: 50_000,
+    };
+
+    const noSteal = estimateIncomingDps(bruiser, withoutLs, {
+      G,
+      playerHitFrequency: withoutLs.frequency,
+      playerDamageType: withoutLs.damage_type,
+      playerStats: withoutLs,
+      classKey: "warrior",
+      playerLevel: 80,
+    });
+    const steal = estimateIncomingDps(bruiser, withLs, {
+      G,
+      playerHitFrequency: withLs.frequency,
+      playerDamageType: withLs.damage_type,
+      playerStats: withLs,
+      classKey: "warrior",
+      playerLevel: 80,
+    });
+
+    expect(steal.sustainLines?.some((l) => l.key === "lifesteal")).toBe(true);
+    expect(noSteal.sustainLines?.some((l) => l.key === "lifesteal")).toBeFalsy();
+    expect(steal.secondsToDeath).not.toBeNull();
+    expect(noSteal.secondsToDeath).not.toBeNull();
+    expect(steal.secondsToDeath!).toBeGreaterThan(noSteal.secondsToDeath!);
+  });
+});

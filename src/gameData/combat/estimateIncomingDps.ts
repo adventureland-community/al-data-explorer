@@ -13,7 +13,7 @@ import {
 } from "./monsterIncomingDebuffEventSim";
 import { createPlayerIncomingEventSim } from "./playerIncomingEventSim";
 import { simulateIncomingAutoAttackTimeline } from "./simulateIncomingAutoTimeline";
-import { outgoingReflectionHitFrequency } from "./hitModifiers";
+import { outgoingReflectionHitFrequency, buildSustainLines } from "./hitModifiers";
 import { incomingProccingHitFrequency } from "./incomingHitFrequency";
 import { buildOutgoingCombatRiskLines } from "./outgoingCombatRiskLines";
 import {
@@ -560,13 +560,33 @@ export function estimateIncomingDps(
     }
   }
 
+  // Server complete_attack heals the attacker on every landed proccing hit (info.lifesteal).
+  if ((effectivePlayer.lifesteal ?? 0) > 0 && effectivePlayerHitFrequency > 0) {
+    const outgoingHit = estimateHitDamage(effectivePlayer, monster).damage;
+    if (outgoingHit > 0) {
+      for (const line of buildSustainLines(
+        effectivePlayer,
+        outgoingHit,
+        effectivePlayerHitFrequency,
+        monster.hp,
+      )) {
+        if (line.key !== "lifesteal") continue;
+        sustainLines.push({
+          ...line,
+          detail: `${line.detail} (outgoing on-hit)`,
+        });
+      }
+    }
+  }
+
   const hpRegen =
     sustainLines
       .filter(
         (l) =>
           (l.key.startsWith("potion:") && l.label.includes("(HP)")) ||
           l.key === "skill:selfheal" ||
-          l.key === "skill:partyheal",
+          l.key === "skill:partyheal" ||
+          l.key === "lifesteal",
       )
       .reduce((sum, l) => sum + l.perSecond, 0) ?? 0;
 
