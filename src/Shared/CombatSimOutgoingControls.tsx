@@ -1,8 +1,6 @@
 import {
   Box,
-  Checkbox,
   FormControl,
-  FormControlLabel,
   InputLabel,
   MenuItem,
   Select,
@@ -153,30 +151,24 @@ export function CombatSimOutgoingControls({
 
   const rotationBody = (
     <Stack spacing={0.75}>
-      <FormControlLabel
-        control={
-          <Checkbox
-            size="small"
-            checked={useSkillRotation}
-            onChange={(_, v) => setUseSkillRotation(v)}
-          />
-        }
-        label={
-          <Typography variant="caption" color="text.secondary">
-            Include class skill rotation (quickstab, smash, supershot…)
-          </Typography>
-        }
-      />
-      <FormControlLabel
-        control={
-          <Checkbox size="small" checked={konamiSkin} onChange={(_, v) => setKonamiSkin(v)} />
-        }
-        label={
-          <Typography variant="caption" color="text.secondary">
-            Konami skin (auto-attack only, target lock)
-          </Typography>
-        }
-      />
+      <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75 }}>
+        <CombatSimIconToggle
+          selected={useSkillRotation}
+          onToggle={() => setUseSkillRotation(!useSkillRotation)}
+          label="Include class skill rotation (quickstab, smash, supershot…)"
+          caption="Skills"
+        >
+          <CombatSimLetterGlyph text="SK" />
+        </CombatSimIconToggle>
+        <CombatSimIconToggle
+          selected={konamiSkin}
+          onToggle={() => setKonamiSkin(!konamiSkin)}
+          label="Konami skin (auto-attack only, target lock)"
+          caption="Konami"
+        >
+          <CombatSimLetterGlyph text="KO" />
+        </CombatSimIconToggle>
+      </Box>
       {konamiSkin && (
         <FormControl size="small" fullWidth>
           <InputLabel id="combat-sim-konami-lock-label">Konami target lock</InputLabel>
@@ -290,20 +282,16 @@ export function CombatSimOutgoingControls({
 
   const consumablesBody = (
     <Stack spacing={1}>
-      <FormControlLabel
-        control={
-          <Checkbox
-            size="small"
-            checked={assumeConsumables}
-            onChange={(_, v) => setAssumeConsumables(v)}
-          />
-        }
-        label={
-          <Typography variant="caption" color="text.secondary">
-            Assume skill consumables (shadowstone, poison…)
-          </Typography>
-        }
-      />
+      <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75 }}>
+        <CombatSimIconToggle
+          selected={assumeConsumables}
+          onToggle={() => setAssumeConsumables(!assumeConsumables)}
+          label="Assume skill consumables (shadowstone, poison…)"
+          caption="Skill items"
+        >
+          <CombatSimLetterGlyph text="SC" />
+        </CombatSimIconToggle>
+      </Box>
       {!assumeConsumables && (
         <SkillConsumablePicker
           inventory={skillInventory}

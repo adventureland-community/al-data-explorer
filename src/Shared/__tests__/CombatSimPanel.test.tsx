@@ -32,11 +32,13 @@ function renderPanel(potionSim = DEFAULT_POTION_SIM, onPotionSimChange = jest.fn
 }
 
 describe("CombatSimPanel potion UX", () => {
-  it("shows potion picker with MP and HP dropdowns", () => {
+  it("shows WowSims-style potion icons without duplicate dropdowns", () => {
     renderPanel();
-    expect(screen.getByLabelText("MP potion")).toBeInTheDocument();
-    expect(screen.getByLabelText("HP potion")).toBeInTheDocument();
-    expect(screen.getByText(/Chuck potions during combat/i)).toBeInTheDocument();
+    expect(screen.getByLabelText("MP hotkey")).toBeInTheDocument();
+    expect(screen.getByLabelText("HP hotkey")).toBeInTheDocument();
+    expect(screen.getByLabelText(/MP Potion \(\+300 MP\)/i)).toBeInTheDocument();
+    expect(screen.queryByLabelText("MP potion")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Chuck potions during combat/i)).not.toBeInTheDocument();
   });
 
   it("shows WowSims-style Settings groups on the Settings tab", () => {
@@ -50,12 +52,14 @@ describe("CombatSimPanel potion UX", () => {
     expect(screen.getByLabelText(/Fight duration/i)).toBeInTheDocument();
   });
 
-  it("calls onChange when chuck toggle is clicked", () => {
+  it("calls onChange when an MP potion icon is clicked", () => {
     const onChange = jest.fn();
     renderPanel({ enabled: false, mpPotion: null, hpPotion: null }, onChange);
 
-    fireEvent.click(screen.getByText(/Chuck potions during combat/i));
-    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ enabled: true }));
+    fireEvent.click(screen.getByLabelText("MP hotkey"));
+    expect(onChange).toHaveBeenCalledWith(
+      expect.objectContaining({ enabled: true, mpPotion: "mp" }),
+    );
   });
 
   it("renders DPS with MP potions enabled", () => {
