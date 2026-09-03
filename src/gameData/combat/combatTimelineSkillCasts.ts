@@ -68,6 +68,13 @@ export function processTimelineSkillCasts(
       Boolean(skill.procs && (ctx.dynamicMobbingCombo || ctx.comboMult !== 1)),
     );
     const skillCommenceAttack = ctx.attackBeforeMitigationBase * procComboMult;
+    let rogueStackBonus = 0;
+    if (ctx.options?.classKey === "rogue" && !ctx.oneHp) {
+      rogueStackBonus = rogueStackBonusAtHit(
+        tickState.rogueHitIndex + 1,
+        rogueStackMaxFromG(ctx.G),
+      );
+    }
     let dmg = skill.rollDamage(
       ctx.skillSource,
       ctx.target,
@@ -75,6 +82,7 @@ export function processTimelineSkillCasts(
         kind: "event",
         comboMult: procComboMult,
         ampMult: ctx.targetAmpMultAt(t),
+        rogueStackBonus,
       },
       ctx.rng,
     );
@@ -122,12 +130,9 @@ export function processTimelineSkillCasts(
       const baseline = Math.max(0, mpBeforeSkillCast - castMp);
       tickState.restoreMpSkillTotal += Math.max(0, mpState.current - baseline);
     }
-    if (ctx.options?.classKey === "rogue" && !ctx.oneHp && dmg > 0) {
+    if (rogueStackBonus > 0 && dmg > 0) {
       tickState.rogueHitIndex += 1;
-      const stackBonus =
-        rogueStackBonusAtHit(tickState.rogueHitIndex, rogueStackMaxFromG(ctx.G)) * ctx.hitMult;
-      tickState.rogueStackBonusDamage += stackBonus;
-      dmg += stackBonus;
+      tickState.rogueStackBonusDamage += rogueStackBonus * ctx.hitMult;
     }
     const hpBeforeSkill = tickState.remainingHp;
     if (dmg > 0 && skill.capDealtDamage) {

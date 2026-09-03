@@ -103,7 +103,7 @@ export function resolveAutoHitDamage(options: {
 /** Event rolls variance/crit; formulation uses expected crit and variance 1. */
 export type SkillCompleteAttackMode =
   | { kind: "formulation" }
-  | { kind: "event"; comboMult: number; ampMult: number };
+  | { kind: "event"; comboMult: number; ampMult: number; rogueStackBonus: number };
 
 export const FORMULATION_SKILL_HIT: SkillCompleteAttackMode = { kind: "formulation" };
 
@@ -153,6 +153,9 @@ export function resolveSkillCompleteAttackHit(input: SkillCompleteAttackInput): 
       comboMult = mode.comboMult;
       variance = rollCompleteAttackVariance(rng);
       ampMult = mode.ampMult;
+      if (mode.rogueStackBonus > 0) {
+        preComboAttack += mode.rogueStackBonus;
+      }
       break;
     case "formulation":
       if (procs) {

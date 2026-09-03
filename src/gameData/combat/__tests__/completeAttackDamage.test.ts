@@ -104,7 +104,7 @@ describe("completeAttackDamage", () => {
       target,
       rng: () => 0.5,
       procs: true,
-      mode: { kind: "event", comboMult: 1.6, ampMult: 1 },
+      mode: { kind: "event", comboMult: 1.6, ampMult: 1, rogueStackBonus: 0 },
     });
     expect(hit).toBe(
       completeAttackMitigatedDamage({
@@ -137,7 +137,7 @@ describe("completeAttackDamage", () => {
         target: { armor: 9999, "1hp": true },
         rng: () => 0,
         procs: true,
-        mode: { kind: "event", comboMult: 1.6, ampMult: 2 },
+        mode: { kind: "event", comboMult: 1.6, ampMult: 2, rogueStackBonus: 0 },
       }),
     ).toBe(2);
   });
@@ -156,6 +156,38 @@ describe("completeAttackDamage", () => {
     ).toBeCloseTo(1.5, 5);
   });
 
+  it("adds rogue stack before combo ceil on event skill hits", () => {
+    const stacked = resolveSkillCompleteAttackHit({
+      firstAttack: 57,
+      damageType: "physical",
+      source: {},
+      target: { armor: 0 },
+      rng: () => 0.5,
+      procs: false,
+      mode: { kind: "event", comboMult: 1.6, ampMult: 1, rogueStackBonus: 3 },
+    });
+    expect(stacked).toBe(
+      completeAttackMitigatedDamage({
+        preComboAttack: 60,
+        comboMult: 1.6,
+        variance: 1,
+        mitigationMult: 1,
+        forMult: 1,
+        ampMult: 1,
+      }),
+    );
+    const postMitigationStack =
+      completeAttackMitigatedDamage({
+        preComboAttack: 57,
+        comboMult: 1.6,
+        variance: 1,
+        mitigationMult: 1,
+        forMult: 1,
+        ampMult: 1,
+      }) + 3;
+    expect(stacked).not.toBe(postMitigationStack);
+  });
+
   it("pure skill damage is ceil(first_attack) ignoring combo and variance", () => {
     expect(
       resolveSkillCompleteAttackHit({
@@ -165,7 +197,7 @@ describe("completeAttackDamage", () => {
         target: { armor: 800, incdmgamp: 50 },
         rng: () => 0,
         procs: false,
-        mode: { kind: "event", comboMult: 1.6, ampMult: 2 },
+        mode: { kind: "event", comboMult: 1.6, ampMult: 2, rogueStackBonus: 0 },
       }),
     ).toBe(Math.ceil(10.2));
   });

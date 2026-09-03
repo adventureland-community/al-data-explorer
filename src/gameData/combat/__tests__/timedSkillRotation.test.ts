@@ -243,6 +243,7 @@ describe("timed skill complete_attack", () => {
         kind: "event",
         comboMult: 1.6,
         ampMult: 2,
+        rogueStackBonus: 0,
       },
       () => 0,
     );
