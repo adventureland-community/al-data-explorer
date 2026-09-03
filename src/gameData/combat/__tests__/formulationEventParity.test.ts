@@ -137,6 +137,41 @@ describe("formulation vs event sim parity", () => {
     expect((event.splashDps ?? 0) / (formulation.splashDps ?? 1)).toBeCloseTo(1, 1);
   });
 
+  it("sparkstaff splash with skill rotation stays near event splash", () => {
+    const mage = { className: "mage", ...G.classes.mage };
+    const gear = { mainhand: matrixItemAtLevel("sparkstaff", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: mage,
+      level: 80,
+      gear,
+      G,
+    });
+    const ent = monsterToCombatEntity(G.monsters.ent);
+    const base = {
+      classKey: "mage" as const,
+      useSkillRotation: true,
+      playerLevel: 80,
+      playerMp: stats.mp,
+      playerAttackMpCost: stats.mp_cost,
+      splashTargetCount: 3,
+      mobPackSize: 3,
+      durationMs: simMs,
+      assumeConsumables: true,
+    };
+    const autosOnly = estimateTotalDps(stats, ent, G, gear, {
+      ...base,
+      useSkillRotation: false,
+    });
+    const formulation = estimateTotalDps(stats, ent, G, gear, base);
+    const event = estimateTotalDps(stats, ent, G, gear, {
+      ...base,
+      mode: "event",
+      rng: seededRng(0xc0ffee),
+    });
+    expect(formulation.splashDps ?? 0).toBeGreaterThan(autosOnly.splashDps ?? 0);
+    expect((event.splashDps ?? 0) / (formulation.splashDps ?? 1)).toBeCloseTo(1, 1);
+  });
+
   it("sparkstaff splash with avoidance matches formulation avoid factor", () => {
     const mage = { className: "mage", ...G.classes.mage };
     const gear = { mainhand: matrixItemAtLevel("sparkstaff", 0) };
@@ -475,7 +510,9 @@ describe("formulation vs event sim parity", () => {
     const formRate = Number(formPoison?.detail.match(/^(\d+)%/)?.[1] ?? 0) / 100;
     const eventProcs = Number(eventPoison?.detail.match(/(\d+) procs rolled/)?.[1] ?? 0);
     expect(eventProcs).toBeGreaterThan(0);
-    expect(eventProcs).toBeGreaterThanOrEqual(formRate * (stats.frequency ?? 0) * (simMs / 1000) * 0.5);
+    expect(eventProcs).toBeGreaterThanOrEqual(
+      formRate * (stats.frequency ?? 0) * (simMs / 1000) * 0.5,
+    );
   });
 
   it("crit ranger vs armored target aligns formulation and event sim", () => {

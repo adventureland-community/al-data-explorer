@@ -692,8 +692,9 @@ export function estimateTotalDps(
     gear,
     G,
     options,
-    freq,
-    hitDamage,
+    // Server splash is on every complete_attack first-hit with procs (autos + proccing skills).
+    skillRotationOn ? procHitFrequency : freq,
+    skillRotationOn ? abilityHitDamage : hitDamage,
   );
   const sustainLines = buildSustainLines(source, hitDamage, freq, effectiveTarget.hp, {
     targetMp: effectiveTarget.mp,
