@@ -47,7 +47,16 @@ describe("completeAttackDamage", () => {
     const target = { armor: 400, resistance: 0 };
     const mitigated = damageMultiplier(400);
     const { damage } = estimateHitDamage(source, target, { expectedEvasion: false });
-    expect(damage).toBeCloseTo(Math.ceil(100 * 2 * mitigated), 0);
+    expect(damage).toBe(
+      expectedCompleteAttackMitigatedDamage({
+        preComboAttack: 200,
+        comboMult: 1,
+        mitigationMult: mitigated,
+        forMult: 1,
+        ampMult: 1,
+      }),
+    );
+    expect(damage).not.toBeCloseTo(200 * mitigated, 5);
   });
 
   it("1hp targets collapse to 2 on crit", () => {

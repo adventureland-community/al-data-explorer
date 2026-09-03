@@ -7,8 +7,13 @@ import {
   rogueStackMaxFromG,
 } from "../hitModifiers";
 import { estimateHitDamage } from "../estimateHitDamage";
+import { expectedCompleteAttackMitigatedDamage } from "../completeAttackDamage";
 import { estimateTotalDps } from "../estimateTotalDps";
-import { matrixItemAtLevel, monsterToCombatEntity, resolveCombatStatsFromLoadout } from "../resolveCombatStats";
+import {
+  matrixItemAtLevel,
+  monsterToCombatEntity,
+  resolveCombatStatsFromLoadout,
+} from "../resolveCombatStats";
 import type { CombatEntity } from "../types";
 import { readFileSync } from "fs";
 import { join } from "path";
@@ -32,7 +37,14 @@ describe("miss and avoidance", () => {
     };
     const target = { armor: 0, avoidance: 10 };
     const { damage } = estimateHitDamage(source, target);
-    expect(damage).toBeCloseTo(100 * 0.8 * 0.9);
+    const core = expectedCompleteAttackMitigatedDamage({
+      preComboAttack: 100,
+      comboMult: 1,
+      mitigationMult: 1,
+      forMult: 1,
+      ampMult: 1,
+    });
+    expect(damage).toBeCloseTo(core * 0.8 * 0.9);
   });
 
   it("monster reflection zeros expected magical hit damage", () => {
@@ -41,21 +53,28 @@ describe("miss and avoidance", () => {
       frequency: 1,
       damage_type: "magical",
     };
+    const core = expectedCompleteAttackMitigatedDamage({
+      preComboAttack: 100,
+      comboMult: 1,
+      mitigationMult: 1,
+      forMult: 1,
+      ampMult: 1,
+    });
     const full = estimateHitDamage(source, { resistance: 0, reflection: 100 });
     expect(full.damage).toBe(0);
-    expect(full.damageBeforeReflection).toBeCloseTo(100);
+    expect(full.damageBeforeReflection).toBeCloseTo(core);
     expect(full.reflectionFactor).toBe(0);
 
     const partial = estimateHitDamage(source, { resistance: 0, reflection: 30 });
-    expect(partial.damage).toBeCloseTo(70);
-    expect(partial.damageBeforeReflection).toBeCloseTo(100);
+    expect(partial.damage).toBeCloseTo(core * 0.7);
+    expect(partial.damageBeforeReflection).toBeCloseTo(core);
     expect(partial.reflectionFactor).toBeCloseTo(0.7);
 
     const physical = estimateHitDamage(
       { ...source, damage_type: "physical" },
       { armor: 0, reflection: 100 },
     );
-    expect(physical.damage).toBeCloseTo(100);
+    expect(physical.damage).toBeCloseTo(core);
     expect(physical.reflectionFactor).toBe(1);
   });
 });

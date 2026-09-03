@@ -10,6 +10,7 @@ import {
 import { collectSplashHitStats, splashRadiusFromIntensity } from "../abilityProc";
 import { damageMultiplier } from "../damageMultiplier";
 import { estimateHitDamage } from "../estimateHitDamage";
+import { expectedCompleteAttackMitigatedDamage } from "../completeAttackDamage";
 import { estimateIncomingDps, monsterToCombatEntity } from "../index";
 
 describe("conditionModel burn", () => {
@@ -127,8 +128,16 @@ describe("estimateHitDamage crit", () => {
     };
     const target = { armor: 0, resistance: 0 };
     const { damage } = estimateHitDamage(source, target);
-    // 50% crit at 3x → E[mult] = 1 + 0.5 * 2 = 2.0
-    expect(damage).toBeCloseTo(200, 1);
+    // 50% crit at 3x → E[mult] = 1 + 0.5 * 2 = 2.0, then E[complete_attack] over variance
+    expect(damage).toBe(
+      expectedCompleteAttackMitigatedDamage({
+        preComboAttack: 200,
+        comboMult: 1,
+        mitigationMult: 1,
+        forMult: 1,
+        ampMult: 1,
+      }),
+    );
   });
 });
 

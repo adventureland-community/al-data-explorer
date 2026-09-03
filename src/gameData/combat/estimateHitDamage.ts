@@ -1,4 +1,7 @@
-import { expectedCritAttackMultiplier } from "./completeAttackDamage";
+import {
+  expectedCompleteAttackMitigatedDamage,
+  expectedCritAttackMultiplier,
+} from "./completeAttackDamage";
 import {
   avoidanceHitFactor,
   evasionHitFactor,
@@ -107,13 +110,19 @@ export function estimateHitDamage(
   // Server: crit on raw attack before combo/variance/mitigation (complete_attack first hit).
   const useCrit = options?.expectedCrit !== false;
   const critChance = useCrit && source.crit ? source.crit / 100 : 0;
-  let attack = source.attack;
-  if (useCrit) {
-    attack *= expectedCritAttackMultiplier(source);
-  }
+  const preComboAttack = useCrit
+    ? source.attack * expectedCritAttackMultiplier(source)
+    : source.attack;
 
-  let damage =
-    mitigationMult * attack * evasionFactor * forMult * missFactor * avoidFactor * ampMult;
+  // Land factors (evasion/miss/avoid) stay outside complete_attack; for/mit/amp/variance inside.
+  let damage = expectedCompleteAttackMitigatedDamage({
+    preComboAttack,
+    comboMult: 1,
+    mitigationMult,
+    forMult,
+    ampMult,
+  });
+  damage *= evasionFactor * missFactor * avoidFactor;
 
   if (target["1hp"]) {
     // Server: attack = (def.crit && 2) || 1 — expected value with crit chance.
