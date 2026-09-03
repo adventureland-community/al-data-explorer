@@ -798,7 +798,6 @@ describe("incoming TTD includes outgoing lifesteal", () => {
       G,
       playerHitFrequency: withoutLs.frequency,
       playerDamageType: withoutLs.damage_type,
-      playerStats: withoutLs,
       classKey: "warrior",
       playerLevel: 80,
     });
@@ -806,7 +805,6 @@ describe("incoming TTD includes outgoing lifesteal", () => {
       G,
       playerHitFrequency: withLs.frequency,
       playerDamageType: withLs.damage_type,
-      playerStats: withLs,
       classKey: "warrior",
       playerLevel: 80,
     });
