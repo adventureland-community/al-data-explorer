@@ -1,14 +1,5 @@
 import { useMemo, useState } from "react";
-import {
-  Box,
-  LinearProgress,
-  Stack,
-  Tab,
-  Tabs,
-  TextField,
-  Typography,
-  Divider,
-} from "@mui/material";
+import { Box, Stack, Tab, Tabs, TextField, Typography, Divider } from "@mui/material";
 
 import type { CustomGData } from "../GDataContext";
 import type { DpsBreakdown } from "../gameData/combat/types";
@@ -203,7 +194,7 @@ export function CombatSimResults({
         {tab === "damage" && (
           <Stack spacing={1.5}>
             <CombatSimMetricsTable
-              headers={["Name", "%", "Damage share", "DPS"]}
+              headers={["Name", "%", "Casts", "Avg Hit", "Miss%", "DPS"]}
               empty="No damage sources yet."
               rowCount={damageRows.length}
             >
@@ -213,17 +204,10 @@ export function CombatSimResults({
                     <ResultsRowLabel G={G} rowKey={row.key} label={row.label} detail={row.detail} />
                   </td>
                   <td className="num">{row.pct.toFixed(1)}%</td>
-                  <td>
-                    <LinearProgress
-                      variant="determinate"
-                      value={maxDps > 0 ? Math.min(100, (row.dps / maxDps) * 100) : 0}
-                      sx={{
-                        height: 8,
-                        borderRadius: 1,
-                        bgcolor: "action.hover",
-                        "& .MuiLinearProgress-bar": { bgcolor: "warning.main" },
-                      }}
-                    />
+                  <td className="num">{row.casts != null ? String(row.casts) : "—"}</td>
+                  <td className="num">{row.avgHit != null ? row.avgHit.toFixed(1) : "—"}</td>
+                  <td className="num">
+                    {row.missPct != null && row.missPct > 0 ? `${row.missPct.toFixed(1)}%` : "—"}
                   </td>
                   <td className="num accent">{row.dps.toFixed(1)}</td>
                 </tr>
@@ -302,23 +286,25 @@ export function CombatSimResults({
 
         {tab === "casts" && (
           <CombatSimMetricsTable
-            headers={["Name", "Detail", "DPS"]}
+            headers={["Name", "Casts", "CPM", "Avg Hit", "Miss%", "DPS"]}
             empty="No cast sources."
             rowCount={castRows.length}
           >
             {castRows.map((row) => (
               <tr key={row.key}>
                 <td>
-                  <ResultsRowLabel G={G} rowKey={row.key} label={row.label} />
+                  <ResultsRowLabel
+                    G={G}
+                    rowKey={row.key}
+                    label={row.label}
+                    detail={row.detail || undefined}
+                  />
                 </td>
-                <td>
-                  <Typography
-                    variant="caption"
-                    color="text.secondary"
-                    title={row.detail || undefined}
-                  >
-                    {row.detail || "—"}
-                  </Typography>
+                <td className="num">{row.casts != null ? String(row.casts) : "—"}</td>
+                <td className="num">{row.cpm != null ? row.cpm.toFixed(1) : "—"}</td>
+                <td className="num">{row.avgHit != null ? row.avgHit.toFixed(1) : "—"}</td>
+                <td className="num">
+                  {row.missPct != null && row.missPct > 0 ? `${row.missPct.toFixed(1)}%` : "—"}
                 </td>
                 <td className="num accent">{row.dps != null ? row.dps.toFixed(1) : "—"}</td>
               </tr>

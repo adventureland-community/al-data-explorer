@@ -1,3 +1,4 @@
+import type { CombatTimelineLog } from "../gameData/combat/combatTimelineEvents";
 import type { DpsBreakdown } from "../gameData/combat/types";
 
 export type ResultsTabId =
@@ -27,6 +28,9 @@ export type DamageRow = {
   dps: number;
   pct: number;
   detail?: string;
+  casts?: number | null;
+  avgHit?: number | null;
+  missPct?: number | null;
 };
 
 /** Buff / aura-style ability lines (not direct skill damage). */
@@ -64,12 +68,95 @@ export function parseUptimePercent(detail: string | undefined): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+/** Normalize timeline cast keys to Results row keys (`auto`, `skill:cleave`). */
+export function normalizeTimelineCastKey(kind: string, key: string): string {
+  if (kind === "miss" || kind === "auto" || key === "auto") return "auto";
+  if (key.startsWith("skill:")) return key;
+  return `skill:${key}`;
+}
+
+export type TimelineCastMetrics = {
+  key: string;
+  label: string;
+  /** Attempts including misses. */
+  casts: number;
+  landed: number;
+  misses: number;
+  totalDamage: number;
+  cpm: number;
+  avgHit: number | null;
+  missPct: number | null;
+};
+
+/**
+ * Aggregate one event-sim timeline into per-source cast metrics (WowSims Casts tab).
+ */
+export function aggregateTimelineCastMetrics(log: CombatTimelineLog): TimelineCastMetrics[] {
+  const durationMin = Math.max(log.durationMs, 1) / 60_000;
+  const byKey = new Map<
+    string,
+    { label: string; casts: number; landed: number; misses: number; totalDamage: number }
+  >();
+
+  for (const ev of log.casts) {
+    const key = normalizeTimelineCastKey(ev.kind, ev.key);
+    let row = byKey.get(key);
+    if (!row) {
+      row = {
+        label: key === "auto" ? "Auto attack" : ev.label,
+        casts: 0,
+        landed: 0,
+        misses: 0,
+        totalDamage: 0,
+      };
+      byKey.set(key, row);
+    }
+    row.casts += 1;
+    if (ev.kind === "miss") {
+      row.misses += 1;
+    } else {
+      row.landed += 1;
+      row.totalDamage += ev.damage;
+      if (ev.label) row.label = key === "auto" ? "Auto attack" : ev.label;
+    }
+  }
+
+  const rows: TimelineCastMetrics[] = [];
+  for (const [key, row] of byKey) {
+    rows.push({
+      key,
+      label: row.label,
+      casts: row.casts,
+      landed: row.landed,
+      misses: row.misses,
+      totalDamage: row.totalDamage,
+      cpm: row.casts / durationMin,
+      avgHit: row.landed > 0 ? row.totalDamage / row.landed : null,
+      missPct: row.casts > 0 ? (row.misses / row.casts) * 100 : null,
+    });
+  }
+  rows.sort((a, b) => b.casts - a.casts || a.label.localeCompare(b.label));
+  return rows;
+}
+
+function castMetricsByKey(breakdown: DpsBreakdown): Map<string, TimelineCastMetrics> {
+  const map = new Map<string, TimelineCastMetrics>();
+  const log = breakdown.timelineLog;
+  if (!log || log.casts.length === 0) return map;
+  for (const row of aggregateTimelineCastMetrics(log)) {
+    map.set(row.key, row);
+  }
+  return map;
+}
+
 /** Build WowSims-style damage rows sorted by DPS descending. */
 export function buildDamageRows(breakdown: DpsBreakdown): DamageRow[] {
   const total = breakdown.totalDps > 0 ? breakdown.totalDps : 1;
+  const castMetrics = castMetricsByKey(breakdown);
   const rows: DamageRow[] = [];
 
   if (breakdown.autoAttackDps > 0) {
+    const metrics = castMetrics.get("auto");
     rows.push({
       key: "auto",
       label: "Auto attack",
@@ -78,6 +165,9 @@ export function buildDamageRows(breakdown: DpsBreakdown): DamageRow[] {
       detail: `Hit ${breakdown.hitDamage.toFixed(1)} · mitigation ${(
         breakdown.mitigationMult * 100
       ).toFixed(1)}%`,
+      casts: metrics?.casts ?? null,
+      avgHit: metrics?.avgHit ?? null,
+      missPct: metrics?.missPct ?? null,
     });
   }
 
@@ -89,18 +179,25 @@ export function buildDamageRows(breakdown: DpsBreakdown): DamageRow[] {
       dps: line.dps,
       pct: (line.dps / total) * 100,
       detail: line.detail,
+      casts: null,
+      avgHit: null,
+      missPct: null,
     });
   }
 
   for (const line of breakdown.abilityLines ?? []) {
     const isFightModifier = line.key.startsWith("mability:") || line.key.startsWith("monster:");
     if (line.dps <= 0 && !isFightModifier) continue;
+    const metrics = castMetrics.get(line.key);
     rows.push({
       key: line.key,
       label: line.label,
       dps: line.dps,
       pct: line.dps > 0 ? (line.dps / total) * 100 : 0,
       detail: line.detail,
+      casts: metrics?.casts ?? null,
+      avgHit: metrics?.avgHit ?? null,
+      missPct: metrics?.missPct ?? null,
     });
   }
 
@@ -158,15 +255,52 @@ export type CastRow = {
   label: string;
   detail: string;
   dps: number | null;
+  casts: number | null;
+  cpm: number | null;
+  avgHit: number | null;
+  missPct: number | null;
 };
 
 export function buildCastRows(breakdown: DpsBreakdown): CastRow[] {
+  const castMetrics = castMetricsByKey(breakdown);
+  const dpsByKey = new Map<string, number>();
+  if (breakdown.autoAttackDps > 0) dpsByKey.set("auto", breakdown.autoAttackDps);
+  for (const line of breakdown.abilityLines ?? []) {
+    if (line.dps > 0) dpsByKey.set(line.key, line.dps);
+  }
+
+  if (castMetrics.size > 0) {
+    const rows: CastRow[] = [];
+    for (const metrics of castMetrics.values()) {
+      rows.push({
+        key: metrics.key,
+        label: metrics.label,
+        detail:
+          metrics.misses > 0
+            ? `${metrics.landed} landed · ${metrics.misses} miss`
+            : `${metrics.landed} landed`,
+        dps: dpsByKey.get(metrics.key) ?? null,
+        casts: metrics.casts,
+        cpm: metrics.cpm,
+        avgHit: metrics.avgHit,
+        missPct: metrics.missPct,
+      });
+    }
+    rows.sort((a, b) => (b.casts ?? 0) - (a.casts ?? 0));
+    return rows;
+  }
+
+  // Formulation / no timeline: list sources without inventing cast counts.
   const rows: CastRow[] = [
     {
       key: "auto",
       label: "Auto attack",
       detail: "Weapon swing / projectile cadence",
-      dps: breakdown.autoAttackDps,
+      dps: breakdown.autoAttackDps > 0 ? breakdown.autoAttackDps : null,
+      casts: null,
+      cpm: null,
+      avgHit: null,
+      missPct: null,
     },
   ];
   for (const line of breakdown.abilityLines ?? []) {
@@ -176,6 +310,10 @@ export function buildCastRows(breakdown: DpsBreakdown): CastRow[] {
       label: line.label,
       detail: line.detail ?? "",
       dps: line.dps > 0 ? line.dps : null,
+      casts: null,
+      cpm: null,
+      avgHit: null,
+      missPct: null,
     });
   }
   return rows;

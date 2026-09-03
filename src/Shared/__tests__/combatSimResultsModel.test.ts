@@ -1,6 +1,8 @@
 import { DpsBreakdown } from "../../gameData/combat/types";
 import {
+  aggregateTimelineCastMetrics,
   buildBuffRows,
+  buildCastRows,
   buildDamageRows,
   buildDebuffRows,
   buildLogRows,
@@ -34,12 +36,13 @@ describe("combatSimResultsModel", () => {
 
   it("builds damage rows with percentages (includes damaging buff lines)", () => {
     const rows = buildDamageRows(sample);
-    expect(rows.map((r) => r.key)).toEqual(["auto", "skill:fireball", "blast", "stack"]);
+    expect(rows.map((r) => r.key)).toStrictEqual(["auto", "skill:fireball", "blast", "stack"]);
     expect(rows[0].pct).toBeCloseTo(50);
+    expect(rows[0].casts).toBeNull();
   });
 
   it("puts combo into buffs and poison into debuffs", () => {
-    expect(buildBuffRows(sample).map((r) => r.key)).toEqual(
+    expect(buildBuffRows(sample).map((r) => r.key)).toStrictEqual(
       expect.arrayContaining(["combo", "stack"]),
     );
     const debuffs = buildDebuffRows(sample);
@@ -52,5 +55,58 @@ describe("combatSimResultsModel", () => {
     expect(log.some((r) => r.section === "Damage")).toBe(true);
     expect(log.some((r) => r.section === "Buffs")).toBe(true);
     expect(log.some((r) => r.section === "Debuffs")).toBe(true);
+  });
+
+  it("formulation cast rows omit invented cast counts", () => {
+    const rows = buildCastRows(sample);
+    expect(rows.find((r) => r.key === "auto")?.casts).toBeNull();
+    expect(rows.find((r) => r.key === "skill:fireball")?.casts).toBeNull();
+  });
+
+  it("aggregates timeline casts into CPM / avg hit / miss%", () => {
+    const metrics = aggregateTimelineCastMetrics({
+      durationMs: 60_000,
+      casts: [
+        { id: 1, tMs: 0, kind: "auto", key: "auto", label: "Auto", damage: 100 },
+        { id: 2, tMs: 1000, kind: "miss", key: "auto", label: "Miss", damage: 0 },
+        { id: 3, tMs: 2000, kind: "skill", key: "cleave", label: "Cleave", damage: 200 },
+        { id: 4, tMs: 3000, kind: "skill", key: "cleave", label: "Cleave", damage: 220 },
+      ],
+      auras: [],
+      resources: [],
+    });
+    const auto = metrics.find((r) => r.key === "auto");
+    const cleave = metrics.find((r) => r.key === "skill:cleave");
+    expect(auto?.casts).toBe(2);
+    expect(auto?.missPct).toBeCloseTo(50);
+    expect(auto?.avgHit).toBeCloseTo(100);
+    expect(auto?.cpm).toBeCloseTo(2);
+    expect(cleave?.casts).toBe(2);
+    expect(cleave?.avgHit).toBeCloseTo(210);
+    expect(cleave?.cpm).toBeCloseTo(2);
+  });
+
+  it("enriches damage/cast rows from timelineLog", () => {
+    const withLog: DpsBreakdown = {
+      ...sample,
+      timelineLog: {
+        durationMs: 60_000,
+        casts: [
+          { id: 1, tMs: 0, kind: "auto", key: "auto", label: "Auto", damage: 80 },
+          { id: 2, tMs: 500, kind: "auto", key: "auto", label: "Auto", damage: 120 },
+          { id: 3, tMs: 1000, kind: "skill", key: "fireball", label: "Fireball", damage: 300 },
+        ],
+        auras: [],
+        resources: [],
+      },
+    };
+    const damage = buildDamageRows(withLog);
+    const auto = damage.find((r) => r.key === "auto");
+    expect(auto?.casts).toBe(2);
+    expect(auto?.avgHit).toBeCloseTo(100);
+
+    const casts = buildCastRows(withLog);
+    expect(casts.find((r) => r.key === "auto")?.cpm).toBeCloseTo(2);
+    expect(casts.find((r) => r.key === "skill:fireball")?.casts).toBe(1);
   });
 });
