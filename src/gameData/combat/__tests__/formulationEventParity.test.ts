@@ -494,8 +494,8 @@ describe("formulation vs event sim parity", () => {
       durationMs: simMs,
       playerLevel: 80,
       mainhandWtype: "bow",
-      playerMp: critStats.mp,
-      playerAttackMpCost: critStats.mp_cost,
+      playerMp: stats.mp,
+      playerAttackMpCost: stats.mp_cost,
     };
     const formulation = estimateTotalDps(critStats, armored, G, gear, base);
     const event = estimateTotalDps(critStats, armored, G, gear, {

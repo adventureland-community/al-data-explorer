@@ -92,6 +92,49 @@ describe("monster aura abilities", () => {
     expect(vsHarpy.unsimulatedEffects?.some((e) => e.key === "mability:warp_on_hit")).toBeFalsy();
   });
 
+  it("weaver weave lengthens harpy warp chase and cuts outgoing and incoming DPS", () => {
+    const harpy = monsterToCombatEntityFromG(G, G.monsters.harpy);
+    const ranger = { className: "ranger", ...G.classes.ranger };
+    const weaver = { mainhand: matrixItemAtLevel("weaver", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: ranger,
+      level: 80,
+      gear: weaver,
+      G,
+    });
+    const abilities = G.monsters.harpy.abilities;
+    const unscaled = estimateTotalDps(stats, harpy, G, weaver, {
+      classKey: "ranger",
+      monsterAbilities: abilities,
+      playerLevel: 80,
+    });
+    const scaled = estimateTotalDps(stats, harpy, G, weaver, {
+      classKey: "ranger",
+      monsterAbilities: abilities,
+      targetMonsterKey: "harpy",
+      playerLevel: 80,
+    });
+    expect(scaled.debuffLines?.some((l) => l.key === "woven")).toBe(true);
+    expect(scaled.abilityLines?.some((l) => l.key === "mability:warp_on_hit")).toBe(true);
+    expect(scaled.totalDps).toBeLessThan(unscaled.totalDps);
+
+    const incomingUnscaled = estimateIncomingDps(harpy, stats, {
+      G,
+      abilities,
+      playerHitFrequency: stats.frequency,
+      playerAbilities: { weave: { key: "weave", attr0: 0, unlimited: false } },
+    });
+    const incomingScaled = estimateIncomingDps(harpy, stats, {
+      G,
+      abilities,
+      targetMonsterKey: "harpy",
+      playerHitFrequency: stats.frequency,
+      playerAbilities: { weave: { key: "weave", attr0: 0, unlimited: false } },
+    });
+    expect(incomingScaled.totalDps).toBeLessThan(incomingUnscaled.totalDps);
+    expect(incomingScaled.abilityLines?.some((l) => l.key === "mability:warp_on_hit")).toBe(true);
+  });
+
   it("models escapist tinyp chase downtime on outgoing DPS", () => {
     expect(G.monsters.tinyp.escapist).toBe(true);
     const tinyp = monsterToCombatEntityFromG(G, G.monsters.tinyp);

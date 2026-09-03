@@ -72,6 +72,26 @@ describe("escapist uptime", () => {
     expect(mult).toBeCloseTo(1 / 3, 5);
   });
 
+  it("woven stacks lengthen harpy warp chase (slower charge-back)", () => {
+    const G = loadCombatTestG();
+    const plain = resolveMonsterChaseUptime({
+      G,
+      targetMonsterKey: "harpy",
+      monsterAbilities: G.monsters.harpy.abilities as { warp_on_hit: { attr0: number } },
+      hitFrequency: 2,
+    });
+    const woven = resolveMonsterChaseUptime({
+      G,
+      targetMonsterKey: "harpy",
+      monsterAbilities: G.monsters.harpy.abilities as { warp_on_hit: { attr0: number } },
+      hitFrequency: 2,
+      wovenStacks: 10,
+    });
+    expect(plain.repositionMs).toBe(WARP_ON_HIT_REPOSITION_MS);
+    expect(woven.repositionMs).toBeGreaterThan(plain.repositionMs);
+    expect(woven.chaseUptimeMult).toBeLessThan(plain.chaseUptimeMult);
+  });
+
   it("respects fieldgen dampening override", () => {
     const G = loadCombatTestG();
     expect(

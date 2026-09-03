@@ -13,6 +13,9 @@ export function simulateIncomingAutoAttackTimeline(options: {
   playerHitDamage: number;
   targetHp?: number;
   rng?: () => number;
+  /** Surviving player hits teleport the monster (warp_on_hit) until it charges back. */
+  warpOnHitChance?: number;
+  warpRepositionMs?: number;
 }): {
   totalDamage: number;
   attackCount: number;
@@ -28,7 +31,10 @@ export function simulateIncomingAutoAttackTimeline(options: {
     playerIncomingSim,
     playerHitDamage,
     targetHp,
+    warpOnHitChance = 0,
+    warpRepositionMs = 2000,
   } = options;
+  const rng = options.rng ?? Math.random;
 
   if (baseFrequency <= 0 || durationMs <= 0) {
     return { totalDamage: 0, attackCount: 0, blockedCount: 0, poisonedUptimeFraction: 0 };
@@ -55,6 +61,15 @@ export function simulateIncomingAutoAttackTimeline(options: {
       if (playerIncomingSim?.canPlayerHit(t) ?? true) {
         debuffSim.onPlayerHit(t, playerHitDamage, targetHp);
         playerIncomingSim?.onPlayerProcHit(t);
+        const lethal = targetHp != null && playerHitDamage >= targetHp;
+        if (
+          !lethal &&
+          warpOnHitChance > 0 &&
+          !debuffSim.multipliersAt(t).blocksAttacks &&
+          rng() < warpOnHitChance
+        ) {
+          nextMonsterAt = Math.max(nextMonsterAt, t + warpRepositionMs);
+        }
         nextPlayerAt += 1000 / playerHitFrequency;
       } else {
         nextPlayerAt = t + 50;

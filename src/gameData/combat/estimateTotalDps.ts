@@ -22,7 +22,7 @@ import { collectGearAbilities, estimateAbilityDps } from "./estimateAbilityDps";
 import { estimateSkillRotationDps } from "./skillRotationDps";
 import { estimateSkillSustainLines } from "./skillSustain";
 import { potionSustainLines, resolvePotionSimConfig } from "./potionsAndElixirs";
-import { conditionDebuffLine, estimateMonsterDisabledUptime, playerPoisonedFrequencyMultiplier } from "./gConditions";
+import { conditionDebuffLine, estimateMonsterDisabledUptime, playerPoisonedFrequencyMultiplier, wovenStacksFromAbilities } from "./gConditions";
 import { resolveBestAutoSwing } from "./attackShareDps";
 import {
   attackShareOverlayDescriptor,
@@ -794,6 +794,14 @@ export function estimateTotalDps(
       hitFrequency:
         freq + damagingSkillLineHitFrequency(G, skillLines, options?.splashTargetCount ?? 0),
       disabledUptime,
+      wovenStacks: wovenStacksFromAbilities(
+        G,
+        abilities,
+        procHitFrequency,
+        Boolean(effectiveTarget.immune),
+      ),
+      playerAbilities: abilities,
+      targetImmune: Boolean(effectiveTarget.immune),
     }),
   );
   const { chaseUptimeMult } = chaseUptime;

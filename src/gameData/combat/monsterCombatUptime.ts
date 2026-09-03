@@ -1,8 +1,13 @@
 import type { CustomGData } from "../../GDataContext";
 import type { MonsterAbilityDef } from "./monsterAbilityIncoming";
 import type { TimelineTickState } from "./combatTimelineTickState";
-import { conditionDebuffLine } from "./gConditions";
-import type { MonsterKey } from "./gIndexTypes";
+import {
+  conditionDebuffLine,
+  effectiveMonsterSpeedAfterWoven,
+  wovenStacksFromAbilities,
+} from "./gConditions";
+import type { GearAbility } from "./gearAbilityTypes";
+import { gMonster, type MonsterKey } from "./gIndexTypes";
 import {
   playerAttackUsesProjectile,
   targetIsEscapist,
@@ -26,16 +31,57 @@ export type MonsterChaseUptimeInput = {
   hitFrequency?: number;
   /** Formulation: server is_disabled uptime on target suppresses warp_on_hit. */
   disabledUptime?: number;
+  /** Average woven stacks (100% weave proc). Slows monster charge-back after warp/escapist. */
+  wovenStacks?: number;
+  playerAbilities?: Record<string, GearAbility>;
+  targetImmune?: boolean;
 };
 
 export type MonsterChaseUptimeResult = {
   warpChance: number;
   escapistActive: boolean;
   chaseUptimeMult: number;
+  /** Warp/escapist re-engage ms after woven charge-speed scaling. */
+  repositionMs: number;
   abilityLines: { key: string; label: string; dps: number; detail?: string }[];
   debuffLines: { key: string; label: string; detail: string }[];
   unsimulatedEffects: { key: string; label: string; reason: string }[];
 };
+
+/** Server calculate_monster_stats: when targeting, monster.speed = G.monsters.*.charge. */
+export function monsterCombatChargeSpeed(G: CustomGData, monsterKey?: string): number {
+  if (!monsterKey) return 0;
+  const def = gMonster(G, monsterKey) as { speed?: number; charge?: number } | undefined;
+  if (!def) return 0;
+  return def.charge ?? def.speed ?? 0;
+}
+
+/**
+ * Re-engage time scales with charge speed: slower monster takes longer to close after warp/port.
+ * Distance is the existing 2s estimate at base charge; woven apply_stats reduces speed.
+ */
+export function scaleChaseRepositionMs(args: {
+  baseRepositionMs: number;
+  baseSpeed: number;
+  effectiveSpeed: number;
+}): number {
+  if (args.baseSpeed <= 0 || args.effectiveSpeed <= 0) return args.baseRepositionMs;
+  return args.baseRepositionMs * (args.baseSpeed / args.effectiveSpeed);
+}
+
+export function resolveChaseRepositionMs(
+  G: CustomGData,
+  monsterKey: string | undefined,
+  wovenStacks: number,
+): number {
+  const baseSpeed = monsterCombatChargeSpeed(G, monsterKey);
+  if (baseSpeed <= 0 || wovenStacks <= 0) return WARP_ON_HIT_REPOSITION_MS;
+  return scaleChaseRepositionMs({
+    baseRepositionMs: WARP_ON_HIT_REPOSITION_MS,
+    baseSpeed,
+    effectiveSpeed: effectiveMonsterSpeedAfterWoven(baseSpeed, wovenStacks, G),
+  });
+}
 
 /** Server: Math.random() < target.a.warp_on_hit.attr0 on surviving hits. */
 export function warpOnHitChance(
@@ -150,6 +196,9 @@ export function buildMonsterChaseUptimeInput(
     | "assumeFieldgenDampening"
     | "hitFrequency"
     | "disabledUptime"
+    | "wovenStacks"
+    | "playerAbilities"
+    | "targetImmune"
   >,
 ): MonsterChaseUptimeInput {
   return {
@@ -162,6 +211,9 @@ export function buildMonsterChaseUptimeInput(
     assumeFieldgenDampening: options.assumeFieldgenDampening,
     hitFrequency: options.hitFrequency,
     disabledUptime: options.disabledUptime,
+    wovenStacks: options.wovenStacks,
+    playerAbilities: options.playerAbilities,
+    targetImmune: options.targetImmune,
   };
 }
 
@@ -251,14 +303,25 @@ export function resolveMonsterChaseUptime(input: MonsterChaseUptimeInput): Monst
   const abilityLines: MonsterChaseUptimeResult["abilityLines"] = [];
   let chaseUptimeMult = 1;
   const hitFrequency = input.hitFrequency ?? 0;
+  const wovenStacks =
+    input.wovenStacks ??
+    wovenStacksFromAbilities(
+      input.G,
+      input.playerAbilities,
+      hitFrequency,
+      input.targetImmune,
+      true,
+    );
+  const repositionMs = resolveChaseRepositionMs(input.G, input.targetMonsterKey, wovenStacks);
   if (hitFrequency > 0 && (effectiveWarpChance > 0 || escapistActive)) {
     chaseUptimeMult = combinedCombatChaseUptimeMultiplier({
       warpChance: effectiveWarpChance,
       escapistActive,
       hitFrequency,
+      repositionMs,
     });
     if (effectiveWarpChance > 0 && chaseUptimeMult < 1) {
-      const warpLine = warpOnHitAbilityLine(effectiveWarpChance, chaseUptimeMult);
+      const warpLine = warpOnHitAbilityLine(effectiveWarpChance, chaseUptimeMult, repositionMs);
       if (warpLine) {
         const detail =
           disabledUptime > 0
@@ -268,7 +331,7 @@ export function resolveMonsterChaseUptime(input: MonsterChaseUptimeInput): Monst
       }
     }
     if (escapistActive && chaseUptimeMult < 1) {
-      const escapistLine = escapistAbilityLine(chaseUptimeMult);
+      const escapistLine = escapistAbilityLine(chaseUptimeMult, repositionMs);
       if (escapistLine) abilityLines.push(escapistLine);
     }
   }
@@ -277,6 +340,7 @@ export function resolveMonsterChaseUptime(input: MonsterChaseUptimeInput): Monst
     warpChance,
     escapistActive,
     chaseUptimeMult,
+    repositionMs,
     abilityLines,
     debuffLines,
     unsimulatedEffects,

@@ -273,6 +273,43 @@ export function wovenSpeedPenalty(stacks: number): number {
   return -WOVEN_SPEED_PER_STACK_SERVER * stacks;
 }
 
+/** Server calculate_common_stats: entity.speed floor. */
+export const SERVER_MIN_ENTITY_SPEED = 1;
+
+/** G.conditions.woven.speed applied once while woven is active (in addition to per-stack). */
+export function wovenGConditionSpeed(G: CustomGData): number {
+  return gCondition(G, "woven")?.speed ?? 0;
+}
+
+/**
+ * Server calculate_monster_stats apply_stats: instance C.speed (−3/stack) plus G.conditions.woven.speed.
+ * G.explanation says 3/stack; G.speed (−10) is also applied — both are live on main.
+ */
+export function wovenTotalSpeedDelta(stacks: number, G: CustomGData): number {
+  if (stacks <= 0) return 0;
+  return wovenGConditionSpeed(G) + wovenSpeedPenalty(stacks);
+}
+
+export function effectiveMonsterSpeedAfterWoven(
+  baseSpeed: number,
+  stacks: number,
+  G: CustomGData,
+): number {
+  return Math.max(SERVER_MIN_ENTITY_SPEED, baseSpeed + wovenTotalSpeedDelta(stacks, G));
+}
+
+/** Average woven stacks from 100% weave procs, or 0 when immune / no weave gear. */
+export function wovenStacksFromAbilities(
+  G: CustomGData,
+  abilities: Record<string, GearAbility> | undefined,
+  hitFrequency: number,
+  targetImmune = false,
+  targetIsMonster = true,
+): number {
+  if (targetImmune || !abilities?.weave || hitFrequency <= 0) return 0;
+  return estimateWovenAvgStacks(hitFrequency, G, targetIsMonster);
+}
+
 /** Server stunned duration on gear stun proc (complete_attack), not G.conditions.stunned.duration. */
 export const STUN_PROC_DURATION_MS_SERVER = 2000;
 
@@ -411,13 +448,14 @@ export function monsterIncomingDebuffImpact(options: MonsterIncomingDebuffOption
 
     if (ability.key === "weave") {
       const stacks = estimateWovenAvgStacks(playerHitFrequency, G, true);
+      const speedDelta = wovenTotalSpeedDelta(stacks, G);
       lines.push(
         conditionDebuffLine(
           G,
           condKey,
           `${(procRate * 100).toFixed(0)}% proc · ~${stacks.toFixed(
             0,
-          )} stacks (−${WOVEN_SPEED_PER_STACK_SERVER} speed/stack)`,
+          )} stacks (${speedDelta} speed, −${WOVEN_SPEED_PER_STACK_SERVER}/stack + G.woven.speed)`,
         ),
       );
       continue;

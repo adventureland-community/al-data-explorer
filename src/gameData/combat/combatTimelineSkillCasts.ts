@@ -147,6 +147,7 @@ export function processTimelineSkillCasts(
         tickState,
         rng: ctx.rng,
         disabled: ctx.monsterDisabledAt?.(t),
+        repositionMs: ctx.warpRepositionMs,
       });
     }
     tickState.abilityDamage += dmg;
@@ -156,6 +157,7 @@ export function processTimelineSkillCasts(
     applyEscapistAfterProjectileCommence({
       escapistActive: skillEscapist,
       tickState,
+      repositionMs: ctx.warpRepositionMs,
     });
 
     const { throwItemKey } = skill as SlotTimedSkill;

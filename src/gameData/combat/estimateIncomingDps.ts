@@ -6,7 +6,7 @@ import { collectGearAbilities } from "./estimateAbilityDps";
 import { estimateHitDamage } from "./estimateHitDamage";
 import { outgoingDreturnHitFrequency } from "./fearAndSneak";
 import { collectRotationProccingSkillLines } from "./rotationProccingHits";
-import { monsterIncomingDebuffImpact, type SkillUtilityDebuffSchedule } from "./gConditions";
+import { monsterIncomingDebuffImpact, type SkillUtilityDebuffSchedule, wovenStacksFromAbilities } from "./gConditions";
 import {
   createMonsterIncomingDebuffEventSim,
   createNoopMonsterIncomingDebuffEventSim,
@@ -50,6 +50,10 @@ import { secondChanceBuffLine, secondChanceEffectiveHpMultiplier } from "./secon
 import { dedupeDebuffLines } from "./targetDebuffs";
 import { estimatePartyhealHpPerSecond, estimateSelfhealHpPerSecond } from "./selfhealSustain";
 import { mergeMonsterAbilities } from "./serverCombatOverrides";
+import {
+  buildMonsterChaseUptimeInput,
+  resolveMonsterChaseUptime,
+} from "./monsterCombatUptime";
 import { monsterGoldstealHitLandFactor, monsterGoldstealIncomingRisk } from "./monsterGoldsteal";
 import type { CombatEntity, DpsBreakdown } from "./types";
 
@@ -293,6 +297,27 @@ export function estimateIncomingDps(
   let freq = monster.frequency ?? 0;
   const playerHp = player.hp ?? 0;
 
+  const incomingChase =
+    options?.G && effectivePlayerHitFrequency > 0
+      ? resolveMonsterChaseUptime(
+          buildMonsterChaseUptimeInput(options.G, {
+            targetMonsterKey: options.targetMonsterKey,
+            monsterAbilities: abilities,
+            classKey: options.classKey,
+            gear: options.gear,
+            hitFrequency: effectivePlayerHitFrequency,
+            wovenStacks: wovenStacksFromAbilities(
+              options.G,
+              options.playerAbilities,
+              effectivePlayerHitFrequency,
+              Boolean(monster.immune),
+            ),
+            playerAbilities: options.playerAbilities,
+            targetImmune: Boolean(monster.immune),
+          }),
+        )
+      : undefined;
+
   let targetDebuffLines: DpsBreakdown["debuffLines"];
   let eventAutoAttackDps: number | undefined;
   let eventPoisonedUptime: number | undefined;
@@ -338,6 +363,8 @@ export function estimateIncomingDps(
       playerHitDamage: playerOutgoingHit,
       targetHp: monster.hp,
       rng: options.rng,
+      warpOnHitChance: incomingChase?.warpChance ?? 0,
+      warpRepositionMs: incomingChase?.repositionMs,
     });
     const seconds = (options.durationMs ?? INCOMING_EVENT_SIM_MS) / 1000;
     eventAutoAttackDps = timeline.totalDamage / seconds;
@@ -369,6 +396,10 @@ export function estimateIncomingDps(
     }
   }
 
+  if (eventAutoAttackDps == null && incomingChase && incomingChase.chaseUptimeMult < 1) {
+    freq *= incomingChase.chaseUptimeMult;
+  }
+
   const sustainLines: DpsBreakdown["sustainLines"] = [];
   if (reflectionFactor < 1 && (effectivePlayer.reflection ?? 0) > 0) {
     sustainLines.push({
@@ -392,6 +423,9 @@ export function estimateIncomingDps(
     );
     abilityDps = abilityResult.abilityDps;
     abilityLines = abilityResult.abilityLines.length > 0 ? abilityResult.abilityLines : undefined;
+    if (incomingChase && incomingChase.abilityLines.length > 0) {
+      abilityLines = [...(abilityLines ?? []), ...incomingChase.abilityLines];
+    }
     debuffLines = abilityResult.debuffLines.length > 0 ? abilityResult.debuffLines : undefined;
     abilityHitSchedules = abilityResult.hitSchedules;
     if (abilityResult.monsterSustainLines.length > 0) {

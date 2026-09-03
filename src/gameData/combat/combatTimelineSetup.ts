@@ -23,6 +23,7 @@ import {
   playerPoisonedFrequencyMultiplier,
   sugarrushDurationMs,
   sugarrushFrequencyBonus,
+  wovenStacksFromAbilities,
 } from "./gConditions";
 import { resolveBestAutoSwing, type ResolvedAutoSwing } from "./attackShareDps";
 import { comboDamageMultiplier } from "./comboMultiplier";
@@ -433,6 +434,14 @@ export function buildCombatTimelineRun(
     konamiSkin: options?.konamiSkin,
     assumeFieldgenDampening: options?.assumeFieldgenDampening,
     hitFrequency: chaseHitFrequency,
+    wovenStacks: wovenStacksFromAbilities(
+      G,
+      abilities,
+      chaseHitFrequency,
+      Boolean(target.immune),
+    ),
+    playerAbilities: abilities,
+    targetImmune: Boolean(target.immune),
   });
   const escapistContext = buildEscapistContext(chaseInput);
   const chaseEvent = resolveMonsterChaseUptime(chaseInput);
@@ -535,6 +544,7 @@ export function buildCombatTimelineRun(
     onTargetCondition,
     monsterDisabledAt: (time: number) => targetIncDmgAmp.isMonsterDisabledAt(time),
     warpOnHitChance: warpOnHit,
+    warpRepositionMs: chaseEvent.repositionMs,
     escapistActive,
     escapistContext,
   };

@@ -179,6 +179,7 @@ export function processDueTimelineAutoAttacks(
     applyEscapistAfterProjectileCommence({
       escapistActive: ctx.escapistActive ?? false,
       tickState,
+      repositionMs: ctx.warpRepositionMs,
     });
     applyWarpOnHitAfterHit({
       warpChance: ctx.warpOnHitChance ?? 0,
@@ -187,6 +188,7 @@ export function processDueTimelineAutoAttacks(
       tickState,
       rng: ctx.rng,
       disabled: ctx.monsterDisabledAt?.(attackT),
+      repositionMs: ctx.warpRepositionMs,
     });
   }
 }

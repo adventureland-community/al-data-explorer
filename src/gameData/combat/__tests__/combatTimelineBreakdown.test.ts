@@ -11,6 +11,7 @@ const emptyChaseUptime = {
   warpChance: 0,
   escapistActive: false,
   chaseUptimeMult: 1,
+  repositionMs: 2000,
   abilityLines: [] as { key: string; label: string; dps: number; detail?: string }[],
   debuffLines: [] as { key: string; label: string; detail: string }[],
   unsimulatedEffects: [] as { key: string; label: string; reason: string }[],

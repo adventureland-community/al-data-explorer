@@ -28,6 +28,7 @@ import {
   sugarrushFrequencyBonus,
   sugarrushAttackMpCostDelta,
   WOVEN_SPEED_PER_STACK_SERVER,
+  wovenTotalSpeedDelta,
 } from "../gConditions";
 import { estimateAbilityDps, type GearAbility } from "../estimateAbilityDps";
 
@@ -126,6 +127,8 @@ describe("gConditions", () => {
   it("documents woven server speed penalty per stack", () => {
     expect(WOVEN_SPEED_PER_STACK_SERVER).toBe(3);
     expect(G.conditions.woven?.speed).toBe(-10);
+    expect(wovenTotalSpeedDelta(1, G)).toBe(-13);
+    expect(wovenTotalSpeedDelta(20, G)).toBe(-70);
   });
 
   it("stackedFrequencyMultiplier multiplies debuff frequencym from G", () => {
