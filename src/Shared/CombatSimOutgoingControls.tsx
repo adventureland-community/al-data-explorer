@@ -24,8 +24,14 @@ import {
   CombatSimIconToggle,
   CombatSimLetterGlyph,
   CombatSimSettingsGroup,
+  CombatSimSkinOrGlyph,
 } from "./CombatSimIconToggle";
 import type { CombatSimOutgoingActions, CombatSimOutgoingState } from "./useCombatSimOutgoingState";
+import {
+  classSignatureSkillSkin,
+  gConditionSkin,
+  gItemSkin,
+} from "../gameData/combat/combatSimSettingsSkins";
 
 export type CombatSimOutgoingControlsProps = {
   G: CustomGData;
@@ -101,6 +107,14 @@ export function CombatSimOutgoingControls({
     targetRbuffKey &&
     ((G.conditions as Record<string, { name?: string } | undefined>)?.[targetRbuffKey]?.name ??
       targetRbuffKey);
+  const iconSize = compact ? 32 : 40;
+  const rotationSkin = classSignatureSkillSkin(G, characterClass.className);
+  const markedSkin = gConditionSkin(G, "marked");
+  const gloveSkin = gItemSkin(G, "powerglove");
+  const fieldgenSkin = gConditionSkin(G, "dampened");
+  const killBuffSkin = gConditionSkin(G, targetRbuffKey);
+  const withdrawalSkin = gConditionSkin(G, "withdrawal");
+  const skillConsumableSkin = gItemSkin(G, "shadowstone");
 
   const encounterBody = (
     <>
@@ -158,7 +172,7 @@ export function CombatSimOutgoingControls({
           label="Include class skill rotation (quickstab, smash, supershot…)"
           caption="Skills"
         >
-          <CombatSimLetterGlyph text="SK" />
+          <CombatSimSkinOrGlyph skin={rotationSkin} fallback="SK" size={iconSize} />
         </CombatSimIconToggle>
         <CombatSimIconToggle
           selected={konamiSkin}
@@ -239,7 +253,7 @@ export function CombatSimOutgoingControls({
         label="Assume hunter's mark on target (+10% damage)"
         caption="Mark"
       >
-        <CombatSimLetterGlyph text="MK" />
+        <CombatSimSkinOrGlyph skin={markedSkin} fallback="MK" size={iconSize} />
       </CombatSimIconToggle>
       <CombatSimIconToggle
         selected={assumeChargeBuffs}
@@ -247,7 +261,7 @@ export function CombatSimOutgoingControls({
         label="Assume power glove buff active"
         caption="Glove"
       >
-        <CombatSimLetterGlyph text="PG" />
+        <CombatSimSkinOrGlyph skin={gloveSkin} fallback="PG" size={iconSize} />
       </CombatSimIconToggle>
       {targetIsEscapistMonster && (
         <CombatSimIconToggle
@@ -256,7 +270,7 @@ export function CombatSimOutgoingControls({
           label="Assume fieldgen dampening (suppress escapist port)"
           caption="Fieldgen"
         >
-          <CombatSimLetterGlyph text="FG" />
+          <CombatSimSkinOrGlyph skin={fieldgenSkin} fallback="FG" size={iconSize} />
         </CombatSimIconToggle>
       )}
       {targetRbuffKey && (
@@ -266,7 +280,7 @@ export function CombatSimOutgoingControls({
           label={`Assume kill buff (${rbuffName})`}
           caption="Kill buff"
         >
-          <CombatSimLetterGlyph text="KB" />
+          <CombatSimSkinOrGlyph skin={killBuffSkin} fallback="KB" size={iconSize} />
         </CombatSimIconToggle>
       )}
       <CombatSimIconToggle
@@ -275,7 +289,7 @@ export function CombatSimOutgoingControls({
         label="Assume elixir withdrawal debuff on stats"
         caption="Withdraw"
       >
-        <CombatSimLetterGlyph text="WD" />
+        <CombatSimSkinOrGlyph skin={withdrawalSkin} fallback="WD" size={iconSize} />
       </CombatSimIconToggle>
     </Box>
   );
@@ -289,7 +303,7 @@ export function CombatSimOutgoingControls({
           label="Assume skill consumables (shadowstone, poison…)"
           caption="Skill items"
         >
-          <CombatSimLetterGlyph text="SC" />
+          <CombatSimSkinOrGlyph skin={skillConsumableSkin} fallback="SC" size={iconSize} />
         </CombatSimIconToggle>
       </Box>
       {!assumeConsumables && (

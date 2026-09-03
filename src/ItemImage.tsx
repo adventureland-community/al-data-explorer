@@ -2,27 +2,27 @@ import { ItemKey } from "typed-adventureland";
 import { useContext } from "react";
 import { GDataContext } from "./GDataContext";
 
-export function ItemImage({
-  itemName,
+/** Sprite from G.positions + G.imagesets (items, skills, conditions). */
+export function SkinImage({
+  skin,
   opacity,
   size = 40,
+  alt,
 }: {
-  itemName: ItemKey;
+  skin: string;
   opacity?: number;
   size?: number;
+  alt?: string;
 }) {
   const G = useContext(GDataContext);
 
   if (!G) {
-    return <></>; // TODO: render broken image
+    return <></>;
   }
 
-  // function item_container(item,actual) in html.js
-  const gItem = G.items[itemName];
-  const skinPositions = G.positions[gItem?.skin ?? itemName] ?? G.positions.placeholder;
-  // TODO: some items don't have a skin? helmets it would seem, mages hood
+  const skinPositions = G.positions[skin] ?? G.positions.placeholder;
   if (!skinPositions) {
-    return <img alt={itemName} />;
+    return <img alt={alt ?? skin} />;
   }
   const pack = G.imagesets[skinPositions[0] || "pack_20"];
   const x = skinPositions[1];
@@ -38,18 +38,37 @@ export function ItemImage({
       }}
     >
       <img
-        alt={itemName}
+        alt={alt ?? skin}
         style={{
           width: `${pack.columns * pack.size * scale}px`,
           height: `${pack.rows * pack.size * scale}px`,
           marginTop: `-${y * size}px`,
           marginLeft: `-${x * size}px`,
-          imageRendering: "pixelated", // Thanks to StormSurge for making the sprites render crisp
+          imageRendering: "pixelated",
         }}
         src={`https://adventure.land${pack.file}`}
       />
     </div>
   );
+}
+
+export function ItemImage({
+  itemName,
+  opacity,
+  size = 40,
+}: {
+  itemName: ItemKey;
+  opacity?: number;
+  size?: number;
+}) {
+  const G = useContext(GDataContext);
+
+  if (!G) {
+    return <></>; // TODO: render broken image
+  }
+
+  const gItem = G.items[itemName];
+  return <SkinImage skin={gItem?.skin ?? itemName} opacity={opacity} size={size} alt={itemName} />;
 }
 
 /**

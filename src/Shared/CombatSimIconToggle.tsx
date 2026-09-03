@@ -1,6 +1,8 @@
 import { Box, Typography } from "@mui/material";
 import type { ReactNode } from "react";
 
+import { SkinImage } from "../ItemImage";
+
 export function CombatSimIconToggle({
   selected,
   onToggle,
@@ -73,6 +75,19 @@ export function CombatSimLetterGlyph({ text }: { text: string }) {
       {text}
     </Typography>
   );
+}
+
+export function CombatSimSkinOrGlyph({
+  skin,
+  fallback,
+  size,
+}: {
+  skin?: string;
+  fallback: string;
+  size: number;
+}) {
+  if (skin) return <SkinImage skin={skin} size={size} alt="" />;
+  return <CombatSimLetterGlyph text={fallback} />;
 }
 
 export function CombatSimSettingsGroup({

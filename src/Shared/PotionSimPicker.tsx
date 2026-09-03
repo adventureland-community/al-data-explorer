@@ -9,7 +9,12 @@ import {
   SHORTCUT_MP_POTION_KEY,
 } from "../gameData/combat/potionsAndElixirs";
 import { ItemImage } from "../ItemImage";
-import { CombatSimIconToggle, CombatSimLetterGlyph } from "./CombatSimIconToggle";
+import {
+  CombatSimIconToggle,
+  CombatSimLetterGlyph,
+  CombatSimSkinOrGlyph,
+} from "./CombatSimIconToggle";
+import { gConditionSkin } from "../gameData/combat/combatSimSettingsSkins";
 
 export type PotionSimPickerProps = {
   G: CustomGData;
@@ -32,6 +37,8 @@ export function PotionSimPicker({ G, value, onChange, compact }: PotionSimPicker
   const iconPotions = potions.filter(
     (p) => p.key !== SHORTCUT_MP_POTION_KEY && p.key !== SHORTCUT_HP_POTION_KEY,
   );
+  const poisonSkin = gConditionSkin(G, "poisoned");
+  const iconSize = compact ? 32 : 40;
 
   return (
     <Stack spacing={0.75} sx={{ mt: 0.5 }}>
@@ -70,7 +77,7 @@ export function PotionSimPicker({ G, value, onChange, compact }: PotionSimPicker
           caption="Poison"
           onToggle={() => onChange({ ...value, poisoned: !value.poisoned })}
         >
-          <CombatSimLetterGlyph text="PS" />
+          <CombatSimSkinOrGlyph skin={poisonSkin} fallback="PS" size={iconSize} />
         </CombatSimIconToggle>
       </Box>
       {value.enabled && !value.mpPotion && !value.hpPotion && (
