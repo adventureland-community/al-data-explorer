@@ -34,7 +34,7 @@ export function resolveSelfhealBaseAttack(G: CustomGData, playerLevel: number): 
   return resolveLevelTierHealBase(G, "selfheal", playerLevel);
 }
 
-/** One heal cast after heal_multiplier + armor mitigation (and poison healm). */
+/** One heal cast after heal_multiplier (+ armor mitigation only when not self-target). */
 export function estimateLevelTierHealPerCast(
   G: CustomGData,
   skillKey: string,
@@ -47,10 +47,11 @@ export function estimateLevelTierHealPerCast(
     options?.targetPoisoned && G.conditions?.poisoned?.healm != null
       ? G.conditions.poisoned.healm
       : undefined;
+  // Solo selfheal / partyheal always target self → server nulls defense/pierce.
   return estimateHealHitAmount(
     { attack: base, apiercing: player.apiercing },
     { armor: player.armor },
-    { targetPoisoned: options?.targetPoisoned, healm },
+    { targetPoisoned: options?.targetPoisoned, healm, selfTarget: true },
   );
 }
 

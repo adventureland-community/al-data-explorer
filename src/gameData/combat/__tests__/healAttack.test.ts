@@ -37,6 +37,18 @@ describe("healAttack helpers", () => {
     expect(heal).toBeCloseTo(preVariance, 0);
   });
 
+  it("self-target heal skips armor mitigation (server target===attacker)", () => {
+    const armored = estimateHealHitAmount(
+      { attack: 1000, apiercing: 0 },
+      { armor: 600 },
+      { selfTarget: true },
+    );
+    const bare = estimateHealHitAmount({ attack: 1000, apiercing: 0 }, { armor: 0 });
+    const mitigated = estimateHealHitAmount({ attack: 1000, apiercing: 0 }, { armor: 600 });
+    expect(armored).toBeCloseTo(bare, 5);
+    expect(mitigated).toBeLessThan(bare);
+  });
+
   it("applies healm when target is poisoned", () => {
     const clean = estimateHealHitAmount({ attack: 1000 }, { armor: 0 });
     const poisoned = estimateHealHitAmount(

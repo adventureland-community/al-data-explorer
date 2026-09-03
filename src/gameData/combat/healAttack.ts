@@ -55,13 +55,14 @@ export function isHealAttackWeapon(
  * Expected heal amount per hit (positive HP restored).
  * Server: ceil(0.6 * attack * variance * damage_multiplier((armor - apierce) / 2)),
  * then ×0.25 when target.s.poisoned (G.conditions.poisoned.healm).
+ * Self-target (`target === attacker`) nulls defense/pierce → damage_multiplier(0).
  */
 export function estimateHealHitAmount(
   source: Pick<CombatEntity, "attack" | "apiercing">,
   target: Pick<CombatEntity, "armor">,
-  options?: { targetPoisoned?: boolean; healm?: number },
+  options?: { targetPoisoned?: boolean; healm?: number; selfTarget?: boolean },
 ): number {
-  const defense = (target.armor ?? 0) - (source.apiercing ?? 0);
+  const defense = options?.selfTarget ? 0 : (target.armor ?? 0) - (source.apiercing ?? 0);
   const mult = damageMultiplier(defense / 2);
   const preVariance = SERVER_HEAL_MULTIPLIER * source.attack * mult;
   let heal = expectedOverCompleteAttackVariance((variance) => Math.ceil(preVariance * variance));

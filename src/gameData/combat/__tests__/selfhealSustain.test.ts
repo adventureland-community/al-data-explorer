@@ -29,12 +29,19 @@ describe("paladin selfheal", () => {
     expect(resolveSelfhealBaseAttack(G, 80)).toBe(800);
   });
 
-  it("applies heal_multiplier and armor mitigation like server heal path", () => {
-    const player = { armor: 0, apiercing: 0 };
+  it("applies heal_multiplier like server self-target heal (no armor mit)", () => {
+    const player = { armor: 600, apiercing: 0 };
     const result = estimateSelfhealHpPerSecond(G, 80, player);
     expect(result).not.toBeNull();
-    const expectedPerCast = estimateHealHitAmount({ attack: 800, apiercing: 0 }, { armor: 0 });
+    const expectedPerCast = estimateHealHitAmount(
+      { attack: 800, apiercing: 0 },
+      { armor: 600 },
+      { selfTarget: true },
+    );
     expect(result!.perCast).toBe(expectedPerCast);
+    expect(expectedPerCast).toBe(
+      estimateHealHitAmount({ attack: 800, apiercing: 0 }, { armor: 0 }, { selfTarget: true }),
+    );
     expect(expectedPerCast).not.toBe(Math.ceil(SERVER_HEAL_MULTIPLIER * 800 * damageMultiplier(0)));
     expect(result!.perSecond).toBeCloseTo((expectedPerCast * 1000) / 1200, 5);
   });
