@@ -3,17 +3,12 @@ import {
   completeAttackMitigatedDamage,
   expectedCritAttackMultiplier,
   FORMULATION_SKILL_HIT,
-  type SkillCompleteAttackMode,
 } from "./completeAttackDamage";
 import type { HitDamageTarget } from "./estimateHitDamage";
 import { collectMergedTimedSkills } from "./mergedTimedSkills";
 import { nextAutoAttackAt, timelineStepMs } from "./combatTimelineSchedule";
 import {
-  avoidanceHitFactor,
-  evasionHitFactor,
   incDmgAmpMult,
-  incomingReflectionFactor,
-  missHitFactor,
   onHitSustain,
   rogueStackBonusAtHit,
   rogueStackMaxFromG,
@@ -35,6 +30,7 @@ export type FormulationAutoCompleteAttack = {
   mitigationMult: number;
   forMult: number;
   ampMult: number;
+  /** Scales complete_attack output to match formulation autoHitDamage (land factors, etc.). */
   landFactor: number;
 };
 
@@ -44,33 +40,43 @@ export type FormulationDamagingHitTimelineOptions = RotationProccingHitOptions &
   simDurationMs: number;
   simOptions?: CombatSimOptions;
   restoreMpAttr0?: number;
-  /** Rogue autos: complete_attack ceil with stack added to preComboAttack. */
-  autoCompleteAttack?: FormulationAutoCompleteAttack;
+  /** Mobbing / static combo for complete_attack when baking rogue stack into autos. */
+  comboMult: number;
+  mitigationMult: number;
 };
 
+/**
+ * Land factor ties complete_attack ceil output to the same autoHitDamage the rest of
+ * formulation already computed (evasion/miss/avoid/reflection/swing share).
+ */
 export function buildFormulationAutoCompleteAttack(args: {
   source: CombatEntity;
   target: HitDamageTarget;
   comboMult: number;
   mitigationMult: number;
+  autoHitDamage: number;
   expectedCrit?: boolean;
-  expectedEvasion?: boolean;
 }): FormulationAutoCompleteAttack {
   const useCrit = args.expectedCrit !== false;
-  const landFactor =
-    args.expectedEvasion === false
-      ? 1
-      : evasionHitFactor(args.source, args.target) *
-        missHitFactor(args.source) *
-        avoidanceHitFactor(args.target) *
-        incomingReflectionFactor(args.source, args.target);
+  const preComboAttack =
+    args.source.attack * (useCrit ? expectedCritAttackMultiplier(args.source) : 1);
+  const forMult = targetFortitudeMult(args.target);
+  const ampMult = incDmgAmpMult(args.target);
+  const unstacked = completeAttackMitigatedDamage({
+    preComboAttack,
+    comboMult: args.comboMult,
+    variance: 1,
+    mitigationMult: args.mitigationMult,
+    forMult,
+    ampMult,
+  });
   return {
-    preComboAttack: args.source.attack * (useCrit ? expectedCritAttackMultiplier(args.source) : 1),
+    preComboAttack,
     comboMult: args.comboMult,
     mitigationMult: args.mitigationMult,
-    forMult: targetFortitudeMult(args.target),
-    ampMult: incDmgAmpMult(args.target),
-    landFactor,
+    forMult,
+    ampMult,
+    landFactor: unstacked > 0 ? args.autoHitDamage / unstacked : 0,
   };
 }
 
@@ -91,10 +97,6 @@ export function formulationAutoHitWithStack(
   );
 }
 
-function formulationSkillMode(rogueStackBonus: number): SkillCompleteAttackMode {
-  return rogueStackBonus > 0 ? { kind: "formulation", rogueStackBonus } : FORMULATION_SKILL_HIT;
-}
-
 /**
  * MP-aware damaging hits for formulation proc/stack sims (mirrors event timeline ordering).
  * Includes non-proccing skills that still advance rogue stack when they land.
@@ -105,7 +107,7 @@ export function buildDamagingHitTimeline(
   target: HitDamageTarget,
   options: FormulationDamagingHitTimelineOptions,
 ): DamagingHitScheduleTick[] {
-  const { autoFrequency, autoHitDamage, simDurationMs } = options;
+  const { autoFrequency, autoHitDamage, simDurationMs, comboMult, mitigationMult } = options;
   const ticks: DamagingHitScheduleTick[] = [];
   const mpReduction = options.mpReduction ?? 0;
   const attackMpCost = options.playerAttackMpCost ?? 1;
@@ -141,11 +143,22 @@ export function buildDamagingHitTimeline(
   const applyRogueStack = options.classKey === "rogue" && !targetHasOneHp(target);
   const stackMax = rogueStackMaxFromG(G);
   let rogueHitIndex = 0;
+  const autoCompleteAttack = applyRogueStack
+    ? buildFormulationAutoCompleteAttack({
+        source,
+        target,
+        comboMult,
+        mitigationMult,
+        autoHitDamage,
+        expectedCrit: options.simOptions?.expectedCrit,
+      })
+    : null;
 
-  const nextRogueStackBonus = (): number => {
-    if (!applyRogueStack) return 0;
-    rogueHitIndex += 1;
-    return rogueStackBonusAtHit(rogueHitIndex, stackMax);
+  const peekStackBonus = (): number =>
+    applyRogueStack ? rogueStackBonusAtHit(rogueHitIndex + 1, stackMax) : 0;
+
+  const commitStackIfLanded = (hitDamage: number) => {
+    if (applyRogueStack && hitDamage > 0) rogueHitIndex += 1;
   };
 
   const spendAttackMp = () => {
@@ -183,13 +196,16 @@ export function buildDamagingHitTimeline(
       const castMp = "castMp" in skill ? skill.castMp ?? 0 : 0;
       if (mpState && castMp > 0 && castMp > mpState.current) continue;
 
-      const skillMode = formulationSkillMode(
-        applyRogueStack ? rogueStackBonusAtHit(rogueHitIndex + 1, stackMax) : 0,
+      const stackBonus = peekStackBonus();
+      const hitDamage = skill.rollDamage(
+        source,
+        target,
+        { kind: "formulation", rogueStackBonus: stackBonus },
+        formulationProcRng,
       );
-      const hitDamage = skill.rollDamage(source, target, skillMode, formulationProcRng);
       // rollDamage mutates mpState when castMp > 0 (same as event skill casts).
       if (hitDamage > 0) {
-        if (applyRogueStack) rogueHitIndex += 1;
+        commitStackIfLanded(hitDamage);
         ticks.push({ atMs: t, hitDamage, procs: skill.procs });
         applyHitSustain(hitDamage);
       }
@@ -197,10 +213,11 @@ export function buildDamagingHitTimeline(
     }
 
     if (autoFrequency > 0 && autoHitDamage > 0 && t >= nextAutoAt) {
-      const stackBonus = nextRogueStackBonus();
-      const hitDamage = options.autoCompleteAttack
-        ? formulationAutoHitWithStack(options.autoCompleteAttack, stackBonus)
+      const stackBonus = peekStackBonus();
+      const hitDamage = autoCompleteAttack
+        ? formulationAutoHitWithStack(autoCompleteAttack, stackBonus)
         : autoHitDamage;
+      commitStackIfLanded(hitDamage);
       ticks.push({ atMs: t, hitDamage, procs: true });
       spendAttackMp();
       applyHitSustain(hitDamage);

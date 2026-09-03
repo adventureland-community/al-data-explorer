@@ -84,6 +84,7 @@ describe("splashSecondary", () => {
       factorsPerTarget: [0.5, 0.25],
       ctx: {
         avoidChances: [0, 0],
+        oneHpPerTarget: [false, false],
         rng: () => 0.9,
       },
     });
@@ -124,13 +125,13 @@ describe("splashSecondary", () => {
       primaryHitPerTarget: 101,
       landedHits: 1,
       factorsPerTarget: [0.5],
-      ctx: { avoidChances: [0], rng: () => 0.9 },
+      ctx: { avoidChances: [0], oneHpPerTarget: [false], rng: () => 0.9 },
     });
     const four = rollSplashFromProcHits({
       primaryHitPerTarget: 101,
       landedHits: 4,
       factorsPerTarget: [0.5],
-      ctx: { avoidChances: [0], rng: () => 0.9 },
+      ctx: { avoidChances: [0], oneHpPerTarget: [false], rng: () => 0.9 },
     });
     expect(once).toBe(51);
     expect(four).toBe(204);

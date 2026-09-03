@@ -14,8 +14,7 @@ export type SplashSecondaryRollCtx = {
 export type SplashSecondaryPerTargetRollCtx = {
   rng: () => number;
   avoidChances: number[];
-  oneHp?: boolean;
-  oneHpPerTarget?: boolean[];
+  oneHpPerTarget: boolean[];
 };
 
 /**
@@ -121,7 +120,7 @@ export function rollSplashSecondariesDamagePerTarget(args: {
         avoidChance: ctx.avoidChances[i] ?? 0,
       })
     ) {
-      total += splashSecondaryHitDamage(primaryHit, factor, ctx.oneHpPerTarget?.[i] ?? ctx.oneHp);
+      total += splashSecondaryHitDamage(primaryHit, factor, ctx.oneHpPerTarget[i]);
     }
   }
   return total;
@@ -142,6 +141,7 @@ export function rollSplashSecondariesDamage(args: {
     ctx: {
       rng: ctx.rng,
       avoidChances: Array(splashTargetCount).fill(ctx.avoidChance),
+      oneHpPerTarget: Array(splashTargetCount).fill(false),
     },
   });
 }

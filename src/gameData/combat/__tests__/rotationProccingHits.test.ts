@@ -88,6 +88,8 @@ describe("rotationProccingHits", () => {
       autoFrequency: 2,
       autoHitDamage: autoHit,
       simDurationMs: 10_000,
+      comboMult: 1,
+      mitigationMult: 1,
     });
     const autosOnly = Math.floor(10_000 / (1000 / 2));
     expect(schedule.length).toBeGreaterThan(autosOnly);
@@ -117,6 +119,8 @@ describe("rotationProccingHits", () => {
       autoFrequency: stats.frequency ?? 0,
       autoHitDamage: 100,
       simDurationMs: 10_000,
+      comboMult: 1,
+      mitigationMult: 1,
     });
     const snowballHits = timeline.filter(
       (tick) => tick.procs === false && tick.hitDamage > 0 && tick.hitDamage < 50,

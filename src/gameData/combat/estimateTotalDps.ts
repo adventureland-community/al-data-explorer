@@ -17,7 +17,6 @@ import {
   damagingSkillLineHitFrequency,
   proccingPlayerHitFrequency,
   rogueStackMaxFromG,
-  targetHasOneHp,
 } from "./hitModifiers";
 import { collectGearAbilities, estimateAbilityDps } from "./estimateAbilityDps";
 import { estimateSkillRotationDps } from "./skillRotationDps";
@@ -46,7 +45,6 @@ import { immuneTargetDebuffLine, targetIsImmune } from "./targetImmunity";
 import { collapseInvincibleBreakdown, targetIsInvincible } from "./targetInvincible";
 import { estimateClassBuffUplift, poisonousBuffUptimeFromSimOptions } from "./classBuffDps";
 import { buildProccingHitSchedule } from "./rotationProccingHits";
-import { buildFormulationAutoCompleteAttack } from "./formulationDamagingHitTimeline";
 import { estimateKillBuffUplift } from "./killBuffDps";
 import { averageMerchantPreCapAttack } from "./merchantCombat";
 import { monsterGoldstealEnabled, monsterGoldstealHitLandFactor } from "./monsterGoldsteal";
@@ -600,17 +598,8 @@ export function estimateTotalDps(
           autoHitDamage: abilityHitDamage,
           simDurationMs,
           simOptions: options,
-          autoCompleteAttack:
-            rotationClassKey === "rogue" && !targetHasOneHp(effectiveTarget as { "1hp"?: boolean })
-              ? buildFormulationAutoCompleteAttack({
-                  source: skillSourceForProcs,
-                  target: effectiveTarget,
-                  comboMult,
-                  mitigationMult,
-                  expectedCrit: options?.expectedCrit,
-                  expectedEvasion: options?.expectedEvasion,
-                })
-              : undefined,
+          comboMult,
+          mitigationMult,
           restoreMpAttr0: abilities.restore_mp?.attr0,
         })
       : undefined;

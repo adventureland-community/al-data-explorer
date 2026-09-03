@@ -155,7 +155,7 @@ describe("completeAttackDamage", () => {
         target: { "1hp": true },
         rng: () => 0.5,
         procs: true,
-        mode: { kind: "formulation" },
+        mode: { kind: "formulation", rogueStackBonus: 0 },
       }),
     ).toBeCloseTo(1.5, 5);
   });
@@ -227,13 +227,21 @@ describe("completeAttackDamage", () => {
   });
 
   it("formulation auto stack uses complete_attack ceil not post-mitigation add", () => {
+    const unstacked = completeAttackMitigatedDamage({
+      preComboAttack: 57,
+      comboMult: 1.6,
+      variance: 1,
+      mitigationMult: 1,
+      forMult: 1,
+      ampMult: 1,
+    });
     const auto = buildFormulationAutoCompleteAttack({
       source: { attack: 57, frequency: 1, damage_type: "physical" },
       target: { armor: 0 },
       comboMult: 1.6,
       mitigationMult: 1,
+      autoHitDamage: unstacked,
       expectedCrit: false,
-      expectedEvasion: false,
     });
     const stacked = formulationAutoHitWithStack(auto, 3);
     expect(stacked).toBe(
@@ -246,16 +254,7 @@ describe("completeAttackDamage", () => {
         ampMult: 1,
       }),
     );
-    const postMitigationStack =
-      completeAttackMitigatedDamage({
-        preComboAttack: 57,
-        comboMult: 1.6,
-        variance: 1,
-        mitigationMult: 1,
-        forMult: 1,
-        ampMult: 1,
-      }) + 3;
-    expect(stacked).not.toBe(postMitigationStack);
+    expect(stacked).not.toBe(unstacked + 3);
   });
 
   it("pure skill damage is ceil(first_attack) ignoring combo and variance", () => {

@@ -178,7 +178,6 @@ export function processDueTimelineAutoAttacks(
       ctx: {
         rng: ctx.rng,
         avoidChances: ctx.splashAvoidChancesPerTarget,
-        oneHp: ctx.oneHp,
         oneHpPerTarget: ctx.splashOneHpPerTarget,
       },
     });
