@@ -71,7 +71,7 @@ export {
   createMobbingComboState,
   mobPackSizeFromOptions,
   mobbingComboEligible,
-  useDynamicMobbingCombo,
+  isDynamicMobbingCombo,
   expectedMobbingComboMultiplier,
   resolveFormulationCombo,
 } from "./comboMobbing";

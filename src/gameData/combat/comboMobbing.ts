@@ -49,7 +49,7 @@ export function comboMultiplierForMobbingHit(
 }
 
 /** Server ramps combo when pack > 3 (complete_attack target.targets). */
-export function useDynamicMobbingCombo(
+export function isDynamicMobbingCombo(
   options?: Pick<CombatSimOptions, "splashTargetCount" | "mobPackSize">,
 ): boolean {
   return mobbingComboEligible(mobPackSizeFromOptions(options));

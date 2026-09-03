@@ -8,7 +8,7 @@ import {
   MOBBING_COMBO_STALE_MS,
   recordMobbingComboProc,
   resolveHitComboMult,
-  useDynamicMobbingCombo,
+  isDynamicMobbingCombo,
 } from "../comboMobbing";
 import { comboDamageMultiplier } from "../comboMultiplier";
 import { estimateTotalDps, monsterToCombatEntity, resolveCombatStatsFromLoadout } from "../index";
@@ -36,9 +36,9 @@ describe("comboMobbing", () => {
   });
 
   it("uses dynamic mobbing when pack > 3", () => {
-    expect(useDynamicMobbingCombo({ splashTargetCount: 3 })).toBe(true);
-    expect(useDynamicMobbingCombo({ splashTargetCount: 2 })).toBe(false);
-    expect(useDynamicMobbingCombo({ mobPackSize: 4 })).toBe(true);
+    expect(isDynamicMobbingCombo({ splashTargetCount: 3 })).toBe(true);
+    expect(isDynamicMobbingCombo({ splashTargetCount: 2 })).toBe(false);
+    expect(isDynamicMobbingCombo({ mobPackSize: 4 })).toBe(true);
   });
 
   it("expectedMobbingComboMultiplier averages the complete_attack ramp", () => {

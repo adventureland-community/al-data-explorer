@@ -26,9 +26,14 @@ import {
 } from "./gConditions";
 import { resolveBestAutoSwing, type ResolvedAutoSwing } from "./attackShareDps";
 import { comboDamageMultiplier } from "./comboMultiplier";
-import { createMobbingComboState, useDynamicMobbingCombo } from "./comboMobbing";
+import { createMobbingComboState, isDynamicMobbingCombo } from "./comboMobbing";
 import { estimateClassBuffUplift, poisonousBuffSchedule } from "./classBuffDps";
-import { incDmgAmpMult, outgoingReflectionHitFrequency, targetHasOneHp, damagingSkillLineHitFrequency } from "./hitModifiers";
+import {
+  incDmgAmpMult,
+  outgoingReflectionHitFrequency,
+  targetHasOneHp,
+  damagingSkillLineHitFrequency,
+} from "./hitModifiers";
 import { createKillBuffEventState } from "./killBuffEventSim";
 import { createPlayerOutgoingEventSim } from "./playerOutgoingEventSim";
 import { createTargetIncDmgAmpEventSim } from "./targetIncDmgAmpEventSim";
@@ -41,7 +46,6 @@ import {
   buildMonsterChaseUptimeInput,
   resolveMonsterChaseUptime,
 } from "./monsterCombatUptime";
-import { mergeMonsterAbilities } from "./serverCombatOverrides";
 import {
   fearAttackMultiplier,
   fearFromTargetPack,
@@ -130,10 +134,9 @@ export function buildCombatTimelineRun(
       ? resolveSimAttackMpCost(effectiveAttackMpCost, chargeBuffEvent.attackMpCostDeltaAt(0))
       : effectiveAttackMpCost;
 
-  const purifyKillBuff =
-    skillRotationOn
-      ? purifyKillBuffConfig(G, rotationClassKey, rotationOptions!.playerLevel ?? 80)
-      : null;
+  const purifyKillBuff = skillRotationOn
+    ? purifyKillBuffConfig(G, rotationClassKey, rotationOptions!.playerLevel ?? 80)
+    : null;
   const killBuffEvent = createKillBuffEventState(purifyKillBuff, classBaseOutput);
 
   const {
@@ -153,7 +156,7 @@ export function buildCombatTimelineRun(
     source.damage_type === "magical" ? Math.min(100, target.reflection ?? 0) : 0;
   const missChance = source.miss ?? 0;
   const avoidChance = target.avoidance ?? 0;
-  const dynamicMobbingCombo = useDynamicMobbingCombo(options);
+  const dynamicMobbingCombo = isDynamicMobbingCombo(options);
   const comboStacksForSetup = dynamicMobbingCombo ? 1 : options?.comboStacks ?? 1;
   const comboMult = comboDamageMultiplier(comboStacksForSetup, source.attack);
 
@@ -194,22 +197,21 @@ export function buildCombatTimelineRun(
     : perSwingReflectionHit * comboMult * fearMult;
   const attackBeforeMitigationBase = source.attack * attackMultiplier * fearMult;
   const attackBeforeMitigation = attackBeforeMitigationBase * comboMult;
-  const rotationSkillLines =
-    skillRotationOn
-      ? collectRotationProccingSkillLines(G, source, target, {
-          classKey: rotationClassKey,
-          playerLevel: rotationOptions!.playerLevel,
-          mainhandWtype: rotationOptions!.mainhandWtype,
-          playerMp: rotationOptions!.playerMp,
-          playerAttackMpCost: skillCollectionAttackMpCost,
-          mpReduction: rotationOptions!.mpReduction,
-          assumeConsumables: rotationOptions!.assumeConsumables,
-          inventory: rotationOptions!.inventory,
-          gear,
-          throwItem: rotationOptions!.throwItem,
-          targetImmune: Boolean(target.immune),
-        })
-      : undefined;
+  const rotationSkillLines = skillRotationOn
+    ? collectRotationProccingSkillLines(G, source, target, {
+        classKey: rotationClassKey,
+        playerLevel: rotationOptions!.playerLevel,
+        mainhandWtype: rotationOptions!.mainhandWtype,
+        playerMp: rotationOptions!.playerMp,
+        playerAttackMpCost: skillCollectionAttackMpCost,
+        mpReduction: rotationOptions!.mpReduction,
+        assumeConsumables: rotationOptions!.assumeConsumables,
+        inventory: rotationOptions!.inventory,
+        gear,
+        throwItem: rotationOptions!.throwItem,
+        targetImmune: Boolean(target.immune),
+      })
+    : undefined;
   const dreturnHitFrequency = outgoingDreturnHitFrequency(
     G,
     source,
@@ -231,50 +233,48 @@ export function buildCombatTimelineRun(
   const mpState =
     options?.playerMp != null ? { current: options.playerMp, max: options.playerMp } : undefined;
 
-  const timedSkills =
-    skillRotationOn
-      ? collectMergedTimedSkills(G, skillSource, target, gear, {
-          classKey: rotationClassKey,
-          playerLevel: rotationOptions!.playerLevel,
-          mainhandWtype: rotationOptions!.mainhandWtype,
-          playerMp: rotationOptions!.playerMp,
-          playerAttackMpCost: skillCollectionAttackMpCost,
-          mpReduction: rotationOptions!.mpReduction,
-          splashTargetCount: rotationOptions!.splashTargetCount,
-          mpState,
-          manasteal: source.manasteal,
-          autoHitDamage: scaledBaseHit,
-          autoFrequency: attackFreq,
-          targetHp: target.hp,
-          targetMp: target.mp,
-          simDurationMs: durationMs,
-          assumeConsumables: rotationOptions!.assumeConsumables,
-          inventory: rotationOptions!.inventory,
-          simOptions: options,
-          restoreMpAttr0: collectGearAbilities(gear, G, rotationClassKey).restore_mp?.attr0,
-          humanoidSkillTarget: Boolean(target.humanoid),
-          throwItem: rotationOptions!.throwItem,
-          targetImmune: Boolean(target.immune),
-        })
-      : [];
+  const timedSkills = skillRotationOn
+    ? collectMergedTimedSkills(G, skillSource, target, gear, {
+        classKey: rotationClassKey,
+        playerLevel: rotationOptions!.playerLevel,
+        mainhandWtype: rotationOptions!.mainhandWtype,
+        playerMp: rotationOptions!.playerMp,
+        playerAttackMpCost: skillCollectionAttackMpCost,
+        mpReduction: rotationOptions!.mpReduction,
+        splashTargetCount: rotationOptions!.splashTargetCount,
+        mpState,
+        manasteal: source.manasteal,
+        autoHitDamage: scaledBaseHit,
+        autoFrequency: attackFreq,
+        targetHp: target.hp,
+        targetMp: target.mp,
+        simDurationMs: durationMs,
+        assumeConsumables: rotationOptions!.assumeConsumables,
+        inventory: rotationOptions!.inventory,
+        simOptions: options,
+        restoreMpAttr0: collectGearAbilities(gear, G, rotationClassKey).restore_mp?.attr0,
+        humanoidSkillTarget: Boolean(target.humanoid),
+        throwItem: rotationOptions!.throwItem,
+        targetImmune: Boolean(target.immune),
+      })
+    : [];
   const nextSkillAt: Record<string, number> = {};
   for (const skill of timedSkills) {
     nextSkillAt[skill.key] = 0;
   }
 
-  const poisonousSchedule =
-    skillRotationOn
-      ? poisonousBuffSchedule(G, {
-          classKey: rotationClassKey,
-          playerLevel: rotationOptions!.playerLevel,
-          playerMp: rotationOptions!.playerMp,
-          playerAttackMpCost: skillCollectionAttackMpCost,
-          mpReduction: rotationOptions!.mpReduction,
-          assumeConsumables: options?.assumeConsumables,
-          inventory: options?.inventory,
-          useSkillRotation: true,
-        })
-      : null;
+  const poisonousSchedule = skillRotationOn
+    ? poisonousBuffSchedule(G, {
+        classKey: rotationClassKey,
+        playerLevel: rotationOptions!.playerLevel,
+        playerMp: rotationOptions!.playerMp,
+        playerAttackMpCost: skillCollectionAttackMpCost,
+        mpReduction: rotationOptions!.mpReduction,
+        assumeConsumables: options?.assumeConsumables,
+        inventory: options?.inventory,
+        useSkillRotation: true,
+      })
+    : null;
 
   const burnAbility = abilities.burn;
   const splashIntensities = collectSplashIntensities(
@@ -296,9 +296,9 @@ export function buildCombatTimelineRun(
   );
   const splashAvoidChancesPerTarget = splashSecondaryTargets.map((row) => row.avoidance ?? 0);
   const splashOneHpPerTarget = splashSecondaryTargets.map((row) => Boolean(row["1hp"]));
-  const splashFactorPerPrimaryHit = splashFactorsPerTarget[0] ?? totalSplashPerHit(
-    collectSplashHitStats(source, target, splashIntensities, 1),
-  );
+  const splashFactorPerPrimaryHit =
+    splashFactorsPerTarget[0] ??
+    totalSplashPerHit(collectSplashHitStats(source, target, splashIntensities, 1));
   const restoreMpAttr0 = abilities.restore_mp?.attr0 ?? 0;
   const sneakMult = INVIS_SNEAK_MULTIPLIER;
 
@@ -357,9 +357,7 @@ export function buildCombatTimelineRun(
       ? source.attack * comboMult * attackMultiplier * fearMult
       : null;
   const sneakCooldownMs =
-    skillRotationOn && rotationClassKey === "rogue"
-      ? G.skills.invis?.reuse_cooldown ?? 12_000
-      : 0;
+    skillRotationOn && rotationClassKey === "rogue" ? G.skills.invis?.reuse_cooldown ?? 12_000 : 0;
 
   const tickState = {
     nextAttackAt: 0,

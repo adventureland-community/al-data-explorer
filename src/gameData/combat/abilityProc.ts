@@ -212,7 +212,7 @@ function simulateStackedBurnFromHits(
 
   const rng = options.rng ?? defaultBurnSimRng();
   const target = options.target ?? {};
-  const G = options.G;
+  const { G } = options;
   let burns: ActiveBurn[] = [];
   let totalDamage = 0;
   let lastMs = 0;
