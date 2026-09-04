@@ -388,6 +388,9 @@ export function estimateMonsterAbilityIncoming(
       continue;
     }
 
+    // Monster self-damage — handled by monsterDegenPerSecond / Timeline degen schedules.
+    if (key === "degen") continue;
+
     if (DEBUFF_ABILITIES.has(key)) {
       const condKey = resolveMonsterAbilityConditionKey(G, key, def);
       if (condKey) {

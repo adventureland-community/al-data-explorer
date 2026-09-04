@@ -27,6 +27,7 @@ describe("combatTimelineMonsterAbilityHits", () => {
     const monster = monsterToCombatEntityFromG(G, zapper);
     const rows = buildTimelineMonsterAbilityHitSchedules(G, zapper.abilities, monster, player);
     expect(rows.some((r) => r.key === "mability:zap")).toBe(true);
+    expect(rows.some((r) => r.key === "mability:degen")).toBe(false);
     const zap = rows.find((r) => r.key === "mability:zap");
     expect(zap?.damage).toBeGreaterThan(0);
     expect(zap?.cooldownMs).toBe(1000);
