@@ -19,9 +19,11 @@ import {
   SERVER_REFLECTION_CAP_DEFAULT,
   SERVER_WINTERLAND_SPEED_MULT,
   applyServerCruiseSpeedCap,
+  applyServerInvisSpeed,
   fearSpeedFlatReduction,
   finalizeServerPlayerSpeed,
   scaleMonsterStatsByLevel,
+  serverDashSetSpeed,
   serverMerchantStandSpeed,
   serverMonsterMpFromHp,
 } from "./serverCombatOverrides";
@@ -147,6 +149,16 @@ export function resolveCombatStatsFromLoadout(args: {
    * Applied after fear/winterland, before cruise/floor.
    */
   assumeMerchantStand?: boolean;
+  /**
+   * Server player.s.invis: speed = max(speed×0.6, speed−25) before fear/dash order peers.
+   * Attack ×1.25 while stealthed is modeled via sneak on reveal — not baked here.
+   */
+  assumeInvis?: boolean;
+  /**
+   * Server player.s.dash: absolute speed from G.conditions.dash.set_speed (500).
+   * Applied after invis, before fear (matches calculate_player_stats).
+   */
+  assumeDash?: boolean;
 }): ResolvedCombatStats {
   const {
     characterClass,
@@ -160,6 +172,8 @@ export function resolveCombatStatsFromLoadout(args: {
     fearStacks,
     cruiseSpeed,
     assumeMerchantStand,
+    assumeInvis,
+    assumeDash,
   } = args;
   const { className } = characterClass;
   const classDef = G.classes[className as ClassKey] as unknown as LoadoutClassDef &
@@ -330,7 +344,16 @@ export function resolveCombatStatsFromLoadout(args: {
       : SERVER_REFLECTION_CAP_DEFAULT;
     stats.reflection = Math.min(reflectionCap, Math.max(0, stats.reflection));
   }
-  // Server: fear sredux before winterland ×0.95, then round(max(5, speed)).
+  // Server speed pipeline (calculate_player_stats):
+  // invis → dash → fear sredux → winterland ×0.95 → stand/hardshell → cruise → floor.
+  const invisActive = assumeInvis || playerConditions?.includes("invis");
+  const dashActive = assumeDash || playerConditions?.includes("dash");
+  if (invisActive && typeof stats.speed === "number") {
+    stats.speed = applyServerInvisSpeed(stats.speed);
+  }
+  if (dashActive && typeof stats.speed === "number") {
+    stats.speed = serverDashSetSpeed(G);
+  }
   if (typeof fearStacks === "number" && fearStacks > 0 && typeof stats.speed === "number") {
     stats.speed -= fearSpeedFlatReduction(fearStacks);
   }

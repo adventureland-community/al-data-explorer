@@ -32,6 +32,7 @@ import {
   classSignatureSkillSkin,
   gConditionSkin,
   gItemSkin,
+  gSkillSkin,
 } from "../gameData/combat/combatSimSettingsSkins";
 
 export type CombatSimOutgoingControlsProps = {
@@ -79,6 +80,8 @@ export function CombatSimOutgoingControls({
     assumeHardshell,
     assumeReflection,
     assumeMerchantStand,
+    assumeInvis,
+    assumeDash,
     assumePlayerInvincible,
     assumeMonsterRbuff,
     targetRbuffKey,
@@ -105,6 +108,8 @@ export function CombatSimOutgoingControls({
     setAssumeHardshell,
     setAssumeReflection,
     setAssumeMerchantStand,
+    setAssumeInvis,
+    setAssumeDash,
     setAssumePlayerInvincible,
     setAssumeMonsterRbuff,
     setPlayerGold,
@@ -132,11 +137,15 @@ export function CombatSimOutgoingControls({
   const classKey = characterClass.className;
   const showHardshell =
     classKey === "warrior" && Boolean(G.skills?.hardshell && G.conditions?.hardshell);
+  const showDash = classKey === "warrior" && Boolean(G.skills?.dash);
   const showReflection =
     classKey === "mage" && Boolean(G.skills?.reflection && G.conditions?.reflection);
+  const showInvis = classKey === "rogue" && Boolean(G.skills?.invis);
   const showMerchantStand = classKey === "merchant";
   const skillConsumableSkin = gItemSkin(G, "shadowstone");
   const standSkin = gItemSkin(G, "stand0");
+  const invisSkin = gConditionSkin(G, "invis") ?? gSkillSkin(G, "invis");
+  const dashSkin = gConditionSkin(G, "dash") ?? gSkillSkin(G, "dash");
 
   const encounterBody = (
     <>
@@ -340,6 +349,30 @@ export function CombatSimOutgoingControls({
           caption="Stand"
         >
           <CombatSimSkinOrGlyph skin={standSkin} fallback="ST" size={iconSize} />
+        </CombatSimIconToggle>
+      )}
+      {showInvis && (
+        <CombatSimIconToggle
+          selected={assumeInvis}
+          onToggle={() => setAssumeInvis(!assumeInvis)}
+          label="Assume Invisible (speed max×0.6 / −25 · sneak attack is separate)"
+          caption="Invis"
+        >
+          <CombatSimSkinOrGlyph skin={invisSkin} fallback="IV" size={iconSize} />
+        </CombatSimIconToggle>
+      )}
+      {showDash && (
+        <CombatSimIconToggle
+          selected={assumeDash}
+          onToggle={() => setAssumeDash(!assumeDash)}
+          label={`Assume Dash active (speed ${
+            (G.conditions?.dash as { set_speed?: number } | undefined)?.set_speed ??
+            (G.skills?.dash as { set_speed?: number } | undefined)?.set_speed ??
+            500
+          })`}
+          caption="Dash"
+        >
+          <CombatSimSkinOrGlyph skin={dashSkin} fallback="DS" size={iconSize} />
         </CombatSimIconToggle>
       )}
       {showReflection && (

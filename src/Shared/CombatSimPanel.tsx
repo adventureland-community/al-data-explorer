@@ -254,6 +254,8 @@ function computeBreakdown(args: {
   assumeHardshell: boolean;
   assumeReflection: boolean;
   assumeMerchantStand: boolean;
+  assumeInvis: boolean;
+  assumeDash: boolean;
   assumePlayerInvincible: boolean;
   assumeMonsterRbuff: boolean;
   assumeMshield?: boolean;
@@ -289,6 +291,8 @@ function computeBreakdown(args: {
     assumeHardshell,
     assumeReflection,
     assumeMerchantStand,
+    assumeInvis,
+    assumeDash,
     assumePlayerInvincible,
     assumeMonsterRbuff,
     assumeMshield,
@@ -323,6 +327,8 @@ function computeBreakdown(args: {
     assumePlayerInvincible,
     cruiseSpeed,
     assumeMerchantStand,
+    assumeInvis,
+    assumeDash,
   });
   const fearStacks = fearFromTargetPack({
     splashTargetCount,
@@ -349,6 +355,8 @@ function computeBreakdown(args: {
           fearStacks,
           cruiseSpeed,
           assumeMerchantStand,
+          assumeInvis,
+          assumeDash,
         })
       : statsBase;
   const skillOpts = {
@@ -562,6 +570,8 @@ export function CombatSimPanel({
     assumeHardshell,
     assumeReflection,
     assumeMerchantStand,
+    assumeInvis,
+    assumeDash,
     assumePlayerInvincible,
     assumeMonsterRbuff,
     skillInventory,
@@ -599,6 +609,8 @@ export function CombatSimPanel({
       assumePlayerInvincible,
       cruiseSpeed,
       assumeMerchantStand,
+      assumeInvis,
+      assumeDash,
     });
     const fearStacks = fearFromTargetPack({
       splashTargetCount,
@@ -624,6 +636,8 @@ export function CombatSimPanel({
       fearStacks,
       cruiseSpeed,
       assumeMerchantStand,
+      assumeInvis,
+      assumeDash,
     });
   }, [
     characterClass,
@@ -634,6 +648,8 @@ export function CombatSimPanel({
     assumeHardshell,
     assumeReflection,
     assumeMerchantStand,
+    assumeInvis,
+    assumeDash,
     assumePlayerInvincible,
     assumeMonsterRbuff,
     targetMonster,
@@ -677,6 +693,8 @@ export function CombatSimPanel({
       assumeHardshell,
       assumeReflection,
       assumeMerchantStand,
+      assumeInvis,
+      assumeDash,
       assumePlayerInvincible,
       assumeMonsterRbuff,
       assumeMshield,
@@ -717,6 +735,8 @@ export function CombatSimPanel({
     assumeHardshell,
     assumeReflection,
     assumeMerchantStand,
+    assumeInvis,
+    assumeDash,
     assumePlayerInvincible,
     assumeMonsterRbuff,
     assumeMshield,
@@ -862,6 +882,8 @@ export function CombatSimPanel({
         assumeHardshell,
         assumeReflection,
         assumeMerchantStand,
+        assumeInvis,
+        assumeDash,
         assumePlayerInvincible,
         assumeMonsterRbuff,
         assumeMshield,

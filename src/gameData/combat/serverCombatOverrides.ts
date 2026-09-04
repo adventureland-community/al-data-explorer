@@ -172,6 +172,37 @@ export function serverMerchantStandSpeed(G: {
 }
 
 /**
+ * Server calculate_player_stats while s.invis (not on G.conditions.invis):
+ * `player.speed = max(player.speed * 0.6, player.speed - 25)`.
+ * Attack ×1.25 while invisible is modeled as sneak on reveal (INVIS_SNEAK_MULTIPLIER).
+ * @see adventureland_mongodb node/server.js calculate_player_stats
+ */
+export const SERVER_INVIS_SPEED_MULT = 0.6;
+export const SERVER_INVIS_SPEED_FLAT = 25;
+
+/** Stealth speed: max(speed × 0.6, speed − 25). */
+export function applyServerInvisSpeed(speed: number): number {
+  return Math.max(speed * SERVER_INVIS_SPEED_MULT, speed - SERVER_INVIS_SPEED_FLAT);
+}
+
+/**
+ * Server calculate_player_stats: `if (player.s.dash) player.speed = 500`.
+ * Prefer G.conditions.dash.set_speed / G.skills.dash.set_speed when present.
+ */
+export const SERVER_DASH_SPEED_FALLBACK = 500;
+
+export function serverDashSetSpeed(G: {
+  conditions?: Record<string, { set_speed?: number } | undefined>;
+  skills?: Record<string, { set_speed?: number } | undefined>;
+}): number {
+  const fromCond = G.conditions?.dash?.set_speed;
+  if (typeof fromCond === "number") return fromCond;
+  const fromSkill = G.skills?.dash?.set_speed;
+  if (typeof fromSkill === "number") return fromSkill;
+  return SERVER_DASH_SPEED_FALLBACK;
+}
+
+/**
  * Server calculate_player_stats fear speed table (not in G):
  * `sredux = [0, 20, 40, 70, 80, 90, 100]; player.speed -= sredux[min(len-1, fear)]`.
  * Applied before winterland ×0.95 and the speed floor/round.

@@ -70,6 +70,8 @@ export type CombatSimOutgoingState = {
   assumeHardshell: boolean;
   assumeReflection: boolean;
   assumeMerchantStand: boolean;
+  assumeInvis: boolean;
+  assumeDash: boolean;
   assumePlayerInvincible: boolean;
   assumeMonsterRbuff: boolean;
   targetRbuffKey: string | null;
@@ -96,6 +98,8 @@ export type CombatSimOutgoingActions = {
   setAssumeHardshell: (value: boolean) => void;
   setAssumeReflection: (value: boolean) => void;
   setAssumeMerchantStand: (value: boolean) => void;
+  setAssumeInvis: (value: boolean) => void;
+  setAssumeDash: (value: boolean) => void;
   setAssumePlayerInvincible: (value: boolean) => void;
   setAssumeMonsterRbuff: (value: boolean) => void;
   setPlayerGold: (gold: number) => void;
@@ -208,6 +212,8 @@ export function useCombatSimOutgoingState(args: UseCombatSimOutgoingStateArgs): 
   const [assumeHardshell, setAssumeHardshell] = useState(false);
   const [assumeReflection, setAssumeReflection] = useState(false);
   const [assumeMerchantStand, setAssumeMerchantStand] = useState(false);
+  const [assumeInvis, setAssumeInvis] = useState(false);
+  const [assumeDash, setAssumeDash] = useState(false);
 
   const [internalPlayerInvincible, setInternalPlayerInvincible] = useState(false);
   const assumePlayerInvincible = invincibleProp ?? internalPlayerInvincible;
@@ -325,6 +331,8 @@ export function useCombatSimOutgoingState(args: UseCombatSimOutgoingStateArgs): 
       assumeHardshell,
       assumeReflection,
       assumeMerchantStand,
+      assumeInvis,
+      assumeDash,
       assumePlayerInvincible,
       assumeMonsterRbuff,
       targetRbuffKey,
@@ -352,6 +360,8 @@ export function useCombatSimOutgoingState(args: UseCombatSimOutgoingStateArgs): 
       assumeHardshell,
       assumeReflection,
       assumeMerchantStand,
+      assumeInvis,
+      assumeDash,
       assumePlayerInvincible,
       assumeMonsterRbuff,
       targetRbuffKey,
@@ -380,6 +390,8 @@ export function useCombatSimOutgoingState(args: UseCombatSimOutgoingStateArgs): 
       setAssumeHardshell,
       setAssumeReflection,
       setAssumeMerchantStand,
+      setAssumeInvis,
+      setAssumeDash,
       setAssumePlayerInvincible,
       setAssumeMonsterRbuff,
       setPlayerGold,
@@ -403,6 +415,8 @@ export function useCombatSimOutgoingState(args: UseCombatSimOutgoingStateArgs): 
       setAssumeHardshell,
       setAssumeReflection,
       setAssumeMerchantStand,
+      setAssumeInvis,
+      setAssumeDash,
       setAssumePlayerInvincible,
       setPlayerGold,
       setTargetStripConditionCount,
