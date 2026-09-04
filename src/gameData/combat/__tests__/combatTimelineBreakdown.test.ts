@@ -72,6 +72,7 @@ function makeSim(overrides: {
     totals: {
       potionHpTotal: 0,
       monsterHealTotal: 0,
+      monsterDegenTotal: 0,
       goldStolenTotal: 0,
       chargeBuffFreqIntegral: 0,
       ...overrides.totals,
@@ -106,6 +107,23 @@ describe("buildCombatTimelineBreakdown", () => {
     expect(bd.splashDps).toBeCloseTo(50, 5);
     expect(bd.monsterHealPerSecond).toBeCloseTo(20, 5);
     expect(bd.totalDps).toBeCloseTo(300 + 100 + 50 - 20, 5);
+  });
+
+  it("adds monster degen to totalDps and shortens TTK", () => {
+    const bd = buildCombatTimelineBreakdown(
+      makeSim({
+        tickState: baseTickState({
+          autoDamage: 3000,
+          abilityDamage: 0,
+          splashDamage: 0,
+          hits: 20,
+        }),
+        totals: { monsterDegenTotal: 500 },
+      }),
+    );
+    expect(bd.sustainLines?.some((l) => l.key === "monster:degen")).toBe(true);
+    expect(bd.totalDps).toBeCloseTo(300 + 50, 5);
+    expect(bd.secondsToKill).toBeCloseTo(10_000 / 350, 5);
   });
 
   it("applies playerMonsterAbility frequency and skill multipliers", () => {

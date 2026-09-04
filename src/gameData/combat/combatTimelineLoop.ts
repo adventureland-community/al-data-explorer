@@ -14,7 +14,9 @@ import { applyPlayerHpDelta, sampleTimelineHpPools } from "./combatTimelineHp";
 import { processDueTimelineIncomingAutos } from "./combatTimelineIncomingAutos";
 import {
   processDueTimelineMonsterHeals,
+  processDueTimelineMonsterDegens,
   nextTimelineMonsterHealAt,
+  nextTimelineMonsterDegenAt,
 } from "./combatTimelineMonsterHeal";
 
 /** Advance the event timeline until durationMs, mutating sim totals and tick state. */
@@ -92,6 +94,7 @@ export function runCombatTimelineLoop(sim: CombatTimelineSimResult): void {
       targetMaxHp,
     );
     processDueTimelineMonsterHeals(loop.t, tickState, loop, totals, targetMaxHp);
+    processDueTimelineMonsterDegens(loop.t, tickState, loop, totals);
 
     tickCtx.forcePoison = loop.poisonousSchedule != null && loop.t < loop.poisonousUntil;
     processTimelineSkillCasts(loop.t, tickState, tickCtx);
@@ -106,6 +109,7 @@ export function runCombatTimelineLoop(sim: CombatTimelineSimResult): void {
       tickState.nextAttackAt,
       loop.nextMonsterAutoAt,
       nextTimelineMonsterHealAt(loop.monsterHealSchedules),
+      nextTimelineMonsterDegenAt(loop.monsterDegenSchedules),
     );
     const stepMs = timelineStepMs(loop.t, durationMs, nextWake);
 

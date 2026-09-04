@@ -14,7 +14,10 @@ import type { MonsterChaseUptimeResult } from "./monsterCombatUptime";
 import type { CombatEntity, DpsBreakdown } from "./types";
 import type { TotalDpsOptions } from "./totalDpsTypes";
 import type { TimelineIncomingReturnKey } from "./combatTimelineIncomingAutos";
-import type { TimelineMonsterHealSchedule } from "./combatTimelineMonsterHeal";
+import type {
+  TimelineMonsterHealSchedule,
+  TimelineMonsterDegenSchedule,
+} from "./combatTimelineMonsterHeal";
 
 /** Scalar combat values derived once before the event loop. */
 export type CombatTimelineSimScalars = {
@@ -51,6 +54,7 @@ export type CombatTimelineSimScalars = {
 export type CombatTimelineSimTotals = {
   potionHpTotal: number;
   monsterHealTotal: number;
+  monsterDegenTotal: number;
   goldStolenTotal: number;
   chargeBuffFreqIntegral: number;
 };
@@ -84,6 +88,8 @@ export type CombatTimelineLoopSched = {
   nextMonsterAutoAt: number;
   /** Monster self_healing / heal / healing cooldown schedules. */
   monsterHealSchedules: TimelineMonsterHealSchedule[];
+  /** Monster degen self-damage cooldown schedules. */
+  monsterDegenSchedules: TimelineMonsterDegenSchedule[];
 };
 
 /** Full event timeline run: setup → loop → breakdown. */

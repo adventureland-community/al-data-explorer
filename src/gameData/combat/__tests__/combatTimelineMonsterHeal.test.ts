@@ -1,8 +1,11 @@
 import {
+  buildTimelineMonsterDegenSchedules,
   buildTimelineMonsterHealSchedules,
+  processDueTimelineMonsterDegens,
   processDueTimelineMonsterHeals,
 } from "../combatTimelineMonsterHeal";
 import { createTimelineAuraBook } from "../combatTimelineEvents";
+import { SERVER_DEGEN_DAMAGE } from "../serverCombatOverrides";
 import { baseTimelineTickState } from "../testing/makeTimelineTickContext";
 
 describe("combatTimelineMonsterHeal", () => {
@@ -44,5 +47,31 @@ describe("combatTimelineMonsterHeal", () => {
     // Second tick is halved (200) but only 100 fits under max HP.
     expect(totals.monsterHealTotal).toBe(500);
     expect(tick.abilityTotals["monster:self_healing"]).toBe(500);
+  });
+
+  it("schedules degen from monster abilities with server fixed damage", () => {
+    const rows = buildTimelineMonsterDegenSchedules({
+      degen: { cooldown: 200 },
+    });
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.key).toBe("monster:degen");
+    expect(rows[0]?.damage).toBe(SERVER_DEGEN_DAMAGE);
+    expect(rows[0]?.cooldownMs).toBe(200);
+  });
+
+  it("applies degen self-damage to target HP on cooldown", () => {
+    const schedules = buildTimelineMonsterDegenSchedules({
+      degen: { cooldown: 200 },
+    });
+    const tick = baseTimelineTickState({
+      remainingHp: 500,
+      timelineAuras: createTimelineAuraBook(),
+    });
+    const totals = { monsterDegenTotal: 0 };
+    processDueTimelineMonsterDegens(0, tick, { monsterDegenSchedules: schedules }, totals);
+    expect(tick.remainingHp).toBe(500 - SERVER_DEGEN_DAMAGE);
+    expect(totals.monsterDegenTotal).toBe(SERVER_DEGEN_DAMAGE);
+    processDueTimelineMonsterDegens(200, tick, { monsterDegenSchedules: schedules }, totals);
+    expect(totals.monsterDegenTotal).toBe(SERVER_DEGEN_DAMAGE * 2);
   });
 });

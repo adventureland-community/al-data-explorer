@@ -20,7 +20,11 @@ import { stunDebuffLine } from "./hitModifiers";
 import { playerDreturnReturnDps } from "./fearAndSneak";
 import { conditionDebuffLine, playerPoisonedFrequencyMultiplier } from "./gConditions";
 import { gSkill } from "./gIndexTypes";
-import { collectSkippedMonsterAbilityEffects } from "./monsterAbilityIncoming";
+import {
+  collectSkippedMonsterAbilityEffects,
+  estimateSecondsToKill,
+} from "./monsterAbilityIncoming";
+import { SERVER_DEGEN_DAMAGE } from "./serverCombatOverrides";
 import { potionSustainLines } from "./potionsAndElixirs";
 import { mentalburstSustainLine } from "./skillSustain";
 import { poisonousBuffUptimeFromSimOptions } from "./classBuffDps";
@@ -118,7 +122,13 @@ export function buildCombatTimelineBreakdown(sim: CombatTimelineSimResult): DpsB
     reflectionHitFrequency,
     riskSkillLines,
   } = scalars;
-  const { potionHpTotal, monsterHealTotal, goldStolenTotal, chargeBuffFreqIntegral } = totals;
+  const {
+    potionHpTotal,
+    monsterHealTotal,
+    monsterDegenTotal,
+    goldStolenTotal,
+    chargeBuffFreqIntegral,
+  } = totals;
   const { attackBeforeMitigationBase } = tickCtx;
 
   const seconds = durationMs / 1000;
@@ -267,6 +277,15 @@ export function buildCombatTimelineBreakdown(sim: CombatTimelineSimResult): DpsB
   }
   for (const line of potionSustainLines(G, potionConfig)) {
     sustainLines.push(line);
+  }
+  const monsterDegenDps = monsterDegenTotal / seconds;
+  if (monsterDegenDps > 0) {
+    sustainLines.push({
+      key: "monster:degen",
+      label: "Degen",
+      perSecond: monsterDegenDps,
+      detail: `${SERVER_DEGEN_DAMAGE} self-damage · event sim`,
+    });
   }
 
   const avgPrimaryHit = hits > 0 ? autoDamage / hits : scaledBaseHit;
@@ -440,6 +459,15 @@ export function buildCombatTimelineBreakdown(sim: CombatTimelineSimResult): DpsB
   }
   const eventReturnDps = eventReflectDps + eventDreturnDps;
   const monsterHealDps = monsterHealTotal / seconds;
+  const offensiveDps =
+    scaledEventAutoDps + scaledEventAbilityDps + scaledEventSplashDps + eventReturnDps;
+  const totalDps = offensiveDps - monsterHealDps + monsterDegenDps;
+  const secondsToKill = estimateSecondsToKill(
+    target.hp,
+    offensiveDps,
+    monsterHealDps,
+    monsterDegenDps,
+  );
 
   return collapseInvincibleBreakdown(G, target, {
     hitDamage: scaledBaseHit,
@@ -452,14 +480,10 @@ export function buildCombatTimelineBreakdown(sim: CombatTimelineSimResult): DpsB
     debuffLines: mergedDebuffLines.length > 0 ? mergedDebuffLines : undefined,
     sustainLines: sustainLines.length > 0 ? sustainLines : undefined,
     riskLines: eventRiskLines,
-    totalDps:
-      scaledEventAutoDps +
-      scaledEventAbilityDps +
-      scaledEventSplashDps +
-      eventReturnDps -
-      monsterHealDps,
+    totalDps,
     monsterHealPerSecond: monsterHealDps > 0 ? monsterHealDps : undefined,
     hitsToKill,
+    secondsToKill,
     unsimulatedEffects: eventUnsimulated.length ? eventUnsimulated : undefined,
     simDurationMs: durationMs,
     simIterations: hits,
