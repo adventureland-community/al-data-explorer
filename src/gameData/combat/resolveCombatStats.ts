@@ -144,7 +144,21 @@ export function resolveCombatStatsFromLoadout(args: {
 
   stats.frequency = (classDef.frequency as number | undefined) ?? 0;
   stats.output = (classDef.output as number | undefined) ?? 0;
+  // Server calculate_player_stats copies these from G.classes[type] before gear/attributes.
   stats.speed = (classDef.speed as number | undefined) ?? 0;
+  stats.armor = (classDef.armor as number | undefined) ?? 0;
+  stats.resistance = (classDef.resistance as number | undefined) ?? 0;
+  stats.evasion = (classDef.evasion as number | undefined) ?? 0;
+  stats.miss = (classDef.miss as number | undefined) ?? 0;
+  stats.reflection = (classDef.reflection as number | undefined) ?? 0;
+  stats.dreturn = (classDef.dreturn as number | undefined) ?? 0;
+  stats.pnresistance = (classDef.pnresistance as number | undefined) ?? 0;
+  stats.firesistance = (classDef.firesistance as number | undefined) ?? 0;
+  stats.fzresistance = (classDef.fzresistance as number | undefined) ?? 0;
+  stats.phresistance = (classDef.phresistance as number | undefined) ?? 0;
+  stats.stresistance = (classDef.stresistance as number | undefined) ?? 0;
+  stats.hp = (classDef.hp as number | undefined) ?? 0;
+  stats.mp = (classDef.mp as number | undefined) ?? 0;
   stats.attack = 0;
   stats.a_attack = 0;
   stats.apiercing = (classDef.apiercing as number | undefined) ?? 0;
