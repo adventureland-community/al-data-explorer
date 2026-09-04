@@ -66,7 +66,8 @@ function assembleWeaponAttack(args: {
     weaponAttack *= (stats[mainStat as StatType] ?? 0) / 20;
   }
 
-  let attack = weaponAttack + (stats.a_attack ?? 0);
+  // Server: player.attack starts at class_def.attack, then += scaled item_attack + a_attack.
+  let attack = (stats.attack ?? 0) + weaponAttack + (stats.a_attack ?? 0);
   if (className === "priest") {
     attack *= 1.6;
   }
@@ -159,7 +160,7 @@ export function resolveCombatStatsFromLoadout(args: {
   stats.stresistance = (classDef.stresistance as number | undefined) ?? 0;
   stats.hp = (classDef.hp as number | undefined) ?? 0;
   stats.mp = (classDef.mp as number | undefined) ?? 0;
-  stats.attack = 0;
+  stats.attack = (classDef.attack as number | undefined) ?? 0;
   stats.a_attack = 0;
   stats.apiercing = (classDef.apiercing as number | undefined) ?? 0;
   stats.rpiercing = (classDef.rpiercing as number | undefined) ?? 0;
