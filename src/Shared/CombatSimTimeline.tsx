@@ -343,16 +343,42 @@ export function CombatSimTimeline({
                       lane.events.map((ev) => {
                         const left = (ev.tMs / duration) * widthPx;
                         const color = timelineCastMarkerColor(ev.kind, ev.key);
+                        const skin = resolveResultsRowSkin(G, ev.key);
+                        const tip = `${ev.label} @ ${(ev.tMs / 1000).toFixed(2)}s${
+                          ev.damage > 0
+                            ? ` · ${ev.damage.toFixed(0)} dmg`
+                            : ev.kind === "miss"
+                            ? " · miss"
+                            : ""
+                        }`;
+                        if (skin) {
+                          return (
+                            <Box
+                              key={ev.id}
+                              title={tip}
+                              sx={{
+                                position: "absolute",
+                                left: left - 9,
+                                top: "50%",
+                                width: 18,
+                                height: 18,
+                                transform: "translateY(-50%)",
+                                borderRadius: "3px",
+                                overflow: "hidden",
+                                boxShadow: `0 0 0 1.5px ${color}, 0 0 0 1px rgba(0,0,0,0.45)`,
+                                bgcolor: "rgba(0,0,0,0.35)",
+                                lineHeight: 0,
+                                pointerEvents: "none",
+                              }}
+                            >
+                              <SkinImage skin={skin} size={18} alt="" />
+                            </Box>
+                          );
+                        }
                         return (
                           <Box
                             key={ev.id}
-                            title={`${ev.label} @ ${(ev.tMs / 1000).toFixed(2)}s${
-                              ev.damage > 0
-                                ? ` · ${ev.damage.toFixed(0)} dmg`
-                                : ev.kind === "miss"
-                                ? " · miss"
-                                : ""
-                            }`}
+                            title={tip}
                             sx={{
                               position: "absolute",
                               left: left - 5,

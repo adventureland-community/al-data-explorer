@@ -30,5 +30,7 @@ describe("combatSimSettingsSkins", () => {
     expect(resolveResultsRowSkin(G, "cleave")).toBe(G.skills.cleave.skin);
     expect(resolveResultsRowSkin(G, "marked")).toBe(G.conditions.marked.skin);
     expect(resolveResultsRowSkin(G, "blast-sparkstaff")).toBe(G.items.sparkstaff.skin);
+    // Monster abilities without a G.skills.skin / positions entry fall back to diamond markers.
+    expect(resolveResultsRowSkin(G, "mability:zap")).toBeUndefined();
   });
 });

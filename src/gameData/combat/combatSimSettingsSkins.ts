@@ -81,7 +81,11 @@ export function resolveResultsRowSkin(G: CustomGData, key: string): string | und
     return gItemSkin(G, itemKey);
   }
   if (key.startsWith("mability:") || key.startsWith("monster:")) {
-    return undefined;
+    const ability = key.includes(":") ? key.slice(key.indexOf(":") + 1) : key;
+    const fromSkill = gSkillSkin(G, ability);
+    if (fromSkill) return fromSkill;
+    if (gHasSkin(G, ability)) return ability;
+    return gConditionSkin(G, ability);
   }
   const asCondition = gConditionSkin(G, key);
   if (asCondition) return asCondition;
