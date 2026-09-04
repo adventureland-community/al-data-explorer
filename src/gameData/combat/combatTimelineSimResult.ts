@@ -17,6 +17,7 @@ import type {
   TimelineIncomingReturnKey,
   TimelineIncomingAutoSwing,
 } from "./combatTimelineIncomingAutos";
+import type { MonsterIncomingDebuffMultipliers } from "./monsterIncomingDebuffEventSim";
 import type {
   TimelineMonsterHealSchedule,
   TimelineMonsterDegenSchedule,
@@ -99,6 +100,10 @@ export type CombatTimelineLoopSched = {
    * Event mode: live player defenses for remittigating monster ability hits.
    */
   liveIncomingPlayerAt?: (tMs: number) => HitDamageTarget;
+  /**
+   * Event Outgoing: cursed/frozen/stunned multipliers on monster→player autos + abilities.
+   */
+  monsterAttackMultAt?: (tMs: number) => MonsterIncomingDebuffMultipliers;
   /** Monster self_healing / heal / healing cooldown schedules. */
   monsterHealSchedules: TimelineMonsterHealSchedule[];
   /** Monster degen self-damage cooldown schedules. */

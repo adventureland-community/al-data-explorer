@@ -114,6 +114,11 @@ export function processDueTimelineMonsterAbilityHits(
     playerTarget?: HitTarget & { hp?: number };
     /** Event: remittigate ability damage with live armor/res/eva/reflection. */
     livePlayerAt?: (tMs: number) => HitDamageTarget;
+    /** Event Outgoing: cursed output / stunned block on ability hits. */
+    monsterAttackMultAt?: (tMs: number) => {
+      outputMultiplier: number;
+      blocksAttacks: boolean;
+    };
     mshield?: {
       mshieldActive?: boolean;
       playerLevel?: number;
@@ -128,17 +133,22 @@ export function processDueTimelineMonsterAbilityHits(
 
   for (const row of schedules) {
     while (tMs >= row.nextAt) {
-      let dmg = row.damage;
-      if (opts?.livePlayerAt && row.remittigateAttacker) {
-        const livePlayer = opts.livePlayerAt(row.nextAt);
-        const attacker: CombatEntity = {
-          attack: row.remittigateAttacker.attack,
-          frequency: 0,
-          damage_type: row.remittigateAttacker.damage_type,
-          crit: row.remittigateAttacker.crit,
-          critdamage: row.remittigateAttacker.critdamage,
-        };
-        dmg = estimateHitDamage(attacker, livePlayer, { attackerIsPlayer: false }).damage;
+      const mult = opts?.monsterAttackMultAt?.(row.nextAt);
+      let dmg = 0;
+      if (!mult?.blocksAttacks) {
+        dmg = row.damage;
+        if (opts?.livePlayerAt && row.remittigateAttacker) {
+          const livePlayer = opts.livePlayerAt(row.nextAt);
+          const attacker: CombatEntity = {
+            attack: row.remittigateAttacker.attack,
+            frequency: 0,
+            damage_type: row.remittigateAttacker.damage_type,
+            crit: row.remittigateAttacker.crit,
+            critdamage: row.remittigateAttacker.critdamage,
+          };
+          dmg = estimateHitDamage(attacker, livePlayer, { attackerIsPlayer: false }).damage;
+        }
+        if (mult) dmg *= mult.outputMultiplier;
       }
       if (dmg > 0) {
         applyTimelineIncomingPlayerHit(tickState, dmg, row.nextAt, opts?.mshield);

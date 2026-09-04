@@ -7,8 +7,15 @@ import { applyTimelineAura, pushTimelineEvent } from "./combatTimelineEvents";
 import { applyTimelineIncomingPlayerHit } from "./combatTimelineMshield";
 import type { TimelineTickState } from "./combatTimelineTickState";
 import type { CustomGData } from "../../GDataContext";
+import type { MonsterIncomingDebuffMultipliers } from "./monsterIncomingDebuffEventSim";
 
 export type TimelineIncomingReturnKey = "reflection_return" | "dreturn_return";
+
+const NO_MONSTER_ATTACK_MULT: MonsterIncomingDebuffMultipliers = {
+  frequencyMultiplier: 1,
+  outputMultiplier: 1,
+  blocksAttacks: false,
+};
 
 export type TimelineIncomingAutoSwing = {
   /** Expected HP damage to the player per monster auto. */
@@ -86,6 +93,11 @@ export function processDueTimelineIncomingAutos(
     nextMonsterAutoAt: number;
     /** Event: live Reflective Shield remittigation for player hit + return. */
     liveIncomingSwingAt?: (tMs: number) => TimelineIncomingAutoSwing;
+    /**
+     * Event Outgoing: live cursed/frozen/stunned multipliers on monster→player autos
+     * (matches Incoming `debuffSim.multipliersAt`).
+     */
+    monsterAttackMultAt?: (tMs: number) => MonsterIncomingDebuffMultipliers;
   },
   totals?: { monsterHealTotal: number },
   maxHp?: number,
@@ -101,19 +113,28 @@ export function processDueTimelineIncomingAutos(
     return sched.nextMonsterAutoAt;
   }
   let nextAt = sched.nextMonsterAutoAt;
-  const intervalMs = 1000 / sched.monsterAutoFreq;
   const lifestealPct = sched.monsterLifesteal ?? 0;
   while (tMs >= nextAt) {
-    const swing = sched.liveIncomingSwingAt?.(nextAt) ?? {
+    const mult = sched.monsterAttackMultAt?.(nextAt) ?? NO_MONSTER_ATTACK_MULT;
+    const baseSwing = sched.liveIncomingSwingAt?.(nextAt) ?? {
       playerDamage: sched.monsterAutoHitDamage,
       returnDamage: sched.monsterAutoReturnDamage,
       returnKey: sched.monsterAutoReturnKey,
       returnLabel: sched.monsterAutoReturnLabel,
     };
+    const swing = mult.blocksAttacks
+      ? { ...baseSwing, playerDamage: 0, returnDamage: 0 }
+      : {
+          ...baseSwing,
+          playerDamage: baseSwing.playerDamage * mult.outputMultiplier,
+          returnDamage: baseSwing.returnDamage * mult.outputMultiplier,
+        };
     const playerHpBefore = tickState.playerHpRemaining ?? 0;
     if (swing.playerDamage > 0) {
       applyTimelineIncomingPlayerHit(tickState, swing.playerDamage, nextAt, mshield);
     }
+    const effFreq = sched.monsterAutoFreq * mult.frequencyMultiplier;
+    const intervalMs = effFreq > 0 ? 1000 / effFreq : 50;
     if (
       lifestealPct > 0 &&
       swing.playerDamage > 0 &&

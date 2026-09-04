@@ -148,4 +148,45 @@ describe("combatTimelineIncomingAutos", () => {
     expect(totals.monsterHealTotal).toBe(30);
     expect(tick.remainingHp).toBe(130);
   });
+
+  it("scales player damage by live monster outputMultiplier", () => {
+    const tick = baseTimelineTickState({
+      playerHpMax: 1000,
+      playerHpRemaining: 1000,
+      timelinePlayerHpMax: 1000,
+    });
+    processDueTimelineIncomingAutos(0, tick, {
+      monsterAutoFreq: 1,
+      monsterAutoHitDamage: 100,
+      monsterAutoReturnDamage: 0,
+      nextMonsterAutoAt: 0,
+      monsterAttackMultAt: () => ({
+        frequencyMultiplier: 1,
+        outputMultiplier: 0.8,
+        blocksAttacks: false,
+      }),
+    });
+    expect(tick.playerHpRemaining).toBe(920);
+  });
+
+  it("skips damage while blocksAttacks and slows cadence via frequencyMultiplier", () => {
+    const tick = baseTimelineTickState({
+      playerHpMax: 1000,
+      playerHpRemaining: 1000,
+      timelinePlayerHpMax: 1000,
+    });
+    const next = processDueTimelineIncomingAutos(0, tick, {
+      monsterAutoFreq: 1,
+      monsterAutoHitDamage: 100,
+      monsterAutoReturnDamage: 0,
+      nextMonsterAutoAt: 0,
+      monsterAttackMultAt: () => ({
+        frequencyMultiplier: 0.3,
+        outputMultiplier: 1,
+        blocksAttacks: true,
+      }),
+    });
+    expect(tick.playerHpRemaining).toBe(1000);
+    expect(next).toBeCloseTo(1000 / 0.3, 5);
+  });
 });

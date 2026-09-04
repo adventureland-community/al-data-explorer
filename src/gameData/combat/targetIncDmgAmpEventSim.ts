@@ -1,11 +1,16 @@
 import type { CustomGData } from "../../GDataContext";
 import {
+  conditionAffectsIncomingDps,
   conditionDebuffLine,
   conditionDisablesMonster,
   conditionDurationMs,
   conditionIncDmgAmp,
 } from "./gConditions";
 import { incDmgAmpMult } from "./hitModifiers";
+import {
+  activeMonsterIncomingMultipliersAt,
+  type MonsterIncomingDebuffMultipliers,
+} from "./monsterIncomingDebuffEventSim";
 
 export type TargetIncDmgAmpEventSim = {
   /** Refresh a hostile debuff condition on the target (curse, marked, stunned, etc.). */
@@ -13,6 +18,11 @@ export type TargetIncDmgAmpEventSim = {
   incDmgAmpMultAt: (t: number) => number;
   /** Server is_disabled — stunned, deepfreezed, sleeping, etc. */
   isMonsterDisabledAt: (t: number) => boolean;
+  /**
+   * Live monster→player attack multipliers from target debuffs
+   * (cursed output, frozen/poisoned frequencym, blocked).
+   */
+  multipliersAt: (t: number) => MonsterIncomingDebuffMultipliers;
   debuffLines: (G: CustomGData) => { key: string; label: string; detail: string }[];
 };
 
@@ -30,7 +40,7 @@ function targetIncDmgAmpBonusAt(
   return amp;
 }
 
-/** Event-sim target debuff windows (incdmgamp, disable, etc.). */
+/** Event-sim target debuff windows (incdmgamp, disable, incoming attack mults). */
 export function createTargetIncDmgAmpEventSim(
   G: CustomGData,
   options?: {
@@ -40,6 +50,8 @@ export function createTargetIncDmgAmpEventSim(
 ): TargetIncDmgAmpEventSim {
   const ampActiveUntil: Record<string, number> = {};
   const disabledUntil: Record<string, number> = {};
+  /** Conditions that change monster→player freq/output/block (Incoming parity). */
+  const incomingUntil: Record<string, number> = {};
   const procCounts: Record<string, number> = {};
   const simEnd = options?.durationMs ?? 30_000;
 
@@ -51,12 +63,19 @@ export function createTargetIncDmgAmpEventSim(
     onCondition(key, t, durationOverrideMs) {
       const durationMs = durationOverrideMs ?? conditionDurationMs(G, key);
       if (durationMs <= 0) return;
+      const until = t + durationMs;
       if (conditionIncDmgAmp(G, key) > 0) {
-        ampActiveUntil[key] = Math.max(ampActiveUntil[key] ?? 0, t + durationMs);
+        ampActiveUntil[key] = Math.max(ampActiveUntil[key] ?? 0, until);
         procCounts[key] = (procCounts[key] ?? 0) + 1;
       }
       if (conditionDisablesMonster(G, key)) {
-        disabledUntil[key] = Math.max(disabledUntil[key] ?? 0, t + durationMs);
+        disabledUntil[key] = Math.max(disabledUntil[key] ?? 0, until);
+      }
+      if (conditionAffectsIncomingDps(G, key)) {
+        incomingUntil[key] = Math.max(incomingUntil[key] ?? 0, until);
+        if (!(conditionIncDmgAmp(G, key) > 0)) {
+          procCounts[key] = (procCounts[key] ?? 0) + 1;
+        }
       }
     },
     incDmgAmpMultAt(t) {
@@ -68,6 +87,9 @@ export function createTargetIncDmgAmpEventSim(
         if (t < until) return true;
       }
       return false;
+    },
+    multipliersAt(t) {
+      return activeMonsterIncomingMultipliersAt(G, incomingUntil, t);
     },
     debuffLines(simG) {
       const lines: { key: string; label: string; detail: string }[] = [];

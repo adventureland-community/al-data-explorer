@@ -687,6 +687,9 @@ export function buildCombatTimelineRun(
             })
         : undefined,
     liveIncomingPlayerAt,
+    monsterAttackMultAt: isEventMode
+      ? (tMs: number) => targetIncDmgAmp.multipliersAt(tMs)
+      : undefined,
     monsterHealSchedules: buildTimelineMonsterHealSchedules(mergedMonsterAbilities),
     monsterDegenSchedules: buildTimelineMonsterDegenSchedules(mergedMonsterAbilities),
     monsterAbilityHitSchedules: buildTimelineMonsterAbilityHitSchedules(

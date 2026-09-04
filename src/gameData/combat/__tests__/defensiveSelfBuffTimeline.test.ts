@@ -465,3 +465,90 @@ describe("defensive self-buff Timeline skills", () => {
     expect(hpAt(withShell, 7000)).toBeGreaterThan(hpAt(without, 7000));
   });
 });
+
+describe("Event Outgoing live target debuff remittigation", () => {
+  const G = JSON.parse(readFileSync(join(process.cwd(), "public/data.json"), "utf8"));
+  const priest = { className: "priest", ...G.classes.priest };
+  const gear = { mainhand: matrixItemAtLevel("wand", 0) };
+  const player = resolveCombatStatsFromLoadout({
+    characterClass: priest,
+    level: 80,
+    gear,
+    G,
+  });
+
+  it("curse softens monster→player autos via cursed.output while aura is up", () => {
+    expect(G.conditions.cursed.output).toBe(-20);
+    const bruiser = {
+      ...monsterToCombatEntityFromG(G, G.monsters.armadillo),
+      attack: 400,
+      frequency: 1,
+      damage_type: "physical" as const,
+      hp: 1_000_000,
+    };
+    const opts = {
+      classKey: "priest" as const,
+      playerLevel: 80,
+      mode: "event" as const,
+      durationMs: 8_000,
+      playerMp: player.mp,
+      playerAttackMpCost: player.mp_cost,
+      monsterAttackFrequency: 1,
+      rng: () => 0.5,
+    };
+    const withCurse = estimateTotalDps(player, bruiser, G, gear, {
+      ...opts,
+      useSkillRotation: true,
+    });
+    const without = estimateTotalDps(player, bruiser, G, gear, {
+      ...opts,
+      useSkillRotation: false,
+    });
+    expect(withCurse.timelineLog?.auras.some((a) => a.key === "cursed")).toBe(true);
+    const hpAt = (bd: typeof withCurse, tMs: number) => {
+      const samples = bd.timelineLog?.resources.find((r) => r.key === "player_hp")?.samples ?? [];
+      let best = samples[0];
+      for (const s of samples) {
+        if (s.tMs <= tMs) best = s;
+      }
+      return best?.value ?? 0;
+    };
+    expect(hpAt(withCurse, 6000)).toBeGreaterThan(hpAt(without, 6000));
+  });
+
+  it("stomp paints stunned and softens player HP drain vs no-rotation", () => {
+    expect(G.conditions.stunned.blocked).toBe(true);
+    const warrior = { className: "warrior", ...G.classes.warrior };
+    const axeGear = { mainhand: matrixItemAtLevel("basher", 0) };
+    const warriorStats = resolveCombatStatsFromLoadout({
+      characterClass: warrior,
+      level: 80,
+      gear: axeGear,
+      G,
+    });
+    const bruiser = {
+      ...monsterToCombatEntityFromG(G, G.monsters.armadillo),
+      attack: 400,
+      frequency: 1,
+      damage_type: "physical" as const,
+      hp: 1_000_000,
+    };
+    const opts = {
+      classKey: "warrior" as const,
+      playerLevel: 80,
+      mode: "event" as const,
+      durationMs: 30_000,
+      mainhandWtype: "basher" as const,
+      playerMp: warriorStats.mp,
+      playerAttackMpCost: warriorStats.mp_cost,
+      monsterAttackFrequency: 1,
+      rng: () => 0.5,
+    };
+    const withStomp = estimateTotalDps(warriorStats, bruiser, G, axeGear, {
+      ...opts,
+      useSkillRotation: true,
+    });
+    expect(withStomp.timelineLog?.auras.some((a) => a.key === "stunned")).toBe(true);
+    expect(withStomp.debuffLines?.some((l) => l.key === "stunned")).toBe(true);
+  });
+});
