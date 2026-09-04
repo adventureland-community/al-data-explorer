@@ -70,6 +70,27 @@ describe("rollOutgoingHitOutcome", () => {
     expect(outcome.reflectionSelfDamage).toBeGreaterThan(0);
   });
 
+  it("applies second complete_attack mitigation when reflectionSelf is set", () => {
+    const outcome = rollOutgoingHitOutcome(
+      {
+        reflectionChance: 100,
+        evasionChance: 0,
+        missChance: 0,
+        avoidChance: 0,
+        rng: () => 0.5,
+        reflectionSelf: {
+          player: { resistance: 400, rpiercing: 0 },
+          monster: { rpiercing: 0 },
+        },
+      },
+      "magical",
+      200,
+    );
+    expect(outcome.landed).toBe(false);
+    const rewriteOnly = rollReflectionSelfDamage(200, () => 0.5);
+    expect(outcome.reflectionSelfDamage).toBeLessThan(rewriteOnly);
+  });
+
   it("lands without reflection self-damage when reflection misses", () => {
     const outcome = rollOutgoingHitOutcome(
       {
@@ -82,7 +103,7 @@ describe("rollOutgoingHitOutcome", () => {
       "magical",
       100,
     );
-    expect(outcome).toEqual({ landed: true, reflectionSelfDamage: 0 });
+    expect(outcome).toStrictEqual({ landed: true, reflectionSelfDamage: 0 });
   });
 });
 
@@ -126,6 +147,7 @@ describe("resolveMultiTargetSkillHits", () => {
     const outcome = resolveMultiTargetSkillHits(ctx, "magical", 2, 100);
     expect(outcome.landedHits).toBe(0);
     expect(outcome.reflectionSelfDamageTotal).toBeGreaterThan(0);
+    expect(roll).toBeGreaterThan(0);
   });
 });
 

@@ -1,11 +1,17 @@
 import { outgoingDreturnRisk, outgoingDreturnRiskBlended } from "./fearAndSneak";
-import { outgoingReflectionRisk, outgoingReflectionRiskBlended } from "./hitModifiers";
+import { outgoingReflectionRisk, outgoingReflectionRiskBlended } from "./outgoingReflectionRisk";
 import type { CustomGData } from "../../GDataContext";
 import type { CombatEntity, DpsBreakdown } from "./types";
 
 export type OutgoingCombatRiskArgs = {
   hitDamageBeforeReflection: number;
+  /** Pre-mitigation attack used by dreturn (may include mobbing combo). */
   attackBeforeMitigation: number;
+  /**
+   * Pre-combo commence for reflection rewrite (server reflects before combo).
+   * Defaults to attackBeforeMitigation when omitted.
+   */
+  preComboAttackBeforeMitigation?: number;
   hitFrequency: number;
   /** Magical hits for reflection risk; defaults to hitFrequency. */
   reflectionHitFrequency?: number;
@@ -23,13 +29,19 @@ export type OutgoingCombatRiskArgs = {
   measuredReflectionPerSecond?: number;
 };
 
+type ReflectionRiskSource = Pick<
+  CombatEntity,
+  "damage_type" | "attack" | "range" | "resistance" | "rpiercing" | "avoidance" | "incdmgamp"
+>;
+
 /** Self-damage risk from hitting reflective / dreturn monsters (complete_attack). */
 export function buildOutgoingCombatRiskLines(
-  source: Pick<CombatEntity, "damage_type" | "attack" | "range">,
-  target: { reflection?: number; dreturn?: number },
+  source: ReflectionRiskSource,
+  target: { reflection?: number; dreturn?: number; rpiercing?: number },
   args: OutgoingCombatRiskArgs,
 ): NonNullable<DpsBreakdown["riskLines"]> {
   const lines: NonNullable<DpsBreakdown["riskLines"]> = [];
+  const reflectionCommence = args.preComboAttackBeforeMitigation ?? args.attackBeforeMitigation;
   const reflection =
     args.measuredReflectionPerSecond != null && args.measuredReflectionPerSecond > 0
       ? {
@@ -41,7 +53,7 @@ export function buildOutgoingCombatRiskLines(
           args.G,
           source,
           target,
-          args.attackBeforeMitigation,
+          reflectionCommence,
           args.autoHitFrequency ?? args.hitFrequency,
           args.skillLines,
           args.splashTargetCount ?? 0,
@@ -50,7 +62,7 @@ export function buildOutgoingCombatRiskLines(
       : outgoingReflectionRisk(
           source,
           target,
-          args.hitDamageBeforeReflection,
+          reflectionCommence,
           args.reflectionHitFrequency ?? args.hitFrequency,
         );
   if (reflection) {

@@ -888,6 +888,8 @@ export function estimateTotalDps(
   const combatRiskLines = buildOutgoingCombatRiskLines(source, effectiveTarget, {
     hitDamageBeforeReflection,
     attackBeforeMitigation: source.attack * comboMult * attackMultFromBuff * fearMult,
+    // Reflection rewrite uses pre-combo commence (combo only on landed hits).
+    preComboAttackBeforeMitigation: source.attack * attackMultFromBuff * fearMult,
     hitFrequency: freq,
     reflectionHitFrequency,
     dreturnHitFrequency,

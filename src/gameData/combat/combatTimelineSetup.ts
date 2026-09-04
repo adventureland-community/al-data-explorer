@@ -555,6 +555,16 @@ export function buildCombatTimelineRun(
     reflectionChance,
     missChance,
     avoidChance,
+    reflectionSelf: {
+      player: {
+        resistance: source.resistance,
+        rpiercing: source.rpiercing,
+        avoidance: source.avoidance,
+        incdmgamp: source.incdmgamp,
+        "1hp": (source as { "1hp"?: boolean })["1hp"],
+      },
+      monster: { rpiercing: combatTarget.rpiercing },
+    },
     merchantPreCapAttack,
     sneakCooldownMs,
     splashTargetCount,

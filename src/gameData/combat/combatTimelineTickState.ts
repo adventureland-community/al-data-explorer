@@ -108,6 +108,11 @@ export type TimelineTickContext = {
   reflectionChance: number;
   missChance: number;
   avoidChance: number;
+  /** Player/monster pierce+resistance for reflected self-damage second complete_attack. */
+  reflectionSelf?: {
+    player: import("./reflectionSelfDamage").ReflectionSelfDamagePlayer;
+    monster: import("./reflectionSelfDamage").ReflectionSelfDamageMonster;
+  };
   merchantPreCapAttack: number | null;
   sneakCooldownMs: number;
   splashTargetCount: number;

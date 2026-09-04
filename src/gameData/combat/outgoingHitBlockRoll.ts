@@ -1,9 +1,20 @@
 import type { TimelineTickContext } from "./combatTimelineTickState";
+import {
+  rollOutgoingReflectionSelfDamage,
+  type ReflectionSelfDamageMonster,
+  type ReflectionSelfDamagePlayer,
+} from "./reflectionSelfDamage";
 
 type HitGateCtx = Pick<
   TimelineTickContext,
   "rng" | "evasionChance" | "reflectionChance" | "missChance" | "avoidChance"
->;
+> & {
+  /** When set, reflection self-damage runs the second complete_attack mitigation pass. */
+  reflectionSelf?: {
+    player: ReflectionSelfDamagePlayer;
+    monster: ReflectionSelfDamageMonster;
+  };
+};
 
 export type OutgoingHitOutcome = {
   landed: boolean;
@@ -32,9 +43,17 @@ export function rollOutgoingHitOutcome(
     ctx.reflectionChance > 0 &&
     ctx.rng() * 100 < ctx.reflectionChance
   ) {
+    const reflectionSelfDamage = ctx.reflectionSelf
+      ? rollOutgoingReflectionSelfDamage(
+          commenceAttack,
+          ctx.rng,
+          ctx.reflectionSelf.player,
+          ctx.reflectionSelf.monster,
+        )
+      : rollReflectionSelfDamage(commenceAttack, ctx.rng);
     return {
       landed: false,
-      reflectionSelfDamage: rollReflectionSelfDamage(commenceAttack, ctx.rng),
+      reflectionSelfDamage,
     };
   }
   if (damageType === "physical" && ctx.evasionChance > 0 && ctx.rng() * 100 < ctx.evasionChance) {

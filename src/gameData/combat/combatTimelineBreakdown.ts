@@ -119,6 +119,7 @@ export function buildCombatTimelineBreakdown(sim: CombatTimelineSimResult): DpsB
     riskSkillLines,
   } = scalars;
   const { potionHpTotal, monsterHealTotal, goldStolenTotal, chargeBuffFreqIntegral } = totals;
+  const { attackBeforeMitigationBase } = tickCtx;
 
   const seconds = durationMs / 1000;
   const {
@@ -310,6 +311,7 @@ export function buildCombatTimelineBreakdown(sim: CombatTimelineSimResult): DpsB
   const combatRiskLines = buildOutgoingCombatRiskLines(source, combatTarget, {
     hitDamageBeforeReflection: reflectionRiskHit,
     attackBeforeMitigation,
+    preComboAttackBeforeMitigation: attackBeforeMitigationBase,
     hitFrequency: measuredHitFreq,
     reflectionHitFrequency: measuredReflectionFreq,
     dreturnHitFrequency: measuredDreturnFreq,

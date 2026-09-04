@@ -106,10 +106,11 @@ export function processTimelineSkillCasts(
     );
     const hitsPerCast = skillHitsPerCast(ctx.G, skill.key, ctx.splashTargetCount);
     const channelMp = channelMpForSkillCast(skill.key, mpBeforeSkillCast ?? mpState?.current ?? 0);
+    // Reflection early-return uses pre-combo commence (combo only on landed hits).
     const commencePerTarget = skillReflectionCommenceAttack(
       ctx.G,
       skill.key,
-      skillCommenceAttack,
+      ctx.attackBeforeMitigationBase,
       ctx.skillSource.attack,
       { channelMp, splashTargetCount: ctx.splashTargetCount },
     );

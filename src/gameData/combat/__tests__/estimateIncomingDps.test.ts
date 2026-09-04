@@ -3,6 +3,7 @@ import type { MonsterAbilityDef } from "../monsterAbilityIncoming";
 import { monsterGoldstealHitLandFactor } from "../monsterGoldsteal";
 import {
   estimateTotalDps,
+  expectedOutgoingReflectionSelfDamage,
   incomingReflectionFactor,
   outgoingReflectionRisk,
   playerReflectionReturnDps,
@@ -529,8 +530,11 @@ describe("assumeMarked outgoing DPS", () => {
 
 describe("reflection helpers", () => {
   it("outgoingReflectionRisk applies to magical vs reflective targets", () => {
-    const risk = outgoingReflectionRisk({ damage_type: "magical" }, { reflection: 20 }, 100, 2);
-    expect(risk?.perSecond).toBe(40);
+    const source = { damage_type: "magical" as const, resistance: 0, rpiercing: 0 };
+    const target = { reflection: 20, rpiercing: 0 };
+    const risk = outgoingReflectionRisk(source, target, 100, 2);
+    const selfHit = expectedOutgoingReflectionSelfDamage(100, source, target);
+    expect(risk?.perSecond).toBeCloseTo(selfHit * 2 * 0.2, 5);
   });
 
   it("incomingReflectionFactor is 1 for physical", () => {
@@ -578,8 +582,9 @@ describe("reflection helpers", () => {
     });
     expect(xmagen.reflection).toBe(30);
     expect(reflected.hitDamage / plain.hitDamage).toBeCloseTo(0.7, 5);
+    const expectedSelf = expectedOutgoingReflectionSelfDamage(stats.attack, stats, xmagen);
     expect(reflected.riskLines?.find((l) => l.key === "reflection")?.perSecond).toBeCloseTo(
-      stats.attack * (stats.frequency ?? 0) * 0.3,
+      expectedSelf * (stats.frequency ?? 0) * 0.3,
       5,
     );
   });

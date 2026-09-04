@@ -1,4 +1,5 @@
 import { buildOutgoingCombatRiskLines } from "../outgoingCombatRiskLines";
+import { expectedOutgoingReflectionSelfDamage } from "../reflectionSelfDamage";
 
 describe("buildOutgoingCombatRiskLines", () => {
   it("includes dreturn for physical melee vs dreturn target", () => {
@@ -16,17 +17,25 @@ describe("buildOutgoingCombatRiskLines", () => {
   });
 
   it("includes reflection for magical vs reflective target", () => {
-    const lines = buildOutgoingCombatRiskLines(
-      { damage_type: "magical", attack: 200, range: 120 },
-      { reflection: 30 },
-      {
-        hitDamageBeforeReflection: 150,
-        attackBeforeMitigation: 200,
-        hitFrequency: 1.5,
-      },
-    );
+    const source = {
+      damage_type: "magical" as const,
+      attack: 200,
+      range: 120,
+      resistance: 0,
+      rpiercing: 0,
+    };
+    const target = { reflection: 30, rpiercing: 0 };
+    const lines = buildOutgoingCombatRiskLines(source, target, {
+      hitDamageBeforeReflection: 150,
+      attackBeforeMitigation: 200,
+      hitFrequency: 1.5,
+    });
+    const selfHit = expectedOutgoingReflectionSelfDamage(200, source, target);
     expect(lines.some((l) => l.key === "reflection")).toBe(true);
-    expect(lines.find((l) => l.key === "reflection")?.perSecond).toBeCloseTo(150 * 1.5 * 0.3, 5);
+    expect(lines.find((l) => l.key === "reflection")?.perSecond).toBeCloseTo(
+      selfHit * 1.5 * 0.3,
+      5,
+    );
   });
 
   it("returns empty for incompatible matchups", () => {
@@ -40,7 +49,7 @@ describe("buildOutgoingCombatRiskLines", () => {
           hitFrequency: 2,
         },
       ),
-    ).toEqual([]);
+    ).toStrictEqual([]);
   });
 
   it("does not scale auto dreturn risk with splashTargetCount (server first=false on splash)", () => {

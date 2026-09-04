@@ -36,8 +36,12 @@ export function processDueTimelineAutoAttacks(
 
     const variance = 0.9 + ctx.rng() * 0.2;
     const comboMultThisHit = resolveHitComboMult(ctx, tickState, attackT, true);
-    const commenceAttack = ctx.attackBeforeMitigationBase * comboMultThisHit * variance;
-    const outcome = rollOutgoingHitOutcome(ctx, ctx.source.damage_type, commenceAttack);
+    // Reflection early-return uses pre-combo commence; combo applies only on landed hits.
+    const outcome = rollOutgoingHitOutcome(
+      ctx,
+      ctx.source.damage_type,
+      ctx.attackBeforeMitigationBase,
+    );
     if (!outcome.landed) {
       tickState.reflectionSelfDamageTotal += outcome.reflectionSelfDamage;
       pushTimelineEvent(tickState.timelineEvents, {

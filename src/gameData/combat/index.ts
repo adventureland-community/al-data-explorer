@@ -46,6 +46,12 @@ export {
   sugarrushAttackMpCostDeltaWeighted,
 } from "./conditionModel";
 export {
+  expectedOutgoingReflectionSelfDamage,
+  reflectionSelfDamageMitigationMult,
+  rollOutgoingReflectionSelfDamage,
+} from "./reflectionSelfDamage";
+export { outgoingReflectionRisk, outgoingReflectionRiskBlended } from "./outgoingReflectionRisk";
+export {
   buildSustainLines,
   buildSustainLinesFromProcHits,
   avoidanceHitFactor,
@@ -53,8 +59,6 @@ export {
   incDmgAmpMult,
   missHitFactor,
   onHitSustain,
-  outgoingReflectionRisk,
-  outgoingReflectionRiskBlended,
   incomingReflectionFactor,
   rogueStackDpsBoost,
   rogueStackMaxFromG,
