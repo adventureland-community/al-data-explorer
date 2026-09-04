@@ -122,6 +122,14 @@ export function processTimelineSkillCasts(
               t + durationMs,
             );
           }
+          const reflectionG = cond?.reflection;
+          if (typeof reflectionG === "number" && reflectionG !== 0) {
+            tickState.selfBuffReflectionAdd[condKey] = reflectionG;
+            tickState.selfBuffReflectionUntil[condKey] = Math.max(
+              tickState.selfBuffReflectionUntil[condKey] ?? 0,
+              t + durationMs,
+            );
+          }
         }
         pushTimelineEvent(tickState.timelineEvents, {
           tMs: t,

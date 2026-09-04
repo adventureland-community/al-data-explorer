@@ -13,7 +13,10 @@ import type { TargetIncDmgAmpEventSim } from "./targetIncDmgAmpEventSim";
 import type { MonsterChaseUptimeResult } from "./monsterCombatUptime";
 import type { CombatEntity, DpsBreakdown } from "./types";
 import type { TotalDpsOptions } from "./totalDpsTypes";
-import type { TimelineIncomingReturnKey } from "./combatTimelineIncomingAutos";
+import type {
+  TimelineIncomingReturnKey,
+  TimelineIncomingAutoSwing,
+} from "./combatTimelineIncomingAutos";
 import type {
   TimelineMonsterHealSchedule,
   TimelineMonsterDegenSchedule,
@@ -87,6 +90,11 @@ export type CombatTimelineLoopSched = {
   /** Monster lifesteal % applied on each auto that hits the player. */
   monsterLifesteal?: number;
   nextMonsterAutoAt: number;
+  /**
+   * Event mode: remittigate player hit + reflection return from live Reflective Shield.
+   * When set, overrides baked monsterAutoHitDamage / monsterAutoReturnDamage per swing.
+   */
+  liveIncomingSwingAt?: (tMs: number) => TimelineIncomingAutoSwing;
   /** Monster self_healing / heal / healing cooldown schedules. */
   monsterHealSchedules: TimelineMonsterHealSchedule[];
   /** Monster degen self-damage cooldown schedules. */

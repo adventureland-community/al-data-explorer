@@ -75,6 +75,11 @@ export type TimelineTickState = {
    */
   selfBuffCourageUntil: Record<string, number>;
   selfBuffCourageAdd: Record<string, { courage: number; mcourage: number; pcourage: number }>;
+  /**
+   * Class self-buff reflection overlays (Reflective Shield) → live return / incoming magical remittigation.
+   */
+  selfBuffReflectionUntil: Record<string, number>;
+  selfBuffReflectionAdd: Record<string, number>;
   abilityTotals: Record<string, number>;
   debuffProcCounts: Record<string, number>;
   /** Accumulated self-damage from dreturn (complete_attack i_attack × dreturn%). */
@@ -173,6 +178,18 @@ export function selfBuffCourageBonusAt(
     pcourage += add.pcourage;
   }
   return { courage, mcourage, pcourage };
+}
+
+/** Flat reflection add from active Reflective Shield (and similar) auras. */
+export function selfBuffReflectionAddAt(
+  tickState: Pick<TimelineTickState, "selfBuffReflectionUntil" | "selfBuffReflectionAdd">,
+  time: number,
+): number {
+  let add = 0;
+  for (const [key, until] of Object.entries(tickState.selfBuffReflectionUntil)) {
+    if (time < until) add += tickState.selfBuffReflectionAdd[key] ?? 0;
+  }
+  return add;
 }
 
 /** Read-only timeline context built once before the main loop. */

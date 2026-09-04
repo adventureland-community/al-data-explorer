@@ -84,6 +84,8 @@ export function processDueTimelineIncomingAutos(
     /** Monster lifesteal % (0–100+); heal applied after each hit on the player. */
     monsterLifesteal?: number;
     nextMonsterAutoAt: number;
+    /** Event: live Reflective Shield remittigation for player hit + return. */
+    liveIncomingSwingAt?: (tMs: number) => TimelineIncomingAutoSwing;
   },
   totals?: { monsterHealTotal: number },
   maxHp?: number,
@@ -95,20 +97,26 @@ export function processDueTimelineIncomingAutos(
   },
 ): number {
   const hasSwing = sched.monsterAutoHitDamage > 0 || sched.monsterAutoReturnDamage > 0;
-  if (!(sched.monsterAutoFreq > 0) || !hasSwing) {
+  if (!(sched.monsterAutoFreq > 0) || (!hasSwing && !sched.liveIncomingSwingAt)) {
     return sched.nextMonsterAutoAt;
   }
   let nextAt = sched.nextMonsterAutoAt;
   const intervalMs = 1000 / sched.monsterAutoFreq;
   const lifestealPct = sched.monsterLifesteal ?? 0;
   while (tMs >= nextAt) {
+    const swing = sched.liveIncomingSwingAt?.(nextAt) ?? {
+      playerDamage: sched.monsterAutoHitDamage,
+      returnDamage: sched.monsterAutoReturnDamage,
+      returnKey: sched.monsterAutoReturnKey,
+      returnLabel: sched.monsterAutoReturnLabel,
+    };
     const playerHpBefore = tickState.playerHpRemaining ?? 0;
-    if (sched.monsterAutoHitDamage > 0) {
-      applyTimelineIncomingPlayerHit(tickState, sched.monsterAutoHitDamage, nextAt, mshield);
+    if (swing.playerDamage > 0) {
+      applyTimelineIncomingPlayerHit(tickState, swing.playerDamage, nextAt, mshield);
     }
     if (
       lifestealPct > 0 &&
-      sched.monsterAutoHitDamage > 0 &&
+      swing.playerDamage > 0 &&
       totals &&
       maxHp != null &&
       maxHp > 0 &&
@@ -116,7 +124,7 @@ export function processDueTimelineIncomingAutos(
     ) {
       const { lifestealHp } = onHitSustain(
         { lifesteal: lifestealPct },
-        sched.monsterAutoHitDamage,
+        swing.playerDamage,
         playerHpBefore,
       );
       if (lifestealHp > 0) {
@@ -138,18 +146,17 @@ export function processDueTimelineIncomingAutos(
         }
       }
     }
-    if (sched.monsterAutoReturnDamage > 0 && Number.isFinite(tickState.remainingHp)) {
-      tickState.remainingHp = Math.max(0, tickState.remainingHp - sched.monsterAutoReturnDamage);
-      const key = sched.monsterAutoReturnKey ?? "reflection_return";
-      const label = sched.monsterAutoReturnLabel ?? "Return";
-      tickState.abilityTotals[key] =
-        (tickState.abilityTotals[key] ?? 0) + sched.monsterAutoReturnDamage;
+    if (swing.returnDamage > 0 && Number.isFinite(tickState.remainingHp)) {
+      tickState.remainingHp = Math.max(0, tickState.remainingHp - swing.returnDamage);
+      const key = swing.returnKey ?? sched.monsterAutoReturnKey ?? "reflection_return";
+      const label = swing.returnLabel ?? sched.monsterAutoReturnLabel ?? "Return";
+      tickState.abilityTotals[key] = (tickState.abilityTotals[key] ?? 0) + swing.returnDamage;
       pushTimelineEvent(tickState.timelineEvents, {
         tMs: nextAt,
         kind: "skill",
         key,
         label,
-        damage: sched.monsterAutoReturnDamage,
+        damage: swing.returnDamage,
       });
     }
     nextAt += intervalMs;

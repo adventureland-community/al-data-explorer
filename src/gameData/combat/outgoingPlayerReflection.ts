@@ -22,7 +22,7 @@ export function resolveOutgoingPlayerReflection(
   options?: TotalDpsOptions,
 ): number {
   const base = Math.max(0, source.reflection ?? 0);
-  if (options?.useSkillRotation && options.classKey) {
+  if (options?.useSkillRotation && options.classKey && options.mode !== "event") {
     const mods = estimateIncomingClassBuffModifiers(G, {
       classKey: options.classKey,
       playerLevel: options.playerLevel ?? 80,

@@ -125,6 +125,8 @@ export function baseTimelineTickState(
     selfBuffMpCostAdd: {},
     selfBuffCourageUntil: {},
     selfBuffCourageAdd: {},
+    selfBuffReflectionUntil: {},
+    selfBuffReflectionAdd: {},
     abilityTotals: {},
     debuffProcCounts: {},
     dreturnSelfDamageTotal: 0,

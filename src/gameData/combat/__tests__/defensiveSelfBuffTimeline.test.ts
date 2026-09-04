@@ -382,4 +382,50 @@ describe("defensive self-buff Timeline skills", () => {
     const avgAfter = after.reduce((sum, c) => sum + (c.damage ?? 0), 0) / after.length;
     expect(avgDuring).toBeGreaterThan(avgAfter * 1.5);
   });
+
+  it("event Outgoing remittigates reflection return during Reflective Shield", () => {
+    expect(G.conditions.reflection.reflection).toBe(20);
+    const mage = { className: "mage", ...G.classes.mage };
+    const mageGear = { mainhand: matrixItemAtLevel("staff", 0) };
+    const mageStats = resolveCombatStatsFromLoadout({
+      characterClass: mage,
+      level: 80,
+      gear: mageGear,
+      G,
+    });
+    const magical = {
+      ...monsterToCombatEntityFromG(G, G.monsters.ghost),
+      damage_type: "magical" as const,
+      attack: 800,
+      frequency: 1,
+      hp: 1_000_000,
+    };
+    const bd = estimateTotalDps(mageStats, magical, G, mageGear, {
+      classKey: "mage",
+      playerLevel: 80,
+      mode: "event",
+      // Reflective Shield 5s / 30s — one cast; return higher in first window.
+      durationMs: 12_000,
+      useSkillRotation: true,
+      playerMp: mageStats.mp,
+      playerAttackMpCost: mageStats.mp_cost,
+      monsterAttackFrequency: 1,
+      rng: () => 0.5,
+    });
+    expect(bd.timelineLog?.auras.some((a) => a.key === "reflection")).toBe(true);
+    const returns = (bd.timelineLog?.casts ?? []).filter(
+      (c) => c.key === "reflection_return" && (c.damage ?? 0) > 0,
+    );
+    const during = returns.filter((c) => c.tMs < 5000);
+    const after = returns.filter((c) => c.tMs >= 5000);
+    expect(during.length).toBeGreaterThan(0);
+    // Gear reflection is often 0 — outside the shield window return may be absent.
+    if (after.length > 0) {
+      const avgDuring = during.reduce((sum, c) => sum + (c.damage ?? 0), 0) / during.length;
+      const avgAfter = after.reduce((sum, c) => sum + (c.damage ?? 0), 0) / after.length;
+      expect(avgDuring).toBeGreaterThan(avgAfter);
+    } else {
+      expect(during.reduce((sum, c) => sum + (c.damage ?? 0), 0)).toBeGreaterThan(0);
+    }
+  });
 });

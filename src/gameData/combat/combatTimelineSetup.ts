@@ -28,6 +28,7 @@ import {
   selfBuffOutputAttackMultAt,
   selfBuffMpCostDeltaAt,
   selfBuffCourageBonusAt,
+  selfBuffReflectionAddAt,
 } from "./combatTimelineTickState";
 import { createTimelineAuraBook, applyTimelineAura } from "./combatTimelineEvents";
 import { collectMonsterAuraPlayerConditionKeys } from "./incomingPlayerModifiers";
@@ -60,6 +61,7 @@ import {
 } from "./combatTimelineMonsterHeal";
 import { buildTimelineMonsterAbilityHitSchedules } from "./combatTimelineMonsterAbilityHits";
 import { mergeMonsterAbilities, SERVER_FIELDGEN_DAMPENED_MS } from "./serverCombatOverrides";
+import { capPlayerReflectionDefault, reflectionBuffCap } from "./reflectionCap";
 import { resolveOutgoingPlayerReflection } from "./outgoingPlayerReflection";
 import {
   buildEscapistContext,
@@ -400,6 +402,7 @@ export function buildCombatTimelineRun(
       ? monsterGoldstealHitLandFactor(combatTarget, source)
       : 0;
   const effectiveMonsterGoldstealFreq = monsterAttackFrequency * monsterGoldstealLandFactor;
+  const basePlayerReflection = Math.max(0, source.reflection ?? 0);
   const cappedPlayerReflection = resolveOutgoingPlayerReflection(source, G, gear, options);
   const incomingAutoSwing =
     monsterAttackFrequency > 0 && (source.hp ?? 0) > 0
@@ -458,6 +461,8 @@ export function buildCombatTimelineRun(
     selfBuffMpCostAdd: {},
     selfBuffCourageUntil: {},
     selfBuffCourageAdd: {},
+    selfBuffReflectionUntil: {},
+    selfBuffReflectionAdd: {},
     abilityTotals: {},
     debuffProcCounts: {},
     dreturnSelfDamageTotal: 0,
@@ -639,6 +644,20 @@ export function buildCombatTimelineRun(
       monsterAttackFrequency > 0 && (monsterAutoHitDamage > 0 || monsterAutoReturnDamage > 0)
         ? 0
         : Number.POSITIVE_INFINITY,
+    liveIncomingSwingAt:
+      isEventMode && monsterAttackFrequency > 0 && (source.hp ?? 0) > 0
+        ? (tMs: number) => {
+            const reflectionAdd = selfBuffReflectionAddAt(tickState, tMs);
+            const reflection =
+              reflectionAdd > 0
+                ? Math.min(reflectionBuffCap(G), Math.max(0, basePlayerReflection + reflectionAdd))
+                : capPlayerReflectionDefault(basePlayerReflection);
+            return timelineIncomingAutoSwing(combatTarget, {
+              ...source,
+              reflection,
+            });
+          }
+        : undefined,
     monsterHealSchedules: buildTimelineMonsterHealSchedules(mergedMonsterAbilities),
     monsterDegenSchedules: buildTimelineMonsterDegenSchedules(mergedMonsterAbilities),
     monsterAbilityHitSchedules: buildTimelineMonsterAbilityHitSchedules(
