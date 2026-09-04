@@ -13,6 +13,8 @@ export type PutridPlayerIncomingEventSim = {
   incDmgAmpMultiplierAt: (t: number) => number;
   accumulatePoisonedMs: (fromMs: number, toMs: number) => void;
   poisonedUptimeFraction: (durationMs: number) => number;
+  /** Active player debuff aura windows at t (for Incoming Timeline). */
+  playerDebuffAurasAt: (t: number) => { key: string; label: string; endMs: number }[];
   debuffLines: (G: CustomGData) => { key: string; label: string; detail: string }[];
 };
 
@@ -43,6 +45,8 @@ export function createPutridPlayerIncomingEventSim(
   let lastSampleT = 0;
   const procCounts: Record<string, number> = {};
   const cursedAmp = conditionIncDmgAmp(G, "cursed");
+  const poisonedLabel = G.conditions?.poisoned?.name ?? "Poisoned";
+  const cursedLabel = G.conditions?.cursed?.name ?? "Cursed";
 
   const samplePoisonedWindow = (toMs: number) => {
     if (toMs <= lastSampleT) return;
@@ -68,6 +72,16 @@ export function createPutridPlayerIncomingEventSim(
     poisonedUptimeFraction(durationMs) {
       samplePoisonedWindow(durationMs);
       return durationMs > 0 ? poisonedAccumMs / durationMs : 0;
+    },
+    playerDebuffAurasAt(t) {
+      const auras: { key: string; label: string; endMs: number }[] = [];
+      if (t < state.poisonedUntil) {
+        auras.push({ key: "poisoned", label: poisonedLabel, endMs: state.poisonedUntil });
+      }
+      if (t < state.cursedUntil) {
+        auras.push({ key: "cursed", label: cursedLabel, endMs: state.cursedUntil });
+      }
+      return auras;
     },
     debuffLines(simG) {
       return buildPutridIncomingDebuffLines(simG, state, procCounts);

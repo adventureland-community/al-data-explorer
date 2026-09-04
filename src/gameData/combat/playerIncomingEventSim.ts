@@ -17,6 +17,8 @@ export type PlayerIncomingEventSim = {
   incDmgAmpMultiplierAt: (t: number) => number;
   accumulatePoisonedMs: (fromMs: number, toMs: number) => void;
   poisonedUptimeFraction: (durationMs: number) => number;
+  /** Active player debuff aura windows at t (for Incoming Timeline). */
+  playerDebuffAurasAt: (t: number) => { key: string; label: string; endMs: number }[];
   debuffLines: (G: CustomGData) => { key: string; label: string; detail: string }[];
 };
 
@@ -75,6 +77,17 @@ export function createPlayerIncomingEventSim(
         poisonous?.poisonedUptimeFraction(durationMs) ?? 0,
         putrid?.poisonedUptimeFraction(durationMs) ?? 0,
       );
+    },
+    playerDebuffAurasAt(t) {
+      const byKey = new Map<string, { key: string; label: string; endMs: number }>();
+      for (const aura of [
+        ...(poisonous?.playerDebuffAurasAt(t) ?? []),
+        ...(putrid?.playerDebuffAurasAt(t) ?? []),
+      ]) {
+        const prev = byKey.get(aura.key);
+        if (!prev || aura.endMs > prev.endMs) byKey.set(aura.key, aura);
+      }
+      return [...byKey.values()];
     },
     debuffLines(simG) {
       return [

@@ -33,6 +33,9 @@ describe("player incoming event sim composite", () => {
     expect(purpleSim!.debuffLines(G).some((l) => l.key === "cursed")).toBe(true);
     scorpioSim!.onMonsterAttack(0);
     expect(scorpioSim!.debuffLines(G).some((l) => l.key === "poisoned")).toBe(true);
+    expect(scorpioSim!.playerDebuffAurasAt(0).some((a) => a.key === "poisoned")).toBe(true);
+    purpleSim!.onPlayerProcHit(1000);
+    expect(purpleSim!.playerDebuffAurasAt(1000).some((a) => a.key === "cursed")).toBe(true);
   });
 
   it("returns null when monster has no player debuff sources", () => {

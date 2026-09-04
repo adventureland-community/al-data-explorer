@@ -10,6 +10,8 @@ export type PoisonousPlayerIncomingEventSim = {
   onMonsterAttack: (t: number) => void;
   accumulatePoisonedMs: (fromMs: number, toMs: number) => void;
   poisonedUptimeFraction: (durationMs: number) => number;
+  /** Active player debuff aura windows at t (for Incoming Timeline). */
+  playerDebuffAurasAt: (t: number) => { key: string; label: string; endMs: number }[];
   debuffLines: (G: CustomGData) => { key: string; label: string; detail: string }[];
 };
 
@@ -24,6 +26,7 @@ export function createPoisonousPlayerIncomingEventSim(
   let poisonedAccumMs = 0;
   let lastSampleT = 0;
   let hitCount = 0;
+  const poisonedLabel = G.conditions?.poisoned?.name ?? "Poisoned";
 
   const samplePoisonedWindow = (toMs: number) => {
     if (toMs <= lastSampleT) return;
@@ -47,6 +50,10 @@ export function createPoisonousPlayerIncomingEventSim(
     poisonedUptimeFraction(durationMs) {
       samplePoisonedWindow(durationMs);
       return durationMs > 0 ? poisonedAccumMs / durationMs : 0;
+    },
+    playerDebuffAurasAt(t) {
+      if (t >= state.poisonedUntil) return [];
+      return [{ key: "poisoned", label: poisonedLabel, endMs: state.poisonedUntil }];
     },
     debuffLines(simG) {
       if (!hitCount) return [];

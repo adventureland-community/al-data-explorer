@@ -1,11 +1,13 @@
 import { estimateIncomingDps } from "../estimateIncomingDps";
 import { createNoopMonsterIncomingDebuffEventSim } from "../monsterIncomingDebuffEventSim";
+import { createPlayerIncomingEventSim } from "../playerIncomingEventSim";
 import { simulateIncomingAutoAttackTimeline } from "../simulateIncomingAutoTimeline";
 import {
   combatTestMonsterEntityPlain,
   loadCombatTestG,
   tankyPlayer as withTankyHp,
 } from "../testing/combatTestFixtures";
+import type { MonsterAbilityDef } from "../monsterAbilityIncoming";
 
 describe("simulateIncomingAutoAttackTimeline recordTimeline", () => {
   it("records auto casts and Hero HP drain", () => {
@@ -293,6 +295,53 @@ describe("simulateIncomingAutoAttackTimeline recordTimeline", () => {
     expect(
       result.timelineLog!.resources.find((r) => r.key === "player_hp")!.samples.slice(-1)[0]!.value,
     ).toBeLessThan(500);
+  });
+
+  it("paints poisoned aura from poisonous monster autos", () => {
+    const G = loadCombatTestG();
+    const playerIncomingSim = createPlayerIncomingEventSim(G, {
+      targetMonsterKey: "bscorpion",
+    });
+    expect(playerIncomingSim).not.toBeNull();
+
+    const result = simulateIncomingAutoAttackTimeline({
+      durationMs: 5000,
+      hitDamage: 20,
+      baseFrequency: 1,
+      playerHitFrequency: 0,
+      debuffSim: createNoopMonsterIncomingDebuffEventSim(),
+      playerIncomingSim: playerIncomingSim!,
+      playerHitDamage: 0,
+      recordTimeline: { playerHp: 2000 },
+    });
+
+    const poisoned = result.timelineLog!.auras.find((a) => a.key === "poisoned");
+    expect(poisoned).toBeDefined();
+    expect(poisoned!.windows.length).toBeGreaterThan(0);
+    expect(poisoned!.windows[0]!.endMs).toBeGreaterThan(poisoned!.windows[0]!.startMs);
+  });
+
+  it("paints poisoned and cursed auras from putrid proc hits", () => {
+    const G = loadCombatTestG();
+    const playerIncomingSim = createPlayerIncomingEventSim(G, {
+      targetMonsterKey: "gpurplepro",
+      monsterAbilities: G.monsters.gpurplepro.abilities as Record<string, MonsterAbilityDef>,
+    });
+    expect(playerIncomingSim).not.toBeNull();
+
+    const result = simulateIncomingAutoAttackTimeline({
+      durationMs: 4000,
+      hitDamage: 10,
+      baseFrequency: 0.25,
+      playerHitFrequency: 2,
+      debuffSim: createNoopMonsterIncomingDebuffEventSim(),
+      playerIncomingSim: playerIncomingSim!,
+      playerHitDamage: 50,
+      recordTimeline: { playerHp: 5000 },
+    });
+
+    expect(result.timelineLog!.auras.some((a) => a.key === "poisoned")).toBe(true);
+    expect(result.timelineLog!.auras.some((a) => a.key === "cursed")).toBe(true);
   });
 });
 
