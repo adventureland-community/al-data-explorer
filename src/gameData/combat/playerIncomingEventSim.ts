@@ -40,6 +40,7 @@ type PlayerIncomingEventSimContext = {
   monsterAbilities?: Record<string, MonsterAbilityDef>;
   monster?: CombatEntity;
   player?: HitDamageTarget & ConditionResistStats & { hp?: number };
+  rng?: () => number;
 };
 
 /**
@@ -66,6 +67,7 @@ export function createPlayerIncomingEventSim(
     createMonsterAbilityOutgoingEventSim(G, context.monsterAbilities, {
       monster: context.monster,
       player: context.player,
+      rng: context.rng,
     });
 
   if (!putrid && !poisonous && !monsterAbility) return null;

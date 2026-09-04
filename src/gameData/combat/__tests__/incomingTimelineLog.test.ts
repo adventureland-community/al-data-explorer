@@ -448,6 +448,36 @@ describe("simulateIncomingAutoAttackTimeline recordTimeline", () => {
     expect(result.timelineLog!.casts.some((c) => c.key === "mability:warpstomp")).toBe(true);
   });
 
+  it("resists warpstomp stun with full phresistance", () => {
+    const G = loadCombatTestG();
+    const purple = combatTestMonsterEntityPlain(G, "gpurplepro");
+    const warpstomp = G.monsters.gpurplepro.abilities?.warpstomp as MonsterAbilityDef | undefined;
+    expect(warpstomp).toBeDefined();
+    const resisted = createPlayerIncomingEventSim(G, {
+      targetMonsterKey: "gpurplepro",
+      monsterAbilities: { warpstomp: warpstomp! },
+      monster: purple,
+      player: { hp: 8000, armor: 50, damage_type: "physical", phresistance: 100 },
+      rng: () => 0,
+    });
+    expect(resisted).not.toBeNull();
+
+    const result = simulateIncomingAutoAttackTimeline({
+      durationMs: 10000,
+      hitDamage: 20,
+      baseFrequency: 0.5,
+      playerHitFrequency: 1,
+      debuffSim: createNoopMonsterIncomingDebuffEventSim(),
+      playerIncomingSim: resisted!,
+      playerHitDamage: 100,
+      rng: () => 0,
+      recordTimeline: { playerHp: 8000 },
+    });
+
+    expect(result.timelineLog!.auras.some((a) => a.key === "stunned")).toBe(false);
+    expect(result.timelineLog!.casts.some((c) => c.key === "mability:warpstomp")).toBe(false);
+  });
+
   it("casts discrete MP potions on Mana Shield fights", () => {
     const result = simulateIncomingAutoAttackTimeline({
       durationMs: 9000,

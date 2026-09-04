@@ -379,6 +379,7 @@ export function estimateIncomingDps(
       monsterAbilities: abilities,
       monster,
       player: effectivePlayer,
+      rng: options.rng,
     });
     const playerOutgoingHit = estimateHitDamage(
       {

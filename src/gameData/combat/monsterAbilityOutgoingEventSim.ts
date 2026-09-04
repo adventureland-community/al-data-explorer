@@ -1,9 +1,12 @@
 import type { CustomGData } from "../../GDataContext";
 import {
   conditionActiveFrequencyFactor,
+  conditionApplyChance,
   conditionBlocksAttacks,
   conditionDebuffLine,
+  conditionDurationResistScale,
   conditionOutputFactor,
+  type ConditionResistStats,
 } from "./gConditions";
 import type { HitDamageTarget } from "./estimateHitDamage";
 import {
@@ -62,13 +65,15 @@ export type MonsterAbilityOutgoingEventSim = {
 /**
  * Event-sim cooldown casts that debuff the player (warpstomp → stunned, etc.).
  * Formulation uses uptime-weighted schedules; event sim applies discrete cast windows.
+ * Server add_condition: G.conditions.*.defense resist roll + duration resists.
  */
 export function createMonsterAbilityOutgoingEventSim(
   G: CustomGData,
   abilities: Record<string, MonsterAbilityDef> | undefined,
   context?: {
     monster?: CombatEntity;
-    player?: HitDamageTarget & { hp?: number };
+    player?: HitDamageTarget & ConditionResistStats & { hp?: number };
+    rng?: () => number;
   },
 ): MonsterAbilityOutgoingEventSim | null {
   const schedules = collectMonsterAbilityPlayerDebuffSchedules(G, abilities, {
@@ -80,6 +85,9 @@ export function createMonsterAbilityOutgoingEventSim(
   const activeUntil: Record<string, number> = {};
   const nextCastAt = new Map(schedules.map((schedule) => [schedule.key, 0]));
   const castCounts: Record<string, number> = {};
+  const landCounts: Record<string, number> = {};
+  const rng = context?.rng ?? Math.random;
+  const playerResist = context?.player;
   const labels = new Map(
     schedules.map((schedule) => [
       schedule.key,
@@ -93,10 +101,19 @@ export function createMonsterAbilityOutgoingEventSim(
       for (const schedule of schedules) {
         const next = nextCastAt.get(schedule.key) ?? 0;
         if (t < next) continue;
-        const endMs = t + schedule.durationMs;
-        activeUntil[schedule.key] = Math.max(activeUntil[schedule.key] ?? 0, endMs);
         nextCastAt.set(schedule.key, t + schedule.cooldownMs);
         castCounts[schedule.key] = (castCounts[schedule.key] ?? 0) + 1;
+
+        const applyChance = conditionApplyChance(G, schedule.key, playerResist);
+        if (!(applyChance > 0) || rng() >= applyChance) continue;
+
+        const durationMs =
+          schedule.durationMs * conditionDurationResistScale(G, schedule.key, playerResist);
+        if (!(durationMs > 0)) continue;
+
+        const endMs = t + durationMs;
+        activeUntil[schedule.key] = Math.max(activeUntil[schedule.key] ?? 0, endMs);
+        landCounts[schedule.key] = (landCounts[schedule.key] ?? 0) + 1;
         const abilityKey = schedule.sourceAbilityKey ?? schedule.key;
         const skillName = schedule.sourceAbilityKey
           ? gSkill(G, schedule.sourceAbilityKey)?.name
@@ -127,14 +144,17 @@ export function createMonsterAbilityOutgoingEventSim(
     debuffLines(simG) {
       const lines: { key: string; label: string; detail: string }[] = [];
       for (const schedule of schedules) {
-        const count = castCounts[schedule.key];
-        if (!count) continue;
+        const castCount = castCounts[schedule.key];
+        const landCount = landCounts[schedule.key] ?? 0;
+        if (!castCount) continue;
         const cdSec = (schedule.cooldownMs / 1000).toFixed(1);
+        const landNote =
+          landCount < castCount ? ` · ${landCount}/${castCount} landed` : ` · ${castCount} casts`;
         lines.push(
           conditionDebuffLine(
             simG,
             schedule.key,
-            `monster ability · ${count} casts · ${cdSec}s cd (event sim)`,
+            `monster ability${landNote} · ${cdSec}s cd (event sim)`,
           ),
         );
       }
