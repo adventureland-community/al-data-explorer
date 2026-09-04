@@ -25,6 +25,7 @@ import {
   serverMonsterMpFromHp,
 } from "./serverCombatOverrides";
 import { applyPlayerInvincibleAttackMult } from "./playerInvincible";
+import { reflectionBuffCap } from "./reflectionCap";
 import type { CombatEntity, DamageType } from "./types";
 
 const MAIN_STAT_TYPES: StatType[] = ["str", "int", "dex", "vit", "for"];
@@ -306,12 +307,15 @@ export function resolveCombatStatsFromLoadout(args: {
     damageType,
   });
 
-  // Server calculate_player_stats: min(50, evasion), min(30, reflection) without Reflective Shield.
+  // Server: min(50, evasion), min((s.reflection && 50) || 30, reflection).
   if (typeof stats.evasion === "number") {
     stats.evasion = Math.min(SERVER_EVASION_CAP, Math.max(0, stats.evasion));
   }
   if (typeof stats.reflection === "number") {
-    stats.reflection = Math.min(SERVER_REFLECTION_CAP_DEFAULT, Math.max(0, stats.reflection));
+    const reflectionCap = playerConditions?.includes("reflection")
+      ? reflectionBuffCap(G)
+      : SERVER_REFLECTION_CAP_DEFAULT;
+    stats.reflection = Math.min(reflectionCap, Math.max(0, stats.reflection));
   }
   // Server: fear sredux before winterland ×0.95, then round(max(5, speed)).
   if (typeof fearStacks === "number" && fearStacks > 0 && typeof stats.speed === "number") {

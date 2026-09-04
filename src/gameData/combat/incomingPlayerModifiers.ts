@@ -61,6 +61,11 @@ export type IncomingClassBuffOptions = {
   gear?: { [slot in SlotType]?: ItemInfo };
   /** Raw loadout stats before condition overlays (needs str/int for armor/resistance recompute). */
   playerStats: PlayerStatBucket;
+  /**
+   * Conditions already applied at full uptime on playerStats (Settings assume toggles).
+   * Skip rotation uptime blend for those skills to avoid double-counting.
+   */
+  assumedFullUptimeConditions?: string[];
 };
 
 function applyDefensiveBuffSkill(
@@ -148,6 +153,7 @@ export function estimateIncomingClassBuffModifiers(
     inventory,
     gear,
     playerStats,
+    assumedFullUptimeConditions,
   } = options;
 
   const level = playerLevel;
@@ -173,6 +179,9 @@ export function estimateIncomingClassBuffModifiers(
     if (skill.hostile) return;
     if (skill.heal) return;
     if (skill.level != null && skill.level > playerLevel) return;
+    if (skill.condition && assumedFullUptimeConditions?.includes(skill.condition)) {
+      return;
+    }
     if (
       !skillConsumeRequirementsMet(skill, {
         assumeConsumables,

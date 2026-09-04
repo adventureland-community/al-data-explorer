@@ -77,6 +77,7 @@ export function CombatSimOutgoingControls({
     potionSim,
     assumeWithdrawal,
     assumeHardshell,
+    assumeReflection,
     assumePlayerInvincible,
     assumeMonsterRbuff,
     targetRbuffKey,
@@ -101,6 +102,7 @@ export function CombatSimOutgoingControls({
     setPotionSim,
     setAssumeWithdrawal,
     setAssumeHardshell,
+    setAssumeReflection,
     setAssumePlayerInvincible,
     setAssumeMonsterRbuff,
     setPlayerGold,
@@ -123,10 +125,13 @@ export function CombatSimOutgoingControls({
   const killBuffSkin = gConditionSkin(G, targetRbuffKey);
   const withdrawalSkin = gConditionSkin(G, "withdrawal");
   const hardshellSkin = gConditionSkin(G, "hardshell");
+  const reflectionSkin = gConditionSkin(G, "reflection");
   const invincibleSkin = gConditionSkin(G, "invincible");
   const classKey = characterClass.className;
   const showHardshell =
     classKey === "warrior" && Boolean(G.skills?.hardshell && G.conditions?.hardshell);
+  const showReflection =
+    classKey === "mage" && Boolean(G.skills?.reflection && G.conditions?.reflection);
   const skillConsumableSkin = gItemSkin(G, "shadowstone");
 
   const encounterBody = (
@@ -321,6 +326,21 @@ export function CombatSimOutgoingControls({
           caption="Hardshell"
         >
           <CombatSimSkinOrGlyph skin={hardshellSkin} fallback="HS" size={iconSize} />
+        </CombatSimIconToggle>
+      )}
+      {showReflection && (
+        <CombatSimIconToggle
+          selected={assumeReflection}
+          onToggle={() => setAssumeReflection(!assumeReflection)}
+          label={`Assume Reflective Shield active (+${
+            (G.conditions?.reflection as { reflection?: number } | undefined)?.reflection ?? 20
+          } reflection · cap ${
+            (G.conditions?.reflection as { cap_reflection?: number } | undefined)?.cap_reflection ??
+            50
+          })`}
+          caption="Reflect"
+        >
+          <CombatSimSkinOrGlyph skin={reflectionSkin} fallback="RF" size={iconSize} />
         </CombatSimIconToggle>
       )}
       <CombatSimIconToggle

@@ -178,6 +178,7 @@ function CombatStatChips({ stats }: { stats: ReturnType<typeof resolveCombatStat
     { label: "frequency", value: stats.frequency },
     { label: "range", value: stats.range },
     { label: "speed", value: stats.speed },
+    { label: "reflection", value: stats.reflection },
     stats.damage_type === "physical"
       ? { label: "apiercing", value: stats.apiercing }
       : { label: "rpiercing", value: stats.rpiercing },
@@ -241,6 +242,7 @@ function computeBreakdown(args: {
   potionSim: PotionSimConfig;
   assumeWithdrawal: boolean;
   assumeHardshell: boolean;
+  assumeReflection: boolean;
   assumePlayerInvincible: boolean;
   assumeMonsterRbuff: boolean;
   assumeMshield?: boolean;
@@ -270,6 +272,7 @@ function computeBreakdown(args: {
     potionSim,
     assumeWithdrawal,
     assumeHardshell,
+    assumeReflection,
     assumePlayerInvincible,
     assumeMonsterRbuff,
     assumeMshield,
@@ -295,6 +298,7 @@ function computeBreakdown(args: {
       assumeMonsterRbuff,
       targetMonsterKey,
       assumeHardshell,
+      assumeReflection,
     }),
     mapKey,
     assumePlayerInvincible,
@@ -317,6 +321,7 @@ function computeBreakdown(args: {
             assumeMonsterRbuff,
             targetMonsterKey,
             assumeHardshell,
+            assumeReflection,
           }),
           mapKey,
           assumePlayerInvincible,
@@ -519,6 +524,7 @@ export function CombatSimPanel({
     potionSim,
     assumeWithdrawal,
     assumeHardshell,
+    assumeReflection,
     assumePlayerInvincible,
     assumeMonsterRbuff,
     skillInventory,
@@ -531,6 +537,14 @@ export function CombatSimPanel({
     splashSecondaryTargets,
   } = outgoingState;
 
+  const assumedFullUptimeConditions = useMemo(
+    () => [
+      ...(assumeHardshell ? (["hardshell"] as const) : []),
+      ...(assumeReflection ? (["reflection"] as const) : []),
+    ],
+    [assumeHardshell, assumeReflection],
+  );
+
   const combatStats = useMemo(() => {
     if (!characterClass) return null;
     const base = resolveCombatStatsFromLoadout({
@@ -542,6 +556,7 @@ export function CombatSimPanel({
         assumeMonsterRbuff,
         targetMonsterKey: targetMonster,
         assumeHardshell,
+        assumeReflection,
       }),
       mapKey,
       assumePlayerInvincible,
@@ -563,6 +578,7 @@ export function CombatSimPanel({
         assumeMonsterRbuff,
         targetMonsterKey: targetMonster,
         assumeHardshell,
+        assumeReflection,
       }),
       mapKey,
       assumePlayerInvincible,
@@ -575,6 +591,7 @@ export function CombatSimPanel({
     level,
     assumeWithdrawal,
     assumeHardshell,
+    assumeReflection,
     assumePlayerInvincible,
     assumeMonsterRbuff,
     targetMonster,
@@ -614,6 +631,7 @@ export function CombatSimPanel({
       potionSim,
       assumeWithdrawal,
       assumeHardshell,
+      assumeReflection,
       assumePlayerInvincible,
       assumeMonsterRbuff,
       assumeMshield,
@@ -648,6 +666,7 @@ export function CombatSimPanel({
     potionSim,
     assumeWithdrawal,
     assumeHardshell,
+    assumeReflection,
     assumePlayerInvincible,
     assumeMonsterRbuff,
     assumeMshield,
@@ -710,6 +729,8 @@ export function CombatSimPanel({
         playerLevel: level,
         playerMp: combatStats.mp,
         playerStats: combatStats,
+        assumedFullUptimeConditions:
+          assumedFullUptimeConditions.length > 0 ? assumedFullUptimeConditions : undefined,
         assumeConsumables,
         inventory: assumeConsumables ? undefined : skillInventory,
         gear,
@@ -737,6 +758,7 @@ export function CombatSimPanel({
     level,
     assumeMshield,
     assumeFieldgenDampening,
+    assumedFullUptimeConditions,
     targetMonster,
     mapKey,
     playerGold,
@@ -780,6 +802,7 @@ export function CombatSimPanel({
         potionSim,
         assumeWithdrawal,
         assumeHardshell,
+        assumeReflection,
         assumePlayerInvincible,
         assumeMonsterRbuff,
         assumeMshield,

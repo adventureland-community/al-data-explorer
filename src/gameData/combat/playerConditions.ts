@@ -87,6 +87,8 @@ export function resolvePlayerConditionKeys(
     targetMonsterKey?: string;
     /** Warrior Hard Shell active (server player.s.hardshell → speed clamp + armor). */
     assumeHardshell?: boolean;
+    /** Mage Reflective Shield active (server player.s.reflection → +reflection, cap 50). */
+    assumeReflection?: boolean;
   },
 ): string[] {
   const keys: string[] = [];
@@ -95,6 +97,9 @@ export function resolvePlayerConditionKeys(
   }
   if (extras?.assumeHardshell && G.conditions?.hardshell) {
     keys.push("hardshell");
+  }
+  if (extras?.assumeReflection && G.conditions?.reflection) {
+    keys.push("reflection");
   }
   const assumeRbuff = extras?.assumeMonsterRbuff !== false;
   if (assumeRbuff && extras?.targetMonsterKey) {

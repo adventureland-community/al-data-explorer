@@ -161,6 +161,11 @@ export function estimateIncomingDps(
     playerMp?: number;
     /** Raw loadout stats for G-condition armor/evasion recompute (str/int/dex). */
     playerStats?: PlayerStatBucket;
+    /**
+     * Conditions already on playerStats at full uptime (Settings assume toggles).
+     * Skips rotation uptime blend for those defensive self-buffs.
+     */
+    assumedFullUptimeConditions?: string[];
     assumeConsumables?: boolean;
     inventory?: string[];
     /** Gear for slot-gated defensive buffs (shelter / lantern shield). */
@@ -200,6 +205,7 @@ export function estimateIncomingDps(
       inventory: options.inventory,
       gear: options.gear,
       playerStats: options.playerStats,
+      assumedFullUptimeConditions: options.assumedFullUptimeConditions,
     });
     if (classBuffs.lines.length > 0) {
       incomingBuffLines.push(...classBuffs.lines);

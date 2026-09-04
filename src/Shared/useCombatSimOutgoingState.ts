@@ -68,6 +68,7 @@ export type CombatSimOutgoingState = {
   potionSim: PotionSimConfig;
   assumeWithdrawal: boolean;
   assumeHardshell: boolean;
+  assumeReflection: boolean;
   assumePlayerInvincible: boolean;
   assumeMonsterRbuff: boolean;
   targetRbuffKey: string | null;
@@ -92,6 +93,7 @@ export type CombatSimOutgoingActions = {
   setPotionSim: (config: PotionSimConfig) => void;
   setAssumeWithdrawal: (value: boolean) => void;
   setAssumeHardshell: (value: boolean) => void;
+  setAssumeReflection: (value: boolean) => void;
   setAssumePlayerInvincible: (value: boolean) => void;
   setAssumeMonsterRbuff: (value: boolean) => void;
   setPlayerGold: (gold: number) => void;
@@ -202,6 +204,7 @@ export function useCombatSimOutgoingState(args: UseCombatSimOutgoingStateArgs): 
   const setAssumeWithdrawal = onAssumeWithdrawalChange ?? setInternalWithdrawal;
 
   const [assumeHardshell, setAssumeHardshell] = useState(false);
+  const [assumeReflection, setAssumeReflection] = useState(false);
 
   const [internalPlayerInvincible, setInternalPlayerInvincible] = useState(false);
   const assumePlayerInvincible = invincibleProp ?? internalPlayerInvincible;
@@ -317,6 +320,7 @@ export function useCombatSimOutgoingState(args: UseCombatSimOutgoingStateArgs): 
       potionSim,
       assumeWithdrawal,
       assumeHardshell,
+      assumeReflection,
       assumePlayerInvincible,
       assumeMonsterRbuff,
       targetRbuffKey,
@@ -342,6 +346,7 @@ export function useCombatSimOutgoingState(args: UseCombatSimOutgoingStateArgs): 
       potionSim,
       assumeWithdrawal,
       assumeHardshell,
+      assumeReflection,
       assumePlayerInvincible,
       assumeMonsterRbuff,
       targetRbuffKey,
@@ -368,6 +373,7 @@ export function useCombatSimOutgoingState(args: UseCombatSimOutgoingStateArgs): 
       setPotionSim,
       setAssumeWithdrawal,
       setAssumeHardshell,
+      setAssumeReflection,
       setAssumePlayerInvincible,
       setAssumeMonsterRbuff,
       setPlayerGold,
@@ -389,6 +395,7 @@ export function useCombatSimOutgoingState(args: UseCombatSimOutgoingStateArgs): 
       setPotionSim,
       setAssumeWithdrawal,
       setAssumeHardshell,
+      setAssumeReflection,
       setAssumePlayerInvincible,
       setPlayerGold,
       setTargetStripConditionCount,
