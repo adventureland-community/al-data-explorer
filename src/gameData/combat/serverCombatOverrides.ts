@@ -232,3 +232,16 @@ export function scaleMonsterStatsByLevel(
     frequency: base.frequency + mlevel * mults.frequency,
   };
 }
+
+/**
+ * Server calculate_monster_stats: `if (E.schedule.night) monster.speed = ceil(speed * 0.7)`.
+ * Not in G — schedule flag on the live server.
+ * @see adventureland_mongodb node/server.js calculate_monster_stats
+ */
+export const SERVER_NIGHT_MONSTER_SPEED_MULT = 0.7;
+
+/** Apply night schedule speed multiplier (ceil like the server). */
+export function applyServerNightMonsterSpeed(speed: number): number {
+  if (!(speed > 0)) return speed;
+  return Math.ceil(speed * SERVER_NIGHT_MONSTER_SPEED_MULT);
+}

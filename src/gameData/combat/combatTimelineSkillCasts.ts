@@ -41,6 +41,7 @@ function chaseRepositionAt(
     tMs,
     wovenStacks: wovenStacksAt(tickState.targetWoven, tMs),
     fallbackMs: ctx.warpRepositionMs,
+    assumeNightSchedule: ctx.options?.assumeNightSchedule,
   });
 }
 

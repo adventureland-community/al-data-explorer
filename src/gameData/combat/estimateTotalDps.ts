@@ -28,7 +28,7 @@ import {
   estimateAbilityDps,
 } from "./estimateAbilityDps";
 import { estimateSkillRotationDps } from "./skillRotationDps";
-import { formulationComboHitFrequency } from "./timedSkillRotation";
+import { formulationComboHitFrequency, expectedTangledUptime } from "./timedSkillRotation";
 import { estimateSkillSustainLines } from "./skillSustain";
 import { potionSustainLines, resolvePotionSimConfig } from "./potionsAndElixirs";
 import {
@@ -92,7 +92,6 @@ import {
   buildMonsterChaseUptimeInput,
   resolveMonsterChaseUptime,
 } from "./monsterCombatUptime";
-import { expectedTangledUptime } from "./timedSkillRotation";
 import { escapistProjectileLandMultiplier } from "./projectileAttacks";
 import { outgoingReflectionReturn } from "./outgoingPlayerReflection";
 import { buildSplashBreakdown } from "./totalDpsSplash";
@@ -968,6 +967,7 @@ export function estimateTotalDps(
       gear,
       konamiSkin: options?.konamiSkin,
       assumeFieldgenDampening: options?.assumeFieldgenDampening,
+      assumeNightSchedule: options?.assumeNightSchedule,
       hitFrequency:
         freq + damagingSkillLineHitFrequency(G, skillLines, options?.splashTargetCount ?? 0),
       disabledUptime,

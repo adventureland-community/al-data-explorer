@@ -180,6 +180,8 @@ export function estimateIncomingDps(
     playerGold?: number;
     /** Suppress warpstomp stun (server fieldgen0 dampening). */
     assumeFieldgenDampening?: boolean;
+    /** Server E.schedule.night — longer warp/escapist chase. */
+    assumeNightSchedule?: boolean;
     mode?: IncomingDpsMode;
     durationMs?: number;
     rng?: () => number;
@@ -342,6 +344,7 @@ export function estimateIncomingDps(
             classKey: options.classKey,
             gear: options.gear,
             assumeFieldgenDampening: options.assumeFieldgenDampening,
+            assumeNightSchedule: options.assumeNightSchedule,
             hitFrequency: effectivePlayerHitFrequency,
             playerAbilities: options.playerAbilities,
             targetImmune: Boolean(monster.immune),

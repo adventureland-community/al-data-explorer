@@ -13,10 +13,20 @@ export function eventChaseRepositionMs(args: {
   tMs: number;
   wovenStacks?: number;
   fallbackMs?: number;
+  assumeNightSchedule?: boolean;
 }): number {
+  const nightOpts = { assumeNightSchedule: args.assumeNightSchedule };
   if (args.wovenStacks == null) {
-    return args.fallbackMs ?? resolveChaseRepositionMs(args.G, args.targetMonsterKey, 0, 0);
+    return (
+      args.fallbackMs ?? resolveChaseRepositionMs(args.G, args.targetMonsterKey, 0, 0, nightOpts)
+    );
   }
   const tangled = timelineAuraActiveAt(args.timelineAuras, "tangled", args.tMs, "target");
-  return resolveChaseRepositionMs(args.G, args.targetMonsterKey, args.wovenStacks, tangled ? 1 : 0);
+  return resolveChaseRepositionMs(
+    args.G,
+    args.targetMonsterKey,
+    args.wovenStacks,
+    tangled ? 1 : 0,
+    nightOpts,
+  );
 }

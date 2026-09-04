@@ -112,6 +112,9 @@ export type CombatSimPanelProps = {
   /** Soft grow-pack level multipliers (server map_def.grow). */
   monsterGrow?: boolean;
   onMonsterGrowChange?: (grow: boolean) => void;
+  /** Server E.schedule.night — monster speed ×0.7 (longer chase). */
+  assumeNightSchedule?: boolean;
+  onAssumeNightScheduleChange?: (value: boolean) => void;
 };
 
 export type CombatSimPanelCompactProps = CombatSimPanelProps & {
@@ -238,6 +241,7 @@ function computeBreakdown(args: {
   konamiTargetLock?: MonsterKey;
   assumeMarked: boolean;
   assumeFieldgenDampening: boolean;
+  assumeNightSchedule: boolean;
   assumeConsumables: boolean;
   potionSim: PotionSimConfig;
   assumeWithdrawal: boolean;
@@ -268,6 +272,7 @@ function computeBreakdown(args: {
     useSkillRotation,
     assumeMarked,
     assumeFieldgenDampening,
+    assumeNightSchedule,
     assumeConsumables,
     potionSim,
     assumeWithdrawal,
@@ -332,6 +337,7 @@ function computeBreakdown(args: {
     useSkillRotation,
     assumeMarked,
     assumeFieldgenDampening,
+    assumeNightSchedule,
     assumeConsumables,
     potionSim,
     inventory: assumeConsumables ? undefined : skillInventory,
@@ -432,6 +438,8 @@ export function CombatSimPanel({
   onMonsterLevelChange,
   monsterGrow: monsterGrowProp,
   onMonsterGrowChange,
+  assumeNightSchedule: nightProp,
+  onAssumeNightScheduleChange,
 }: CombatSimPanelCompactProps) {
   const [internalTarget, setInternalTarget] = useState<MonsterKey>("ent");
   const targetMonster = targetMonsterProp ?? internalTarget;
@@ -450,6 +458,9 @@ export function CombatSimPanel({
   const [internalMonsterGrow, setInternalMonsterGrow] = useState(false);
   const monsterGrow = monsterGrowProp ?? internalMonsterGrow;
   const setMonsterGrow = onMonsterGrowChange ?? setInternalMonsterGrow;
+  const [internalNightSchedule, setInternalNightSchedule] = useState(false);
+  const assumeNightSchedule = nightProp ?? internalNightSchedule;
+  const setAssumeNightSchedule = onAssumeNightScheduleChange ?? setInternalNightSchedule;
   const procMaps = useMemo(() => mapsWithProcMultipliers(G), [G]);
 
   const [simMode, setSimMode] = useState<"formulation" | "event">("formulation");
@@ -627,6 +638,7 @@ export function CombatSimPanel({
       useSkillRotation,
       assumeMarked,
       assumeFieldgenDampening,
+      assumeNightSchedule,
       assumeConsumables,
       potionSim,
       assumeWithdrawal,
@@ -662,6 +674,7 @@ export function CombatSimPanel({
     useSkillRotation,
     assumeMarked,
     assumeFieldgenDampening,
+    assumeNightSchedule,
     assumeConsumables,
     potionSim,
     assumeWithdrawal,
@@ -738,6 +751,7 @@ export function CombatSimPanel({
         mapKey,
         playerGold: playerGold > 0 ? playerGold : undefined,
         assumeFieldgenDampening,
+        assumeNightSchedule,
         mode: simMode,
         durationMs: simMode === "event" ? eventDurationMs : undefined,
         rng: simMode === "event" ? () => 0.5 : undefined,
@@ -758,6 +772,7 @@ export function CombatSimPanel({
     level,
     assumeMshield,
     assumeFieldgenDampening,
+    assumeNightSchedule,
     assumedFullUptimeConditions,
     targetMonster,
     mapKey,
@@ -798,6 +813,7 @@ export function CombatSimPanel({
         useSkillRotation,
         assumeMarked,
         assumeFieldgenDampening,
+        assumeNightSchedule,
         assumeConsumables,
         potionSim,
         assumeWithdrawal,
@@ -1005,6 +1021,16 @@ export function CombatSimPanel({
                         />
                       }
                       label="Grow-pack scaling"
+                    />
+                    <FormControlLabel
+                      control={
+                        <Switch
+                          size="small"
+                          checked={assumeNightSchedule}
+                          onChange={(_, checked) => setAssumeNightSchedule(checked)}
+                        />
+                      }
+                      label="Night schedule (monster speed ×0.7)"
                     />
                   </Stack>
                 }

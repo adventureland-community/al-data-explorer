@@ -520,6 +520,7 @@ export function buildCombatTimelineRun(
     gear,
     konamiSkin: options?.konamiSkin,
     assumeFieldgenDampening: options?.assumeFieldgenDampening,
+    assumeNightSchedule: options?.assumeNightSchedule,
     hitFrequency: chaseHitFrequency,
     playerAbilities: abilities,
     targetImmune: Boolean(target.immune),

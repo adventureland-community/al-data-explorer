@@ -117,6 +117,8 @@ export type CombatSimOptions = {
   assumeMarked?: boolean;
   /** Assume fieldgen0 within 300 range — suppresses escapist port and warpstomp stomp. */
   assumeFieldgenDampening?: boolean;
+  /** Server E.schedule.night — monster speed ×0.7 (longer warp/escapist chase). */
+  assumeNightSchedule?: boolean;
   /** Mobbing combo stack (2+ applies server combo_m to attack damage). */
   comboStacks?: number;
   /** Total targets in pack for mobbing combo (defaults to splashTargetCount + 1). */
