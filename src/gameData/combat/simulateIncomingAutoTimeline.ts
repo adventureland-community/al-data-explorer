@@ -12,6 +12,7 @@ import {
 } from "./combatTimelineEvents";
 import { applyBurnProc, tickBurnDoTs, type ActiveBurn } from "./conditionModel";
 import type { CustomGData } from "../../GDataContext";
+import { poisonedPotionMultiplier } from "./gConditions";
 import type { HitTarget } from "./hitModifiers";
 import { mshieldAbsorbHit } from "./mshieldModel";
 import type { MonsterIncomingDebuffEventSim } from "./monsterIncomingDebuffEventSim";
@@ -83,6 +84,11 @@ export type IncomingTimelineRecordOptions = {
   mshield?: IncomingTimelineMshieldOptions;
   /** Enables burned DoT stacks from ability hits with conditionKey burned. */
   burnContext?: IncomingTimelineBurnContext;
+  /**
+   * Settings "Poisoned" checkbox — forces potion/heal halving even without event-sim poison auras.
+   * Event poisonous/putrid auras also apply at cast time when active.
+   */
+  assumePoisoned?: boolean;
 };
 
 /** Event-sim monster auto-attack DPS with dynamic incoming debuff windows. */
@@ -206,6 +212,27 @@ export function simulateIncomingAutoAttackTimeline(options: {
   const burnContext = recordTimeline?.burnContext;
   let playerBurns: ActiveBurn[] = [];
   const burnedLabel = burnContext?.G.conditions?.burned?.name ?? "Burned";
+  const assumePoisoned = Boolean(recordTimeline?.assumePoisoned);
+
+  const isPoisonedAt = (atMs: number) => {
+    if (assumePoisoned) return true;
+    return (
+      playerIncomingSim
+        ?.playerDebuffAurasAt(atMs)
+        .some((a) => a.key === "poisoned" && a.endMs > atMs) ?? false
+    );
+  };
+
+  const scaleHealAmount = (atMs: number, amount: number) => {
+    if (!(amount > 0) || !isPoisonedAt(atMs) || !burnContext?.G) return amount;
+    const healm = burnContext.G.conditions?.poisoned?.healm ?? 0.25;
+    return Math.round(amount * healm);
+  };
+
+  const scalePotionAmount = (atMs: number, amount: number) => {
+    if (!(amount > 0) || !isPoisonedAt(atMs) || !burnContext?.G) return amount;
+    return Math.round(amount * poisonedPotionMultiplier(burnContext.G));
+  };
 
   const healRows =
     recordTimeline?.heals
@@ -334,14 +361,16 @@ export function simulateIncomingAutoAttackTimeline(options: {
     if (!recordTimeline || !mshieldOpts || !(amount > 0) || deathAtMs != null) return;
     applyMpRegen(atMs);
     if (mp >= mpMax) return;
-    mp = Math.min(mpMax, mp + amount);
+    const restored = scalePotionAmount(atMs, amount);
+    if (!(restored > 0)) return;
+    mp = Math.min(mpMax, mp + restored);
     sampleMp(atMs);
     pushTimelineEvent(casts, {
       tMs: atMs,
       kind: "skill",
       key,
       label,
-      damage: amount,
+      damage: restored,
     });
   };
 
@@ -544,13 +573,14 @@ export function simulateIncomingAutoAttackTimeline(options: {
     if (t >= nextHealAt && healRows.length > 0) {
       for (const row of healRows) {
         if (row.nextAt !== t) continue;
-        applyHeroHeal(t, row.damage, `skill:${row.key}`, row.label);
+        const restored = scaleHealAmount(t, row.damage);
+        applyHeroHeal(t, restored, `skill:${row.key}`, row.label);
         pushTimelineEvent(casts, {
           tMs: t,
           kind: "skill",
           key: row.key,
           label: row.label,
-          damage: row.damage,
+          damage: restored,
         });
         row.nextAt = t + row.intervalMs;
       }
@@ -563,13 +593,14 @@ export function simulateIncomingAutoAttackTimeline(options: {
     if (t >= nextHpPotionAt && hpPotionRows.length > 0) {
       for (const row of hpPotionRows) {
         if (row.nextAt !== t) continue;
-        applyHeroHeal(t, row.damage, row.key, row.label);
+        const restored = scalePotionAmount(t, row.damage);
+        applyHeroHeal(t, restored, row.key, row.label);
         pushTimelineEvent(casts, {
           tMs: t,
           kind: "skill",
           key: row.key,
           label: row.label,
-          damage: row.damage,
+          damage: restored,
         });
         row.nextAt = t + row.intervalMs;
       }

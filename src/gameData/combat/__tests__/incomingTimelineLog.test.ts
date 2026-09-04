@@ -424,6 +424,34 @@ describe("simulateIncomingAutoAttackTimeline recordTimeline", () => {
     expect(mp).toBeDefined();
     expect(Math.max(...mp!.samples.map((s) => s.value))).toBeGreaterThan(0);
   });
+
+  it("halves HP potion restores while event-poisoned", () => {
+    const G = loadCombatTestG();
+    const playerIncomingSim = createPlayerIncomingEventSim(G, {
+      targetMonsterKey: "bscorpion",
+    });
+    expect(playerIncomingSim).not.toBeNull();
+    const potionsm = G.conditions.poisoned?.potionsm ?? 0.5;
+
+    const result = simulateIncomingAutoAttackTimeline({
+      durationMs: 5000,
+      hitDamage: 10,
+      baseFrequency: 1,
+      playerHitFrequency: 0,
+      debuffSim: createNoopMonsterIncomingDebuffEventSim(),
+      playerIncomingSim: playerIncomingSim!,
+      playerHitDamage: 0,
+      recordTimeline: {
+        playerHp: 500,
+        hpPotions: [{ key: "potion:hpot0", label: "HP Potion", damage: 200, intervalMs: 4000 }],
+        burnContext: { G, player: { hp: 500 } },
+      },
+    });
+
+    const pot = result.timelineLog!.casts.find((c) => c.key === "potion:hpot0");
+    expect(pot).toBeDefined();
+    expect(pot!.damage).toBe(Math.round(200 * potionsm));
+  });
 });
 
 describe("estimateIncomingDps timelineLog", () => {

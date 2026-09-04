@@ -40,7 +40,6 @@ import {
   simulateMshieldIncomingTimeline,
 } from "./mshieldModel";
 import {
-  effectivePotionRestore,
   potionSustainLines,
   potionDefByKey,
   potionRestorePerSecond,
@@ -402,7 +401,7 @@ export function estimateIncomingDps(
     }[] = [];
     if (options.useSkillRotation && options.classKey === "paladin") {
       const selfheal = estimateSelfhealHpPerSecond(simG, playerLevelForLog, effectivePlayer, {
-        targetPoisoned: earlyPotionConfig.poisoned,
+        targetPoisoned: false,
         mpRegenPerSec: earlyMpRegen,
       });
       if (selfheal && selfheal.castsPerSecond > 0) {
@@ -416,7 +415,7 @@ export function estimateIncomingDps(
     }
     if (options.useSkillRotation && options.classKey === "priest") {
       const partyheal = estimatePartyhealHpPerSecond(simG, playerLevelForLog, effectivePlayer, {
-        targetPoisoned: earlyPotionConfig.poisoned,
+        targetPoisoned: false,
         mpRegenPerSec: earlyMpRegen,
       });
       if (partyheal && partyheal.castsPerSecond > 0) {
@@ -434,7 +433,7 @@ export function estimateIncomingDps(
             {
               key: `potion:${earlyHpPotionDef.key}`,
               label: earlyHpPotionDef.label ?? earlyHpPotionDef.key,
-              damage: effectivePotionRestore(earlyHpPotionDef, simG, earlyPotionConfig.poisoned),
+              damage: earlyHpPotionDef.restore,
               intervalMs: earlyHpPotionDef.cooldownMs,
             },
           ]
@@ -445,7 +444,7 @@ export function estimateIncomingDps(
             {
               key: `potion:${earlyMpPotionDef.key}`,
               label: earlyMpPotionDef.label ?? earlyMpPotionDef.key,
-              damage: effectivePotionRestore(earlyMpPotionDef, simG, earlyPotionConfig.poisoned),
+              damage: earlyMpPotionDef.restore,
               intervalMs: earlyMpPotionDef.cooldownMs,
             },
           ]
@@ -515,6 +514,7 @@ export function estimateIncomingDps(
               heals: timelineHeals,
               hpPotions: timelineHpPotions,
               mpPotions: timelineMpPotions.length > 0 ? timelineMpPotions : undefined,
+              assumePoisoned: earlyPotionConfig.poisoned || undefined,
               lifestealPerHit: lifestealPerHit > 0 ? lifestealPerHit : undefined,
               playerHitSelfDamage: playerHitSelfDamage.length > 0 ? playerHitSelfDamage : undefined,
               goldsteal:
