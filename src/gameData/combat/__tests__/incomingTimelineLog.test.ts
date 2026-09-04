@@ -368,6 +368,35 @@ describe("simulateIncomingAutoAttackTimeline recordTimeline", () => {
     expect(result.timelineLog!.auras.some((a) => a.key === "burned")).toBe(true);
     expect(result.timelineMetrics!.hpDamageTotal).toBeGreaterThan(100 * 5);
   });
+
+  it("paints stunned aura from warpstomp monster ability casts", () => {
+    const G = loadCombatTestG();
+    const purple = combatTestMonsterEntityPlain(G, "gpurplepro");
+    const warpstomp = G.monsters.gpurplepro.abilities?.warpstomp as MonsterAbilityDef | undefined;
+    expect(warpstomp).toBeDefined();
+    const playerIncomingSim = createPlayerIncomingEventSim(G, {
+      targetMonsterKey: "gpurplepro",
+      monsterAbilities: { warpstomp: warpstomp! },
+      monster: purple,
+      player: { hp: 8000, armor: 50, damage_type: "physical" },
+    });
+    expect(playerIncomingSim).not.toBeNull();
+
+    const result = simulateIncomingAutoAttackTimeline({
+      durationMs: 10000,
+      hitDamage: 20,
+      baseFrequency: 0.5,
+      playerHitFrequency: 1,
+      debuffSim: createNoopMonsterIncomingDebuffEventSim(),
+      playerIncomingSim: playerIncomingSim!,
+      playerHitDamage: 100,
+      recordTimeline: { playerHp: 8000 },
+    });
+
+    const stunned = result.timelineLog!.auras.find((a) => a.key === "stunned");
+    expect(stunned).toBeDefined();
+    expect(stunned!.windows.length).toBeGreaterThan(0);
+  });
 });
 
 describe("estimateIncomingDps timelineLog", () => {

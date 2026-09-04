@@ -372,6 +372,7 @@ export function simulateIncomingAutoAttackTimeline(options: {
   while (t < durationMs) {
     debuffSim.tick(t);
     playerIncomingSim?.tick(t);
+    paintPlayerIncomingDebuffAuras(t);
 
     if (t >= nextPlayerAt) {
       if (playerIncomingSim?.canPlayerHit(t) ?? true) {

@@ -81,6 +81,7 @@ export function createPlayerIncomingEventSim(
     playerDebuffAurasAt(t) {
       const byKey = new Map<string, { key: string; label: string; endMs: number }>();
       for (const aura of [
+        ...(monsterAbility?.playerDebuffAurasAt(t) ?? []),
         ...(poisonous?.playerDebuffAurasAt(t) ?? []),
         ...(putrid?.playerDebuffAurasAt(t) ?? []),
       ]) {

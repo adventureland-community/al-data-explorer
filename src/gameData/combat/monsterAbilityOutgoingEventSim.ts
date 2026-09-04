@@ -44,6 +44,8 @@ export function activePlayerOutgoingMultipliersAt(
 export type MonsterAbilityOutgoingEventSim = {
   tick: (t: number) => void;
   multipliersAt: (t: number) => PlayerOutgoingDebuffMultipliers;
+  /** Active player debuff aura windows at t (for Incoming Timeline). */
+  playerDebuffAurasAt: (t: number) => { key: string; label: string; endMs: number }[];
   debuffLines: (G: CustomGData) => { key: string; label: string; detail: string }[];
 };
 
@@ -65,6 +67,12 @@ export function createMonsterAbilityOutgoingEventSim(
   const activeUntil: Record<string, number> = {};
   const nextCastAt = new Map(schedules.map((schedule) => [schedule.key, 0]));
   const castCounts: Record<string, number> = {};
+  const labels = new Map(
+    schedules.map((schedule) => [
+      schedule.key,
+      G.conditions?.[schedule.key as keyof typeof G.conditions]?.name ?? schedule.key,
+    ]),
+  );
 
   return {
     tick(t) {
@@ -81,6 +89,14 @@ export function createMonsterAbilityOutgoingEventSim(
     },
     multipliersAt(t) {
       return activePlayerOutgoingMultipliersAt(G, activeUntil, t);
+    },
+    playerDebuffAurasAt(t) {
+      const auras: { key: string; label: string; endMs: number }[] = [];
+      for (const [key, until] of Object.entries(activeUntil)) {
+        if (t >= until) continue;
+        auras.push({ key, label: labels.get(key) ?? key, endMs: until });
+      }
+      return auras;
     },
     debuffLines(simG) {
       const lines: { key: string; label: string; detail: string }[] = [];
