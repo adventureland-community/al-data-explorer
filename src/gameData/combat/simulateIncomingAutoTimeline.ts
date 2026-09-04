@@ -563,6 +563,23 @@ export function simulateIncomingAutoAttackTimeline(options: {
           rng() < warpOnHitChance
         ) {
           nextMonsterAt = Math.max(nextMonsterAt, t + warpRepositionMs);
+          pushTimelineEvent(casts, {
+            tMs: t,
+            kind: "skill",
+            key: "mability:warp_on_hit",
+            label: "Warp on hit",
+            damage: 0,
+          });
+          if (auraBook) {
+            applyTimelineAura(
+              auraBook,
+              "warp_on_hit",
+              "Warp on hit",
+              "target",
+              t,
+              t + warpRepositionMs,
+            );
+          }
         }
         const effPlayerFreq =
           playerHitFrequency *

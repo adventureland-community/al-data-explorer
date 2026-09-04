@@ -777,6 +777,45 @@ describe("simulateIncomingAutoAttackTimeline recordTimeline", () => {
     expect(window.endMs - window.startMs).toBeCloseTo(poisonDuration, 0);
     expect(window.endMs).toBeLessThan(12_000);
   });
+
+  it("paints warp_on_hit cast and chase aura on surviving player hits", () => {
+    const plain = simulateIncomingAutoAttackTimeline({
+      durationMs: 6000,
+      hitDamage: 40,
+      baseFrequency: 2,
+      playerHitFrequency: 2,
+      debuffSim: createNoopMonsterIncomingDebuffEventSim(),
+      playerHitDamage: 50,
+      targetHp: 100_000,
+      rng: () => 0,
+      recordTimeline: { playerHp: 5000 },
+    });
+    const warped = simulateIncomingAutoAttackTimeline({
+      durationMs: 6000,
+      hitDamage: 40,
+      baseFrequency: 2,
+      playerHitFrequency: 2,
+      debuffSim: createNoopMonsterIncomingDebuffEventSim(),
+      playerHitDamage: 50,
+      targetHp: 100_000,
+      warpOnHitChance: 1,
+      warpRepositionMs: 2000,
+      rng: () => 0,
+      recordTimeline: { playerHp: 5000 },
+    });
+
+    expect(warped.timelineLog!.casts.some((c) => c.key === "mability:warp_on_hit")).toBe(true);
+    const aura = warped.timelineLog!.auras.find(
+      (a) => a.side === "target" && a.key === "warp_on_hit",
+    );
+    expect(aura).toBeDefined();
+    expect(aura!.windows.length).toBeGreaterThan(0);
+    expect(aura!.windows[0]!.endMs - aura!.windows[0]!.startMs).toBeGreaterThanOrEqual(2000);
+    expect(
+      warped.timelineLog!.casts.filter((c) => c.key === "mability:warp_on_hit").length,
+    ).toBeGreaterThan(1);
+    expect(warped.attackCount).toBeLessThan(plain.attackCount);
+  });
 });
 
 describe("estimateIncomingDps timelineLog", () => {

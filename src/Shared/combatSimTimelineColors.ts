@@ -52,6 +52,9 @@ export function timelineAuraBarColor(laneKey: string, side: "player" | "target")
   if (key === "reflection_return" || key === "dreturn_return") {
     return TIMELINE_COLORS.auraReturn;
   }
+  if (key === "warp_on_hit" || key === "mability:warp_on_hit") {
+    return TIMELINE_COLORS.auraReturn;
+  }
   if (key === "monster:degen") {
     return TIMELINE_COLORS.auraDegen;
   }
@@ -63,6 +66,9 @@ export function timelineCastMarkerColor(kind: string, key: string): string {
   if (kind === "miss") return TIMELINE_COLORS.miss;
   if (kind === "auto" || key === "auto") return TIMELINE_COLORS.auto;
   if (key === "reflection_return" || key === "dreturn_return") {
+    return TIMELINE_COLORS.returnCast;
+  }
+  if (key === "mability:warp_on_hit") {
     return TIMELINE_COLORS.returnCast;
   }
   if (key === "secondchance" || key === "lifesteal" || key === "manasteal") {
