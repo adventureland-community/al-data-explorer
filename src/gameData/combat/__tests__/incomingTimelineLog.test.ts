@@ -243,6 +243,36 @@ describe("simulateIncomingAutoAttackTimeline recordTimeline", () => {
       withoutBurn.timelineMetrics!.hpDamageTotal,
     );
   });
+
+  it("paints non-burn ability conditions with G duration windows", () => {
+    const G = loadCombatTestG();
+    const result = simulateIncomingAutoAttackTimeline({
+      durationMs: 5000,
+      hitDamage: 10,
+      baseFrequency: 0.2,
+      playerHitFrequency: 0,
+      debuffSim: createNoopMonsterIncomingDebuffEventSim(),
+      playerHitDamage: 0,
+      recordTimeline: {
+        playerHp: 2000,
+        abilityHits: [
+          {
+            key: "mability:deepfreeze",
+            label: "Deepfreeze",
+            damage: 50,
+            intervalMs: 4000,
+            conditionKey: "frozen",
+            conditionDurationMs: 3200,
+          },
+        ],
+        burnContext: { G, player: { hp: 2000 }, rng: () => 0 },
+      },
+    });
+
+    const frozen = result.timelineLog!.auras.find((a) => a.key === "frozen");
+    expect(frozen).toBeDefined();
+    expect(frozen!.windows[0]?.endMs - frozen!.windows[0]?.startMs).toBe(3200);
+  });
 });
 
 describe("estimateIncomingDps timelineLog", () => {

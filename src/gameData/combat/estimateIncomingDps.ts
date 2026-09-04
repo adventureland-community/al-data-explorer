@@ -499,6 +499,7 @@ export function estimateIncomingDps(
                 damage: row.damage,
                 intervalMs: row.cooldownMs,
                 conditionKey: row.conditionKey,
+                conditionDurationMs: row.conditionDurationMs,
               })),
               heals: timelineHeals,
               hpPotions: timelineHpPotions,

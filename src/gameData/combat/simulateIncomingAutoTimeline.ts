@@ -22,8 +22,10 @@ export type IncomingTimelineAbilityHit = {
   label: string;
   damage: number;
   intervalMs: number;
-  /** Player condition applied on hit (e.g. burned). */
+  /** Player condition applied on hit (e.g. burned, frozen). */
   conditionKey?: string;
+  /** Duration for condition aura bars (from G.conditions / ability stun). */
+  conditionDurationMs?: number;
 };
 
 export type IncomingTimelineAuraSeed = {
@@ -170,6 +172,7 @@ export function simulateIncomingAutoAttackTimeline(options: {
         damage: h.damage,
         intervalMs: h.intervalMs,
         conditionKey: h.conditionKey,
+        conditionDurationMs: h.conditionDurationMs,
         nextAt: 0,
       })) ?? [];
   let nextAbilityAt =
@@ -409,11 +412,23 @@ export function simulateIncomingAutoAttackTimeline(options: {
             const burnEnd = t + Math.max(...playerBurns.map((b) => b.msRemaining), 0);
             applyTimelineAura(auraBook, "burned", burnedLabel, "player", t, burnEnd);
           }
-        } else if (row.conditionKey && auraBook) {
+        } else if (
+          row.conditionKey &&
+          auraBook &&
+          row.conditionDurationMs != null &&
+          row.conditionDurationMs > 0
+        ) {
           const label =
             burnContext?.G.conditions?.[row.conditionKey as keyof typeof burnContext.G.conditions]
               ?.name ?? row.conditionKey;
-          applyTimelineAura(auraBook, row.conditionKey, label, "player", t, t + 2000);
+          applyTimelineAura(
+            auraBook,
+            row.conditionKey,
+            label,
+            "player",
+            t,
+            t + row.conditionDurationMs,
+          );
         }
         row.nextAt = t + row.intervalMs;
       }
