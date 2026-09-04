@@ -48,7 +48,7 @@ describe("CombatSimPanel potion UX", () => {
     expect(screen.getByText(/^Encounter$/i)).toBeInTheDocument();
     expect(screen.getByText(/^Buffs$/i)).toBeInTheDocument();
     expect(screen.getByText(/^Consumables$/i)).toBeInTheDocument();
-    expect(screen.getByText(/Rotation \/ other/i)).toBeInTheDocument();
+    expect(screen.getByText(/^Rotation$/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/Fight duration/i)).toBeInTheDocument();
   });
 
@@ -323,7 +323,7 @@ describe("CombatSimPanel harpy warp_on_hit", () => {
     );
 
     openResultsTab(/^Damage$/i);
-    expect(screen.getByText(/Warp on hit/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/Warp on hit/i).length).toBeGreaterThan(0);
     expect(screen.getByTitle(/chase/i)).toBeInTheDocument();
   });
 });

@@ -355,7 +355,7 @@ export function CombatSimOutgoingControls({
       }}
     >
       <CombatSimSettingsGroup title="Encounter">{encounterBody}</CombatSimSettingsGroup>
-      <CombatSimSettingsGroup title="Rotation / other">{rotationBody}</CombatSimSettingsGroup>
+      <CombatSimSettingsGroup title="Rotation">{rotationBody}</CombatSimSettingsGroup>
       <CombatSimSettingsGroup title="Buffs">{buffsBody}</CombatSimSettingsGroup>
       <CombatSimSettingsGroup title="Consumables">{consumablesBody}</CombatSimSettingsGroup>
     </Box>
