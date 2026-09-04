@@ -375,6 +375,8 @@ export function buildCombatTimelineRun(
       : { playerDamage: 0, returnDamage: 0 };
   const monsterAutoHitDamage = incomingAutoSwing.playerDamage;
   const monsterAutoReturnDamage = incomingAutoSwing.returnDamage;
+  const monsterAutoReturnKey = incomingAutoSwing.returnKey;
+  const monsterAutoReturnLabel = incomingAutoSwing.returnLabel;
   const merchantPreCapAttack =
     options?.classKey === "merchant" && goldRemainingStart != null
       ? source.attack * comboMult * attackMultiplier * fearMult
@@ -522,6 +524,8 @@ export function buildCombatTimelineRun(
     monsterAutoFreq: monsterAttackFrequency,
     monsterAutoHitDamage,
     monsterAutoReturnDamage,
+    monsterAutoReturnKey,
+    monsterAutoReturnLabel,
     nextMonsterAutoAt:
       monsterAttackFrequency > 0 && (monsterAutoHitDamage > 0 || monsterAutoReturnDamage > 0)
         ? 0

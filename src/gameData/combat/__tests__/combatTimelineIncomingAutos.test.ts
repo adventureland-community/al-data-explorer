@@ -82,10 +82,14 @@ describe("combatTimelineIncomingAutos", () => {
       monsterAutoFreq: 1,
       monsterAutoHitDamage: 100,
       monsterAutoReturnDamage: 50,
+      monsterAutoReturnKey: "dreturn_return",
+      monsterAutoReturnLabel: "Damage return",
       nextMonsterAutoAt: 0,
     });
     expect(tick.playerHpRemaining).toBe(800);
     expect(tick.remainingHp).toBe(4900);
+    expect(tick.abilityTotals.dreturn_return).toBe(100);
+    expect(tick.timelineEvents.some((e) => e.key === "dreturn_return")).toBe(true);
     expect(next).toBe(2000);
   });
 });

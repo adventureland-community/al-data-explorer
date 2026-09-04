@@ -3,7 +3,10 @@ import { playerDreturnReturnDps } from "./fearAndSneak";
 import { playerReflectionReturnDps } from "./outgoingPlayerReflection";
 import type { CombatEntity } from "./types";
 import { applyPlayerHpDelta } from "./combatTimelineHp";
+import { pushTimelineEvent } from "./combatTimelineEvents";
 import type { TimelineTickState } from "./combatTimelineTickState";
+
+export type TimelineIncomingReturnKey = "reflection_return" | "dreturn_return";
 
 export type TimelineIncomingAutoSwing = {
   /** Expected HP damage to the player per monster auto. */
@@ -13,6 +16,9 @@ export type TimelineIncomingAutoSwing = {
    * reflection (magical) and/or dreturn (melee physical).
    */
   returnDamage: number;
+  /** Ability-line key when returnDamage > 0. */
+  returnKey?: TimelineIncomingReturnKey;
+  returnLabel?: string;
 };
 
 /** Expected monster→player auto damage for Timeline/Replay HP drains. */
@@ -39,12 +45,29 @@ export function timelineIncomingAutoSwing(
   const reflectionReturn = ret && chance > 0 ? ret.hitDamage * chance : 0;
   const dreturn = playerDreturnReturnDps({ dreturn: player.dreturn }, monster);
   const dreturnReturn = dreturn?.perHit ?? 0;
-  return { playerDamage, returnDamage: reflectionReturn + dreturnReturn };
+
+  if (reflectionReturn > 0) {
+    return {
+      playerDamage,
+      returnDamage: reflectionReturn,
+      returnKey: "reflection_return",
+      returnLabel: "Reflection return",
+    };
+  }
+  if (dreturnReturn > 0) {
+    return {
+      playerDamage,
+      returnDamage: dreturnReturn,
+      returnKey: "dreturn_return",
+      returnLabel: "Damage return",
+    };
+  }
+  return { playerDamage, returnDamage: 0 };
 }
 
 /**
  * Apply due monster auto-attacks to live player HP and return damage to target HP.
- * Uses expected hit damage (formulation land factors) so Replay tracks Incoming honestly.
+ * Credits return hits into abilityTotals + cast log so Replay DPS matches Target HP.
  */
 export function processDueTimelineIncomingAutos(
   tMs: number,
@@ -53,6 +76,8 @@ export function processDueTimelineIncomingAutos(
     monsterAutoFreq: number;
     monsterAutoHitDamage: number;
     monsterAutoReturnDamage: number;
+    monsterAutoReturnKey?: TimelineIncomingReturnKey;
+    monsterAutoReturnLabel?: string;
     nextMonsterAutoAt: number;
   },
 ): number {
@@ -68,6 +93,17 @@ export function processDueTimelineIncomingAutos(
     }
     if (sched.monsterAutoReturnDamage > 0 && Number.isFinite(tickState.remainingHp)) {
       tickState.remainingHp = Math.max(0, tickState.remainingHp - sched.monsterAutoReturnDamage);
+      const key = sched.monsterAutoReturnKey ?? "reflection_return";
+      const label = sched.monsterAutoReturnLabel ?? "Return";
+      tickState.abilityTotals[key] =
+        (tickState.abilityTotals[key] ?? 0) + sched.monsterAutoReturnDamage;
+      pushTimelineEvent(tickState.timelineEvents, {
+        tMs: nextAt,
+        kind: "skill",
+        key,
+        label,
+        damage: sched.monsterAutoReturnDamage,
+      });
     }
     nextAt += intervalMs;
   }

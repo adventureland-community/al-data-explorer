@@ -687,6 +687,22 @@ export function estimateIncomingDps(
   const skippedAbilities =
     options?.G && abilities ? collectSkippedMonsterAbilityEffects(options.G, abilities) : [];
 
+  const scaledAbilityDps = mshieldActive ? Math.max(0, totalDps - autoAttackDps) : abilityDps;
+  let scaledAbilityLines = abilityLines;
+  if (
+    mshieldActive &&
+    abilityLines &&
+    abilityLines.length > 0 &&
+    abilityDps > 0 &&
+    Math.abs(scaledAbilityDps - abilityDps) > 1e-9
+  ) {
+    const scale = scaledAbilityDps / abilityDps;
+    scaledAbilityLines = abilityLines.map((line) => ({
+      ...line,
+      dps: line.dps * scale,
+    }));
+  }
+
   return {
     hitDamage,
     mitigationMult,
@@ -694,8 +710,8 @@ export function estimateIncomingDps(
     reflectionFactor,
     critFactor,
     autoAttackDps,
-    abilityDps: mshieldActive ? totalDps - autoAttackDps : abilityDps,
-    abilityLines,
+    abilityDps: scaledAbilityDps,
+    abilityLines: scaledAbilityLines,
     debuffLines: mergedDebuffLines.length > 0 ? mergedDebuffLines : undefined,
     totalDps,
     sustainLines: sustainLines.length > 0 ? sustainLines : undefined,

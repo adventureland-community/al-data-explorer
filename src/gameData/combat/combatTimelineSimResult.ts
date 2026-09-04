@@ -13,6 +13,7 @@ import type { TargetIncDmgAmpEventSim } from "./targetIncDmgAmpEventSim";
 import type { MonsterChaseUptimeResult } from "./monsterCombatUptime";
 import type { CombatEntity, DpsBreakdown } from "./types";
 import type { TotalDpsOptions } from "./totalDpsTypes";
+import type { TimelineIncomingReturnKey } from "./combatTimelineIncomingAutos";
 
 /** Scalar combat values derived once before the event loop. */
 export type CombatTimelineSimScalars = {
@@ -75,6 +76,8 @@ export type CombatTimelineLoopSched = {
   monsterAutoHitDamage: number;
   /** Expected reflection return to the monster per auto (0 if physical / no reflect). */
   monsterAutoReturnDamage: number;
+  monsterAutoReturnKey?: TimelineIncomingReturnKey;
+  monsterAutoReturnLabel?: string;
   nextMonsterAutoAt: number;
 };
 

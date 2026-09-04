@@ -438,6 +438,37 @@ describe("estimateIncomingDps", () => {
     expect(shielded.sustainLines?.some((l) => l.key === "mshield:mp")).toBe(true);
   });
 
+  it("mana shield scales abilityLines so Damage share sums to totalDps", () => {
+    const G = loadCombatTestG();
+    const paladin = combatTestClass(G, "paladin");
+    const gear = { mainhand: matrixItemAtLevel("mace", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: paladin,
+      level: 80,
+      gear,
+      G,
+    });
+    const monster = combatTestMonsterEntityPlain(G, "xmagefz");
+    const shielded = estimateIncomingDps(monster, stats, {
+      G,
+      abilities: combatTestMonsterAbilities(G, "xmagefz"),
+      useSkillRotation: true,
+      classKey: "paladin",
+      playerLevel: 80,
+      playerMp: stats.mp ?? 2000,
+      assumeMshield: true,
+    });
+    expect(shielded.abilityLines?.length ?? 0).toBeGreaterThan(0);
+    const lineSum =
+      shielded.autoAttackDps +
+      (shielded.abilityLines ?? []).reduce((sum, line) => sum + line.dps, 0);
+    expect(lineSum).toBeCloseTo(shielded.totalDps, 1);
+    expect(shielded.abilityDps).toBeCloseTo(
+      (shielded.abilityLines ?? []).reduce((sum, line) => sum + line.dps, 0),
+      5,
+    );
+  });
+
   it("xmagefz deepfreeze adds ability incoming DPS from G.skills", () => {
     const G = loadCombatTestG();
     const monster = combatTestMonsterEntityPlain(G, "xmagefz");
