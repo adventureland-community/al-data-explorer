@@ -1053,10 +1053,14 @@ export function estimateTotalDps(
   const targetPoisoned =
     Boolean(abilities.poison) ||
     allDebuffs.some((l) => l.key === "poisoned" || l.key === "poisonous");
-  const selfHeal = monsterSelfHealPerSecond(options?.monsterAbilities, { targetPoisoned });
+  const mergedMonsterAbilities = mergeMonsterAbilities(
+    options?.targetMonsterKey,
+    options?.monsterAbilities,
+  );
+  const selfHeal = monsterSelfHealPerSecond(mergedMonsterAbilities, { targetPoisoned });
   const lifeStealHeal = monsterLifestealHealPerSecond(effectiveTarget, source);
   const monsterHealTotal = selfHeal.perSecond + lifeStealHeal.perSecond + throwMonsterHeal;
-  const degen = monsterDegenPerSecond(options?.monsterAbilities);
+  const degen = monsterDegenPerSecond(mergedMonsterAbilities);
   const secondsToKill = estimateSecondsToKill(
     effectiveTarget.hp,
     totalDps,
@@ -1098,7 +1102,7 @@ export function estimateTotalDps(
   const mergedUnsimulated = [
     ...(unsimulatedEffects ?? []),
     ...(skillUnsimulated ?? []),
-    ...collectSkippedMonsterAbilityEffects(G, options?.monsterAbilities),
+    ...collectSkippedMonsterAbilityEffects(G, mergedMonsterAbilities),
     ...chaseUptime.unsimulatedEffects,
   ];
 

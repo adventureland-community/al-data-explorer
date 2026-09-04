@@ -24,7 +24,7 @@ import {
   collectSkippedMonsterAbilityEffects,
   estimateSecondsToKill,
 } from "./monsterAbilityIncoming";
-import { SERVER_DEGEN_DAMAGE } from "./serverCombatOverrides";
+import { SERVER_DEGEN_DAMAGE, mergeMonsterAbilities } from "./serverCombatOverrides";
 import { potionSustainLines } from "./potionsAndElixirs";
 import { mentalburstSustainLine } from "./skillSustain";
 import { poisonousBuffUptimeFromSimOptions } from "./classBuffDps";
@@ -318,7 +318,10 @@ export function buildCombatTimelineBreakdown(sim: CombatTimelineSimResult): DpsB
       : undefined;
   const eventUnsimulated = [
     ...(onHitUnsimulated ?? []),
-    ...collectSkippedMonsterAbilityEffects(G, options?.monsterAbilities),
+    ...collectSkippedMonsterAbilityEffects(
+      G,
+      mergeMonsterAbilities(options?.targetMonsterKey, options?.monsterAbilities),
+    ),
     ...chaseUptime.unsimulatedEffects,
   ];
 

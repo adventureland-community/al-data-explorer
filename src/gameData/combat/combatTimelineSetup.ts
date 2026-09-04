@@ -49,6 +49,7 @@ import {
   buildTimelineMonsterDegenSchedules,
   buildTimelineMonsterHealSchedules,
 } from "./combatTimelineMonsterHeal";
+import { mergeMonsterAbilities } from "./serverCombatOverrides";
 import { resolveOutgoingPlayerReflection } from "./outgoingPlayerReflection";
 import {
   buildEscapistContext,
@@ -361,6 +362,10 @@ export function buildCombatTimelineRun(
 
   const oneHp = targetHasOneHp(target);
   const monsterAttackFrequency = options?.monsterAttackFrequency ?? target.frequency ?? 0;
+  const mergedMonsterAbilities = mergeMonsterAbilities(
+    options?.targetMonsterKey,
+    options?.monsterAbilities,
+  );
   const goldRemainingStart = options?.playerGold;
   const monsterGoldsteal =
     goldRemainingStart != null && monsterGoldstealEnabled(G, options?.targetMonsterKey);
@@ -483,7 +488,7 @@ export function buildCombatTimelineRun(
 
   const chaseInput = buildMonsterChaseUptimeInput(G, {
     targetMonsterKey: options?.targetMonsterKey,
-    monsterAbilities: options?.monsterAbilities,
+    monsterAbilities: mergedMonsterAbilities,
     classKey: options?.classKey,
     gear,
     konamiSkin: options?.konamiSkin,
@@ -498,7 +503,7 @@ export function buildCombatTimelineRun(
 
   const playerOutgoingEvent = createPlayerOutgoingEventSim(G, {
     targetMonsterKey: options?.targetMonsterKey,
-    monsterAbilities: options?.monsterAbilities,
+    monsterAbilities: mergedMonsterAbilities,
     monsterAttackFrequency,
     monster: combatTarget,
     player: source,
@@ -535,8 +540,8 @@ export function buildCombatTimelineRun(
       monsterAttackFrequency > 0 && (monsterAutoHitDamage > 0 || monsterAutoReturnDamage > 0)
         ? 0
         : Number.POSITIVE_INFINITY,
-    monsterHealSchedules: buildTimelineMonsterHealSchedules(options?.monsterAbilities),
-    monsterDegenSchedules: buildTimelineMonsterDegenSchedules(options?.monsterAbilities),
+    monsterHealSchedules: buildTimelineMonsterHealSchedules(mergedMonsterAbilities),
+    monsterDegenSchedules: buildTimelineMonsterDegenSchedules(mergedMonsterAbilities),
   };
 
   const targetAmpMultAt = (time: number) =>
