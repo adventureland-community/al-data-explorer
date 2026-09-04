@@ -1,4 +1,4 @@
-import { Box, Stack, Tab, Tabs, Typography } from "@mui/material";
+import { Box, Chip, Stack, Tab, Tabs, TextField, Typography } from "@mui/material";
 import { useMemo, useState } from "react";
 
 import type { IncomingDpsBreakdown } from "../gameData/combat/estimateIncomingDps";
@@ -7,8 +7,20 @@ import type { CustomGData } from "../GDataContext";
 import { SkinImage } from "../ItemImage";
 import { CombatSimIconToggle, CombatSimSkinOrGlyph } from "./CombatSimIconToggle";
 import { CombatSimMetricsTable } from "./CombatSimMetricsTable";
+import { CombatSimReplay } from "./CombatSimReplay";
+import { CombatSimTimeline } from "./CombatSimTimeline";
+import { buildFightLogFromTimeline, FIGHT_LOG_ROW_CAP, type LogRow } from "./combatSimResultsModel";
 
-type IncomingTabId = "damage" | "defense" | "debuffs" | "sustain" | "risk" | "skipped";
+type IncomingTabId =
+  | "damage"
+  | "defense"
+  | "debuffs"
+  | "sustain"
+  | "risk"
+  | "timeline"
+  | "replay"
+  | "log"
+  | "skipped";
 
 const INCOMING_TABS: { id: IncomingTabId; label: string }[] = [
   { id: "damage", label: "Damage" },
@@ -16,6 +28,9 @@ const INCOMING_TABS: { id: IncomingTabId; label: string }[] = [
   { id: "debuffs", label: "Debuffs" },
   { id: "sustain", label: "Sustain" },
   { id: "risk", label: "Risk" },
+  { id: "timeline", label: "Timeline" },
+  { id: "replay", label: "Replay" },
+  { id: "log", label: "Log" },
 ];
 
 type DamageRow = {
@@ -49,9 +64,26 @@ function IncomingRowLabel({
   );
 }
 
+function Placeholder({ title, body }: { title: string; body: string }) {
+  return (
+    <Box sx={{ py: 2, px: 0.5 }}>
+      <Typography variant="subtitle2" gutterBottom>
+        {title}
+      </Typography>
+      <Typography variant="body2" color="text.secondary">
+        {body}
+      </Typography>
+    </Box>
+  );
+}
+
+function hasTimelineContent(log: IncomingDpsBreakdown["timelineLog"]): boolean {
+  return Boolean(log && (log.casts.length > 0 || log.auras.length > 0 || log.resources.length > 0));
+}
+
 /**
  * Incoming fight readout — WowSims-shaped tabs matching Results density:
- * Damage share, Defense, Debuffs, Sustain, Risk (plus Not modeled when needed).
+ * Damage, Defense, Debuffs, Sustain, Risk, Timeline, Replay, Log.
  */
 export function CombatSimIncoming({
   G,
@@ -79,6 +111,28 @@ export function CombatSimIncoming({
 
   const [tab, setTab] = useState<IncomingTabId>("damage");
   const activeTab = tabs.some((t) => t.id === tab) ? tab : "damage";
+  const [logFilter, setLogFilter] = useState("");
+  const [logSection, setLogSection] = useState<"all" | "Cast" | "Miss" | "Aura">("all");
+
+  const timelineReady = hasTimelineContent(incoming.timelineLog);
+  const fightLogRows = useMemo((): LogRow[] => {
+    if (!incoming.timelineLog || !timelineReady) return [];
+    return buildFightLogFromTimeline(incoming.timelineLog);
+  }, [incoming.timelineLog, timelineReady]);
+
+  const filteredLogRows = useMemo(() => {
+    const q = logFilter.trim().toLowerCase();
+    return fightLogRows.filter((row) => {
+      if (logSection !== "all" && row.section !== logSection) return false;
+      if (!q) return true;
+      return (
+        row.label.toLowerCase().includes(q) ||
+        row.detail.toLowerCase().includes(q) ||
+        row.value.toLowerCase().includes(q) ||
+        row.section.toLowerCase().includes(q)
+      );
+    });
+  }, [fightLogRows, logFilter, logSection]);
 
   const damageRows = useMemo((): DamageRow[] => {
     const rows: DamageRow[] = [];
@@ -273,7 +327,7 @@ export function CombatSimIncoming({
                       >
                         <Box
                           sx={{
-                            width: `${Math.max(2, widthPct)}%`,
+                            width: `${widthPct}%`,
                             height: "100%",
                             bgcolor: "error.main",
                             opacity: 0.85,
@@ -402,6 +456,96 @@ export function CombatSimIncoming({
               </tr>
             ))}
           </CombatSimMetricsTable>
+        )}
+
+        {activeTab === "timeline" &&
+          (G && timelineReady && incoming.timelineLog ? (
+            <CombatSimTimeline G={G} log={incoming.timelineLog} />
+          ) : (
+            <Placeholder
+              title="Timeline needs an event Incoming sim"
+              body="Incoming already runs in Event sim when you Simulate. This tab shows Hero HP, monster auto/ability casts, and debuff duration bars from that fight."
+            />
+          ))}
+
+        {activeTab === "replay" &&
+          (G && timelineReady && incoming.timelineLog ? (
+            <CombatSimReplay G={G} log={incoming.timelineLog} />
+          ) : (
+            <Placeholder
+              title="Replay needs an event Incoming sim"
+              body="Replay is a fight HUD: playhead, Hero HP, live buffs/debuffs, and the cast stream of monster hits from that iteration."
+            />
+          ))}
+
+        {activeTab === "log" && (
+          <Stack spacing={1}>
+            {!timelineReady ? (
+              <Typography variant="caption" color="text.secondary">
+                Chronological Incoming fight log appears after an event sim (casts, misses, aura
+                apply/expire).
+              </Typography>
+            ) : (
+              <Stack direction="row" spacing={0.75} sx={{ flexWrap: "wrap", gap: 0.75 }}>
+                {(
+                  [
+                    ["all", "All"],
+                    ["Cast", "Casts"],
+                    ["Miss", "Misses"],
+                    ["Aura", "Auras"],
+                  ] as const
+                ).map(([id, label]) => (
+                  <Chip
+                    key={id}
+                    size="small"
+                    label={label}
+                    color={logSection === id ? "primary" : "default"}
+                    variant={logSection === id ? "filled" : "outlined"}
+                    onClick={() => setLogSection(id)}
+                  />
+                ))}
+                {filteredLogRows.length >= FIGHT_LOG_ROW_CAP ? (
+                  <Typography variant="caption" color="text.secondary" sx={{ alignSelf: "center" }}>
+                    Showing first {FIGHT_LOG_ROW_CAP.toLocaleString()} events
+                  </Typography>
+                ) : null}
+              </Stack>
+            )}
+            <TextField
+              size="small"
+              label="Filter"
+              value={logFilter}
+              onChange={(e) => setLogFilter(e.target.value)}
+              fullWidth
+            />
+            <CombatSimMetricsTable
+              headers={["Time", "Type", "Name", "Value", "Detail"]}
+              empty={
+                timelineReady
+                  ? "No fight events match the filter."
+                  : "No Incoming fight log for this run."
+              }
+              rowCount={filteredLogRows.length}
+            >
+              {filteredLogRows.map((row) => (
+                <tr key={row.key}>
+                  <td className="num">{row.time}</td>
+                  <td>
+                    <Typography variant="caption">{row.section}</Typography>
+                  </td>
+                  <td>
+                    <IncomingRowLabel G={G} rowKey={row.sourceKey} label={row.label} />
+                  </td>
+                  <td className="num">{row.value}</td>
+                  <td>
+                    <Typography variant="caption" color="text.secondary" title={row.detail}>
+                      {row.detail}
+                    </Typography>
+                  </td>
+                </tr>
+              ))}
+            </CombatSimMetricsTable>
+          </Stack>
         )}
 
         {activeTab === "skipped" && (

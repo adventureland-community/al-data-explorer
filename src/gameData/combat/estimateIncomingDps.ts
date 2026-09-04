@@ -52,6 +52,7 @@ import { estimatePartyhealHpPerSecond, estimateSelfhealHpPerSecond } from "./sel
 import { mergeMonsterAbilities } from "./serverCombatOverrides";
 import { buildMonsterChaseUptimeInput, resolveMonsterChaseUptime } from "./monsterCombatUptime";
 import { monsterGoldstealHitLandFactor, monsterGoldstealIncomingRisk } from "./monsterGoldsteal";
+import type { CombatTimelineLog } from "./combatTimelineEvents";
 import type { CombatEntity, DpsBreakdown } from "./types";
 
 export type IncomingDpsBreakdown = DpsBreakdown & {
@@ -59,6 +60,8 @@ export type IncomingDpsBreakdown = DpsBreakdown & {
   reflectionFactor: number;
   critFactor: number;
   secondsToDeath: number | null;
+  /** Event-sim fight clock for Incoming Timeline / Replay / Log. */
+  timelineLog?: CombatTimelineLog;
 };
 
 export type IncomingDpsMode = "formulation" | "event";
@@ -313,6 +316,7 @@ export function estimateIncomingDps(
   let eventAutoAttackDps: number | undefined;
   let eventPoisonedUptime: number | undefined;
   let eventPlayerDebuffLines: DpsBreakdown["debuffLines"];
+  let eventTimelineLog: CombatTimelineLog | undefined;
   const useEventDebuffs = options?.mode === "event" && options?.G && basePlayerHitFrequency > 0;
 
   if (useEventDebuffs) {
@@ -344,6 +348,17 @@ export function estimateIncomingDps(
       },
       monster,
     ).damage;
+    const earlyAbility =
+      abilities != null
+        ? estimateMonsterAbilityIncoming(abilities, simG, monster, effectivePlayer)
+        : null;
+    const mshieldForLog =
+      options.assumeMshield ??
+      Boolean(options.useSkillRotation && paladinMshieldEligible(simG, options.classKey));
+    const auraSeeds: { key: string; label: string; side: "player" | "target" }[] = [];
+    for (const line of incomingBuffLines) {
+      auraSeeds.push({ key: line.key, label: line.label, side: "player" });
+    }
     const timeline = simulateIncomingAutoAttackTimeline({
       durationMs: options.durationMs ?? INCOMING_EVENT_SIM_MS,
       hitDamage,
@@ -356,15 +371,60 @@ export function estimateIncomingDps(
       rng: options.rng,
       warpOnHitChance: incomingChase?.warpChance ?? 0,
       warpRepositionMs: incomingChase?.repositionMs,
+      recordTimeline:
+        playerHp > 0
+          ? {
+              playerHp,
+              abilityHits: (earlyAbility?.hitSchedules ?? [])
+                .filter((h) => h.key && h.damage > 0 && h.intervalMs > 0)
+                .map((h) => {
+                  const line = earlyAbility?.abilityLines.find((l) => l.key === h.key);
+                  return {
+                    key: h.key!,
+                    label: line?.label ?? h.key!,
+                    damage: h.damage,
+                    intervalMs: h.intervalMs,
+                  };
+                }),
+              auraSeeds,
+              mshield: mshieldForLog,
+            }
+          : undefined,
     });
     const seconds = (options.durationMs ?? INCOMING_EVENT_SIM_MS) / 1000;
     eventAutoAttackDps = timeline.totalDamage / seconds;
     eventPoisonedUptime = timeline.poisonedUptimeFraction;
+    eventTimelineLog = timeline.timelineLog;
     const debuffLinesFromSim = debuffSim.debuffLines(simG);
     targetDebuffLines = debuffLinesFromSim.length > 0 ? debuffLinesFromSim : undefined;
     if (playerIncomingSim) {
       const lines = playerIncomingSim.debuffLines(simG);
       eventPlayerDebuffLines = lines.length > 0 ? lines : undefined;
+    }
+    if (eventTimelineLog) {
+      const extraAuras = [
+        ...(eventPlayerDebuffLines ?? []).map((line) => ({
+          key: line.key,
+          label: line.label,
+          side: "player" as const,
+          windows: [{ startMs: 0, endMs: eventTimelineLog!.durationMs, ticks: [] as number[] }],
+        })),
+        ...(targetDebuffLines ?? []).map((line) => ({
+          key: line.key,
+          label: line.label,
+          side: "target" as const,
+          windows: [{ startMs: 0, endMs: eventTimelineLog!.durationMs, ticks: [] as number[] }],
+        })),
+      ];
+      if (extraAuras.length > 0) {
+        const seen = new Set(eventTimelineLog.auras.map((a) => `${a.side}:${a.key}`));
+        for (const aura of extraAuras) {
+          const id = `${aura.side}:${aura.key}`;
+          if (seen.has(id)) continue;
+          seen.add(id);
+          eventTimelineLog.auras.push(aura);
+        }
+      }
     }
   }
 
@@ -719,5 +779,6 @@ export function estimateIncomingDps(
     unsimulatedEffects: skippedAbilities.length > 0 ? skippedAbilities : undefined,
     hitsToKill: hitDamage > 0 && playerHp > 0 ? Math.ceil(playerHp / hitDamage) : null,
     secondsToDeath,
+    timelineLog: eventTimelineLog,
   };
 }

@@ -1,0 +1,92 @@
+import { estimateIncomingDps } from "../estimateIncomingDps";
+import { createNoopMonsterIncomingDebuffEventSim } from "../monsterIncomingDebuffEventSim";
+import { simulateIncomingAutoAttackTimeline } from "../simulateIncomingAutoTimeline";
+import {
+  combatTestMonsterEntityPlain,
+  loadCombatTestG,
+  tankyPlayer as withTankyHp,
+} from "../testing/combatTestFixtures";
+
+describe("simulateIncomingAutoAttackTimeline recordTimeline", () => {
+  it("records auto casts and Hero HP drain", () => {
+    const result = simulateIncomingAutoAttackTimeline({
+      durationMs: 2000,
+      hitDamage: 50,
+      baseFrequency: 1,
+      playerHitFrequency: 0,
+      debuffSim: createNoopMonsterIncomingDebuffEventSim(),
+      playerHitDamage: 0,
+      recordTimeline: { playerHp: 200 },
+    });
+
+    expect(result.timelineLog).toBeDefined();
+    expect(result.timelineLog!.casts.some((c) => c.kind === "auto")).toBe(true);
+    const hp = result.timelineLog!.resources.find((r) => r.key === "player_hp");
+    expect(hp).toBeDefined();
+    expect(hp!.samples[0]?.value).toBe(200);
+    const last = hp!.samples[hp!.samples.length - 1];
+    expect(last?.value).toBeLessThan(200);
+  });
+
+  it("interleaves ability hits and ends the clock on Hero death", () => {
+    const result = simulateIncomingAutoAttackTimeline({
+      durationMs: 30_000,
+      hitDamage: 40,
+      baseFrequency: 1,
+      playerHitFrequency: 0,
+      debuffSim: createNoopMonsterIncomingDebuffEventSim(),
+      playerHitDamage: 0,
+      recordTimeline: {
+        playerHp: 100,
+        abilityHits: [{ key: "mability:zap", label: "Zap", damage: 80, intervalMs: 1000 }],
+      },
+    });
+
+    expect(result.timelineLog!.casts.some((c) => c.key === "mability:zap")).toBe(true);
+    expect(result.timelineLog!.durationMs).toBe(30_000);
+    const lastHp = result
+      .timelineLog!.resources.find((r) => r.key === "player_hp")!
+      .samples.slice(-1)[0];
+    expect(lastHp?.value).toBe(0);
+    const deathSample = result
+      .timelineLog!.resources.find((r) => r.key === "player_hp")!
+      .samples.find((s) => s.value === 0);
+    expect(deathSample?.tMs).toBeLessThan(30_000);
+  });
+});
+
+describe("estimateIncomingDps timelineLog", () => {
+  it("attaches a timelineLog in event mode", () => {
+    const G = loadCombatTestG();
+    const player = withTankyHp({
+      attack: 100,
+      frequency: 1,
+      damage_type: "physical" as const,
+      armor: 50,
+      resistance: 50,
+      hp: 800,
+    });
+    const monster = combatTestMonsterEntityPlain(G, "goo") ?? {
+      hp: 5000,
+      attack: 80,
+      frequency: 1,
+      damage_type: "physical" as const,
+      armor: 0,
+      resistance: 0,
+    };
+
+    const bd = estimateIncomingDps(monster, player, {
+      G,
+      mode: "event",
+      playerHitFrequency: 1,
+      classKey: "warrior",
+      playerLevel: 80,
+      durationMs: 5000,
+      rng: () => 0.5,
+    });
+
+    expect(bd.timelineLog).toBeDefined();
+    expect(bd.timelineLog!.casts.length).toBeGreaterThan(0);
+    expect(bd.timelineLog!.resources.some((r) => r.key === "player_hp")).toBe(true);
+  });
+});
