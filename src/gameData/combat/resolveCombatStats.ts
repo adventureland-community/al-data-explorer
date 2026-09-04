@@ -17,6 +17,7 @@ import { calculateAttackMpCost } from "./skillMpCost";
 import {
   SERVER_EVASION_CAP,
   SERVER_REFLECTION_CAP_DEFAULT,
+  SERVER_WINTERLAND_SPEED_MULT,
   scaleMonsterStatsByLevel,
   serverMonsterMpFromHp,
 } from "./serverCombatOverrides";
@@ -286,6 +287,10 @@ export function resolveCombatStatsFromLoadout(args: {
   }
   if (typeof stats.reflection === "number") {
     stats.reflection = Math.min(SERVER_REFLECTION_CAP_DEFAULT, Math.max(0, stats.reflection));
+  }
+  // After item map extras (iceskates.winterland): winterland hardcodes speed *= 0.95.
+  if (mapKey === "winterland" && typeof stats.speed === "number") {
+    stats.speed *= SERVER_WINTERLAND_SPEED_MULT;
   }
 
   return {

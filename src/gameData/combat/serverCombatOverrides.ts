@@ -117,6 +117,13 @@ export const SERVER_FIELDGEN_DAMPENED_MS = 2000;
 export const SERVER_ROGUE_STACK_MS = 10000;
 
 /**
+ * Server calculate_player_stats: `if (player.map == "winterland") player.speed *= 0.95`.
+ * Not present on G.maps.winterland.
+ * @see adventureland_mongodb node/server.js calculate_player_stats
+ */
+export const SERVER_WINTERLAND_SPEED_MULT = 0.95;
+
+/**
  * Server `process_game_data`: fill `G.monsters.*.charge` from speed when omitted.
  * Public data.json leaves charge unset on many monsters (e.g. tinyp escapist).
  * @see adventureland_mongodb js/old_common_functions.js process_game_data
