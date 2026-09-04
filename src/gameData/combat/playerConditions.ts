@@ -85,11 +85,16 @@ export function resolvePlayerConditionKeys(
     /** When true (default), include G.monsters[target].rbuff if present. */
     assumeMonsterRbuff?: boolean;
     targetMonsterKey?: string;
+    /** Warrior Hard Shell active (server player.s.hardshell → speed clamp + armor). */
+    assumeHardshell?: boolean;
   },
 ): string[] {
   const keys: string[] = [];
   if (assumeWithdrawal) {
     keys.push(elixirWithdrawalKey(G, gear.elixir?.name) ?? "withdrawal");
+  }
+  if (extras?.assumeHardshell && G.conditions?.hardshell) {
+    keys.push("hardshell");
   }
   const assumeRbuff = extras?.assumeMonsterRbuff !== false;
   if (assumeRbuff && extras?.targetMonsterKey) {

@@ -76,6 +76,7 @@ export function CombatSimOutgoingControls({
     skillInventory,
     potionSim,
     assumeWithdrawal,
+    assumeHardshell,
     assumePlayerInvincible,
     assumeMonsterRbuff,
     targetRbuffKey,
@@ -99,6 +100,7 @@ export function CombatSimOutgoingControls({
     setSkillInventory,
     setPotionSim,
     setAssumeWithdrawal,
+    setAssumeHardshell,
     setAssumePlayerInvincible,
     setAssumeMonsterRbuff,
     setPlayerGold,
@@ -120,7 +122,11 @@ export function CombatSimOutgoingControls({
   const fieldgenSkin = gConditionSkin(G, "dampened");
   const killBuffSkin = gConditionSkin(G, targetRbuffKey);
   const withdrawalSkin = gConditionSkin(G, "withdrawal");
+  const hardshellSkin = gConditionSkin(G, "hardshell");
   const invincibleSkin = gConditionSkin(G, "invincible");
+  const classKey = characterClass.className;
+  const showHardshell =
+    classKey === "warrior" && Boolean(G.skills?.hardshell && G.conditions?.hardshell);
   const skillConsumableSkin = gItemSkin(G, "shadowstone");
 
   const encounterBody = (
@@ -303,6 +309,20 @@ export function CombatSimOutgoingControls({
       >
         <CombatSimSkinOrGlyph skin={withdrawalSkin} fallback="WD" size={iconSize} />
       </CombatSimIconToggle>
+      {showHardshell && (
+        <CombatSimIconToggle
+          selected={assumeHardshell}
+          onToggle={() => setAssumeHardshell(!assumeHardshell)}
+          label={`Assume Hard Shell active (+${
+            (G.conditions?.hardshell as { armor?: number } | undefined)?.armor ?? 800
+          } armor · speed ${
+            (G.conditions?.hardshell as { set_speed?: number } | undefined)?.set_speed ?? 10
+          })`}
+          caption="Hardshell"
+        >
+          <CombatSimSkinOrGlyph skin={hardshellSkin} fallback="HS" size={iconSize} />
+        </CombatSimIconToggle>
+      )}
       <CombatSimIconToggle
         selected={assumePlayerInvincible}
         onToggle={() => setAssumePlayerInvincible(!assumePlayerInvincible)}

@@ -67,6 +67,7 @@ export type CombatSimOutgoingState = {
   skillInventory: string[];
   potionSim: PotionSimConfig;
   assumeWithdrawal: boolean;
+  assumeHardshell: boolean;
   assumePlayerInvincible: boolean;
   assumeMonsterRbuff: boolean;
   targetRbuffKey: string | null;
@@ -90,6 +91,7 @@ export type CombatSimOutgoingActions = {
   setSkillInventory: (items: string[]) => void;
   setPotionSim: (config: PotionSimConfig) => void;
   setAssumeWithdrawal: (value: boolean) => void;
+  setAssumeHardshell: (value: boolean) => void;
   setAssumePlayerInvincible: (value: boolean) => void;
   setAssumeMonsterRbuff: (value: boolean) => void;
   setPlayerGold: (gold: number) => void;
@@ -198,6 +200,8 @@ export function useCombatSimOutgoingState(args: UseCombatSimOutgoingStateArgs): 
   const [internalWithdrawal, setInternalWithdrawal] = useState(false);
   const assumeWithdrawal = withdrawalProp ?? internalWithdrawal;
   const setAssumeWithdrawal = onAssumeWithdrawalChange ?? setInternalWithdrawal;
+
+  const [assumeHardshell, setAssumeHardshell] = useState(false);
 
   const [internalPlayerInvincible, setInternalPlayerInvincible] = useState(false);
   const assumePlayerInvincible = invincibleProp ?? internalPlayerInvincible;
@@ -312,6 +316,7 @@ export function useCombatSimOutgoingState(args: UseCombatSimOutgoingStateArgs): 
       skillInventory,
       potionSim,
       assumeWithdrawal,
+      assumeHardshell,
       assumePlayerInvincible,
       assumeMonsterRbuff,
       targetRbuffKey,
@@ -336,6 +341,7 @@ export function useCombatSimOutgoingState(args: UseCombatSimOutgoingStateArgs): 
       skillInventory,
       potionSim,
       assumeWithdrawal,
+      assumeHardshell,
       assumePlayerInvincible,
       assumeMonsterRbuff,
       targetRbuffKey,
@@ -361,6 +367,7 @@ export function useCombatSimOutgoingState(args: UseCombatSimOutgoingStateArgs): 
       setSkillInventory,
       setPotionSim,
       setAssumeWithdrawal,
+      setAssumeHardshell,
       setAssumePlayerInvincible,
       setAssumeMonsterRbuff,
       setPlayerGold,
@@ -381,6 +388,7 @@ export function useCombatSimOutgoingState(args: UseCombatSimOutgoingStateArgs): 
       setSkillInventory,
       setPotionSim,
       setAssumeWithdrawal,
+      setAssumeHardshell,
       setAssumePlayerInvincible,
       setPlayerGold,
       setTargetStripConditionCount,

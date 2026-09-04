@@ -21,6 +21,7 @@ import {
   fearSpeedFlatReduction,
   finalizeServerPlayerSpeed,
   scaleMonsterStatsByLevel,
+  serverHardshellSetSpeed,
   serverMonsterMpFromHp,
 } from "./serverCombatOverrides";
 import { applyPlayerInvincibleAttackMult } from "./playerInvincible";
@@ -319,6 +320,10 @@ export function resolveCombatStatsFromLoadout(args: {
   // After item map extras (iceskates.winterland): winterland hardcodes speed *= 0.95.
   if (mapKey === "winterland" && typeof stats.speed === "number") {
     stats.speed *= SERVER_WINTERLAND_SPEED_MULT;
+  }
+  // Server: stand || hardshell → speed = 10 (after fear/winterland; before floor).
+  if (playerConditions?.includes("hardshell") && typeof stats.speed === "number") {
+    stats.speed = serverHardshellSetSpeed(G);
   }
   // Server calculate_player_stats: round(max(5, speed)) after map/fear/stand clamps.
   if (typeof stats.speed === "number") {

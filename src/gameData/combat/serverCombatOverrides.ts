@@ -135,6 +135,21 @@ export function finalizeServerPlayerSpeed(speed: number): number {
 }
 
 /**
+ * Server calculate_player_stats: `if (player.p.stand || player.s.hardshell) player.speed = 10`.
+ * G.conditions.hardshell.set_speed is 10; prefer G when present.
+ * @see adventureland_mongodb node/server.js calculate_player_stats
+ */
+export const SERVER_HARDSHELL_SPEED_FALLBACK = 10;
+
+/** Absolute speed while Hard Shell is active (server clamp; G set_speed when present). */
+export function serverHardshellSetSpeed(G: {
+  conditions?: Record<string, { set_speed?: number } | undefined>;
+}): number {
+  const setSpeed = G.conditions?.hardshell?.set_speed;
+  return typeof setSpeed === "number" ? setSpeed : SERVER_HARDSHELL_SPEED_FALLBACK;
+}
+
+/**
  * Server calculate_player_stats fear speed table (not in G):
  * `sredux = [0, 20, 40, 70, 80, 90, 100]; player.speed -= sredux[min(len-1, fear)]`.
  * Applied before winterland ×0.95 and the speed floor/round.

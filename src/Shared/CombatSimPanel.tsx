@@ -240,6 +240,7 @@ function computeBreakdown(args: {
   assumeConsumables: boolean;
   potionSim: PotionSimConfig;
   assumeWithdrawal: boolean;
+  assumeHardshell: boolean;
   assumePlayerInvincible: boolean;
   assumeMonsterRbuff: boolean;
   assumeMshield?: boolean;
@@ -268,6 +269,7 @@ function computeBreakdown(args: {
     assumeConsumables,
     potionSim,
     assumeWithdrawal,
+    assumeHardshell,
     assumePlayerInvincible,
     assumeMonsterRbuff,
     assumeMshield,
@@ -292,6 +294,7 @@ function computeBreakdown(args: {
     playerConditions: resolvePlayerConditionKeys(G, gear, assumeWithdrawal, {
       assumeMonsterRbuff,
       targetMonsterKey,
+      assumeHardshell,
     }),
     mapKey,
     assumePlayerInvincible,
@@ -313,6 +316,7 @@ function computeBreakdown(args: {
           playerConditions: resolvePlayerConditionKeys(G, gear, assumeWithdrawal, {
             assumeMonsterRbuff,
             targetMonsterKey,
+            assumeHardshell,
           }),
           mapKey,
           assumePlayerInvincible,
@@ -514,6 +518,7 @@ export function CombatSimPanel({
     assumeConsumables,
     potionSim,
     assumeWithdrawal,
+    assumeHardshell,
     assumePlayerInvincible,
     assumeMonsterRbuff,
     skillInventory,
@@ -536,6 +541,7 @@ export function CombatSimPanel({
       playerConditions: resolvePlayerConditionKeys(G, gear, assumeWithdrawal, {
         assumeMonsterRbuff,
         targetMonsterKey: targetMonster,
+        assumeHardshell,
       }),
       mapKey,
       assumePlayerInvincible,
@@ -556,6 +562,7 @@ export function CombatSimPanel({
       playerConditions: resolvePlayerConditionKeys(G, gear, assumeWithdrawal, {
         assumeMonsterRbuff,
         targetMonsterKey: targetMonster,
+        assumeHardshell,
       }),
       mapKey,
       assumePlayerInvincible,
@@ -567,6 +574,7 @@ export function CombatSimPanel({
     G,
     level,
     assumeWithdrawal,
+    assumeHardshell,
     assumePlayerInvincible,
     assumeMonsterRbuff,
     targetMonster,
@@ -605,6 +613,7 @@ export function CombatSimPanel({
       assumeConsumables,
       potionSim,
       assumeWithdrawal,
+      assumeHardshell,
       assumePlayerInvincible,
       assumeMonsterRbuff,
       assumeMshield,
@@ -638,6 +647,7 @@ export function CombatSimPanel({
     assumeConsumables,
     potionSim,
     assumeWithdrawal,
+    assumeHardshell,
     assumePlayerInvincible,
     assumeMonsterRbuff,
     assumeMshield,
@@ -769,6 +779,7 @@ export function CombatSimPanel({
         assumeConsumables,
         potionSim,
         assumeWithdrawal,
+        assumeHardshell,
         assumePlayerInvincible,
         assumeMonsterRbuff,
         assumeMshield,
