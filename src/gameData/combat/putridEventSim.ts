@@ -1,5 +1,6 @@
 import type { CustomGData } from "../../GDataContext";
-import { conditionDebuffLine } from "./gConditions";
+import { conditionDebuffLine, conditionIncDmgAmp } from "./gConditions";
+import { incDmgAmpMult } from "./hitModifiers";
 import type { MonsterAbilityDef } from "./monsterAbilityIncoming";
 import {
   applyPutridOnProcHit,
@@ -13,6 +14,10 @@ export type PutridEventSim = {
   onProcHit: (t: number, procs: boolean) => void;
   frequencyMultiplier: (t: number) => number;
   attackMultiplier: (t: number) => number;
+  /** Player takes +incdmgamp while putrid cursed is up (Incoming parity). */
+  incDmgAmpMultiplierAt: (t: number) => number;
+  /** True while G.conditions.cursed window from putrid is open. */
+  isCursedAt: (t: number) => boolean;
   debuffLines: (G: CustomGData) => { key: string; label: string; detail: string }[];
 };
 
@@ -40,6 +45,7 @@ export function createPutridEventSim(
   if (!state) return null;
 
   const procCounts: Record<string, number> = {};
+  const cursedAmp = conditionIncDmgAmp(G, "cursed");
 
   return {
     onProcHit(t, procs) {
@@ -51,6 +57,12 @@ export function createPutridEventSim(
     },
     attackMultiplier(t) {
       return putridOutgoingMultipliersAt(G, state, t).attackMultiplier;
+    },
+    isCursedAt(t) {
+      return t < state.cursedUntil;
+    },
+    incDmgAmpMultiplierAt(t) {
+      return t < state.cursedUntil && cursedAmp > 0 ? incDmgAmpMult({ incdmgamp: cursedAmp }) : 1;
     },
     debuffLines(simG) {
       return buildPutridDebuffLines(simG, state, procCounts);

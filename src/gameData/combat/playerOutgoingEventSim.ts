@@ -15,6 +15,9 @@ export type PlayerOutgoingEventSim = {
   multipliersAt: (t: number) => PlayerOutgoingDebuffMultipliers;
   /** Server: info.procs hits vs target.a.putrid. */
   onProcHit: (t: number, procs: boolean) => void;
+  /** Player incdmgamp while putrid cursed is up (monster→player hits). */
+  incDmgAmpMultiplierAt: (t: number) => number;
+  isCursedAt: (t: number) => boolean;
   debuffLines: (G: CustomGData) => { key: string; label: string; detail: string }[];
 };
 
@@ -64,6 +67,12 @@ export function createPlayerOutgoingEventSim(
     },
     onProcHit(t, procs) {
       putrid?.onProcHit(t, procs);
+    },
+    incDmgAmpMultiplierAt(t) {
+      return putrid?.incDmgAmpMultiplierAt(t) ?? 1;
+    },
+    isCursedAt(t) {
+      return putrid?.isCursedAt(t) ?? false;
     },
     multipliersAt(t) {
       const putridFreq = putrid?.frequencyMultiplier(t) ?? 1;

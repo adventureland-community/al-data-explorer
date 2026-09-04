@@ -135,6 +135,90 @@ describe("monster on-hit player debuffs (putrid)", () => {
     });
     expect(vsPurple.totalDps).toBeLessThan(baseline.totalDps);
   });
+
+  it("event Outgoing amplifies monster→player HP drain while putrid cursed", () => {
+    expect(G.conditions.cursed.incdmgamp).toBe(20);
+    const bruiser = {
+      ...monsterToCombatEntityFromG(G, G.monsters.gpurplepro),
+      attack: 400,
+      frequency: 1,
+      damage_type: "physical" as const,
+      hp: 1_000_000,
+    };
+    const opts = {
+      classKey: "warrior" as const,
+      playerLevel: 80,
+      mode: "event" as const,
+      durationMs: 10_000,
+      useSkillRotation: false,
+      monsterAttackFrequency: 1,
+      playerMp: stats.mp,
+      playerAttackMpCost: stats.mp_cost,
+      rng: () => 0.5,
+    };
+    const withPutrid = estimateTotalDps(stats, bruiser, G, gear, {
+      ...opts,
+      targetMonsterKey: "gpurplepro",
+      monsterAbilities: G.monsters.gpurplepro.abilities,
+    });
+    const without = estimateTotalDps(stats, bruiser, G, gear, {
+      ...opts,
+      targetMonsterKey: "goo",
+      monsterAbilities: {},
+    });
+    expect(withPutrid.debuffLines?.some((l) => l.key === "cursed")).toBe(true);
+    const hpAt = (bd: typeof withPutrid, tMs: number) => {
+      const samples = bd.timelineLog?.resources.find((r) => r.key === "player_hp")?.samples ?? [];
+      let best = samples[0];
+      for (const s of samples) {
+        if (s.tMs <= tMs) best = s;
+      }
+      return best?.value ?? 0;
+    };
+    expect(hpAt(withPutrid, 8000)).toBeLessThan(hpAt(without, 8000));
+  });
+
+  it("event Outgoing applies curse_aura incdmgamp on monster→player hits", () => {
+    expect(G.conditions.cursed.incdmgamp).toBe(20);
+    const a8 = {
+      ...monsterToCombatEntityFromG(G, G.monsters.a8),
+      attack: 400,
+      frequency: 1,
+      damage_type: "magical" as const,
+      hp: 1_000_000,
+    };
+    const opts = {
+      classKey: "warrior" as const,
+      playerLevel: 80,
+      mode: "event" as const,
+      durationMs: 6_000,
+      useSkillRotation: false,
+      monsterAttackFrequency: 1,
+      playerMp: stats.mp,
+      playerAttackMpCost: stats.mp_cost,
+      rng: () => 0.5,
+    };
+    const withAura = estimateTotalDps(stats, a8, G, gear, {
+      ...opts,
+      targetMonsterKey: "a8",
+      monsterAbilities: G.monsters.a8.abilities,
+    });
+    const without = estimateTotalDps(stats, a8, G, gear, {
+      ...opts,
+      targetMonsterKey: "goo",
+      monsterAbilities: {},
+    });
+    expect(withAura.timelineLog?.auras.some((a) => a.key === "cursed")).toBe(true);
+    const hpAt = (bd: typeof withAura, tMs: number) => {
+      const samples = bd.timelineLog?.resources.find((r) => r.key === "player_hp")?.samples ?? [];
+      let best = samples[0];
+      for (const s of samples) {
+        if (s.tMs <= tMs) best = s;
+      }
+      return best?.value ?? 0;
+    };
+    expect(hpAt(withAura, 5000)).toBeLessThan(hpAt(without, 5000));
+  });
 });
 
 describe("monster poisonous attack → player poisoned", () => {

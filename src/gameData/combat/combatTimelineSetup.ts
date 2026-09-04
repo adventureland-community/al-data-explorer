@@ -17,6 +17,7 @@ import {
   sugarrushFrequencyBonus,
   sugarrushAttackMpCostDelta,
   conditionDurationMs,
+  conditionIncDmgAmp,
 } from "./gConditions";
 import { createWovenStackState, applyWovenProc } from "./wovenStackEventSim";
 import { createChargeBuffEventSim } from "./chargeBuffEventSim";
@@ -631,6 +632,13 @@ export function buildCombatTimelineRun(
     durationMs,
   });
   const baseTargetAmpMult = incDmgAmpMult(target);
+  const auraPlayerCondKeys = collectMonsterAuraPlayerConditionKeys(G, mergedMonsterAbilities);
+  let auraIncDmgAmpBonus = 0;
+  for (const key of auraPlayerCondKeys) {
+    auraIncDmgAmpBonus += conditionIncDmgAmp(G, key);
+  }
+  const auraHasCursed = auraPlayerCondKeys.includes("cursed");
+  const cursedIncDmgAmp = conditionIncDmgAmp(G, "cursed");
 
   const liveIncomingPlayerAt =
     isEventMode && (source.hp ?? 0) > 0
@@ -643,11 +651,17 @@ export function buildCombatTimelineRun(
           const armorAdd = selfBuffArmorAddAt(tickState, tMs);
           const resistanceAdd = selfBuffResistanceAddAt(tickState, tMs);
           const evasionAdd = selfBuffEvasionAddAt(tickState, tMs);
+          let incdmgamp = (source.incdmgamp ?? 0) + auraIncDmgAmpBonus;
+          // Putrid cursed shares G.conditions.cursed with curse_aura — do not double-count.
+          if (!auraHasCursed && playerOutgoingEvent?.isCursedAt(tMs)) {
+            incdmgamp += cursedIncDmgAmp;
+          }
           return {
             armor: Math.max(0, (source.armor ?? 0) + armorAdd),
             resistance: Math.max(0, (source.resistance ?? 0) + resistanceAdd),
             evasion: Math.min(SERVER_EVASION_CAP, Math.max(0, (source.evasion ?? 0) + evasionAdd)),
             reflection,
+            incdmgamp: incdmgamp > 0 ? incdmgamp : undefined,
             hp: source.hp,
           };
         }
