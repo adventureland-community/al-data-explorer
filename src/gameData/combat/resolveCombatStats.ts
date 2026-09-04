@@ -314,6 +314,14 @@ export function resolveCombatStatsFromLoadout(args: {
     stats.speed = finalizeServerPlayerSpeed(stats.speed);
   }
 
+  // Server: round attack/heal/hp/mp/range/mp_cost/resistance/armor (attack/heal/mp_cost already).
+  for (const key of ["armor", "resistance", "hp", "mp", "range"] as const) {
+    const value = stats[key];
+    if (typeof value === "number") {
+      stats[key] = Math.round(value);
+    }
+  }
+
   return {
     ...(stats as PlayerStatBucket),
     attack,
