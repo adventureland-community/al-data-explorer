@@ -80,4 +80,26 @@ describe("combatTimelineMonsterAbilityHits", () => {
     expect(endWith).toBeLessThan(endWithout);
     expect(withAbilities.timelineLog?.casts.some((c) => c.key === "mability:zap")).toBe(true);
   });
+
+  it("applies player burned DoT from multi_burn ability hits", () => {
+    const mage = G.monsters.xmagefi;
+    const monster = monsterToCombatEntityFromG(G, mage);
+    const schedules = buildTimelineMonsterAbilityHitSchedules(G, mage.abilities, monster, player);
+    const burnHit = schedules.find((r) => r.key === "mability:multi_burn");
+    expect(burnHit?.conditionKey).toBe("burned");
+    const tick = baseTimelineTickState({
+      playerHpMax: 200_000,
+      playerHpRemaining: 200_000,
+      timelinePlayerHpMax: 200_000,
+      timelineAuras: createTimelineAuraBook(),
+      timelineEvents: [],
+      playerBurns: [],
+    });
+    processDueTimelineMonsterAbilityHits(0, tick, { monsterAbilityHitSchedules: schedules }, G, {
+      rng: () => 0,
+      playerTarget: player,
+    });
+    expect(tick.playerBurns.length).toBeGreaterThan(0);
+    expect(tick.playerBurns[0]?.intensity).toBeGreaterThan(0);
+  });
 });

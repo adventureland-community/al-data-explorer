@@ -1,4 +1,5 @@
 import type { CustomGData } from "../../GDataContext";
+import { applyBurnProc } from "./conditionModel";
 import { applyPlayerHpDelta } from "./combatTimelineHp";
 import { applyTimelineAura, pushTimelineEvent } from "./combatTimelineEvents";
 import type { CombatTimelineLoopSched } from "./combatTimelineSimResult";
@@ -11,6 +12,7 @@ import {
 } from "./monsterAbilityIncoming";
 import type { CombatEntity } from "./types";
 import type { HitDamageTarget } from "./estimateHitDamage";
+import type { HitTarget } from "./hitModifiers";
 
 export type TimelineMonsterAbilityHitSchedule = {
   key: string;
@@ -81,15 +83,21 @@ export function nextTimelineMonsterAbilityHitAt(
 /**
  * Apply due monster ability hits to player HP and Timeline cast/aura log.
  * Matches formulation Incoming ability DPS cadence (expected damage per cast).
+ * Applies burned DoT stacks when the ability condition is burned.
  */
 export function processDueTimelineMonsterAbilityHits(
   tMs: number,
   tickState: TimelineTickState,
   sched: Pick<CombatTimelineLoopSched, "monsterAbilityHitSchedules">,
   G: CustomGData,
+  opts?: {
+    rng?: () => number;
+    playerTarget?: HitTarget & { hp?: number };
+  },
 ): void {
   const schedules = sched.monsterAbilityHitSchedules;
   if (!schedules || schedules.length === 0) return;
+  const rng = opts?.rng ?? (() => 0);
 
   for (const row of schedules) {
     while (tMs >= row.nextAt) {
@@ -113,6 +121,19 @@ export function processDueTimelineMonsterAbilityHits(
           "player",
           row.nextAt,
           row.nextAt + row.conditionDurationMs,
+        );
+      }
+      if (row.conditionKey === "burned" && row.damage > 0) {
+        const playerTarget = opts?.playerTarget ?? {
+          hp: tickState.playerHpRemaining,
+        };
+        tickState.playerBurns = applyBurnProc(
+          tickState.playerBurns,
+          row.damage,
+          false,
+          { ...playerTarget, hp: tickState.playerHpRemaining },
+          G,
+          rng,
         );
       }
       row.nextAt += row.cooldownMs;

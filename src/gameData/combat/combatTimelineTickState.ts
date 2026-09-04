@@ -47,6 +47,8 @@ export type TimelineTickState = {
   goldRemaining?: number;
   goldSpentTotal: number;
   burns: ActiveBurn[];
+  /** Burn DoTs on the player from monster ability hits (multi_burn, etc.). */
+  playerBurns: ActiveBurn[];
   fixedDots: ActiveFixedDot[];
   sugarrushUntil: number;
   abilityTotals: Record<string, number>;

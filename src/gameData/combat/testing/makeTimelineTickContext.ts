@@ -110,6 +110,7 @@ export function baseTimelineTickState(
     splashMpRemaining: [],
     goldSpentTotal: 0,
     burns: [],
+    playerBurns: [],
     fixedDots: [],
     sugarrushUntil: 0,
     abilityTotals: {},

@@ -99,7 +99,10 @@ export function runCombatTimelineLoop(sim: CombatTimelineSimResult): void {
     );
     processDueTimelineMonsterHeals(loop.t, tickState, loop, totals, targetMaxHp);
     processDueTimelineMonsterDegens(loop.t, tickState, loop, totals);
-    processDueTimelineMonsterAbilityHits(loop.t, tickState, loop, G);
+    processDueTimelineMonsterAbilityHits(loop.t, tickState, loop, G, {
+      rng: loop.rng,
+      playerTarget: sim.source,
+    });
 
     tickCtx.forcePoison = loop.poisonousSchedule != null && loop.t < loop.poisonousUntil;
     processTimelineSkillCasts(loop.t, tickState, tickCtx);
@@ -128,6 +131,17 @@ export function runCombatTimelineLoop(sim: CombatTimelineSimResult): void {
       const burnedLabel = G.conditions?.burned?.name ?? "Burned";
       const burnEnd = loop.t + Math.max(stepMs, ...tickState.burns.map((b) => b.msRemaining), 0);
       applyTimelineAura(tickState.timelineAuras, "burned", burnedLabel, "target", loop.t, burnEnd);
+      noteTimelineAuraTick(tickState.timelineAuras, "burned", loop.t);
+    }
+
+    const playerBurnTick = tickBurnDoTs(tickState.playerBurns, stepMs);
+    tickState.playerBurns = playerBurnTick.burns;
+    if (playerBurnTick.damage > 0) {
+      applyPlayerHpDelta(tickState, -playerBurnTick.damage);
+      const burnedLabel = G.conditions?.burned?.name ?? "Burned";
+      const burnEnd =
+        loop.t + Math.max(stepMs, ...tickState.playerBurns.map((b) => b.msRemaining), 0);
+      applyTimelineAura(tickState.timelineAuras, "burned", burnedLabel, "player", loop.t, burnEnd);
       noteTimelineAuraTick(tickState.timelineAuras, "burned", loop.t);
     }
 

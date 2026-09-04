@@ -422,6 +422,7 @@ export function buildCombatTimelineRun(
     goldRemaining: goldRemainingStart,
     goldSpentTotal: 0,
     burns: [],
+    playerBurns: [],
     fixedDots: [],
     sugarrushUntil: 0,
     abilityTotals: {},
