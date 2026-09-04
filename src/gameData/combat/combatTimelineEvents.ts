@@ -322,3 +322,19 @@ export function damageDealtUpTo(log: CombatTimelineLog, tMs: number): number {
   }
   return sum;
 }
+
+/**
+ * Map a click on the timeline track (excluding the label column) to fight time.
+ * `trackLeft`/`trackWidth` are the track element's bounding rect in the same
+ * coordinate space as `clientX`.
+ */
+export function timelineSeekMsFromClick(
+  clientX: number,
+  trackLeft: number,
+  trackWidth: number,
+  durationMs: number,
+): number {
+  if (!(durationMs > 0) || !(trackWidth > 0)) return 0;
+  const ratio = Math.min(1, Math.max(0, (clientX - trackLeft) / trackWidth));
+  return ratio * durationMs;
+}

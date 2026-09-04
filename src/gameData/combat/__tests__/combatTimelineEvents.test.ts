@@ -10,6 +10,7 @@ import {
   pushTimelineEvent,
   recentCastsAt,
   sampleResourceAt,
+  timelineSeekMsFromClick,
   type CombatTimelineEvent,
 } from "../combatTimelineEvents";
 import { estimateTotalDps, monsterToCombatEntity, resolveCombatStatsFromLoadout } from "../index";
@@ -96,6 +97,13 @@ describe("combatTimelineEvents", () => {
     });
     expect(lanes.map((l) => l.kind)).toEqual(["resource", "cast", "cast", "aura"]);
     expect(lanes[1].key).toBe("auto");
+  });
+
+  it("maps timeline track clicks to fight time", () => {
+    expect(timelineSeekMsFromClick(50, 0, 100, 10_000)).toBe(5_000);
+    expect(timelineSeekMsFromClick(-10, 0, 100, 10_000)).toBe(0);
+    expect(timelineSeekMsFromClick(200, 0, 100, 10_000)).toBe(10_000);
+    expect(timelineSeekMsFromClick(75, 50, 100, 8_000)).toBe(2_000);
   });
 
   it("event sim breakdown includes casts and auras in timelineLog", () => {

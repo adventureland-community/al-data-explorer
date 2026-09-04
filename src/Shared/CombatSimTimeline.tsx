@@ -1,11 +1,15 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Box, Slider, Stack, Typography } from "@mui/material";
 
 import type { CustomGData } from "../GDataContext";
 import type { CombatTimelineLog, TimelineLane } from "../gameData/combat/combatTimelineEvents";
-import { buildTimelineLanes } from "../gameData/combat/combatTimelineEvents";
+import {
+  buildTimelineLanes,
+  timelineSeekMsFromClick,
+} from "../gameData/combat/combatTimelineEvents";
 import { resolveResultsRowSkin } from "../gameData/combat/combatSimSettingsSkins";
 import { SkinImage } from "../ItemImage";
+import { formatFightLogTime } from "./combatSimResultsModel";
 
 const LABEL_W = 132;
 const RULER_H = 28;
@@ -30,6 +34,7 @@ const COLORS = {
   skill: "#5b8def",
   miss: "#e05555",
   section: "rgba(255,255,255,0.38)",
+  playhead: "rgba(255, 214, 102, 0.95)",
 };
 
 function laneSkinKey(lane: TimelineLane): string {
@@ -79,12 +84,28 @@ function LaneLabel({ G, lane }: { G: CustomGData; lane: TimelineLane }) {
 
 /**
  * WowSims-style rotation timeline: resource row, cast markers, aura duration bars.
- * One event-sim iteration (same contract as mop detailed_results/timeline.tsx).
+ * Optional controlled playhead (Replay) or local click-to-seek (Timeline tab).
  */
-export function CombatSimTimeline({ G, log }: { G: CustomGData; log: CombatTimelineLog }) {
+export function CombatSimTimeline({
+  G,
+  log,
+  playheadMs,
+  onPlayheadChange,
+  showZoom = true,
+}: {
+  G: CustomGData;
+  log: CombatTimelineLog;
+  /** Controlled playhead time (ms). When omitted, click-to-seek uses local state. */
+  playheadMs?: number;
+  onPlayheadChange?: (tMs: number) => void;
+  showZoom?: boolean;
+}) {
   const [pxPerSec, setPxPerSec] = useState(PX_PER_SEC_DEFAULT);
+  const [localPlayhead, setLocalPlayhead] = useState(0);
+  const trackRef = useRef<HTMLDivElement | null>(null);
   const duration = Math.max(log.durationMs, 1);
   const widthPx = Math.max(420, (duration / 1000) * pxPerSec);
+  const tMs = playheadMs ?? localPlayhead;
   const lanes = useMemo(() => buildTimelineLanes(log), [log]);
   const sections = useMemo(() => {
     const out: { section: string; lane: typeof lanes[number] }[] = [];
@@ -114,6 +135,15 @@ export function CombatSimTimeline({ G, log }: { G: CustomGData; log: CombatTimel
     return marks;
   }, [duration]);
 
+  const seekAtClientX = (clientX: number) => {
+    const el = trackRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const next = timelineSeekMsFromClick(clientX, rect.left, rect.width, duration);
+    if (onPlayheadChange) onPlayheadChange(next);
+    else setLocalPlayhead(next);
+  };
+
   if (lanes.length === 0) {
     return (
       <Typography variant="body2" color="text.secondary" sx={{ py: 2 }}>
@@ -121,6 +151,8 @@ export function CombatSimTimeline({ G, log }: { G: CustomGData; log: CombatTimel
       </Typography>
     );
   }
+
+  const playheadLeft = LABEL_W + (tMs / duration) * widthPx;
 
   return (
     <Stack spacing={1.25}>
@@ -136,21 +168,26 @@ export function CombatSimTimeline({ G, log }: { G: CustomGData; log: CombatTimel
         <Typography variant="caption" color="text.secondary">
           One iteration · {log.casts.length} casts · {log.auras.length} auras ·{" "}
           {(duration / 1000).toFixed(0)}s
+          {tMs > 0 || playheadMs != null
+            ? ` · playhead ${formatFightLogTime(tMs)}`
+            : " · click track to seek"}
         </Typography>
-        <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, minWidth: 200 }}>
-          <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: "nowrap" }}>
-            Zoom
-          </Typography>
-          <Slider
-            size="small"
-            value={pxPerSec}
-            min={PX_PER_SEC_MIN}
-            max={PX_PER_SEC_MAX}
-            onChange={(_, v) => setPxPerSec(v as number)}
-            sx={{ width: 120 }}
-            aria-label="Timeline zoom"
-          />
-        </Box>
+        {showZoom ? (
+          <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, minWidth: 200 }}>
+            <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: "nowrap" }}>
+              Zoom
+            </Typography>
+            <Slider
+              size="small"
+              value={pxPerSec}
+              min={PX_PER_SEC_MIN}
+              max={PX_PER_SEC_MAX}
+              onChange={(_, v) => setPxPerSec(v as number)}
+              sx={{ width: 120 }}
+              aria-label="Timeline zoom"
+            />
+          </Box>
+        ) : null}
       </Box>
 
       <Box
@@ -176,7 +213,21 @@ export function CombatSimTimeline({ G, log }: { G: CustomGData; log: CombatTimel
             <Box
               sx={{ width: LABEL_W, flexShrink: 0, borderRight: `1px solid ${COLORS.border}` }}
             />
-            <Box sx={{ position: "relative", width: widthPx, height: "100%" }}>
+            <Box
+              ref={trackRef}
+              onClick={(e) => seekAtClientX(e.clientX)}
+              sx={{
+                position: "relative",
+                width: widthPx,
+                height: "100%",
+                cursor: "pointer",
+              }}
+              role="slider"
+              aria-label="Timeline playhead"
+              aria-valuemin={0}
+              aria-valuemax={duration}
+              aria-valuenow={tMs}
+            >
               {secondMarks.map((s) => (
                 <Box
                   key={s}
@@ -187,6 +238,7 @@ export function CombatSimTimeline({ G, log }: { G: CustomGData; log: CombatTimel
                     bottom: 0,
                     borderLeft: `1px solid ${COLORS.border}`,
                     pl: 0.5,
+                    pointerEvents: "none",
                   }}
                 >
                   <Typography
@@ -241,7 +293,15 @@ export function CombatSimTimeline({ G, log }: { G: CustomGData; log: CombatTimel
                   }}
                 >
                   <LaneLabel G={G} lane={lane} />
-                  <Box sx={{ position: "relative", width: widthPx, height: "100%" }}>
+                  <Box
+                    onClick={(e) => seekAtClientX(e.clientX)}
+                    sx={{
+                      position: "relative",
+                      width: widthPx,
+                      height: "100%",
+                      cursor: "pointer",
+                    }}
+                  >
                     {lane.kind === "resource" &&
                       lane.samples.map((sample, i) => {
                         const next = lane.samples[i + 1];
@@ -266,6 +326,7 @@ export function CombatSimTimeline({ G, log }: { G: CustomGData; log: CombatTimel
                               bgcolor: COLORS.mp,
                               opacity: 0.85,
                               borderRadius: "1px 1px 0 0",
+                              pointerEvents: "none",
                             }}
                           />
                         );
@@ -300,6 +361,7 @@ export function CombatSimTimeline({ G, log }: { G: CustomGData; log: CombatTimel
                               bgcolor: color,
                               border: "1px solid rgba(0,0,0,0.35)",
                               boxShadow: "0 0 0 1px rgba(255,255,255,0.12)",
+                              pointerEvents: "none",
                             }}
                           />
                         );
@@ -312,7 +374,7 @@ export function CombatSimTimeline({ G, log }: { G: CustomGData; log: CombatTimel
                         return (
                           <Box
                             key={`${win.startMs}-${win.endMs}`}
-                            sx={{ position: "absolute", inset: 0 }}
+                            sx={{ position: "absolute", inset: 0, pointerEvents: "none" }}
                           >
                             <Box
                               title={`${lane.label} ${(win.startMs / 1000).toFixed(1)}s–${(
@@ -350,6 +412,22 @@ export function CombatSimTimeline({ G, log }: { G: CustomGData; log: CombatTimel
               </Box>
             );
           })}
+
+          {/* Playhead spans ruler + lanes (sticky over scroll). */}
+          <Box
+            sx={{
+              position: "absolute",
+              top: 0,
+              bottom: 0,
+              left: playheadLeft,
+              width: 2,
+              marginLeft: "-1px",
+              bgcolor: COLORS.playhead,
+              boxShadow: "0 0 6px rgba(255,214,102,0.55)",
+              pointerEvents: "none",
+              zIndex: 3,
+            }}
+          />
         </Box>
       </Box>
     </Stack>

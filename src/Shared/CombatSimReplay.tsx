@@ -23,6 +23,7 @@ import {
 } from "../gameData/combat/combatTimelineEvents";
 import { resolveResultsRowSkin } from "../gameData/combat/combatSimSettingsSkins";
 import { SkinImage } from "../ItemImage";
+import { CombatSimTimeline } from "./CombatSimTimeline";
 
 const SPEEDS = [0.25, 0.5, 1, 2, 4] as const;
 
@@ -192,6 +193,17 @@ export function CombatSimReplay({ G, log }: { G: CustomGData; log: CombatTimelin
         onChange={(_, v) => {
           setPlaying(false);
           setTMs(v as number);
+        }}
+      />
+
+      <CombatSimTimeline
+        G={G}
+        log={log}
+        playheadMs={tMs}
+        showZoom
+        onPlayheadChange={(next) => {
+          setPlaying(false);
+          setTMs(next);
         }}
       />
 
