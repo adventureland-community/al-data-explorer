@@ -14,7 +14,7 @@ import {
   type EscapistContext,
   type ProjectileGear,
 } from "./projectileAttacks";
-import { mergeMonsterAbilities } from "./serverCombatOverrides";
+import { mergeMonsterAbilities, SERVER_FIELDGEN_DAMPENED_MS } from "./serverCombatOverrides";
 
 /** Estimated chase/re-engage time after warp_on_hit / escapist port (server has no fixed constant). */
 export const WARP_ON_HIT_REPOSITION_MS = 2000;
@@ -312,12 +312,17 @@ export function resolveMonsterChaseUptime(
 
   const debuffLines: MonsterChaseUptimeResult["debuffLines"] = [];
   if (input.assumeFieldgenDampening) {
+    const pulseDetail = `${(SERVER_FIELDGEN_DAMPENED_MS / 1000).toFixed(
+      1,
+    )}s pulse (server; G.dampened is ${(
+      (input.G.conditions?.dampened?.duration ?? 300) / 1000
+    ).toFixed(1)}s)`;
     if (targetIsEscapist(input.G, input.targetMonsterKey)) {
       debuffLines.push(
         conditionDebuffLine(
           input.G,
           "dampened",
-          "fieldgen0 within 300 range — escapist port suppressed",
+          `fieldgen0 within 300 range — escapist port suppressed · ${pulseDetail}`,
         ),
       );
     } else if (mergedMonsterAbilities?.warpstomp) {
@@ -325,7 +330,7 @@ export function resolveMonsterChaseUptime(
         conditionDebuffLine(
           input.G,
           "dampened",
-          "fieldgen0 within 300 range — warpstomp suppressed",
+          `fieldgen0 within 300 range — warpstomp suppressed · ${pulseDetail}`,
         ),
       );
     }

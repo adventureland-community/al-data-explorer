@@ -52,7 +52,7 @@ import {
   buildTimelineMonsterHealSchedules,
 } from "./combatTimelineMonsterHeal";
 import { buildTimelineMonsterAbilityHitSchedules } from "./combatTimelineMonsterAbilityHits";
-import { mergeMonsterAbilities } from "./serverCombatOverrides";
+import { mergeMonsterAbilities, SERVER_FIELDGEN_DAMPENED_MS } from "./serverCombatOverrides";
 import { resolveOutgoingPlayerReflection } from "./outgoingPlayerReflection";
 import {
   buildEscapistContext,
@@ -68,6 +68,7 @@ import {
 } from "./fearAndSneak";
 import { collectMergedTimedSkills } from "./mergedTimedSkills";
 import { collectRotationProccingSkillLines } from "./rotationProccingHits";
+import { targetShowsFieldgenDampening } from "./projectileAttacks";
 import type { CombatEntity } from "./types";
 import type { OutgoingCombatSource, TotalDpsOptions } from "./totalDpsTypes";
 
@@ -468,6 +469,21 @@ export function buildCombatTimelineRun(
   for (const condKey of collectMonsterAuraPlayerConditionKeys(G, mergedMonsterAbilities)) {
     const label = G.conditions?.[condKey as keyof typeof G.conditions]?.name ?? condKey;
     applyTimelineAura(tickState.timelineAuras, condKey, label, "player", 0, durationMs);
+  }
+  // Server fieldgen0 within 300: dampened on the monster (escapist/warpstomp skip). Continuous assume → full fight.
+  if (
+    options?.assumeFieldgenDampening &&
+    targetShowsFieldgenDampening(G, options?.targetMonsterKey)
+  ) {
+    const dampLabel = G.conditions?.dampened?.name ?? "Dampened";
+    applyTimelineAura(
+      tickState.timelineAuras,
+      "dampened",
+      `${dampLabel} · fieldgen ${(SERVER_FIELDGEN_DAMPENED_MS / 1000).toFixed(1)}s`,
+      "target",
+      0,
+      durationMs,
+    );
   }
 
   const potionConfig = resolvePotionSimConfig({

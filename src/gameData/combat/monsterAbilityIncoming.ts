@@ -12,7 +12,12 @@ import { burnTotalDamageFromProc, onHitConditionAppliesForKey } from "./conditio
 import { estimateHitDamage, type HitDamageTarget } from "./estimateHitDamage";
 import { onHitSustain } from "./hitModifiers";
 import type { PeriodicIncomingHit } from "./mshieldModel";
-import { serverSkillDef, serverConditionDef, SERVER_DEGEN_DAMAGE } from "./serverCombatOverrides";
+import {
+  serverSkillDef,
+  serverConditionDef,
+  SERVER_DEGEN_DAMAGE,
+  SERVER_FIELDGEN_DAMPENED_MS,
+} from "./serverCombatOverrides";
 import type { CombatEntity, DamageType } from "./types";
 import { gSkill, type ConditionKey } from "./gIndexTypes";
 import type { MapProcMultipliers } from "./mapProcMultipliers";
@@ -419,7 +424,13 @@ export function estimateMonsterAbilityIncoming(
       // Server: fieldgen0 dampening skips warpstomp stomp (no stun on player).
       if (context?.assumeFieldgenDampening && key === "warpstomp") {
         debuffLines.push(
-          conditionDebuffLine(G, "dampened", "fieldgen0 within 300 range — warpstomp suppressed"),
+          conditionDebuffLine(
+            G,
+            "dampened",
+            `fieldgen0 within 300 range — warpstomp suppressed · ${(
+              SERVER_FIELDGEN_DAMPENED_MS / 1000
+            ).toFixed(1)}s pulse (server)`,
+          ),
         );
         continue;
       }

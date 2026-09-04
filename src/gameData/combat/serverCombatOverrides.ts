@@ -102,6 +102,13 @@ export const SERVER_INVINCIBLE_ATTACK_MULT = 0.45;
  */
 export const SERVER_MONSTER_MP_HP_RATIO = 2 / 100;
 
+/**
+ * Server fieldgen0 within 300: hardcodes `dampened` ms to 2000 on escapist/warpstomp checks.
+ * G.conditions.dampened.duration is 300 (used by dampening_aura on players).
+ * @see adventureland_mongodb node/server.js commence_attack escapist + warpstomp loops
+ */
+export const SERVER_FIELDGEN_DAMPENED_MS = 2000;
+
 /** Monster spawn MP from HP (server create_monster). */
 export function serverMonsterMpFromHp(hp: number | undefined): number {
   if (hp == null || hp <= 0) return 0;
