@@ -115,6 +115,27 @@ export function applyTimelineAura(
   book.open[key] = { label, side, startMs: tMs, endMs, ticks: [] };
 }
 
+/** Close an open aura at tMs (e.g. purify strip). No-op if missing or already ended. */
+export function endTimelineAuraAt(
+  book: TimelineAuraBook,
+  key: string,
+  tMs: number,
+  side?: TimelineAuraSide,
+): void {
+  const existing = book.open[key];
+  if (!existing) return;
+  if (side && existing.side !== side) return;
+  if (tMs <= existing.startMs) {
+    delete book.open[key];
+    return;
+  }
+  existing.endMs = Math.min(existing.endMs, tMs);
+  if (existing.endMs > existing.startMs) {
+    pushClosedAura(book, key, existing);
+  }
+  delete book.open[key];
+}
+
 /** Record a periodic tick on an active aura (e.g. burn). */
 export function noteTimelineAuraTick(book: TimelineAuraBook, key: string, tMs: number): void {
   const existing = book.open[key];

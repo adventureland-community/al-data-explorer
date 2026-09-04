@@ -11,6 +11,12 @@ import {
   activeMonsterIncomingMultipliersAt,
   type MonsterIncomingDebuffMultipliers,
 } from "./monsterIncomingDebuffEventSim";
+import { isPurifyStrippableCondition } from "./purifyStrip";
+
+export type TargetConditionStripResult = {
+  keys: string[];
+  count: number;
+};
 
 export type TargetIncDmgAmpEventSim = {
   /** Refresh a hostile debuff condition on the target (curse, marked, stunned, etc.). */
@@ -23,6 +29,13 @@ export type TargetIncDmgAmpEventSim = {
    * (cursed output, frozen/poisoned frequencym, blocked).
    */
   multipliersAt: (t: number) => MonsterIncomingDebuffMultipliers;
+  /** Strippable conditions currently open on the target (server purify loop). */
+  activeStripKeysAt: (t: number) => string[];
+  /**
+   * Server complete_attack purify: delete strippable target.s conditions.
+   * Returns how many were removed (+400 each on the purify hit).
+   */
+  stripAt: (t: number) => TargetConditionStripResult;
   debuffLines: (G: CustomGData) => { key: string; label: string; detail: string }[];
 };
 
@@ -52,18 +65,34 @@ export function createTargetIncDmgAmpEventSim(
   const disabledUntil: Record<string, number> = {};
   /** Conditions that change monster→player freq/output/block (Incoming parity). */
   const incomingUntil: Record<string, number> = {};
+  /** All strippable conditions applied via onCondition (purify parity). */
+  const conditionUntil: Record<string, number> = {};
   const procCounts: Record<string, number> = {};
   const simEnd = options?.durationMs ?? 30_000;
 
   if (options?.assumeMarked) {
     ampActiveUntil.marked = simEnd;
+    conditionUntil.marked = simEnd;
   }
+
+  const activeStripKeysAt = (t: number): string[] => {
+    const keys: string[] = [];
+    for (const [key, until] of Object.entries(conditionUntil)) {
+      if (t >= until) continue;
+      if (!isPurifyStrippableCondition(G, key)) continue;
+      keys.push(key);
+    }
+    return keys;
+  };
 
   return {
     onCondition(key, t, durationOverrideMs) {
       const durationMs = durationOverrideMs ?? conditionDurationMs(G, key);
       if (durationMs <= 0) return;
       const until = t + durationMs;
+      if (isPurifyStrippableCondition(G, key)) {
+        conditionUntil[key] = Math.max(conditionUntil[key] ?? 0, until);
+      }
       if (conditionIncDmgAmp(G, key) > 0) {
         ampActiveUntil[key] = Math.max(ampActiveUntil[key] ?? 0, until);
         procCounts[key] = (procCounts[key] ?? 0) + 1;
@@ -90,6 +119,17 @@ export function createTargetIncDmgAmpEventSim(
     },
     multipliersAt(t) {
       return activeMonsterIncomingMultipliersAt(G, incomingUntil, t);
+    },
+    activeStripKeysAt,
+    stripAt(t) {
+      const keys = activeStripKeysAt(t);
+      for (const key of keys) {
+        delete conditionUntil[key];
+        delete ampActiveUntil[key];
+        delete disabledUntil[key];
+        delete incomingUntil[key];
+      }
+      return { keys, count: keys.length };
     },
     debuffLines(simG) {
       const lines: { key: string; label: string; detail: string }[] = [];

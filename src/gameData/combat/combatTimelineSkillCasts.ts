@@ -3,6 +3,7 @@ import { applyFixedConditionDot, recordSkillConditionProc } from "./conditionMod
 import { applyTimelineOnHitProcs, targetAtHp } from "./combatTimelineHitProcs";
 import type { TimelineTickContext, TimelineTickState } from "./combatTimelineTickState";
 import { pushTimelineEvent, applyTimelineAura } from "./combatTimelineEvents";
+import { applyLivePurifyStrip } from "./combatTimelinePurifyStrip";
 import type { SlotTimedSkill } from "./gearSkillDps";
 import { applySkillKillMpGain } from "./skillSustain";
 import { onHitSustain, applyRogueStackHit, rogueStackMaxFromG } from "./hitModifiers";
@@ -282,6 +283,20 @@ export function processTimelineSkillCasts(
     } else if (landedHits < hitsPerCast) {
       dmg = (dmg * landedHits) / hitsPerCast;
     }
+    // Server complete_attack purify: strip target.s then +400 per condition (before variance).
+    if (landedHits > 0 && skill.key === "purify") {
+      const strip = applyLivePurifyStrip(
+        ctx.G,
+        tickState,
+        t,
+        ctx.purifyStripTrackedAt ?? (() => ({ keys: [], count: 0 })),
+      );
+      const manual = ctx.options?.targetStripConditionCount ?? 0;
+      const stripBonus = (strip.count + manual) * 400;
+      if (stripBonus > 0) {
+        dmg += (stripBonus * landedHits) / hitsPerCast;
+      }
+    }
     if (landedHits > 0) {
       if (skillDamageType === "physical") {
         tickState.physicalSkillHits += landedHits;
@@ -327,6 +342,7 @@ export function processTimelineSkillCasts(
         t,
         stacked.rogueStackUntil,
       );
+      ctx.onTargetCondition("stack", stacked.rogueStackUntil - t);
     }
     const hpBeforeSkill = tickState.remainingHp;
     if (dmg > 0 && skill.capDealtDamage) {

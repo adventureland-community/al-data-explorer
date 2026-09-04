@@ -345,10 +345,6 @@ function skillToTimed(
       key === "purify" && ctx.G
         ? resolvePurifyStripCount(ctx.G, { ...ctx.simOptions, classKey: ctx.classKey })
         : 0;
-    let fixedAttack = skill.damage + stripCount * 400;
-    if (key === "snowball" && ctx.freezeAttr0 && ctx.freezeAttr0 > 0) {
-      fixedAttack += 10 * ctx.freezeAttr0 * ctx.freezeAttr0;
-    }
     return {
       key,
       label: skill.name ?? key,
@@ -359,6 +355,12 @@ function skillToTimed(
         const roll = rng ?? Math.random;
         applyTimedSkillMpCost(key, skill, ctx, roll);
         const damageType = (skill.damage_type ?? "physical") as DamageType;
+        // Event Timeline applies live purify strips after cast; formulation bakes modeled count.
+        const liveStrip = key === "purify" && mode.kind === "event" ? 0 : stripCount;
+        let fixedAttack = skill.damage + liveStrip * 400;
+        if (key === "snowball" && ctx.freezeAttr0 && ctx.freezeAttr0 > 0) {
+          fixedAttack += 10 * ctx.freezeAttr0 * ctx.freezeAttr0;
+        }
         // Server commence_attack always copies attacker pierce onto info; procs also copy crit.
         return resolveSkillCompleteAttackHit({
           firstAttack: fixedAttack,

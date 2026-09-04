@@ -313,6 +313,11 @@ export type TimelineTickContext = {
   forcePoison: boolean;
   sugarrushDuration: number;
   onTargetCondition: (key: string, durationMs?: number) => void;
+  /**
+   * Event purify: strip tracked target conditions (incdmgamp / disable / incoming).
+   * Parallel burn/woven/stack/fixed-dot state is cleared in applyLivePurifyStrip.
+   */
+  purifyStripTrackedAt?: (time: number) => { keys: string[]; count: number };
   monsterDisabledAt?: (time: number) => boolean;
   /** G.monsters.*.abilities.warp_on_hit.attr0 — surviving-hit warp chance. */
   warpOnHitChance?: number;

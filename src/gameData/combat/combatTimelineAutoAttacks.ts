@@ -111,6 +111,7 @@ export function processDueTimelineAutoAttacks(
         attackT,
         stacked.rogueStackUntil,
       );
+      ctx.onTargetCondition("stack", stacked.rogueStackUntil - attackT);
     }
 
     let hitScale = 1;

@@ -631,6 +631,12 @@ export function buildCombatTimelineRun(
     assumeMarked: options?.assumeMarked,
     durationMs,
   });
+  if (
+    options?.assumeFieldgenDampening &&
+    targetShowsFieldgenDampening(G, options?.targetMonsterKey)
+  ) {
+    targetIncDmgAmp.onCondition("dampened", 0, durationMs);
+  }
   const baseTargetAmpMult = incDmgAmpMult(target);
   const auraPlayerCondKeys = collectMonsterAuraPlayerConditionKeys(G, mergedMonsterAbilities);
   let auraIncDmgAmpBonus = 0;
@@ -849,6 +855,7 @@ export function buildCombatTimelineRun(
     forcePoison: false,
     sugarrushDuration: loop.sugarrushDuration,
     onTargetCondition,
+    purifyStripTrackedAt: (time: number) => targetIncDmgAmp.stripAt(time),
     monsterDisabledAt: (time: number) => targetIncDmgAmp.isMonsterDisabledAt(time),
     warpOnHitChance: warpOnHit,
     warpRepositionMs: chaseEvent.repositionMs,
