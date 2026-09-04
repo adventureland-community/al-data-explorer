@@ -254,7 +254,7 @@ export function buildTimelineLanesFromCasts(events: CombatTimelineEvent[]): Time
   }).filter((l): l is TimelineCastLane => l.kind === "cast");
 }
 
-/** Linear interpolate a resource series at fight time (Replay HUD). */
+/** Step-hold a resource series at fight time (Replay HUD / playhead). */
 export function sampleResourceAt(series: TimelineResourceSeries | undefined, tMs: number): number {
   if (!series || series.samples.length === 0) return 0;
   const { samples } = series;
@@ -262,15 +262,63 @@ export function sampleResourceAt(series: TimelineResourceSeries | undefined, tMs
   let prev = samples[0];
   for (let i = 1; i < samples.length; i += 1) {
     const next = samples[i];
-    if (tMs <= next.tMs) {
-      const span = next.tMs - prev.tMs;
-      if (span <= 0) return next.value;
-      const u = (tMs - prev.tMs) / span;
-      return prev.value + (next.value - prev.value) * u;
+    if (tMs < next.tMs) {
+      // Step hold (server MP only changes on consume/restore events).
+      return prev.value;
     }
     prev = next;
   }
   return prev.value;
+}
+
+/**
+ * Build SVG paths for a WowSims-style resource lane: filled area under a
+ * step-held sample polyline. Y grows downward (SVG coords).
+ */
+export function buildResourceCurvePaths(args: {
+  samples: TimelineResourceSample[];
+  durationMs: number;
+  widthPx: number;
+  heightPx: number;
+  max: number;
+  padBottom?: number;
+  padTop?: number;
+}): { area: string; line: string } | null {
+  const { samples, durationMs, widthPx, heightPx, max } = args;
+  if (samples.length === 0 || !(durationMs > 0) || !(widthPx > 0) || !(heightPx > 0)) {
+    return null;
+  }
+  const padBottom = args.padBottom ?? 4;
+  const padTop = args.padTop ?? 4;
+  const usable = Math.max(1, heightPx - padBottom - padTop);
+  const yAt = (value: number) => {
+    const ratio = max > 0 ? Math.min(1, Math.max(0, value / max)) : 0;
+    return padTop + usable * (1 - ratio);
+  };
+  const xAt = (tMs: number) => (Math.min(durationMs, Math.max(0, tMs)) / durationMs) * widthPx;
+
+  const linePts: string[] = [];
+  const first = samples[0];
+  linePts.push(`${xAt(0).toFixed(2)},${yAt(first.value).toFixed(2)}`);
+  if (first.tMs > 0) {
+    linePts.push(`${xAt(first.tMs).toFixed(2)},${yAt(first.value).toFixed(2)}`);
+  }
+  for (let i = 0; i < samples.length; i += 1) {
+    const sample = samples[i];
+    const next = samples[i + 1];
+    linePts.push(`${xAt(sample.tMs).toFixed(2)},${yAt(sample.value).toFixed(2)}`);
+    if (next) {
+      linePts.push(`${xAt(next.tMs).toFixed(2)},${yAt(sample.value).toFixed(2)}`);
+    } else {
+      linePts.push(`${xAt(durationMs).toFixed(2)},${yAt(sample.value).toFixed(2)}`);
+    }
+  }
+  const baseline = heightPx - padBottom;
+  const line = `M ${linePts.join(" L ")}`;
+  const area = `${line} L ${widthPx.toFixed(2)} ${baseline.toFixed(2)} L 0 ${baseline.toFixed(
+    2,
+  )} Z`;
+  return { area, line };
 }
 
 export function aurasActiveAt(log: CombatTimelineLog, tMs: number): TimelineAuraSeries[] {

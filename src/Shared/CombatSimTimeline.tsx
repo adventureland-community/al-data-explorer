@@ -6,6 +6,7 @@ import type { CombatTimelineLog, TimelineLane } from "../gameData/combat/combatT
 import {
   buildTimelineLanes,
   timelineSeekMsFromClick,
+  buildResourceCurvePaths,
 } from "../gameData/combat/combatTimelineEvents";
 import { resolveResultsRowSkin } from "../gameData/combat/combatSimSettingsSkins";
 import { SkinImage } from "../ItemImage";
@@ -303,34 +304,50 @@ export function CombatSimTimeline({
                     }}
                   >
                     {lane.kind === "resource" &&
-                      lane.samples.map((sample, i) => {
-                        const next = lane.samples[i + 1];
-                        const x0 = (sample.tMs / duration) * widthPx;
-                        const x1 = next ? (next.tMs / duration) * widthPx : widthPx;
-                        const h =
-                          lane.max > 0
-                            ? Math.max(2, (sample.value / lane.max) * (RESOURCE_LANE_H - 10))
-                            : 2;
+                      (() => {
+                        const curves = buildResourceCurvePaths({
+                          samples: lane.samples,
+                          durationMs: duration,
+                          widthPx,
+                          heightPx: RESOURCE_LANE_H,
+                          max: lane.max,
+                        });
+                        if (!curves) return null;
+                        const tip = lane.samples
+                          .map(
+                            (s) =>
+                              `${(s.tMs / 1000).toFixed(2)}s: ${s.value.toFixed(0)}/${lane.max}`,
+                          )
+                          .slice(0, 8)
+                          .join(" · ");
                         return (
                           <Box
-                            key={`${sample.tMs}-${sample.value}`}
-                            title={`MP ${sample.value.toFixed(0)} / ${lane.max} @ ${(
-                              sample.tMs / 1000
-                            ).toFixed(2)}s`}
+                            title={`${lane.label} · ${tip}${lane.samples.length > 8 ? "…" : ""}`}
                             sx={{
                               position: "absolute",
-                              left: x0,
-                              width: Math.max(1, x1 - x0),
-                              bottom: 4,
-                              height: h,
-                              bgcolor: COLORS.mp,
-                              opacity: 0.85,
-                              borderRadius: "1px 1px 0 0",
+                              inset: 0,
                               pointerEvents: "none",
                             }}
-                          />
+                          >
+                            <svg
+                              viewBox={`0 0 ${widthPx} ${RESOURCE_LANE_H}`}
+                              preserveAspectRatio="none"
+                              width="100%"
+                              height="100%"
+                              style={{ display: "block" }}
+                            >
+                              <path d={curves.area} fill={COLORS.mp} fillOpacity={0.35} />
+                              <path
+                                d={curves.line}
+                                fill="none"
+                                stroke={COLORS.mp}
+                                strokeWidth={1.5}
+                                vectorEffect="non-scaling-stroke"
+                              />
+                            </svg>
+                          </Box>
                         );
-                      })}
+                      })()}
 
                     {lane.kind === "cast" &&
                       lane.events.map((ev) => {

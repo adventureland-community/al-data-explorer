@@ -1,3 +1,5 @@
+import { readFileSync } from "fs";
+import { join } from "path";
 import {
   TIMELINE_EVENT_CAP,
   applyTimelineAura,
@@ -11,12 +13,11 @@ import {
   recentCastsAt,
   sampleResourceAt,
   timelineSeekMsFromClick,
+  buildResourceCurvePaths,
   type CombatTimelineEvent,
 } from "../combatTimelineEvents";
 import { estimateTotalDps, monsterToCombatEntity, resolveCombatStatsFromLoadout } from "../index";
 import { matrixItemAtLevel } from "../resolveCombatStats";
-import { readFileSync } from "fs";
-import { join } from "path";
 
 describe("combatTimelineEvents", () => {
   it("caps pushed events", () => {
@@ -69,7 +70,8 @@ describe("combatTimelineEvents", () => {
         },
       ],
     };
-    expect(sampleResourceAt(log.resources[0], 1000)).toBe(50);
+    expect(sampleResourceAt(log.resources[0], 1000)).toBe(100);
+    expect(sampleResourceAt(log.resources[0], 2000)).toBe(0);
     expect(aurasActiveAt(log, 1000).map((a) => a.key)).toEqual(["cursed"]);
     expect(aurasActiveAt(log, 3000)).toHaveLength(0);
     expect(lastCastAtOrBefore(log, 1500)?.label).toBe("Auto");
@@ -104,6 +106,24 @@ describe("combatTimelineEvents", () => {
     expect(timelineSeekMsFromClick(-10, 0, 100, 10_000)).toBe(0);
     expect(timelineSeekMsFromClick(200, 0, 100, 10_000)).toBe(10_000);
     expect(timelineSeekMsFromClick(75, 50, 100, 8_000)).toBe(2_000);
+  });
+
+  it("builds a closed SVG area path for resource samples", () => {
+    const curves = buildResourceCurvePaths({
+      samples: [
+        { tMs: 0, value: 100 },
+        { tMs: 5000, value: 40 },
+      ],
+      durationMs: 10_000,
+      widthPx: 200,
+      heightPx: 40,
+      max: 100,
+    });
+    expect(curves).not.toBeNull();
+    expect(curves!.area.startsWith("M ")).toBe(true);
+    expect(curves!.area.endsWith(" Z")).toBe(true);
+    expect(curves!.line.startsWith("M ")).toBe(true);
+    expect(curves!.line.includes(" Z")).toBe(false);
   });
 
   it("event sim breakdown includes casts and auras in timelineLog", () => {
