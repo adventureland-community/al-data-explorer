@@ -7,7 +7,12 @@ import { estimateHitDamage } from "./estimateHitDamage";
 import { outgoingDreturnHitFrequency, dreturnSelfDamagePerHit } from "./fearAndSneak";
 import { expectedOutgoingReflectionSelfDamage } from "./reflectionSelfDamage";
 import { collectRotationProccingSkillLines } from "./rotationProccingHits";
-import { monsterIncomingDebuffImpact, type SkillUtilityDebuffSchedule } from "./gConditions";
+import {
+  monsterIncomingDebuffImpact,
+  sugarrushDurationMs,
+  sugarrushFrequencyBonus,
+  type SkillUtilityDebuffSchedule,
+} from "./gConditions";
 import {
   createMonsterIncomingDebuffEventSim,
   createNoopMonsterIncomingDebuffEventSim,
@@ -24,6 +29,7 @@ import {
   playerForIncomingHits,
 } from "./incomingPlayerModifiers";
 import { mapProcMultipliers } from "./mapProcMultipliers";
+import { effectiveFrequencyWithSugarrush } from "./conditionModel";
 import {
   collectSkippedMonsterAbilityEffects,
   estimateMonsterAbilityIncoming,
@@ -221,7 +227,18 @@ export function estimateIncomingDps(
     effectivePlayer = playerForIncomingHits(effectivePlayer, auraDebuffs);
   }
 
-  const basePlayerHitFrequency = options?.playerHitFrequency ?? 0;
+  const sugarrushAttr0 = options?.playerAbilities?.sugarrush?.attr0 ?? 0;
+  const rawPlayerHitFrequency = options?.playerHitFrequency ?? 0;
+  /** Formulation folds expected sugarrush uptime into hit rate; event Timeline rolls procs. */
+  const basePlayerHitFrequency =
+    options?.mode !== "event" && options?.G && sugarrushAttr0 > 0 && rawPlayerHitFrequency > 0
+      ? effectiveFrequencyWithSugarrush(
+          rawPlayerHitFrequency,
+          sugarrushAttr0,
+          options.durationMs ?? INCOMING_EVENT_SIM_MS,
+          options.G,
+        )
+      : rawPlayerHitFrequency;
   const proccingPlayerHitFrequency =
     options?.G && basePlayerHitFrequency > 0
       ? incomingProccingHitFrequency(options.G, player, monster, basePlayerHitFrequency, {
@@ -534,6 +551,15 @@ export function estimateIncomingDps(
               lifestealPerHit: lifestealPerHit > 0 ? lifestealPerHit : undefined,
               manastealPerHit: manastealPerHit > 0 ? manastealPerHit : undefined,
               playerHitSelfDamage: playerHitSelfDamage.length > 0 ? playerHitSelfDamage : undefined,
+              sugarrush:
+                sugarrushAttr0 > 0
+                  ? {
+                      attr0: sugarrushAttr0,
+                      durationMs: sugarrushDurationMs(simG),
+                      frequencyBonus: sugarrushFrequencyBonus(simG),
+                      label: simG.conditions?.sugarrush?.name ?? "Sugar Rush",
+                    }
+                  : undefined,
               secondChance:
                 secondChanceAttr0 > 0
                   ? { attr0: secondChanceAttr0, label: "Second Chance" }
@@ -958,6 +984,24 @@ export function estimateIncomingDps(
         secondsToDeath *= hpMult;
       }
     }
+  }
+
+  if (sugarrushAttr0 > 0 && options?.G) {
+    const uptimeFreq = effectiveFrequencyWithSugarrush(
+      rawPlayerHitFrequency > 0 ? rawPlayerHitFrequency : 1,
+      sugarrushAttr0,
+      options.durationMs ?? INCOMING_EVENT_SIM_MS,
+      options.G,
+    );
+    const bonus = Math.max(0, uptimeFreq - (rawPlayerHitFrequency > 0 ? rawPlayerHitFrequency : 1));
+    if (!playerBuffLines) playerBuffLines = [];
+    playerBuffLines.push({
+      key: "sugarrush",
+      label: options.G.conditions?.sugarrush?.name ?? "Sugar Rush",
+      detail: `${sugarrushAttr0}% on hit · +${sugarrushFrequencyBonus(
+        options.G,
+      )} frequency · ~+${bonus.toFixed(1)} expected hits/s`,
+    });
   }
 
   const mergedDebuffLines = dedupeDebuffLines([

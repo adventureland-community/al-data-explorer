@@ -98,6 +98,16 @@ export type IncomingTimelineRecordOptions = {
    * (server complete_attack). Not applied to reflection/dreturn self-damage or burn ticks.
    */
   secondChance?: { attr0: number; label?: string };
+  /**
+   * Gear `a.sugarrush` — on player hits, chance to gain G.conditions.sugarrush
+   * (+frequency for subsequent player hits; paints player aura).
+   */
+  sugarrush?: {
+    attr0: number;
+    durationMs: number;
+    frequencyBonus: number;
+    label?: string;
+  };
 };
 
 /** Event-sim monster auto-attack DPS with dynamic incoming debuff windows. */
@@ -229,6 +239,13 @@ export function simulateIncomingAutoAttackTimeline(options: {
   let playerBurns: ActiveBurn[] = [];
   const burnedLabel = burnContext?.G.conditions?.burned?.name ?? "Burned";
   const assumePoisoned = Boolean(recordTimeline?.assumePoisoned);
+  const sugarrushOpts = recordTimeline?.sugarrush;
+  let sugarrushUntil = 0;
+  const sugarrushLabel = sugarrushOpts?.label ?? "Sugar Rush";
+  const sugarrushProcRate =
+    sugarrushOpts && sugarrushOpts.attr0 > 0 ? Math.min(1, sugarrushOpts.attr0 / 100) : 0;
+  const sugarrushDurationMs = sugarrushOpts?.durationMs ?? 0;
+  const sugarrushFrequencyBonus = sugarrushOpts?.frequencyBonus ?? 0;
 
   const isPoisonedAt = (atMs: number) => {
     if (assumePoisoned) return true;
@@ -601,10 +618,26 @@ export function simulateIncomingAutoAttackTimeline(options: {
             );
           }
         }
+        if (sugarrushProcRate > 0 && sugarrushDurationMs > 0 && rng() < sugarrushProcRate) {
+          const endMs = Math.max(sugarrushUntil, t + sugarrushDurationMs);
+          sugarrushUntil = endMs;
+          pushTimelineEvent(casts, {
+            tMs: t,
+            kind: "skill",
+            key: "sugarrush",
+            label: sugarrushLabel,
+            damage: 0,
+          });
+          if (auraBook) {
+            applyTimelineAura(auraBook, "sugarrush", sugarrushLabel, "player", t, endMs);
+          }
+        }
+        const sugarrushBonus = t < sugarrushUntil ? sugarrushFrequencyBonus : 0;
         const effPlayerFreq =
           playerHitFrequency *
-          playerFrequencyMultAt(t) *
-          (playerIncomingSim?.playerHitFrequencyMultiplierAt(t) ?? 1);
+            playerFrequencyMultAt(t) *
+            (playerIncomingSim?.playerHitFrequencyMultiplierAt(t) ?? 1) +
+          sugarrushBonus;
         nextPlayerAt += effPlayerFreq > 0 ? 1000 / effPlayerFreq : 50;
       } else {
         nextPlayerAt = t + 50;

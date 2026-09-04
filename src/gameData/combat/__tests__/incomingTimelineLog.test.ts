@@ -851,6 +851,50 @@ describe("simulateIncomingAutoAttackTimeline recordTimeline", () => {
     expect(aura!.windows[0]!.endMs - aura!.windows[0]!.startMs).toBeGreaterThanOrEqual(2000);
     expect(escaped.attackCount).toBeLessThan(plain.attackCount);
   });
+
+  it("procs sugarrush aura and speeds player hits on Incoming Timeline", () => {
+    const plain = simulateIncomingAutoAttackTimeline({
+      durationMs: 10_000,
+      hitDamage: 10,
+      baseFrequency: 0.5,
+      playerHitFrequency: 1,
+      debuffSim: createNoopMonsterIncomingDebuffEventSim(),
+      playerHitDamage: 50,
+      targetHp: 100_000,
+      rng: () => 0,
+      recordTimeline: { playerHp: 5000 },
+    });
+    const rushed = simulateIncomingAutoAttackTimeline({
+      durationMs: 10_000,
+      hitDamage: 10,
+      baseFrequency: 0.5,
+      playerHitFrequency: 1,
+      debuffSim: createNoopMonsterIncomingDebuffEventSim(),
+      playerHitDamage: 50,
+      targetHp: 100_000,
+      rng: () => 0,
+      recordTimeline: {
+        playerHp: 5000,
+        sugarrush: {
+          attr0: 100,
+          durationMs: 10_000,
+          frequencyBonus: 240,
+          label: "Sugar Rush",
+        },
+      },
+    });
+
+    expect(rushed.timelineLog!.casts.some((c) => c.key === "sugarrush")).toBe(true);
+    const aura = rushed.timelineLog!.auras.find(
+      (a) => a.side === "player" && a.key === "sugarrush",
+    );
+    expect(aura).toBeDefined();
+    expect(aura!.windows[0]!.endMs - aura!.windows[0]!.startMs).toBeGreaterThanOrEqual(10_000);
+    const rushedProcs = rushed.timelineLog!.casts.filter((c) => c.key === "sugarrush").length;
+    expect(rushedProcs).toBeGreaterThan(1);
+    // Plain has no player-side cast markers; rushed floods sugarrush casts from accelerated hits.
+    expect(plain.timelineLog!.casts.filter((c) => c.key === "sugarrush")).toHaveLength(0);
+  });
 });
 
 describe("estimateIncomingDps timelineLog", () => {

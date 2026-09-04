@@ -45,7 +45,8 @@ export function timelineAuraBarColor(laneKey: string, side: "player" | "target")
     key === "heal_weapon" ||
     key === "skill:selfheal" ||
     key === "skill:partyheal" ||
-    key === "secondchance"
+    key === "secondchance" ||
+    key === "sugarrush"
   ) {
     return TIMELINE_COLORS.auraHeal;
   }
@@ -75,6 +76,9 @@ export function timelineCastMarkerColor(kind: string, key: string): string {
     return TIMELINE_COLORS.returnCast;
   }
   if (key === "secondchance" || key === "lifesteal" || key === "manasteal") {
+    return TIMELINE_COLORS.playerHp;
+  }
+  if (key === "sugarrush") {
     return TIMELINE_COLORS.playerHp;
   }
   return TIMELINE_COLORS.skill;
