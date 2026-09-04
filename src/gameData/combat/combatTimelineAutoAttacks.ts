@@ -57,11 +57,16 @@ export function processDueTimelineAutoAttacks(
 
     const variance = 0.9 + ctx.rng() * 0.2;
     const comboMultThisHit = resolveHitComboMult(ctx, tickState, attackT, true);
-    // Reflection early-return uses pre-combo commence; combo applies only on landed hits.
+    const postHitMult =
+      ctx.playerOutgoingMultAt(attackT).attackMultiplier *
+      ctx.killBuffEvent.outputMult(attackT) *
+      ctx.selfBuffOutputMultAt(attackT) *
+      ctx.selfBuffFearScaleAt(attackT);
+    // Reflection early-return uses pre-combo commence; live output/fear match calculate_player_stats.
     const outcome = rollOutgoingHitOutcome(
       ctx,
       ctx.source.damage_type,
-      ctx.attackBeforeMitigationBase,
+      ctx.attackBeforeMitigationBase * postHitMult,
     );
     if (!outcome.landed) {
       tickState.reflectionSelfDamageTotal += outcome.reflectionSelfDamage;
@@ -85,11 +90,6 @@ export function processDueTimelineAutoAttacks(
     }
 
     const ampMult = ctx.targetAmpMultAt(attackT);
-    const postHitMult =
-      ctx.playerOutgoingMultAt(attackT).attackMultiplier *
-      ctx.killBuffEvent.outputMult(attackT) *
-      ctx.selfBuffOutputMultAt(attackT) *
-      ctx.selfBuffFearScaleAt(attackT);
 
     let rogueStackBonus = 0;
     if (ctx.options?.classKey === "rogue" && !ctx.oneHp) {
@@ -168,7 +168,7 @@ export function processDueTimelineAutoAttacks(
     const dreturnHit = dreturnSelfDamagePerHit(
       ctx.source,
       ctx.target,
-      ctx.attackBeforeMitigationBase * comboMultThisHit,
+      ctx.attackBeforeMitigationBase * comboMultThisHit * postHitMult,
     );
     tickState.dreturnSelfDamageTotal += dreturnHit;
     if (dreturnHit > 0) {

@@ -50,6 +50,59 @@ describe("processDueTimelineAutoAttacks", () => {
     expect(tickState.reflectionSelfDamageTotal).toBeGreaterThan(0);
   });
 
+  it("scales reflection self-damage by live selfBuffOutputMultAt", () => {
+    const plain = makeTimelineTickContext({
+      source: { attack: 100, frequency: 10, damage_type: "magical", range: 50 },
+      attackBeforeMitigationBase: 200,
+      reflectionChance: 100,
+      selfBuffOutputMultAt: () => 1,
+      rng: () => 0.5,
+    });
+    const boosted = makeTimelineTickContext({
+      source: { attack: 100, frequency: 10, damage_type: "magical", range: 50 },
+      attackBeforeMitigationBase: 200,
+      reflectionChance: 100,
+      selfBuffOutputMultAt: () => 1.625,
+      rng: () => 0.5,
+    });
+    const plainTick = baseTimelineTickState();
+    const boostedTick = baseTimelineTickState();
+    processDueTimelineAutoAttacks(0, plainTick, plain);
+    processDueTimelineAutoAttacks(0, boostedTick, boosted);
+    expect(boostedTick.reflectionSelfDamageTotal).toBeGreaterThan(
+      plainTick.reflectionSelfDamageTotal,
+    );
+    expect(boostedTick.reflectionSelfDamageTotal / plainTick.reflectionSelfDamageTotal).toBeCloseTo(
+      1.625,
+      1,
+    );
+  });
+
+  it("scales dreturn self-damage by live selfBuffOutputMultAt", () => {
+    const plain = makeTimelineTickContext({
+      source: { attack: 100, frequency: 10, damage_type: "physical", range: 32 },
+      target: { armor: 0, resistance: 0, hp: 10_000, dreturn: 50 },
+      attackBeforeMitigationBase: 200,
+      selfBuffOutputMultAt: () => 1,
+      rng: () => 0.95,
+    });
+    const boosted = makeTimelineTickContext({
+      source: { attack: 100, frequency: 10, damage_type: "physical", range: 32 },
+      target: { armor: 0, resistance: 0, hp: 10_000, dreturn: 50 },
+      attackBeforeMitigationBase: 200,
+      selfBuffOutputMultAt: () => 1.5,
+      rng: () => 0.95,
+    });
+    const plainTick = baseTimelineTickState({ playerHpRemaining: 5000, playerHpMax: 5000 });
+    const boostedTick = baseTimelineTickState({ playerHpRemaining: 5000, playerHpMax: 5000 });
+    processDueTimelineAutoAttacks(0, plainTick, plain);
+    processDueTimelineAutoAttacks(0, boostedTick, boosted);
+    expect(plainTick.dreturnSelfDamageTotal).toBeGreaterThan(0);
+    expect(boostedTick.dreturnSelfDamageTotal).toBe(
+      Math.ceil(plainTick.dreturnSelfDamageTotal * 1.5),
+    );
+  });
+
   it("scales merchant hits by remaining gold", () => {
     const ctx = makeTimelineTickContext({
       merchantPreCapAttack: 1000,

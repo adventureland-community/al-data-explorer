@@ -226,7 +226,12 @@ export function processTimelineSkillCasts(
       t,
       Boolean(skill.procs && (ctx.dynamicMobbingCombo || ctx.comboMult !== 1)),
     );
-    const skillCommenceAttack = ctx.attackBeforeMitigationBase * procComboMult;
+    const liveAttackMult =
+      ctx.killBuffEvent.outputMult(t) *
+      ctx.selfBuffOutputMultAt(t) *
+      ctx.selfBuffFearScaleAt(t) *
+      ctx.playerOutgoingMultAt(t).attackMultiplier;
+    const skillCommenceAttack = ctx.attackBeforeMitigationBase * procComboMult * liveAttackMult;
     let rogueStackBonus = 0;
     if (ctx.options?.classKey === "rogue" && !ctx.oneHp) {
       const expired = t >= tickState.rogueStackUntil;
@@ -246,11 +251,11 @@ export function processTimelineSkillCasts(
     );
     const hitsPerCast = skillHitsPerCast(ctx.G, skill.key, ctx.splashTargetCount);
     const channelMp = channelMpForSkillCast(skill.key, mpBeforeSkillCast ?? mpState?.current ?? 0);
-    // Reflection early-return uses pre-combo commence (combo only on landed hits).
+    // Reflection early-return uses pre-combo commence; live output/fear match calculate_player_stats.
     const commencePerTarget = skillReflectionCommenceAttack(
       ctx.G,
       skill.key,
-      ctx.attackBeforeMitigationBase,
+      ctx.attackBeforeMitigationBase * liveAttackMult,
       ctx.skillSource.attack,
       { channelMp, splashTargetCount: ctx.splashTargetCount },
     );
@@ -320,10 +325,8 @@ export function processTimelineSkillCasts(
     if (dmg > 0 && skill.capDealtDamage) {
       dmg = skill.capDealtDamage(dmg, { remainingHp: tickState.remainingHp, oneHp: ctx.oneHp });
     }
-    const outputMult =
-      ctx.killBuffEvent.outputMult(t) * ctx.selfBuffOutputMultAt(t) * ctx.selfBuffFearScaleAt(t);
-    if (outputMult !== 1) dmg *= outputMult;
-    dmg *= ctx.playerOutgoingMultAt(t).attackMultiplier;
+    // liveAttackMult already applied to risk commence; apply once to dealt damage.
+    if (liveAttackMult !== 1) dmg *= liveAttackMult;
     if (dmg > 0 && skill.procs && procComboMult !== 1) {
       recordMobbingComboProc(tickState, ctx.dynamicMobbingCombo, procComboMult);
     }
