@@ -42,7 +42,9 @@ export function timelineAuraBarColor(laneKey: string, side: "player" | "target")
     key === "monster:heal" ||
     key === "monster:healing" ||
     key === "healed" ||
-    key === "heal_weapon"
+    key === "heal_weapon" ||
+    key === "skill:selfheal" ||
+    key === "skill:partyheal"
   ) {
     return TIMELINE_COLORS.auraHeal;
   }

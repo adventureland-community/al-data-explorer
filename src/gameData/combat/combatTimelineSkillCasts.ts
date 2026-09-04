@@ -72,6 +72,32 @@ export function processTimelineSkillCasts(
         tickState.nextSkillAt[skill.key] = t + skill.cooldownMs;
         continue;
       }
+      if (skill.selfHeal) {
+        skill.rollDamage(ctx.skillSource, ctx.target, FORMULATION_SKILL_HIT, ctx.rng);
+        const heal = skill.healPerCast ?? 0;
+        if (heal > 0) {
+          applyPlayerHpDelta(tickState, heal);
+          tickState.sustainHp += heal;
+          const label = skill.label ?? skill.key;
+          applyTimelineAura(
+            tickState.timelineAuras,
+            `skill:${skill.key}`,
+            label,
+            "player",
+            t,
+            t + Math.min(skill.cooldownMs, 500),
+          );
+        }
+        pushTimelineEvent(tickState.timelineEvents, {
+          tMs: t,
+          kind: "skill",
+          key: skill.key,
+          label: skillTimelineLabel(ctx, skill.key),
+          damage: 0,
+        });
+        tickState.nextSkillAt[skill.key] = t + skill.cooldownMs;
+        continue;
+      }
       const hpBeforeUtility = tickState.remainingHp;
       skill.rollDamage(ctx.skillSource, ctx.target, FORMULATION_SKILL_HIT, ctx.rng);
       const procTarget = targetAtHp(ctx.target, hpBeforeUtility);

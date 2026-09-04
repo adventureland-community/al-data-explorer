@@ -25,6 +25,7 @@ import {
   skillHitsPerCast,
 } from "./skillMpCost";
 import { resolvePurifyStripCount } from "./purifyStrip";
+import { estimateLevelTierHealPerCast } from "./selfhealSustain";
 import { expectedSkillDamageMultiplier, rollSkillDamageMultiplier } from "./skillDamageMultipliers";
 import {
   skillConsumeRequirementsMet,
@@ -57,6 +58,10 @@ export type TimedClassSkill = {
   selfBuff?: boolean;
   /** Buff duration for Timeline player aura windows. */
   buffDurationMs?: number;
+  /** Level-tier heal skill (selfheal, partyheal) restoring player HP. */
+  selfHeal?: boolean;
+  /** Expected HP restored per cast (self-target). */
+  healPerCast?: number;
   /** MP consumed per cast (utility skills). */
   castMp?: number;
 };
@@ -196,6 +201,15 @@ export function isDefensiveSelfBuffSkill(G: CustomGData, key: string, skill: Ski
   );
 }
 
+/** Cooldown heal skills that restore the caster (selfheal, partyheal solo). */
+export function isLevelTierHealSkill(skill: SkillEntry): boolean {
+  if (!skill.heal) return false;
+  if (!skill.cooldown || skill.cooldown <= 0) return false;
+  if (skill.hostile) return false;
+  if (skill.toggle) return false;
+  return true;
+}
+
 /** Server consume_mp bills for a skill cast (cleave split / PvE G.mp without humanoid). */
 function applyTimedSkillMpCost(
   skillKey: string,
@@ -230,7 +244,12 @@ function buildUtilityTimedSkill(
   skill: SkillEntry,
   castMp: number,
   ctx: TimedSkillContext,
-  extras?: { selfBuff?: boolean; buffDurationMs?: number },
+  extras?: {
+    selfBuff?: boolean;
+    buffDurationMs?: number;
+    selfHeal?: boolean;
+    healPerCast?: number;
+  },
 ): TimedClassSkill {
   return {
     key,
@@ -240,6 +259,8 @@ function buildUtilityTimedSkill(
     conditionOnly: true,
     selfBuff: extras?.selfBuff,
     buffDurationMs: extras?.buffDurationMs,
+    selfHeal: extras?.selfHeal,
+    healPerCast: extras?.healPerCast,
     castMp,
     rollDamage: (_source, _target, _mode, rng) => {
       applyTimedSkillMpCost(key, skill, ctx, rng ?? Math.random);
@@ -285,6 +306,21 @@ function skillToTimed(
     return buildUtilityTimedSkill(key, skill, castMp, ctx, {
       selfBuff: true,
       buffDurationMs,
+    });
+  }
+
+  if (ctx.G && isLevelTierHealSkill(skill)) {
+    const playerLevel = ctx.simOptions?.playerLevel ?? 80;
+    const healPerCast = estimateLevelTierHealPerCast(ctx.G, key, playerLevel, {
+      armor: 0,
+      apiercing: 0,
+    });
+    if (!(healPerCast > 0)) return null;
+    // High-MP heals need an MP pool (and usually regen) to be usable.
+    if ((skill.mp ?? 0) > 50 && (playerMp == null || playerMp <= 0)) return null;
+    return buildUtilityTimedSkill(key, skill, castMp, ctx, {
+      selfHeal: true,
+      healPerCast,
     });
   }
 
@@ -532,7 +568,7 @@ export function collectTimedClassSkills(
     if (skill.type !== "skill") continue;
     if (!(skill.class as readonly string[] | undefined)?.includes(classKey)) continue;
     if (skill.level != null && skill.level > playerLevel) continue;
-    if (!isDefensiveSelfBuffSkill(G, key, skill)) continue;
+    if (!isDefensiveSelfBuffSkill(G, key, skill) && !isLevelTierHealSkill(skill)) continue;
     if (skills.some((s) => s.key === key)) continue;
     const timed = skillToTimed(key, skill, skillCtx);
     if (timed) skills.push(timed);
