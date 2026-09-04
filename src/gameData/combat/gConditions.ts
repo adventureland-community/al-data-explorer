@@ -407,6 +407,16 @@ export function conditionAffectsIncomingDps(G: CustomGData, key: string): boolea
 }
 
 /**
+ * Debuffs to paint / event-sim on the player from monster abilities.
+ * Includes combat-relevant conditions plus speed-only G debuffs (tangled).
+ */
+export function conditionSchedulesOnPlayerFromMonsterAbility(G: CustomGData, key: string): boolean {
+  if (conditionAffectsIncomingDps(G, key)) return true;
+  const cond = gCondition(G, key);
+  return Boolean(cond?.debuff && conditionDurationMs(G, key) > 0);
+}
+
+/**
  * Monster attack-frequency and output reduction from player debuffs on the target.
  * Uses G.conditions (frequencym, blocked, output) plus server overrides (stun proc duration, woven speed).
  */

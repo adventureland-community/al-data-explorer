@@ -566,6 +566,32 @@ describe("simulateIncomingAutoAttackTimeline recordTimeline", () => {
     expect(frozenHits / plainHits).toBeLessThan(0.95);
     expect(frozenHits / plainHits).toBeGreaterThan(frozenFreq * 0.5);
   });
+
+  it("paints tangled cast and aura from ent mtangle", () => {
+    const G = loadCombatTestG();
+    const ent = combatTestMonsterEntityPlain(G, "ent");
+    const playerIncomingSim = createPlayerIncomingEventSim(G, {
+      targetMonsterKey: "ent",
+      monsterAbilities: { mtangle: G.monsters.ent.abilities?.mtangle as MonsterAbilityDef },
+      monster: ent!,
+      player: { hp: 20000, armor: 50, damage_type: "physical" },
+    });
+    expect(playerIncomingSim).not.toBeNull();
+
+    const result = simulateIncomingAutoAttackTimeline({
+      durationMs: 8000,
+      hitDamage: 10,
+      baseFrequency: 0.5,
+      playerHitFrequency: 1,
+      debuffSim: createNoopMonsterIncomingDebuffEventSim(),
+      playerIncomingSim: playerIncomingSim!,
+      playerHitDamage: 50,
+      recordTimeline: { playerHp: 20000 },
+    });
+
+    expect(result.timelineLog!.casts.some((c) => c.key === "mability:mtangle")).toBe(true);
+    expect(result.timelineLog!.auras.some((a) => a.key === "tangled")).toBe(true);
+  });
 });
 
 describe("estimateIncomingDps timelineLog", () => {

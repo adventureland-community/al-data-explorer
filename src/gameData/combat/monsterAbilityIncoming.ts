@@ -3,6 +3,7 @@ import {
   conditionAffectsIncomingDps,
   conditionDebuffLine,
   conditionDurationMs,
+  conditionSchedulesOnPlayerFromMonsterAbility,
   playerOutgoingDebuffFromSchedules,
   type ConditionResistStats,
   type SkillUtilityDebuffSchedule,
@@ -509,10 +510,16 @@ export function collectMonsterAbilityPlayerDebuffSchedules(
   context?: {
     monster?: CombatEntity;
     player?: HitDamageTarget & { hp?: number };
+    /**
+     * When true, also schedule speed-only G debuffs (tangled) for Timeline / event auras.
+     * Leave false for outgoing DPS impact so non-combat debuffs are not listed as DPS modifiers.
+     */
+    includeVisualOnlyDebuffs?: boolean;
   },
 ): SkillUtilityDebuffSchedule[] {
   const schedules: SkillUtilityDebuffSchedule[] = [];
   if (!abilities) return schedules;
+  const includeVisual = Boolean(context?.includeVisualOnlyDebuffs);
 
   for (const [key, def] of Object.entries(abilities)) {
     if (def.unlimited) continue;
@@ -525,7 +532,11 @@ export function collectMonsterAbilityPlayerDebuffSchedules(
     if (!def.cooldown || def.cooldown <= 0) continue;
 
     const condKey = resolveMonsterAbilityConditionKey(G, key, def);
-    if (!condKey || !conditionAffectsIncomingDps(G, condKey)) continue;
+    if (!condKey) continue;
+    const include = includeVisual
+      ? conditionSchedulesOnPlayerFromMonsterAbility(G, condKey)
+      : conditionAffectsIncomingDps(G, condKey);
+    if (!include) continue;
 
     if (context?.monster && context.player) {
       const mitigated = monsterAbilityMitigatedHit(key, def, G, context.monster, context.player);

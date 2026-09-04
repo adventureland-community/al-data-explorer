@@ -71,7 +71,10 @@ export function createMonsterAbilityOutgoingEventSim(
     player?: HitDamageTarget & { hp?: number };
   },
 ): MonsterAbilityOutgoingEventSim | null {
-  const schedules = collectMonsterAbilityPlayerDebuffSchedules(G, abilities, context);
+  const schedules = collectMonsterAbilityPlayerDebuffSchedules(G, abilities, {
+    ...context,
+    includeVisualOnlyDebuffs: true,
+  });
   if (schedules.length === 0) return null;
 
   const activeUntil: Record<string, number> = {};
