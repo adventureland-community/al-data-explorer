@@ -20,7 +20,7 @@ describe("class self-buff DPS", () => {
       hitDamage: 100,
     });
     expect(uplift.frequencyBonus).toBeCloseTo(10 * (8000 / 60000), 5);
-    expect(uplift.lines.some((l) => l.key === "skill:warcry")).toBe(true);
+    expect(uplift.lines.filter((l) => l.key === "skill:warcry")).toHaveLength(1);
   });
 
   it("mage energize adds sustained frequency bonus from G.conditions.energized", () => {
@@ -48,6 +48,24 @@ describe("class self-buff DPS", () => {
     // +25 output on base 40 · 8/60 uptime → 1 + (25/40)*(8/60)
     expect(uplift.attackMultiplier).toBeCloseTo(1 + (25 / 40) * (8000 / 60000), 5);
     expect(uplift.lines.some((l) => l.key === "skill:darkblessing")).toBe(true);
+  });
+
+  it("mfrenzy emits one merged line plus mp_cost (no duplicate skill:mfrenzy keys)", () => {
+    const uplift = estimateClassBuffUplift(G, {
+      classKey: "merchant",
+      playerLevel: 85,
+      playerMp: 2000,
+      baseOutput: 100,
+      autoAttackDps: 1000,
+      hitDamage: 100,
+    });
+    const main = uplift.lines.filter((l) => l.key === "skill:mfrenzy");
+    expect(main).toHaveLength(1);
+    expect(main[0]?.detail).toMatch(/frequency/);
+    expect(main[0]?.detail).toMatch(/output/);
+    expect(uplift.lines.some((l) => l.key === "skill:mfrenzy:mp_cost")).toBe(true);
+    expect(uplift.frequencyBonus).toBeGreaterThan(0);
+    expect(uplift.attackMultiplier).toBeGreaterThan(1);
   });
 
   it("warrior warcry increases total DPS with skill rotation", () => {

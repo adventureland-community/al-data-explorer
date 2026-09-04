@@ -105,47 +105,41 @@ export function estimateClassBuffUplift(
       0,
     )}s / ${(skill.cooldown / 1000).toFixed(0)}s)`;
 
+    // One Results row per skill — mfrenzy has frequency+output and must not emit duplicate keys.
+    const effectParts: string[] = [];
+    let lineDps = 0;
+
     if (freqAdd > 0) {
       const sustained = freqAdd * uptime;
       frequencyBonus += sustained;
       const dps = hitDamage * sustained;
-      if (dps > 0) {
-        lines.push({
-          key: `skill:${key}`,
-          label: skill.name ?? key,
-          dps,
-          detail: `+${freqAdd} frequency · ${uptimeDetail}`,
-        });
-      }
+      if (dps > 0) lineDps += dps;
+      effectParts.push(`+${freqAdd} frequency`);
     }
 
     if (outputAdd > 0 && baseOutput > 0) {
       const mult = 1 + (outputAdd / baseOutput) * uptime;
       attackMultiplier *= mult;
       const dps = autoAttackDps * (mult - 1);
-      if (dps > 0) {
-        lines.push({
-          key: `skill:${key}`,
-          label: skill.name ?? key,
-          dps,
-          detail: `+${outputAdd} output · ${uptimeDetail}`,
-        });
-      }
+      if (dps > 0) lineDps += dps;
+      effectParts.push(`+${outputAdd} output`);
     }
 
     if (courageAdd !== 0 || mcourageAdd !== 0 || pcourageAdd !== 0) {
       courageBonus += courageAdd * uptime;
       mcourageBonus += mcourageAdd * uptime;
       pcourageBonus += pcourageAdd * uptime;
-      const parts: string[] = [];
-      if (courageAdd !== 0) parts.push(`+${courageAdd} courage`);
-      if (mcourageAdd !== 0) parts.push(`+${mcourageAdd} mcourage`);
-      if (pcourageAdd !== 0) parts.push(`+${pcourageAdd} pcourage`);
+      if (courageAdd !== 0) effectParts.push(`+${courageAdd} courage`);
+      if (mcourageAdd !== 0) effectParts.push(`+${mcourageAdd} mcourage`);
+      if (pcourageAdd !== 0) effectParts.push(`+${pcourageAdd} pcourage`);
+    }
+
+    if (effectParts.length > 0) {
       lines.push({
         key: `skill:${key}`,
         label: skill.name ?? key,
-        dps: 0,
-        detail: `${parts.join(" · ")} · ${uptimeDetail}`,
+        dps: lineDps,
+        detail: `${effectParts.join(" · ")} · ${uptimeDetail}`,
       });
     }
 

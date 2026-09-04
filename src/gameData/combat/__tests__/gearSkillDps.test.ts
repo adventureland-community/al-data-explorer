@@ -398,7 +398,7 @@ describe("class buff coverage", () => {
     expect(bd.abilityLines?.some((l) => l.key === "skill:rspeed")).toBe(true);
   });
 
-  it("merchant mfrenzy adds frequency and output uplift", () => {
+  it("merchant mfrenzy merges frequency and output into one ability line", () => {
     const merchant = { className: "merchant", ...data.classes.merchant };
     const gear = { mainhand: matrixItemAtLevel("dartgun", 0) };
     const stats = resolveCombatStatsFromLoadout({
@@ -414,8 +414,13 @@ describe("class buff coverage", () => {
       playerMp: stats.mp,
       playerAttackMpCost: stats.mp_cost,
     });
-    expect(bd.abilityLines?.some((l) => l.key === "skill:mfrenzy")).toBe(true);
+    const frenzyLines = (bd.abilityLines ?? []).filter(
+      (l) => l.key === "skill:mfrenzy" || l.key.startsWith("skill:mfrenzy:"),
+    );
+    expect(frenzyLines.filter((l) => l.key === "skill:mfrenzy")).toHaveLength(1);
     expect(bd.abilityLines?.some((l) => l.key === "skill:mfrenzy:mp_cost")).toBe(true);
+    expect(bd.abilityLines?.find((l) => l.key === "skill:mfrenzy")?.detail).toMatch(/frequency/);
+    expect(bd.abilityLines?.find((l) => l.key === "skill:mfrenzy")?.detail).toMatch(/output/);
     expect(bd.abilityLines?.find((l) => l.key === "skill:mfrenzy:mp_cost")?.detail).toMatch(
       /-20 attack mp_cost/,
     );
