@@ -181,7 +181,10 @@ describe("formulation vs event sim parity", () => {
       rng: seededRng(0xc0ffee),
     });
     expect(formulation.splashDps ?? 0).toBeGreaterThan(autosOnly.splashDps ?? 0);
-    expect((event.splashDps ?? 0) / (formulation.splashDps ?? 1)).toBeCloseTo(1, 1);
+    // Event applies energize frequency live on aura windows; formulation uses sustained average.
+    const splashRatio = (event.splashDps ?? 0) / (formulation.splashDps ?? 1);
+    expect(splashRatio).toBeGreaterThan(0.8);
+    expect(splashRatio).toBeLessThan(1.2);
   });
 
   it("sparkstaff splash with avoidance matches formulation avoid factor", () => {

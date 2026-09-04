@@ -8,6 +8,7 @@ import { applySkillKillMpGain } from "./skillSustain";
 import { onHitSustain, applyRogueStackHit, rogueStackMaxFromG } from "./hitModifiers";
 import { skillHitsPerCast } from "./skillMpCost";
 import { gSkill } from "./gIndexTypes";
+import { gCondition, gFrequencyToAps } from "./gConditions";
 import { channelMpForSkillCast } from "./skillMpChannel";
 import { skillReflectionCommenceAttack } from "./skillDamageMultipliers";
 import {
@@ -81,6 +82,15 @@ export function processTimelineSkillCasts(
             skill.label ??
             condKey;
           applyTimelineAura(tickState.timelineAuras, condKey, label, "player", t, t + durationMs);
+          // Live apply_stats frequency while the aura is up (event currentFreq).
+          const freqG = gCondition(ctx.G, condKey)?.frequency;
+          if (typeof freqG === "number" && freqG !== 0) {
+            tickState.selfBuffFreqAps[condKey] = gFrequencyToAps(freqG);
+            tickState.selfBuffFreqUntil[condKey] = Math.max(
+              tickState.selfBuffFreqUntil[condKey] ?? 0,
+              t + durationMs,
+            );
+          }
         }
         pushTimelineEvent(tickState.timelineEvents, {
           tMs: t,

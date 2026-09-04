@@ -53,6 +53,12 @@ export type TimelineTickState = {
   playerBurns: ActiveBurn[];
   fixedDots: ActiveFixedDot[];
   sugarrushUntil: number;
+  /**
+   * Class self-buff frequency overlays (warcry, energize, phaseout, …).
+   * Event sim applies G.conditions.frequency via apply_stats ÷100 while the aura is up.
+   */
+  selfBuffFreqUntil: Record<string, number>;
+  selfBuffFreqAps: Record<string, number>;
   abilityTotals: Record<string, number>;
   debuffProcCounts: Record<string, number>;
   /** Accumulated self-damage from dreturn (complete_attack i_attack × dreturn%). */
@@ -91,6 +97,18 @@ export type TimelineTickState = {
   playerHpRemaining: number;
   playerHpMax: number;
 };
+
+/** APS from active class self-buff auras (server apply_stats frequency ÷100). */
+export function selfBuffFrequencyBonusAt(
+  tickState: Pick<TimelineTickState, "selfBuffFreqUntil" | "selfBuffFreqAps">,
+  time: number,
+): number {
+  let bonus = 0;
+  for (const [key, until] of Object.entries(tickState.selfBuffFreqUntil)) {
+    if (time < until) bonus += tickState.selfBuffFreqAps[key] ?? 0;
+  }
+  return bonus;
+}
 
 /** Read-only timeline context built once before the main loop. */
 export type TimelineTickContext = {

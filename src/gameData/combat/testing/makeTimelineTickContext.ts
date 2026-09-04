@@ -115,6 +115,8 @@ export function baseTimelineTickState(
     playerBurns: [],
     fixedDots: [],
     sugarrushUntil: 0,
+    selfBuffFreqUntil: {},
+    selfBuffFreqAps: {},
     abilityTotals: {},
     debuffProcCounts: {},
     dreturnSelfDamageTotal: 0,

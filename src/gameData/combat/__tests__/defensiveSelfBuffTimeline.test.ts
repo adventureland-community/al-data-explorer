@@ -79,4 +79,34 @@ describe("defensive self-buff Timeline skills", () => {
       bd.timelineLog?.casts.some((c) => c.key === "hardshell" || c.key === "skill:hardshell"),
     ).toBe(true);
   });
+
+  it("event warcry boosts auto rate only while the aura is up", () => {
+    expect(G.conditions.warcry.frequency).toBe(10);
+    const withWarcry = estimateTotalDps(player, target, G, gear, {
+      classKey: "warrior",
+      playerLevel: 80,
+      mode: "event",
+      // Warcry: 8s duration / 60s cd — boosted in first window only.
+      durationMs: 16_000,
+      useSkillRotation: true,
+      playerMp: player.mp,
+      playerAttackMpCost: player.mp_cost,
+      rng: () => 0.5,
+    });
+    const withoutRotation = estimateTotalDps(player, target, G, gear, {
+      classKey: "warrior",
+      playerLevel: 80,
+      mode: "event",
+      durationMs: 16_000,
+      useSkillRotation: false,
+      playerMp: player.mp,
+      playerAttackMpCost: player.mp_cost,
+      rng: () => 0.5,
+    });
+    expect(withWarcry.timelineLog?.auras.some((a) => a.key === "warcry")).toBe(true);
+    const withHits = withWarcry.simIterations ?? 0;
+    const bareHits = withoutRotation.simIterations ?? 0;
+    // +0.10 APS for 8s of 16s ≈ +0.8 hits vs bare (tolerance for MP/skill interleaving).
+    expect(withHits).toBeGreaterThan(bareHits);
+  });
 });

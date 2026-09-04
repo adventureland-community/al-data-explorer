@@ -22,6 +22,7 @@ import { createChargeBuffEventSim } from "./chargeBuffEventSim";
 import { buildDegenerateTimelineBreakdown } from "./combatTimelineBreakdown";
 import type { CombatTimelineRun, CombatTimelineSimResult } from "./combatTimelineSimResult";
 import type { TimelineTickContext } from "./combatTimelineTickState";
+import { selfBuffFrequencyBonusAt } from "./combatTimelineTickState";
 import { createTimelineAuraBook, applyTimelineAura } from "./combatTimelineEvents";
 import { collectMonsterAuraPlayerConditionKeys } from "./incomingPlayerModifiers";
 import { estimateHitDamage, type HitDamageTarget } from "./estimateHitDamage";
@@ -124,7 +125,10 @@ export function buildCombatTimelineRun(
       autoAttackDps: 0,
       hitDamage: 0,
     });
-    attackFreq += classBuff.frequencyBonus;
+    // Formulation bakes sustained average APS; event applies frequency live while auras are up.
+    if (!isEventMode) {
+      attackFreq += classBuff.frequencyBonus;
+    }
     attackMultiplier = classBuff.attackMultiplier;
     classBuffCourage = {
       courage: classBuff.courageBonus,
@@ -429,6 +433,8 @@ export function buildCombatTimelineRun(
     playerBurns: [],
     fixedDots: [],
     sugarrushUntil: 0,
+    selfBuffFreqUntil: {},
+    selfBuffFreqAps: {},
     abilityTotals: {},
     debuffProcCounts: {},
     dreturnSelfDamageTotal: 0,
@@ -634,6 +640,7 @@ export function buildCombatTimelineRun(
   const currentFreq = (time: number) => {
     let freq = scalars.attackFreq;
     freq += chargeBuffEvent?.frequencyBonusAt(time) ?? 0;
+    freq += selfBuffFrequencyBonusAt(tickState, time);
     freq *= playerOutgoingMultAt(time).frequencyMultiplier;
     if (time < tickState.sugarrushUntil) freq += sugarrushFrequencyBonus(G);
     freq += killBuffEvent.freqBonus(time);
