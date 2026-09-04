@@ -57,6 +57,20 @@ describe("combatTimelineIncomingAutos", () => {
     );
   });
 
+  it("credits dreturn return vs melee physical monsters", () => {
+    const monster: CombatEntity = {
+      attack: 500,
+      frequency: 1,
+      damage_type: "physical",
+      range: 40,
+    };
+    const swing = timelineIncomingAutoSwing(monster, {
+      armor: 0,
+      dreturn: 20,
+    });
+    expect(swing.returnDamage).toBe(Math.ceil((500 * 20) / 100));
+  });
+
   it("drains player HP and target HP on due monster autos", () => {
     const tick = baseTimelineTickState({
       playerHpMax: 1000,

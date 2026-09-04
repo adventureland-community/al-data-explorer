@@ -1,4 +1,5 @@
 import { estimateHitDamage, type HitDamageTarget } from "./estimateHitDamage";
+import { playerDreturnReturnDps } from "./fearAndSneak";
 import { playerReflectionReturnDps } from "./outgoingPlayerReflection";
 import type { CombatEntity } from "./types";
 import { applyPlayerHpDelta } from "./combatTimelineHp";
@@ -7,7 +8,10 @@ import type { TimelineTickState } from "./combatTimelineTickState";
 export type TimelineIncomingAutoSwing = {
   /** Expected HP damage to the player per monster auto. */
   playerDamage: number;
-  /** Expected reflection return to the monster per monster auto (magical only). */
+  /**
+   * Expected return to the monster per auto:
+   * reflection (magical) and/or dreturn (melee physical).
+   */
   returnDamage: number;
 };
 
@@ -21,23 +25,25 @@ export function timelineIncomingAutoHitDamage(
 }
 
 /**
- * Expected per-swing player damage + reflection return (complete_attack reflect rewrite).
+ * Expected per-swing player damage + reflection/dreturn return to the monster.
  * `player.reflection` should already be server-capped when provided from setup.
  */
 export function timelineIncomingAutoSwing(
   monster: CombatEntity,
-  player: HitDamageTarget & Pick<CombatEntity, "reflection" | "rpiercing">,
+  player: HitDamageTarget & Pick<CombatEntity, "reflection" | "rpiercing" | "dreturn">,
 ): TimelineIncomingAutoSwing {
   const playerDamage = timelineIncomingAutoHitDamage(monster, player);
   const reflection = player.reflection ?? 0;
   const ret = playerReflectionReturnDps({ reflection, rpiercing: player.rpiercing }, monster);
   const chance = Math.min(100, reflection) / 100;
-  const returnDamage = ret && chance > 0 ? ret.hitDamage * chance : 0;
-  return { playerDamage, returnDamage };
+  const reflectionReturn = ret && chance > 0 ? ret.hitDamage * chance : 0;
+  const dreturn = playerDreturnReturnDps({ dreturn: player.dreturn }, monster);
+  const dreturnReturn = dreturn?.perHit ?? 0;
+  return { playerDamage, returnDamage: reflectionReturn + dreturnReturn };
 }
 
 /**
- * Apply due monster auto-attacks to live player HP and reflection return to target HP.
+ * Apply due monster auto-attacks to live player HP and return damage to target HP.
  * Uses expected hit damage (formulation land factors) so Replay tracks Incoming honestly.
  */
 export function processDueTimelineIncomingAutos(
