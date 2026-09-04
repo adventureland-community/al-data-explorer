@@ -414,6 +414,7 @@ export function estimateIncomingDps(
 
   let targetDebuffLines: DpsBreakdown["debuffLines"];
   let eventAutoAttackDps: number | undefined;
+  let eventAbilityDps: number | undefined;
   let eventPoisonedUptime: number | undefined;
   let eventPlayerDebuffLines: DpsBreakdown["debuffLines"];
   let eventTimelineLog: CombatTimelineLog | undefined;
@@ -624,6 +625,7 @@ export function estimateIncomingDps(
                 intervalMs: row.cooldownMs,
                 conditionKey: row.conditionKey,
                 conditionDurationMs: row.conditionDurationMs,
+                remittigateAttacker: row.remittigateAttacker,
               })),
               heals: timelineHeals,
               hpPotions: timelineHpPotions,
@@ -687,6 +689,7 @@ export function estimateIncomingDps(
     });
     const seconds = (options.durationMs ?? INCOMING_EVENT_SIM_MS) / 1000;
     eventAutoAttackDps = timeline.totalDamage / seconds;
+    eventAbilityDps = (timeline.abilityDamageTotal ?? 0) / seconds;
     eventPoisonedUptime = timeline.poisonedUptimeFraction;
     eventTimelineLog = timeline.timelineLog;
     eventTimelineMetrics = timeline.timelineMetrics;
@@ -821,6 +824,13 @@ export function estimateIncomingDps(
   let autoAttackDps = hitDamage * freq;
   if (eventAutoAttackDps != null) {
     autoAttackDps = eventAutoAttackDps;
+    if (eventAbilityDps != null && abilityHitSchedules.length > 0) {
+      const scheduledFormulationDps = abilityHitSchedules.reduce(
+        (sum, h) => sum + (h.intervalMs > 0 ? h.damage / (h.intervalMs / 1000) : 0),
+        0,
+      );
+      abilityDps = Math.max(0, abilityDps - scheduledFormulationDps) + eventAbilityDps;
+    }
     totalDps = eventAutoAttackDps + abilityDps;
   }
   let secondsToDeath: number | null = null;

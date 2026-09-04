@@ -7,6 +7,7 @@ import type { TimelineTickState } from "./combatTimelineTickState";
 import { conditionDurationMs } from "./gConditions";
 import {
   estimateMonsterAbilityIncoming,
+  resolveAbilityHit,
   resolveMonsterAbilityConditionKey,
   type MonsterAbilityDef,
 } from "./monsterAbilityIncoming";
@@ -22,6 +23,13 @@ export type TimelineMonsterAbilityHitSchedule = {
   nextAt: number;
   conditionKey?: string;
   conditionDurationMs?: number;
+  /** Pre-mitigation attacker for Event Incoming remittigation. */
+  remittigateAttacker?: {
+    attack: number;
+    damage_type: CombatEntity["damage_type"];
+    crit?: number;
+    critdamage?: number;
+  };
 };
 
 /** Build cooldown hit schedules from monster abilities (same hits as formulation Incoming). */
@@ -55,6 +63,8 @@ export function buildTimelineMonsterAbilityHitSchedules(
         ? conditionDurationMs(G, conditionKey) ||
           (typeof def.stun === "number" && def.stun > 0 ? def.stun : 0)
         : 0;
+    const resolved =
+      def != null ? resolveAbilityHit(abilityKey, def, G, monster.damage_type ?? "physical") : null;
     rows.push({
       key: hit.key,
       label: line?.label ?? abilityKey,
@@ -63,6 +73,15 @@ export function buildTimelineMonsterAbilityHitSchedules(
       nextAt: 0,
       conditionKey: conditionKey && condDuration > 0 ? conditionKey : undefined,
       conditionDurationMs: condDuration > 0 ? condDuration : undefined,
+      remittigateAttacker:
+        resolved != null
+          ? {
+              attack: resolved.rawDamage,
+              damage_type: resolved.damageType,
+              crit: monster.crit,
+              critdamage: monster.critdamage,
+            }
+          : undefined,
     });
   }
   return rows;

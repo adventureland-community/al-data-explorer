@@ -272,7 +272,8 @@ function monsterCastConditionApplies(
   return onHitConditionAppliesForKey(condKey, mitigatedHit, targetHp);
 }
 
-function resolveAbilityHit(
+/** Resolve raw cooldown ability damage (pre-mitigation) from G / ability def. */
+export function resolveAbilityHit(
   abilityKey: string,
   abilityDef: MonsterAbilityDef,
   G: CustomGData,

@@ -243,4 +243,39 @@ describe("defensive self-buff Timeline skills", () => {
     const avgAfter = after.reduce((sum, c) => sum + (c.damage ?? 0), 0) / after.length;
     expect(avgDuring).toBeLessThan(avgAfter);
   });
+
+  it("event Incoming remittigates monster abilities during warcry resistance", () => {
+    expect(G.conditions.warcry.resistance).toBe(160);
+    const golem = monsterToCombatEntityFromG(G, G.monsters.gbluepro);
+    const { abilities } = G.monsters.gbluepro;
+    expect(abilities?.multi_freeze?.damage).toBe(800);
+    const bd = estimateIncomingDps(golem, player, {
+      G,
+      abilities,
+      targetMonsterKey: "gbluepro",
+      classKey: "warrior",
+      playerLevel: 80,
+      mode: "event",
+      // Warcry 8s / 60s — first cast at t=0; ability cds every 4s.
+      durationMs: 16_000,
+      useSkillRotation: true,
+      playerMp: Math.max(player.mp ?? 0, 2000),
+      playerStats: player,
+      playerHitFrequency: player.frequency ?? 1,
+      gear,
+      rng: () => 0.5,
+    });
+    expect(bd.timelineLog?.auras.some((a) => a.key === "warcry")).toBe(true);
+    const abilityHits = (bd.timelineLog?.casts ?? []).filter(
+      (c) => c.key === "mability:multi_freeze" && (c.damage ?? 0) > 0,
+    );
+    expect(abilityHits.length).toBeGreaterThan(2);
+    const during = abilityHits.filter((c) => c.tMs < 8000);
+    const after = abilityHits.filter((c) => c.tMs >= 8000);
+    expect(during.length).toBeGreaterThan(0);
+    expect(after.length).toBeGreaterThan(0);
+    const avgDuring = during.reduce((sum, c) => sum + (c.damage ?? 0), 0) / during.length;
+    const avgAfter = after.reduce((sum, c) => sum + (c.damage ?? 0), 0) / after.length;
+    expect(avgDuring).toBeLessThan(avgAfter);
+  });
 });

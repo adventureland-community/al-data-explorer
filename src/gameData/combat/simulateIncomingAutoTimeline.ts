@@ -32,6 +32,16 @@ export type IncomingTimelineAbilityHit = {
   conditionKey?: string;
   /** Duration for condition aura bars (from G.conditions / ability stun). */
   conditionDurationMs?: number;
+  /**
+   * Pre-mitigation ability attacker (server complete_attack uses live defender stats).
+   * When set with remittigate, damage is recomputed during self-buff windows.
+   */
+  remittigateAttacker?: {
+    attack: number;
+    damage_type: CombatEntity["damage_type"];
+    crit?: number;
+    critdamage?: number;
+  };
 };
 
 export type IncomingTimelineAuraSeed = {
@@ -154,6 +164,8 @@ export function simulateIncomingAutoAttackTimeline(options: {
   attackCount: number;
   blockedCount: number;
   poisonedUptimeFraction: number;
+  /** Sum of remittigated (or baked) monster ability hit damage over the fight. */
+  abilityDamageTotal?: number;
   timelineLog?: CombatTimelineLog;
   /** Measured Hero HP/MP accounting while recording (for mshield hero DPS). */
   timelineMetrics?: {
@@ -208,6 +220,7 @@ export function simulateIncomingAutoAttackTimeline(options: {
   let nextMonsterAt = baseFrequency > 0 ? 0 : Number.POSITIVE_INFINITY;
   let nextPlayerAt = playerHitFrequency > 0 ? 0 : Number.POSITIVE_INFINITY;
   let totalDamage = 0;
+  let abilityDamageTotal = 0;
   let attackCount = 0;
   let blockedCount = 0;
 
@@ -247,6 +260,7 @@ export function simulateIncomingAutoAttackTimeline(options: {
         intervalMs: h.intervalMs,
         conditionKey: h.conditionKey,
         conditionDurationMs: h.conditionDurationMs,
+        remittigateAttacker: h.remittigateAttacker,
         nextAt: 0,
       })) ?? [];
   let nextAbilityAt =
@@ -376,15 +390,15 @@ export function simulateIncomingAutoAttackTimeline(options: {
     return add;
   };
 
-  const liveHitDamageAt = (atMs: number) => {
-    if (!remittigate) return hitDamage;
+  const livePlayerAt = (atMs: number): CombatEntity | null => {
+    if (!remittigate) return null;
     const armorAdd = selfBuffArmorAt(atMs);
     const resistanceAdd = selfBuffResistanceAt(atMs);
     const evasionAdd = selfBuffEvasionAt(atMs);
     if (armorAdd === 0 && resistanceAdd === 0 && evasionAdd === 0) {
-      return hitDamage;
+      return remittigate.player;
     }
-    const livePlayer: CombatEntity = {
+    return {
       ...remittigate.player,
       armor: Math.max(0, (remittigate.player.armor ?? 0) + armorAdd),
       resistance: Math.max(0, (remittigate.player.resistance ?? 0) + resistanceAdd),
@@ -393,9 +407,42 @@ export function simulateIncomingAutoAttackTimeline(options: {
         Math.max(0, (remittigate.player.evasion ?? 0) + evasionAdd),
       ),
     };
+  };
+
+  const liveHitDamageAt = (atMs: number) => {
+    if (!remittigate) return hitDamage;
+    if (
+      selfBuffArmorAt(atMs) === 0 &&
+      selfBuffResistanceAt(atMs) === 0 &&
+      selfBuffEvasionAt(atMs) === 0
+    ) {
+      return hitDamage;
+    }
+    const livePlayer = livePlayerAt(atMs);
+    if (!livePlayer) return hitDamage;
     return estimateHitDamage(remittigate.monster, livePlayer, {
       attackerIsPlayer: false,
     }).damage;
+  };
+
+  const liveAbilityDamageAt = (
+    atMs: number,
+    row: {
+      damage: number;
+      remittigateAttacker?: IncomingTimelineAbilityHit["remittigateAttacker"];
+    },
+  ) => {
+    if (!remittigate || !row.remittigateAttacker) return row.damage;
+    const livePlayer = livePlayerAt(atMs);
+    if (!livePlayer) return row.damage;
+    const attacker: CombatEntity = {
+      attack: row.remittigateAttacker.attack,
+      frequency: 0,
+      damage_type: row.remittigateAttacker.damage_type,
+      crit: row.remittigateAttacker.crit,
+      critdamage: row.remittigateAttacker.critdamage,
+    };
+    return estimateHitDamage(attacker, livePlayer, { attackerIsPlayer: false }).damage;
   };
 
   const samplePoisoned = (toMs: number) => {
@@ -804,18 +851,20 @@ export function simulateIncomingAutoAttackTimeline(options: {
     if (t >= nextAbilityAt && abilityRows.length > 0) {
       for (const row of abilityRows) {
         if (row.nextAt !== t) continue;
+        const dmg = liveAbilityDamageAt(t, row);
+        abilityDamageTotal += dmg;
         pushTimelineEvent(casts, {
           tMs: t,
           kind: "skill",
           key: row.key,
           label: row.label,
-          damage: row.damage,
+          damage: dmg,
         });
-        applyHeroDamage(t, row.damage, { allowSecondChance: true });
-        if (row.conditionKey === "burned" && burnContext && row.damage > 0) {
+        applyHeroDamage(t, dmg, { allowSecondChance: true });
+        if (row.conditionKey === "burned" && burnContext && dmg > 0) {
           playerBurns = applyBurnProc(
             playerBurns,
-            row.damage,
+            dmg,
             false,
             { ...burnContext.player, hp: heroHp },
             burnContext.G,
@@ -922,7 +971,13 @@ export function simulateIncomingAutoAttackTimeline(options: {
   const poisonedUptimeFraction = playerIncomingSim?.poisonedUptimeFraction(durationMs) ?? 0;
 
   if (!recordTimeline || !casts || !playerHpSamples) {
-    return { totalDamage, attackCount, blockedCount, poisonedUptimeFraction };
+    return {
+      totalDamage,
+      attackCount,
+      blockedCount,
+      poisonedUptimeFraction,
+      abilityDamageTotal,
+    };
   }
 
   if (
@@ -990,6 +1045,7 @@ export function simulateIncomingAutoAttackTimeline(options: {
     attackCount,
     blockedCount,
     poisonedUptimeFraction,
+    abilityDamageTotal,
     timelineLog: {
       durationMs,
       casts,
