@@ -240,6 +240,33 @@ describe("estimateIncomingDps", () => {
     expect(withBurn.totalDps).toBeGreaterThan(without.totalDps);
   });
 
+  it("fireroamer burn scales with map burn_multiplier", () => {
+    const G = loadCombatTestG();
+    const monster = combatTestMonsterEntityPlain(G, "fireroamer");
+    const abilities = combatTestMonsterAbilities(G, "fireroamer");
+    const baseline = estimateIncomingDps(monster, player, { G, abilities });
+    const winter = estimateIncomingDps(monster, player, {
+      G,
+      abilities,
+      mapKey: "winterland",
+    });
+    const desert = estimateIncomingDps(monster, player, {
+      G,
+      abilities,
+      mapKey: "desertland",
+    });
+    const baseBurn = baseline.abilityLines?.find((l) => l.key === "mability:burn")?.dps ?? 0;
+    const winterBurn = winter.abilityLines?.find((l) => l.key === "mability:burn")?.dps ?? 0;
+    const desertBurn = desert.abilityLines?.find((l) => l.key === "mability:burn")?.dps ?? 0;
+    expect(baseBurn).toBeGreaterThan(0);
+    expect(winterBurn / baseBurn).toBeCloseTo(0.6, 5);
+    // desertland 1.6× caps at 100% when attr0 is 100
+    expect(desertBurn).toBeCloseTo(baseBurn, 5);
+    expect(winter.abilityLines?.find((l) => l.key === "mability:burn")?.detail).toContain(
+      "map ×0.6",
+    );
+  });
+
   it("oneeye stone shows G.conditions.stoned on incoming debuffs", () => {
     const G = loadCombatTestG();
     const monster = combatTestMonsterEntityPlain(G, "oneeye");

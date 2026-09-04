@@ -15,6 +15,7 @@ import type { PeriodicIncomingHit } from "./mshieldModel";
 import { serverSkillDef, serverConditionDef, SERVER_DEGEN_DAMAGE } from "./serverCombatOverrides";
 import type { CombatEntity, DamageType } from "./types";
 import { gSkill, type ConditionKey } from "./gIndexTypes";
+import type { MapProcMultipliers } from "./mapProcMultipliers";
 
 export type MonsterAbilityDef = {
   cooldown?: number;
@@ -318,6 +319,7 @@ export function estimateMonsterAbilityIncoming(
   G: CustomGData,
   monster: CombatEntity,
   player: CombatEntity,
+  context?: { mapProc?: MapProcMultipliers },
 ): {
   abilityDps: number;
   abilityLines: { key: string; label: string; dps: number; detail?: string }[];
@@ -338,13 +340,15 @@ export function estimateMonsterAbilityIncoming(
   let abilityDps = 0;
   const fallbackType = monster.damage_type ?? "physical";
   const monsterFreq = monster.frequency ?? 0;
+  const burnMapMult = context?.mapProc?.burn ?? 1;
 
   for (const [key, def] of Object.entries(abilities)) {
     if (SKIP_ABILITIES.has(key)) continue;
 
     // On-hit burn from monster.a.burn (fireroamer / gredpro) — not a cooldown cast.
+    // Server: Math.random() < (attr0 * (G.maps[map].burn_multiplier || 1)) / 100
     if (key === "burn" && (def.attr0 ?? 0) > 0 && monsterFreq > 0) {
-      const procRate = Math.min(1, (def.attr0 ?? 0) / 100);
+      const procRate = Math.min(1, ((def.attr0 ?? 0) * burnMapMult) / 100);
       const { damage: autoHit } = estimateHitDamage(monster, player, {
         attackerIsPlayer: false,
       });
@@ -357,19 +361,20 @@ export function estimateMonsterAbilityIncoming(
         const burnDps = burnTotal * procRate * monsterFreq;
         if (burnDps > 0) {
           abilityDps += burnDps;
+          const mapNote = burnMapMult !== 1 ? ` · map ×${burnMapMult}` : "";
           abilityLines.push({
             key: "mability:burn",
             label: `${G.conditions?.burned?.name ?? "Burned"} (DoT)`,
             dps: burnDps,
             detail: `${(procRate * 100).toFixed(0)}% on hit · ~${burnTotal.toFixed(0)} dmg/proc${
               def.unlimited ? " · unlimited" : ""
-            }`,
+            }${mapNote}`,
           });
           debuffLines.push(
             conditionDebuffLine(
               G,
               "burned",
-              `${(procRate * 100).toFixed(0)}% on-hit proc from monster`,
+              `${(procRate * 100).toFixed(0)}% on-hit proc from monster${mapNote}`,
             ),
           );
         }

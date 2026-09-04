@@ -558,7 +558,9 @@ export function estimateIncomingDps(
                 onHitBurn:
                   abilities?.burn && (abilities.burn.attr0 ?? 0) > 0
                     ? {
-                        chancePercent: abilities.burn.attr0 ?? 0,
+                        chancePercent:
+                          (abilities.burn.attr0 ?? 0) *
+                          (options.mapKey ? mapProcMultipliers(simG, options.mapKey).burn : 1),
                         unlimited: abilities.burn.unlimited,
                       }
                     : undefined,
@@ -657,6 +659,9 @@ export function estimateIncomingDps(
       options.G,
       monster,
       effectivePlayer,
+      {
+        mapProc: options.mapKey ? mapProcMultipliers(options.G, options.mapKey) : undefined,
+      },
     );
     abilityDps = abilityResult.abilityDps;
     abilityLines = abilityResult.abilityLines.length > 0 ? abilityResult.abilityLines : undefined;

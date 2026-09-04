@@ -51,7 +51,8 @@ export type IncomingTimelineBurnContext = {
   rng?: () => number;
   /**
    * Monster `a.burn` on-hit proc (fireroamer / gredpro).
-   * Server prepare_attack → burned on landed autos; rolls `attr0/100` per hit.
+   * Server prepare_attack → burned on landed autos; rolls `(attr0 * map.burn_multiplier)/100` per hit.
+   * `chancePercent` should already include the map multiplier (may exceed 100 before Timeline clamp).
    */
   onHitBurn?: { chancePercent: number; unlimited?: boolean };
 };
