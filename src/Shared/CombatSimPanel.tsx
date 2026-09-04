@@ -253,6 +253,7 @@ function computeBreakdown(args: {
   assumeWithdrawal: boolean;
   assumeHardshell: boolean;
   assumeReflection: boolean;
+  assumeMerchantStand: boolean;
   assumePlayerInvincible: boolean;
   assumeMonsterRbuff: boolean;
   assumeMshield?: boolean;
@@ -287,6 +288,7 @@ function computeBreakdown(args: {
     assumeWithdrawal,
     assumeHardshell,
     assumeReflection,
+    assumeMerchantStand,
     assumePlayerInvincible,
     assumeMonsterRbuff,
     assumeMshield,
@@ -320,6 +322,7 @@ function computeBreakdown(args: {
     mapKey,
     assumePlayerInvincible,
     cruiseSpeed,
+    assumeMerchantStand,
   });
   const fearStacks = fearFromTargetPack({
     splashTargetCount,
@@ -345,6 +348,7 @@ function computeBreakdown(args: {
           assumePlayerInvincible,
           fearStacks,
           cruiseSpeed,
+          assumeMerchantStand,
         })
       : statsBase;
   const skillOpts = {
@@ -557,6 +561,7 @@ export function CombatSimPanel({
     assumeWithdrawal,
     assumeHardshell,
     assumeReflection,
+    assumeMerchantStand,
     assumePlayerInvincible,
     assumeMonsterRbuff,
     skillInventory,
@@ -593,6 +598,7 @@ export function CombatSimPanel({
       mapKey,
       assumePlayerInvincible,
       cruiseSpeed,
+      assumeMerchantStand,
     });
     const fearStacks = fearFromTargetPack({
       splashTargetCount,
@@ -617,6 +623,7 @@ export function CombatSimPanel({
       assumePlayerInvincible,
       fearStacks,
       cruiseSpeed,
+      assumeMerchantStand,
     });
   }, [
     characterClass,
@@ -626,6 +633,7 @@ export function CombatSimPanel({
     assumeWithdrawal,
     assumeHardshell,
     assumeReflection,
+    assumeMerchantStand,
     assumePlayerInvincible,
     assumeMonsterRbuff,
     targetMonster,
@@ -668,6 +676,7 @@ export function CombatSimPanel({
       assumeWithdrawal,
       assumeHardshell,
       assumeReflection,
+      assumeMerchantStand,
       assumePlayerInvincible,
       assumeMonsterRbuff,
       assumeMshield,
@@ -707,6 +716,7 @@ export function CombatSimPanel({
     assumeWithdrawal,
     assumeHardshell,
     assumeReflection,
+    assumeMerchantStand,
     assumePlayerInvincible,
     assumeMonsterRbuff,
     assumeMshield,
@@ -851,6 +861,7 @@ export function CombatSimPanel({
         assumeWithdrawal,
         assumeHardshell,
         assumeReflection,
+        assumeMerchantStand,
         assumePlayerInvincible,
         assumeMonsterRbuff,
         assumeMshield,

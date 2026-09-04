@@ -78,6 +78,7 @@ export function CombatSimOutgoingControls({
     assumeWithdrawal,
     assumeHardshell,
     assumeReflection,
+    assumeMerchantStand,
     assumePlayerInvincible,
     assumeMonsterRbuff,
     targetRbuffKey,
@@ -103,6 +104,7 @@ export function CombatSimOutgoingControls({
     setAssumeWithdrawal,
     setAssumeHardshell,
     setAssumeReflection,
+    setAssumeMerchantStand,
     setAssumePlayerInvincible,
     setAssumeMonsterRbuff,
     setPlayerGold,
@@ -132,7 +134,9 @@ export function CombatSimOutgoingControls({
     classKey === "warrior" && Boolean(G.skills?.hardshell && G.conditions?.hardshell);
   const showReflection =
     classKey === "mage" && Boolean(G.skills?.reflection && G.conditions?.reflection);
+  const showMerchantStand = classKey === "merchant";
   const skillConsumableSkin = gItemSkin(G, "shadowstone");
+  const standSkin = gItemSkin(G, "stand0");
 
   const encounterBody = (
     <>
@@ -326,6 +330,16 @@ export function CombatSimOutgoingControls({
           caption="Hardshell"
         >
           <CombatSimSkinOrGlyph skin={hardshellSkin} fallback="HS" size={iconSize} />
+        </CombatSimIconToggle>
+      )}
+      {showMerchantStand && (
+        <CombatSimIconToggle
+          selected={assumeMerchantStand}
+          onToggle={() => setAssumeMerchantStand(!assumeMerchantStand)}
+          label="Assume merchant stand open (speed 10 · server player.p.stand)"
+          caption="Stand"
+        >
+          <CombatSimSkinOrGlyph skin={standSkin} fallback="ST" size={iconSize} />
         </CombatSimIconToggle>
       )}
       {showReflection && (

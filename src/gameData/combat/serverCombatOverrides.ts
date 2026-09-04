@@ -150,17 +150,25 @@ export function applyServerCruiseSpeedCap(speed: number, cruise?: number): numbe
 
 /**
  * Server calculate_player_stats: `if (player.p.stand || player.s.hardshell) player.speed = 10`.
- * G.conditions.hardshell.set_speed is 10; prefer G when present.
+ * G.conditions.hardshell.set_speed is 10; stand has no G condition — same literal 10.
+ * Prefer G hardshell.set_speed when present (shared absolute clamp).
  * @see adventureland_mongodb node/server.js calculate_player_stats
  */
 export const SERVER_HARDSHELL_SPEED_FALLBACK = 10;
 
-/** Absolute speed while Hard Shell is active (server clamp; G set_speed when present). */
+/** Absolute speed while Hard Shell or merchant stand is active (server clamp). */
 export function serverHardshellSetSpeed(G: {
   conditions?: Record<string, { set_speed?: number } | undefined>;
 }): number {
   const setSpeed = G.conditions?.hardshell?.set_speed;
   return typeof setSpeed === "number" ? setSpeed : SERVER_HARDSHELL_SPEED_FALLBACK;
+}
+
+/** Same absolute speed as hardshell — server hardcodes `10` for `player.p.stand`. */
+export function serverMerchantStandSpeed(G: {
+  conditions?: Record<string, { set_speed?: number } | undefined>;
+}): number {
+  return serverHardshellSetSpeed(G);
 }
 
 /**

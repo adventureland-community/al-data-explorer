@@ -210,6 +210,7 @@ export {
   scaleMonsterStatsByLevel,
   scaleMonsterSpeedByLevel,
   serverHardshellSetSpeed,
+  serverMerchantStandSpeed,
   serverMonsterMpFromHp,
   SERVER_REFLECTION_CAP_DEFAULT,
   SERVER_SKILL_DEFS,

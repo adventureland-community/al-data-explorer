@@ -22,7 +22,7 @@ import {
   fearSpeedFlatReduction,
   finalizeServerPlayerSpeed,
   scaleMonsterStatsByLevel,
-  serverHardshellSetSpeed,
+  serverMerchantStandSpeed,
   serverMonsterMpFromHp,
 } from "./serverCombatOverrides";
 import { applyPlayerInvincibleAttackMult } from "./playerInvincible";
@@ -142,6 +142,11 @@ export function resolveCombatStatsFromLoadout(args: {
    * Applied after stand/hardshell, before floor/round. Omit for default (no practical cap).
    */
   cruiseSpeed?: number;
+  /**
+   * Server player.p.stand (merchant stand open): absolute speed = 10 with hardshell.
+   * Applied after fear/winterland, before cruise/floor.
+   */
+  assumeMerchantStand?: boolean;
 }): ResolvedCombatStats {
   const {
     characterClass,
@@ -154,6 +159,7 @@ export function resolveCombatStatsFromLoadout(args: {
     assumePlayerInvincible,
     fearStacks,
     cruiseSpeed,
+    assumeMerchantStand,
   } = args;
   const { className } = characterClass;
   const classDef = G.classes[className as ClassKey] as unknown as LoadoutClassDef &
@@ -333,8 +339,11 @@ export function resolveCombatStatsFromLoadout(args: {
     stats.speed *= SERVER_WINTERLAND_SPEED_MULT;
   }
   // Server: stand || hardshell → speed = 10 (after fear/winterland; before cruise/floor).
-  if (playerConditions?.includes("hardshell") && typeof stats.speed === "number") {
-    stats.speed = serverHardshellSetSpeed(G);
+  if (
+    (assumeMerchantStand || playerConditions?.includes("hardshell")) &&
+    typeof stats.speed === "number"
+  ) {
+    stats.speed = serverMerchantStandSpeed(G);
   }
   // Server: min(speed, cruise || 200000) after stand/hardshell.
   if (typeof stats.speed === "number") {
