@@ -439,6 +439,17 @@ export function estimateIncomingDps(
             },
           ]
         : [];
+    const timelineMpPotions =
+      earlyMpPotionDef != null && mshieldForLog && playerMpForLog > 0
+        ? [
+            {
+              key: `potion:${earlyMpPotionDef.key}`,
+              label: earlyMpPotionDef.label ?? earlyMpPotionDef.key,
+              damage: effectivePotionRestore(earlyMpPotionDef, simG, earlyPotionConfig.poisoned),
+              intervalMs: earlyMpPotionDef.cooldownMs,
+            },
+          ]
+        : [];
     const lifestealPerHit =
       (effectivePlayer.lifesteal ?? 0) > 0 && playerOutgoingHit > 0
         ? onHitSustain(effectivePlayer, playerOutgoingHit, monster.hp).lifestealHp
@@ -503,6 +514,7 @@ export function estimateIncomingDps(
               })),
               heals: timelineHeals,
               hpPotions: timelineHpPotions,
+              mpPotions: timelineMpPotions.length > 0 ? timelineMpPotions : undefined,
               lifestealPerHit: lifestealPerHit > 0 ? lifestealPerHit : undefined,
               playerHitSelfDamage: playerHitSelfDamage.length > 0 ? playerHitSelfDamage : undefined,
               goldsteal:
@@ -535,7 +547,8 @@ export function estimateIncomingDps(
                   ? {
                       playerMp: playerMpForLog,
                       playerLevel: playerLevelForLog,
-                      mpRegenPerSec: earlyMpRegen,
+                      // Discrete mpPotions restore MP on cast; avoid double-counting continuous regen.
+                      mpRegenPerSec: timelineMpPotions.length > 0 ? 0 : earlyMpRegen,
                       label: simG.conditions?.mshield?.name ?? "Mana Shield",
                     }
                   : undefined,

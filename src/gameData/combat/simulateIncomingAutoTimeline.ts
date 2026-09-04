@@ -63,6 +63,8 @@ export type IncomingTimelineRecordOptions = {
   heals?: IncomingTimelineAbilityHit[];
   /** HP potion ticks restoring Hero HP. */
   hpPotions?: IncomingTimelineAbilityHit[];
+  /** MP potion ticks restoring Hero MP (Mana Shield fights). */
+  mpPotions?: IncomingTimelineAbilityHit[];
   /** Lifesteal HP restored on each successful player hit. */
   lifestealPerHit?: number;
   /**
@@ -138,6 +140,7 @@ export function simulateIncomingAutoAttackTimeline(options: {
     (recordTimeline?.abilityHits?.some((h) => h.damage > 0 && h.intervalMs > 0) ?? false) ||
     (recordTimeline?.heals?.some((h) => h.damage > 0 && h.intervalMs > 0) ?? false) ||
     (recordTimeline?.hpPotions?.some((h) => h.damage > 0 && h.intervalMs > 0) ?? false) ||
+    (recordTimeline?.mpPotions?.some((h) => h.damage > 0 && h.intervalMs > 0) ?? false) ||
     (recordTimeline?.playerHitSelfDamage?.some((r) => r.damage > 0) ?? false) ||
     (recordTimeline?.lifestealPerHit ?? 0) > 0;
 
@@ -224,6 +227,16 @@ export function simulateIncomingAutoAttackTimeline(options: {
         intervalMs: h.intervalMs,
         nextAt: 0,
       })) ?? [];
+  const mpPotionRows =
+    recordTimeline?.mpPotions
+      ?.filter((h) => h.damage > 0 && h.intervalMs > 0)
+      .map((h) => ({
+        key: h.key,
+        label: h.label,
+        damage: h.damage,
+        intervalMs: h.intervalMs,
+        nextAt: 0,
+      })) ?? [];
   const lifestealPerHit = recordTimeline?.lifestealPerHit ?? 0;
   const playerHitSelfDamage =
     recordTimeline?.playerHitSelfDamage?.filter((r) => r.damage > 0) ?? [];
@@ -232,6 +245,10 @@ export function simulateIncomingAutoAttackTimeline(options: {
   let nextHpPotionAt =
     hpPotionRows.length > 0
       ? Math.min(...hpPotionRows.map((r) => r.nextAt))
+      : Number.POSITIVE_INFINITY;
+  let nextMpPotionAt =
+    mpPotionRows.length > 0
+      ? Math.min(...mpPotionRows.map((r) => r.nextAt))
       : Number.POSITIVE_INFINITY;
 
   const samplePoisoned = (toMs: number) => {
@@ -311,6 +328,21 @@ export function simulateIncomingAutoAttackTimeline(options: {
     if (auraBook && auraKey) {
       applyTimelineAura(auraBook, auraKey, auraLabel ?? auraKey, "player", atMs, atMs + 400);
     }
+  };
+
+  const applyMpPotion = (atMs: number, amount: number, key: string, label: string) => {
+    if (!recordTimeline || !mshieldOpts || !(amount > 0) || deathAtMs != null) return;
+    applyMpRegen(atMs);
+    if (mp >= mpMax) return;
+    mp = Math.min(mpMax, mp + amount);
+    sampleMp(atMs);
+    pushTimelineEvent(casts, {
+      tMs: atMs,
+      kind: "skill",
+      key,
+      label,
+      damage: amount,
+    });
   };
 
   /** Direct HP drain (burn ticks) — does not go through mana shield. */
@@ -547,12 +579,25 @@ export function simulateIncomingAutoAttackTimeline(options: {
       }
     }
 
+    if (t >= nextMpPotionAt && mpPotionRows.length > 0) {
+      for (const row of mpPotionRows) {
+        if (row.nextAt !== t) continue;
+        applyMpPotion(t, row.damage, row.key, row.label);
+        row.nextAt = t + row.intervalMs;
+      }
+      nextMpPotionAt = Number.POSITIVE_INFINITY;
+      for (const row of mpPotionRows) {
+        if (row.nextAt < nextMpPotionAt) nextMpPotionAt = row.nextAt;
+      }
+    }
+
     const nextEvent = Math.min(
       nextMonsterAt,
       nextPlayerAt,
       nextAbilityAt,
       nextHealAt,
       nextHpPotionAt,
+      nextMpPotionAt,
       durationMs,
     );
     advanceBurns(t, nextEvent);

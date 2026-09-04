@@ -398,6 +398,32 @@ describe("simulateIncomingAutoAttackTimeline recordTimeline", () => {
     expect(stunned!.windows.length).toBeGreaterThan(0);
     expect(result.timelineLog!.casts.some((c) => c.key === "mability:warpstomp")).toBe(true);
   });
+
+  it("casts discrete MP potions on Mana Shield fights", () => {
+    const result = simulateIncomingAutoAttackTimeline({
+      durationMs: 9000,
+      hitDamage: 80,
+      baseFrequency: 1,
+      playerHitFrequency: 0,
+      debuffSim: createNoopMonsterIncomingDebuffEventSim(),
+      playerHitDamage: 0,
+      recordTimeline: {
+        playerHp: 2000,
+        mpPotions: [{ key: "potion:mpot0", label: "MP Potion", damage: 200, intervalMs: 4000 }],
+        mshield: {
+          playerMp: 400,
+          playerLevel: 80,
+          mpRegenPerSec: 0,
+          label: "Mana Shield",
+        },
+      },
+    });
+
+    expect(result.timelineLog!.casts.some((c) => c.key === "potion:mpot0")).toBe(true);
+    const mp = result.timelineLog!.resources.find((r) => r.key === "mp");
+    expect(mp).toBeDefined();
+    expect(Math.max(...mp!.samples.map((s) => s.value))).toBeGreaterThan(0);
+  });
 });
 
 describe("estimateIncomingDps timelineLog", () => {
