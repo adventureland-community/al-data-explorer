@@ -80,6 +80,16 @@ export type TimelineTickState = {
    */
   selfBuffReflectionUntil: Record<string, number>;
   selfBuffReflectionAdd: Record<string, number>;
+  /**
+   * Class self-buff armor/resistance/evasion (hardshell, warcry, phaseout, …)
+   * → remittigate Event Outgoing monster→player hits while auras are up.
+   */
+  selfBuffArmorUntil: Record<string, number>;
+  selfBuffArmorAdd: Record<string, number>;
+  selfBuffResistanceUntil: Record<string, number>;
+  selfBuffResistanceAdd: Record<string, number>;
+  selfBuffEvasionUntil: Record<string, number>;
+  selfBuffEvasionAdd: Record<string, number>;
   abilityTotals: Record<string, number>;
   debuffProcCounts: Record<string, number>;
   /** Accumulated self-damage from dreturn (complete_attack i_attack × dreturn%). */
@@ -190,6 +200,42 @@ export function selfBuffReflectionAddAt(
     if (time < until) add += tickState.selfBuffReflectionAdd[key] ?? 0;
   }
   return add;
+}
+
+function sumSelfBuffAddAt(
+  untilMap: Record<string, number>,
+  addMap: Record<string, number>,
+  time: number,
+): number {
+  let add = 0;
+  for (const [key, until] of Object.entries(untilMap)) {
+    if (time < until) add += addMap[key] ?? 0;
+  }
+  return add;
+}
+
+/** Armor flat from active class self-buff auras (server apply_stats). */
+export function selfBuffArmorAddAt(
+  tickState: Pick<TimelineTickState, "selfBuffArmorUntil" | "selfBuffArmorAdd">,
+  time: number,
+): number {
+  return sumSelfBuffAddAt(tickState.selfBuffArmorUntil, tickState.selfBuffArmorAdd, time);
+}
+
+/** Resistance flat from active class self-buff auras. */
+export function selfBuffResistanceAddAt(
+  tickState: Pick<TimelineTickState, "selfBuffResistanceUntil" | "selfBuffResistanceAdd">,
+  time: number,
+): number {
+  return sumSelfBuffAddAt(tickState.selfBuffResistanceUntil, tickState.selfBuffResistanceAdd, time);
+}
+
+/** Evasion flat from active class self-buff auras. */
+export function selfBuffEvasionAddAt(
+  tickState: Pick<TimelineTickState, "selfBuffEvasionUntil" | "selfBuffEvasionAdd">,
+  time: number,
+): number {
+  return sumSelfBuffAddAt(tickState.selfBuffEvasionUntil, tickState.selfBuffEvasionAdd, time);
 }
 
 /** Read-only timeline context built once before the main loop. */

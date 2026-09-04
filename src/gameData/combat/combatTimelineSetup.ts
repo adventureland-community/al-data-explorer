@@ -29,6 +29,9 @@ import {
   selfBuffMpCostDeltaAt,
   selfBuffCourageBonusAt,
   selfBuffReflectionAddAt,
+  selfBuffArmorAddAt,
+  selfBuffResistanceAddAt,
+  selfBuffEvasionAddAt,
 } from "./combatTimelineTickState";
 import { createTimelineAuraBook, applyTimelineAura } from "./combatTimelineEvents";
 import { collectMonsterAuraPlayerConditionKeys } from "./incomingPlayerModifiers";
@@ -60,7 +63,11 @@ import {
   buildTimelineMonsterHealSchedules,
 } from "./combatTimelineMonsterHeal";
 import { buildTimelineMonsterAbilityHitSchedules } from "./combatTimelineMonsterAbilityHits";
-import { mergeMonsterAbilities, SERVER_FIELDGEN_DAMPENED_MS } from "./serverCombatOverrides";
+import {
+  mergeMonsterAbilities,
+  SERVER_FIELDGEN_DAMPENED_MS,
+  SERVER_EVASION_CAP,
+} from "./serverCombatOverrides";
 import { capPlayerReflectionDefault, reflectionBuffCap } from "./reflectionCap";
 import { resolveOutgoingPlayerReflection } from "./outgoingPlayerReflection";
 import {
@@ -463,6 +470,12 @@ export function buildCombatTimelineRun(
     selfBuffCourageAdd: {},
     selfBuffReflectionUntil: {},
     selfBuffReflectionAdd: {},
+    selfBuffArmorUntil: {},
+    selfBuffArmorAdd: {},
+    selfBuffResistanceUntil: {},
+    selfBuffResistanceAdd: {},
+    selfBuffEvasionUntil: {},
+    selfBuffEvasionAdd: {},
     abilityTotals: {},
     debuffProcCounts: {},
     dreturnSelfDamageTotal: 0,
@@ -619,6 +632,27 @@ export function buildCombatTimelineRun(
   });
   const baseTargetAmpMult = incDmgAmpMult(target);
 
+  const liveIncomingPlayerAt =
+    isEventMode && (source.hp ?? 0) > 0
+      ? (tMs: number) => {
+          const reflectionAdd = selfBuffReflectionAddAt(tickState, tMs);
+          const reflection =
+            reflectionAdd > 0
+              ? Math.min(reflectionBuffCap(G), Math.max(0, basePlayerReflection + reflectionAdd))
+              : capPlayerReflectionDefault(basePlayerReflection);
+          const armorAdd = selfBuffArmorAddAt(tickState, tMs);
+          const resistanceAdd = selfBuffResistanceAddAt(tickState, tMs);
+          const evasionAdd = selfBuffEvasionAddAt(tickState, tMs);
+          return {
+            armor: Math.max(0, (source.armor ?? 0) + armorAdd),
+            resistance: Math.max(0, (source.resistance ?? 0) + resistanceAdd),
+            evasion: Math.min(SERVER_EVASION_CAP, Math.max(0, (source.evasion ?? 0) + evasionAdd)),
+            reflection,
+            hp: source.hp,
+          };
+        }
+      : undefined;
+
   const loop = {
     t: 0,
     rng,
@@ -645,19 +679,14 @@ export function buildCombatTimelineRun(
         ? 0
         : Number.POSITIVE_INFINITY,
     liveIncomingSwingAt:
-      isEventMode && monsterAttackFrequency > 0 && (source.hp ?? 0) > 0
-        ? (tMs: number) => {
-            const reflectionAdd = selfBuffReflectionAddAt(tickState, tMs);
-            const reflection =
-              reflectionAdd > 0
-                ? Math.min(reflectionBuffCap(G), Math.max(0, basePlayerReflection + reflectionAdd))
-                : capPlayerReflectionDefault(basePlayerReflection);
-            return timelineIncomingAutoSwing(combatTarget, {
+      liveIncomingPlayerAt && monsterAttackFrequency > 0
+        ? (tMs: number) =>
+            timelineIncomingAutoSwing(combatTarget, {
               ...source,
-              reflection,
-            });
-          }
+              ...liveIncomingPlayerAt(tMs),
+            })
         : undefined,
+    liveIncomingPlayerAt,
     monsterHealSchedules: buildTimelineMonsterHealSchedules(mergedMonsterAbilities),
     monsterDegenSchedules: buildTimelineMonsterDegenSchedules(mergedMonsterAbilities),
     monsterAbilityHitSchedules: buildTimelineMonsterAbilityHitSchedules(

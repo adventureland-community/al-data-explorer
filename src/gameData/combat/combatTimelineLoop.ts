@@ -117,6 +117,7 @@ export function runCombatTimelineLoop(sim: CombatTimelineSimResult): void {
       rng: loop.rng,
       playerTarget: sim.source,
       mshield: mshieldOpts,
+      livePlayerAt: loop.liveIncomingPlayerAt,
     });
 
     tickCtx.forcePoison = loop.poisonousSchedule != null && loop.t < loop.poisonousUntil;

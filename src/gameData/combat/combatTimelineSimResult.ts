@@ -95,6 +95,10 @@ export type CombatTimelineLoopSched = {
    * When set, overrides baked monsterAutoHitDamage / monsterAutoReturnDamage per swing.
    */
   liveIncomingSwingAt?: (tMs: number) => TimelineIncomingAutoSwing;
+  /**
+   * Event mode: live player defenses for remittigating monster ability hits.
+   */
+  liveIncomingPlayerAt?: (tMs: number) => HitDamageTarget;
   /** Monster self_healing / heal / healing cooldown schedules. */
   monsterHealSchedules: TimelineMonsterHealSchedule[];
   /** Monster degen self-damage cooldown schedules. */

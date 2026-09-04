@@ -419,13 +419,51 @@ describe("defensive self-buff Timeline skills", () => {
     const during = returns.filter((c) => c.tMs < 5000);
     const after = returns.filter((c) => c.tMs >= 5000);
     expect(during.length).toBeGreaterThan(0);
+    const avgDuring = during.reduce((sum, c) => sum + (c.damage ?? 0), 0) / during.length;
+    const avgAfter =
+      after.length > 0
+        ? after.reduce((sum, c) => sum + (c.damage ?? 0), 0) / after.length
+        : 0;
     // Gear reflection is often 0 — outside the shield window return may be absent.
-    if (after.length > 0) {
-      const avgDuring = during.reduce((sum, c) => sum + (c.damage ?? 0), 0) / during.length;
-      const avgAfter = after.reduce((sum, c) => sum + (c.damage ?? 0), 0) / after.length;
-      expect(avgDuring).toBeGreaterThan(avgAfter);
-    } else {
-      expect(during.reduce((sum, c) => sum + (c.damage ?? 0), 0)).toBeGreaterThan(0);
-    }
+    expect(avgDuring).toBeGreaterThan(avgAfter);
+  });
+
+  it("event Outgoing remittigates player HP drain during hardshell", () => {
+    expect(G.conditions.hardshell.armor).toBe(800);
+    const bruiser = {
+      ...monsterToCombatEntityFromG(G, G.monsters.armadillo),
+      attack: 2000,
+      frequency: 1,
+      damage_type: "physical" as const,
+      hp: 1_000_000,
+    };
+    const opts = {
+      classKey: "warrior" as const,
+      playerLevel: 80,
+      mode: "event" as const,
+      durationMs: 8_000,
+      playerMp: player.mp,
+      playerAttackMpCost: player.mp_cost,
+      monsterAttackFrequency: 1,
+      rng: () => 0.5,
+    };
+    const withShell = estimateTotalDps(player, bruiser, G, gear, {
+      ...opts,
+      useSkillRotation: true,
+    });
+    const without = estimateTotalDps(player, bruiser, G, gear, {
+      ...opts,
+      useSkillRotation: false,
+    });
+    expect(withShell.timelineLog?.auras.some((a) => a.key === "hardshell")).toBe(true);
+    const hpAt = (bd: typeof withShell, tMs: number) => {
+      const samples = bd.timelineLog?.resources.find((r) => r.key === "player_hp")?.samples ?? [];
+      let best = samples[0];
+      for (const s of samples) {
+        if (s.tMs <= tMs) best = s;
+      }
+      return best?.value ?? 0;
+    };
+    expect(hpAt(withShell, 7000)).toBeGreaterThan(hpAt(without, 7000));
   });
 });

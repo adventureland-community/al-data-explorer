@@ -4,6 +4,7 @@ import { applyTimelineAura, pushTimelineEvent } from "./combatTimelineEvents";
 import { applyTimelineIncomingPlayerHit } from "./combatTimelineMshield";
 import type { CombatTimelineLoopSched } from "./combatTimelineSimResult";
 import type { TimelineTickState } from "./combatTimelineTickState";
+import { estimateHitDamage, type HitDamageTarget } from "./estimateHitDamage";
 import { conditionDurationMs } from "./gConditions";
 import {
   estimateMonsterAbilityIncoming,
@@ -12,7 +13,6 @@ import {
   type MonsterAbilityDef,
 } from "./monsterAbilityIncoming";
 import type { CombatEntity } from "./types";
-import type { HitDamageTarget } from "./estimateHitDamage";
 import type { HitTarget } from "./hitModifiers";
 
 export type TimelineMonsterAbilityHitSchedule = {
@@ -112,6 +112,8 @@ export function processDueTimelineMonsterAbilityHits(
   opts?: {
     rng?: () => number;
     playerTarget?: HitTarget & { hp?: number };
+    /** Event: remittigate ability damage with live armor/res/eva/reflection. */
+    livePlayerAt?: (tMs: number) => HitDamageTarget;
     mshield?: {
       mshieldActive?: boolean;
       playerLevel?: number;
@@ -126,14 +128,26 @@ export function processDueTimelineMonsterAbilityHits(
 
   for (const row of schedules) {
     while (tMs >= row.nextAt) {
-      if (row.damage > 0) {
-        applyTimelineIncomingPlayerHit(tickState, row.damage, row.nextAt, opts?.mshield);
+      let dmg = row.damage;
+      if (opts?.livePlayerAt && row.remittigateAttacker) {
+        const livePlayer = opts.livePlayerAt(row.nextAt);
+        const attacker: CombatEntity = {
+          attack: row.remittigateAttacker.attack,
+          frequency: 0,
+          damage_type: row.remittigateAttacker.damage_type,
+          crit: row.remittigateAttacker.crit,
+          critdamage: row.remittigateAttacker.critdamage,
+        };
+        dmg = estimateHitDamage(attacker, livePlayer, { attackerIsPlayer: false }).damage;
+      }
+      if (dmg > 0) {
+        applyTimelineIncomingPlayerHit(tickState, dmg, row.nextAt, opts?.mshield);
         pushTimelineEvent(tickState.timelineEvents, {
           tMs: row.nextAt,
           kind: "skill",
           key: row.key,
           label: row.label,
-          damage: row.damage,
+          damage: dmg,
         });
       }
       if (row.conditionKey && row.conditionDurationMs && row.conditionDurationMs > 0) {
@@ -148,13 +162,13 @@ export function processDueTimelineMonsterAbilityHits(
           row.nextAt + row.conditionDurationMs,
         );
       }
-      if (row.conditionKey === "burned" && row.damage > 0) {
+      if (row.conditionKey === "burned" && dmg > 0) {
         const playerTarget = opts?.playerTarget ?? {
           hp: tickState.playerHpRemaining,
         };
         tickState.playerBurns = applyBurnProc(
           tickState.playerBurns,
-          row.damage,
+          dmg,
           false,
           { ...playerTarget, hp: tickState.playerHpRemaining },
           G,

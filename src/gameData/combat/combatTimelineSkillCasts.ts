@@ -130,6 +130,30 @@ export function processTimelineSkillCasts(
               t + durationMs,
             );
           }
+          const armorG = cond?.armor;
+          if (typeof armorG === "number" && armorG !== 0) {
+            tickState.selfBuffArmorAdd[condKey] = armorG;
+            tickState.selfBuffArmorUntil[condKey] = Math.max(
+              tickState.selfBuffArmorUntil[condKey] ?? 0,
+              t + durationMs,
+            );
+          }
+          const resistanceG = cond?.resistance;
+          if (typeof resistanceG === "number" && resistanceG !== 0) {
+            tickState.selfBuffResistanceAdd[condKey] = resistanceG;
+            tickState.selfBuffResistanceUntil[condKey] = Math.max(
+              tickState.selfBuffResistanceUntil[condKey] ?? 0,
+              t + durationMs,
+            );
+          }
+          const evasionG = cond?.evasion;
+          if (typeof evasionG === "number" && evasionG !== 0) {
+            tickState.selfBuffEvasionAdd[condKey] = evasionG;
+            tickState.selfBuffEvasionUntil[condKey] = Math.max(
+              tickState.selfBuffEvasionUntil[condKey] ?? 0,
+              t + durationMs,
+            );
+          }
         }
         pushTimelineEvent(tickState.timelineEvents, {
           tMs: t,
