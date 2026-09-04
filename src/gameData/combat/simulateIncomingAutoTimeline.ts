@@ -68,6 +68,8 @@ export type IncomingTimelineRecordOptions = {
   mpPotions?: IncomingTimelineAbilityHit[];
   /** Lifesteal HP restored on each successful player hit. */
   lifestealPerHit?: number;
+  /** Manasteal MP restored on each successful player hit (Mana Shield fights). */
+  manastealPerHit?: number;
   /**
    * Self-damage on each successful player hit (reflective / dreturn monsters).
    * Applied after lifesteal; drains Hero HP (and mshield MP when active).
@@ -148,7 +150,8 @@ export function simulateIncomingAutoAttackTimeline(options: {
     (recordTimeline?.hpPotions?.some((h) => h.damage > 0 && h.intervalMs > 0) ?? false) ||
     (recordTimeline?.mpPotions?.some((h) => h.damage > 0 && h.intervalMs > 0) ?? false) ||
     (recordTimeline?.playerHitSelfDamage?.some((r) => r.damage > 0) ?? false) ||
-    (recordTimeline?.lifestealPerHit ?? 0) > 0;
+    (recordTimeline?.lifestealPerHit ?? 0) > 0 ||
+    (recordTimeline?.manastealPerHit ?? 0) > 0;
 
   if (
     baseFrequency <= 0 &&
@@ -271,6 +274,7 @@ export function simulateIncomingAutoAttackTimeline(options: {
         nextAt: 0,
       })) ?? [];
   const lifestealPerHit = recordTimeline?.lifestealPerHit ?? 0;
+  const manastealPerHit = recordTimeline?.manastealPerHit ?? 0;
   const playerHitSelfDamage =
     recordTimeline?.playerHitSelfDamage?.filter((r) => r.damage > 0) ?? [];
   let nextHealAt =
@@ -380,6 +384,23 @@ export function simulateIncomingAutoAttackTimeline(options: {
     });
   };
 
+  const applyManasteal = (atMs: number, amount: number) => {
+    if (!recordTimeline || !mshieldOpts || !(amount > 0) || deathAtMs != null) return;
+    applyMpRegen(atMs);
+    if (mp >= mpMax) return;
+    const gained = Math.min(mpMax - mp, amount);
+    if (!(gained > 0)) return;
+    mp += gained;
+    sampleMp(atMs);
+    pushTimelineEvent(casts, {
+      tMs: atMs,
+      kind: "skill",
+      key: "manasteal",
+      label: "Manasteal",
+      damage: gained,
+    });
+  };
+
   /** Direct HP drain (burn ticks) — does not go through mana shield. */
   const applyHeroHpDirect = (atMs: number, amount: number) => {
     if (!recordTimeline || !(amount > 0) || deathAtMs != null) return;
@@ -474,6 +495,9 @@ export function simulateIncomingAutoAttackTimeline(options: {
             label: "Lifesteal",
             damage: lifestealPerHit,
           });
+        }
+        if (manastealPerHit > 0) {
+          applyManasteal(t, manastealPerHit);
         }
         for (const risk of playerHitSelfDamage) {
           pushTimelineEvent(casts, {

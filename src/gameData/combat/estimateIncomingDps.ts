@@ -453,6 +453,15 @@ export function estimateIncomingDps(
       (effectivePlayer.lifesteal ?? 0) > 0 && playerOutgoingHit > 0
         ? onHitSustain(effectivePlayer, playerOutgoingHit, monster.hp).lifestealHp
         : 0;
+    const manastealPerHit =
+      mshieldForLog && (effectivePlayer.manasteal ?? 0) > 0 && playerOutgoingHit > 0
+        ? onHitSustain(
+            effectivePlayer,
+            playerOutgoingHit,
+            monster.hp,
+            (monster as { mp?: number }).mp,
+          ).manastealMp
+        : 0;
     const playerDamageTypeForRisk =
       (options.playerDamageType as CombatEntity["damage_type"]) ?? effectivePlayer.damage_type;
     const riskAttacker: CombatEntity = {
@@ -516,6 +525,7 @@ export function estimateIncomingDps(
               mpPotions: timelineMpPotions.length > 0 ? timelineMpPotions : undefined,
               assumePoisoned: earlyPotionConfig.poisoned || undefined,
               lifestealPerHit: lifestealPerHit > 0 ? lifestealPerHit : undefined,
+              manastealPerHit: manastealPerHit > 0 ? manastealPerHit : undefined,
               playerHitSelfDamage: playerHitSelfDamage.length > 0 ? playerHitSelfDamage : undefined,
               goldsteal:
                 options.targetMonsterKey &&

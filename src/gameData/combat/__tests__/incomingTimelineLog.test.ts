@@ -520,6 +520,32 @@ describe("simulateIncomingAutoAttackTimeline recordTimeline", () => {
     expect(steals[0]!.damage).toBe(25);
   });
 
+  it("restores MP from manasteal on Mana Shield fights", () => {
+    const result = simulateIncomingAutoAttackTimeline({
+      durationMs: 4000,
+      hitDamage: 200,
+      baseFrequency: 2,
+      playerHitFrequency: 2,
+      debuffSim: createNoopMonsterIncomingDebuffEventSim(),
+      playerHitDamage: 80,
+      recordTimeline: {
+        playerHp: 3000,
+        manastealPerHit: 40,
+        mshield: {
+          // Must exceed MSHIELD_MP_RESERVE_SERVER (200) so autos drain MP and manasteal has room.
+          playerMp: 500,
+          playerLevel: 80,
+          mpRegenPerSec: 0,
+          label: "Mana Shield",
+        },
+      },
+    });
+
+    expect(result.timelineLog!.casts.some((c) => c.key === "manasteal")).toBe(true);
+    const mp = result.timelineLog!.resources.find((r) => r.key === "mp")!;
+    expect(mp.samples.some((s) => s.value < 500)).toBe(true);
+  });
+
   it("slows player hits while frozen from monster ability", () => {
     const G = loadCombatTestG();
     const frozenFreq = G.conditions.frozen?.frequencym ?? 0.3;

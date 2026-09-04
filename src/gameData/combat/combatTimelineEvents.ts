@@ -367,7 +367,7 @@ export function recentCastsAt(
  * Excluded from damageDealtUpTo so Replay DPS stays honest.
  */
 export function isTimelineNonDamageCast(key: string): boolean {
-  if (key === "goldsteal" || key === "lifesteal") return true;
+  if (key === "goldsteal" || key === "lifesteal" || key === "manasteal") return true;
   if (key === "selfheal" || key === "partyheal") return true;
   if (key.startsWith("potion:")) return true;
   if (key === "hp" || key.startsWith("skill:selfheal") || key.startsWith("skill:partyheal")) {
