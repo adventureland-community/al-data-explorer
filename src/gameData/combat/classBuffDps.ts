@@ -1,4 +1,5 @@
 import { CustomGData } from "../../GDataContext";
+import { conditionGrantsSelfBuffStats } from "./gConditions";
 import { resolveSkillCastMpCost } from "./skillMpCost";
 import { skillConsumeRequirementsMet } from "./skillRequirements";
 import type { ConditionKey, SkillEntry, SkillKey } from "./gIndexTypes";
@@ -88,7 +89,9 @@ export function estimateClassBuffUplift(
     if (castMp > 0 && playerMp != null && castMp > playerMp) continue;
 
     const cond = G.conditions?.[skill.condition as ConditionKey];
-    if (!cond || !cond.buff) continue;
+    // Public G omits buff:true on some skill conditions (charging); server still apply_stats them.
+    if (!cond || cond.debuff) continue;
+    if (!cond.buff && !conditionGrantsSelfBuffStats(cond)) continue;
 
     const durationMs = skill.duration ?? cond.duration ?? 0;
     const uptime = buffUptime(durationMs, skill.cooldown);

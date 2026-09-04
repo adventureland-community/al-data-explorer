@@ -39,12 +39,37 @@ export type GConditionEntry = {
   evasion?: number;
   resistance?: number;
   range?: number;
+  courage?: number;
+  mcourage?: number;
+  pcourage?: number;
   /** Target stat that resists application (server add_condition). */
   defense?: string;
 };
 
 export function gCondition(G: CustomGData, key: string): GConditionEntry | undefined {
   return G.conditions?.[key as ConditionKey] as GConditionEntry | undefined;
+}
+
+/**
+ * Combat-relevant self-buff stats on a G.conditions entry.
+ * Some skill conditions (e.g. charging) omit `buff: true` in public G but still apply via
+ * player.s.* → apply_stats on the server.
+ */
+export function conditionGrantsSelfBuffStats(cond: GConditionEntry | undefined): boolean {
+  if (!cond) return false;
+  return (
+    (typeof cond.frequency === "number" && cond.frequency !== 0) ||
+    (typeof cond.output === "number" && cond.output !== 0) ||
+    (typeof cond.armor === "number" && cond.armor !== 0) ||
+    (typeof cond.evasion === "number" && cond.evasion !== 0) ||
+    (typeof cond.resistance === "number" && cond.resistance !== 0) ||
+    (typeof cond.reflection === "number" && cond.reflection !== 0) ||
+    (typeof cond.speed === "number" && cond.speed !== 0) ||
+    (typeof cond.mp_cost === "number" && cond.mp_cost !== 0) ||
+    (typeof cond.courage === "number" && cond.courage !== 0) ||
+    (typeof cond.mcourage === "number" && cond.mcourage !== 0) ||
+    (typeof cond.pcourage === "number" && cond.pcourage !== 0)
+  );
 }
 
 /** Stats checked by G.conditions.*.defense and duration resists. */

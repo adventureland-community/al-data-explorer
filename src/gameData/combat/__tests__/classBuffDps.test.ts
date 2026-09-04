@@ -28,6 +28,23 @@ describe("class self-buff DPS", () => {
     expect(warcry?.detail).toMatch(/\+20 speed/);
   });
 
+  it("warrior charge lists charging speed even when G omits buff:true", () => {
+    expect(G.conditions.charging.buff).toBeUndefined();
+    expect(G.conditions.charging.speed).toBe(30);
+    const uplift = estimateClassBuffUplift(G, {
+      classKey: "warrior",
+      playerLevel: 80,
+      playerMp: 2000,
+      baseOutput: 100,
+      autoAttackDps: 1000,
+      hitDamage: 100,
+    });
+    const charge = uplift.lines.find((l) => l.key === "skill:charge");
+    expect(charge).toBeDefined();
+    expect(charge?.detail).toMatch(/\+30 speed/);
+    expect(charge?.detail).toMatch(/8% uptime/);
+  });
+
   it("mage energize adds sustained frequency bonus from G.conditions.energized", () => {
     const uplift = estimateClassBuffUplift(G, {
       classKey: "mage",

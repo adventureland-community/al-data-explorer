@@ -25,6 +25,27 @@ describe("defensive self-buff Timeline skills", () => {
     expect(isDefensiveSelfBuffSkill(G, "hardshell", skill!)).toBe(true);
   });
 
+  it("detects charge→charging as a self buff even when G omits buff:true", () => {
+    expect(G.conditions.charging.buff).toBeUndefined();
+    const skill = gSkill(G, "charge");
+    expect(skill).toBeDefined();
+    expect(isDefensiveSelfBuffSkill(G, "charge", skill!)).toBe(true);
+  });
+
+  it("includes charge in timed class skills for warrior", () => {
+    const timed = collectTimedClassSkills(player, target, G, {
+      classKey: "warrior",
+      playerLevel: 80,
+      playerMp: player.mp,
+      playerAttackMpCost: player.mp_cost,
+      gear,
+    });
+    const charge = timed.find((s) => s.key === "charge");
+    expect(charge?.selfBuff).toBe(true);
+    expect(charge?.buffDurationMs).toBe(3200);
+    expect(charge?.cooldownMs).toBe(40_000);
+  });
+
   it("includes hardshell in timed class skills for warrior", () => {
     const timed = collectTimedClassSkills(player, target, G, {
       classKey: "warrior",

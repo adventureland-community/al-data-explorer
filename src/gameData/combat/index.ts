@@ -378,6 +378,7 @@ export {
   sugarrushAttackMpCostDelta,
   conditionActiveFrequencyFactor,
   conditionAffectsIncomingDps,
+  conditionGrantsSelfBuffStats,
   conditionBlocksAttacks,
   conditionDisablesMonster,
   conditionIncDmgAmp,

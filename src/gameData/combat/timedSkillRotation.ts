@@ -1,7 +1,7 @@
 import { ItemInfo, SlotType } from "typed-adventureland";
 
 import { CustomGData } from "../../GDataContext";
-import { conditionAffectsIncomingDps } from "./gConditions";
+import { conditionAffectsIncomingDps, conditionGrantsSelfBuffStats } from "./gConditions";
 import {
   formulationSkillHitMode,
   resolveSkillCompleteAttackHit,
@@ -190,8 +190,10 @@ export function isUtilityOnlySkill(key: string, skill: SkillEntry): boolean {
 }
 
 /**
- * Self defensive buff skills (hardshell, reflection, phaseout, shelter).
- * Matches Incoming formulation uptime-weighted armor/reflection buffs.
+ * Self-buff skills (hardshell, reflection, warcry, charge→charging, …).
+ * Matches Incoming uptime-weighted armor/reflection and Results class-buff lines.
+ * Accepts G.conditions that omit `buff: true` when they still grant combat stats
+ * (server apply_stats on player.s.* — e.g. charging).
  */
 export function isDefensiveSelfBuffSkill(G: CustomGData, key: string, skill: SkillEntry): boolean {
   if (!skill.condition || !skill.cooldown || skill.cooldown <= 0) return false;
@@ -201,13 +203,9 @@ export function isDefensiveSelfBuffSkill(G: CustomGData, key: string, skill: Ski
   if (skill.ratio || skill.damage_multiplier) return false;
   if (skill.toggle) return false;
   const cond = gConditionEntry(G, skill.condition);
-  if (!cond?.buff) return false;
-  return (
-    (typeof cond.armor === "number" && cond.armor !== 0) ||
-    (typeof cond.evasion === "number" && cond.evasion !== 0) ||
-    (typeof cond.resistance === "number" && cond.resistance !== 0) ||
-    (typeof cond.reflection === "number" && cond.reflection !== 0)
-  );
+  if (!cond || cond.debuff) return false;
+  if (!cond.buff && !conditionGrantsSelfBuffStats(cond)) return false;
+  return conditionGrantsSelfBuffStats(cond);
 }
 
 /** Cooldown heal skills that restore the caster (selfheal, partyheal solo). */
