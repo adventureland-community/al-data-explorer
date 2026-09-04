@@ -50,6 +50,7 @@ import {
   buildTimelineMonsterDegenSchedules,
   buildTimelineMonsterHealSchedules,
 } from "./combatTimelineMonsterHeal";
+import { buildTimelineMonsterAbilityHitSchedules } from "./combatTimelineMonsterAbilityHits";
 import { mergeMonsterAbilities } from "./serverCombatOverrides";
 import { resolveOutgoingPlayerReflection } from "./outgoingPlayerReflection";
 import {
@@ -547,6 +548,12 @@ export function buildCombatTimelineRun(
         : Number.POSITIVE_INFINITY,
     monsterHealSchedules: buildTimelineMonsterHealSchedules(mergedMonsterAbilities),
     monsterDegenSchedules: buildTimelineMonsterDegenSchedules(mergedMonsterAbilities),
+    monsterAbilityHitSchedules: buildTimelineMonsterAbilityHitSchedules(
+      G,
+      mergedMonsterAbilities,
+      combatTarget,
+      source,
+    ),
   };
 
   const targetAmpMultAt = (time: number) =>

@@ -18,6 +18,7 @@ import type {
   TimelineMonsterHealSchedule,
   TimelineMonsterDegenSchedule,
 } from "./combatTimelineMonsterHeal";
+import type { TimelineMonsterAbilityHitSchedule } from "./combatTimelineMonsterAbilityHits";
 
 /** Scalar combat values derived once before the event loop. */
 export type CombatTimelineSimScalars = {
@@ -90,6 +91,8 @@ export type CombatTimelineLoopSched = {
   monsterHealSchedules: TimelineMonsterHealSchedule[];
   /** Monster degen self-damage cooldown schedules. */
   monsterDegenSchedules: TimelineMonsterDegenSchedule[];
+  /** Monster ability hits (zap, multi_burn, …) draining player HP. */
+  monsterAbilityHitSchedules: TimelineMonsterAbilityHitSchedule[];
 };
 
 /** Full event timeline run: setup → loop → breakdown. */
