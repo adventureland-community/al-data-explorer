@@ -167,6 +167,8 @@ export {
   immuneTargetDebuffLine,
   targetIsImmune,
 } from "./targetImmunity";
+export { applyPlayerInvincibleAttackMult, playerInvincibleBuffLine } from "./playerInvincible";
+export { SERVER_INVINCIBLE_ATTACK_MULT } from "./serverCombatOverrides";
 export { invincibleTargetDebuffLine, targetIsInvincible } from "./targetInvincible";
 export { createPutridEventSim, type PutridEventSim } from "./putridEventSim";
 export {

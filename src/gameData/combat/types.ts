@@ -149,6 +149,11 @@ export type CombatSimOptions = {
   potionSim?: import("./potionsAndElixirs").PotionSimConfig;
   /** Model elixir withdrawal debuff on player stats (post-elixir crash). */
   assumeWithdrawal?: boolean;
+  /**
+   * Model player.s.invincible: attack ×0.45 (server calculate_player_stats) and
+   * incoming hits deal 0. Default off — spawn window / skills clear the condition.
+   */
+  assumePlayerInvincible?: boolean;
   /** Konami tskin: only plain auto-attacks; damage only vs target lock monster type. */
   konamiSkin?: boolean;
   /** G.monsters key for konami target_lock (defaults to current target in UI). */

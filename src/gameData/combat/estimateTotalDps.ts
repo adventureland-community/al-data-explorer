@@ -52,6 +52,7 @@ import {
 } from "./targetDebuffs";
 import { immuneTargetDebuffLine, targetIsImmune } from "./targetImmunity";
 import { collapseInvincibleBreakdown, targetIsInvincible } from "./targetInvincible";
+import { playerInvincibleBuffLine } from "./playerInvincible";
 import { estimateClassBuffUplift, poisonousBuffUptimeFromSimOptions } from "./classBuffDps";
 import { buildProccingHitSchedule } from "./rotationProccingHits";
 import { estimateKillBuffUplift } from "./killBuffDps";
@@ -389,6 +390,9 @@ export function estimateTotalDps(
 
   const konamiLine = konamiOverlayLine(options, options?.targetMonsterKey);
   if (konamiLine) abilityLinesExtra.push(konamiLine);
+  if (options?.assumePlayerInvincible || source.invincible) {
+    abilityLinesExtra.push(playerInvincibleBuffLine(G));
+  }
   hitDamage = applyKonamiDamageGate(hitDamage, konamiLocked);
   hitDamageBeforeReflection = applyKonamiDamageGate(hitDamageBeforeReflection, konamiLocked);
   hitDamageBeforeCombo = applyKonamiDamageGate(hitDamageBeforeCombo, konamiLocked);

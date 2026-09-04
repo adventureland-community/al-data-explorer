@@ -20,6 +20,7 @@ import {
   scaleMonsterStatsByLevel,
   serverMonsterMpFromHp,
 } from "./serverCombatOverrides";
+import { applyPlayerInvincibleAttackMult } from "./playerInvincible";
 import type { CombatEntity, DamageType } from "./types";
 
 const MAIN_STAT_TYPES: StatType[] = ["str", "int", "dex", "vit", "for"];
@@ -119,8 +120,22 @@ export function resolveCombatStatsFromLoadout(args: {
   playerConditions?: string[];
   /** G.maps key for map-only item extras (iceskates.winterland, etc.). */
   mapKey?: string;
+  /**
+   * Server player.s.invincible: round(attack × SERVER_INVINCIBLE_ATTACK_MULT)
+   * and mark entity invincible for incoming hits.
+   */
+  assumePlayerInvincible?: boolean;
 }): ResolvedCombatStats {
-  const { characterClass, level, gear, G, statOverrides, playerConditions, mapKey } = args;
+  const {
+    characterClass,
+    level,
+    gear,
+    G,
+    statOverrides,
+    playerConditions,
+    mapKey,
+    assumePlayerInvincible,
+  } = args;
   const { className } = characterClass;
   const classDef = G.classes[className as ClassKey] as unknown as LoadoutClassDef &
     Record<string, number | string | undefined> & { damage_type?: DamageType };
@@ -247,7 +262,10 @@ export function resolveCombatStatsFromLoadout(args: {
   stats.mcourage = courageScratch.mcourage;
   stats.pcourage = courageScratch.pcourage;
 
-  const attack = assembleWeaponAttack({ itemAttack, characterClass, className, stats });
+  let attack = assembleWeaponAttack({ itemAttack, characterClass, className, stats });
+  if (assumePlayerInvincible) {
+    attack = applyPlayerInvincibleAttackMult(attack);
+  }
   const heal = className === "priest" ? attack : 0;
   const damageType = resolvePlayerDamageType(G, classDef.damage_type, gear);
   const mp_cost = calculateAttackMpCost({
@@ -277,6 +295,7 @@ export function resolveCombatStatsFromLoadout(args: {
     frequency: stats.frequency ?? 0,
     damage_type: damageType,
     mp_cost,
+    invincible: assumePlayerInvincible ? true : undefined,
   } as unknown as ResolvedCombatStats;
 }
 

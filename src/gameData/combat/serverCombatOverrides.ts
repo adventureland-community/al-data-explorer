@@ -90,6 +90,13 @@ export const SERVER_REFLECTION_CAP_DEFAULT = 30;
 export const SERVER_EVASION_CAP = 50;
 
 /**
+ * Server calculate_player_stats while `player.s.invincible`:
+ * `player.attack = round(player.attack * 0.45)`.
+ * G.conditions.invincible has no attack field — hardcoded on the server.
+ */
+export const SERVER_INVINCIBLE_ATTACK_MULT = 0.45;
+
+/**
  * Server spawn: `monster.mp = ceil((monster.hp * 2) / 100)`.
  * No MP regen in the conditions loop — manasteal drains a finite pool.
  */

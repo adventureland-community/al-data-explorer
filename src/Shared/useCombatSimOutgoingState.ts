@@ -33,6 +33,8 @@ type OutgoingPanelProps = {
   onPotionSimChange?: (value: PotionSimConfig) => void;
   assumeWithdrawal?: boolean;
   onAssumeWithdrawalChange?: (value: boolean) => void;
+  assumePlayerInvincible?: boolean;
+  onAssumePlayerInvincibleChange?: (value: boolean) => void;
   skillInventory?: string[];
   onSkillInventoryChange?: (items: string[]) => void;
   throwItem?: string;
@@ -65,6 +67,7 @@ export type CombatSimOutgoingState = {
   skillInventory: string[];
   potionSim: PotionSimConfig;
   assumeWithdrawal: boolean;
+  assumePlayerInvincible: boolean;
   assumeMonsterRbuff: boolean;
   targetRbuffKey: string | null;
   playerGold: number;
@@ -87,6 +90,7 @@ export type CombatSimOutgoingActions = {
   setSkillInventory: (items: string[]) => void;
   setPotionSim: (config: PotionSimConfig) => void;
   setAssumeWithdrawal: (value: boolean) => void;
+  setAssumePlayerInvincible: (value: boolean) => void;
   setAssumeMonsterRbuff: (value: boolean) => void;
   setPlayerGold: (gold: number) => void;
   setTargetStripConditionCount: (count: number) => void;
@@ -103,12 +107,12 @@ export type UseCombatSimOutgoingStateArgs = OutgoingProps & {
   targetEntity: ReturnType<typeof monsterToCombatEntityFromG>;
 };
 
-export function useCombatSimOutgoingState(
-  args: UseCombatSimOutgoingStateArgs,
-): { state: CombatSimOutgoingState; actions: CombatSimOutgoingActions } {
+export function useCombatSimOutgoingState(args: UseCombatSimOutgoingStateArgs): {
+  state: CombatSimOutgoingState;
+  actions: CombatSimOutgoingActions;
+} {
   const {
     G,
-    characterClass,
     targetMonster,
     targetEntity,
     splashTargetCount: splashProp,
@@ -129,6 +133,8 @@ export function useCombatSimOutgoingState(
     onPotionSimChange,
     assumeWithdrawal: withdrawalProp,
     onAssumeWithdrawalChange,
+    assumePlayerInvincible: invincibleProp,
+    onAssumePlayerInvincibleChange,
     skillInventory: inventoryProp,
     onSkillInventoryChange,
     throwItem: throwItemProp,
@@ -192,6 +198,10 @@ export function useCombatSimOutgoingState(
   const [internalWithdrawal, setInternalWithdrawal] = useState(false);
   const assumeWithdrawal = withdrawalProp ?? internalWithdrawal;
   const setAssumeWithdrawal = onAssumeWithdrawalChange ?? setInternalWithdrawal;
+
+  const [internalPlayerInvincible, setInternalPlayerInvincible] = useState(false);
+  const assumePlayerInvincible = invincibleProp ?? internalPlayerInvincible;
+  const setAssumePlayerInvincible = onAssumePlayerInvincibleChange ?? setInternalPlayerInvincible;
 
   const [assumeMonsterRbuff, setAssumeMonsterRbuff] = useState(true);
   const targetRbuffKey = useMemo(
@@ -302,6 +312,7 @@ export function useCombatSimOutgoingState(
       skillInventory,
       potionSim,
       assumeWithdrawal,
+      assumePlayerInvincible,
       assumeMonsterRbuff,
       targetRbuffKey,
       playerGold,
@@ -325,6 +336,7 @@ export function useCombatSimOutgoingState(
       skillInventory,
       potionSim,
       assumeWithdrawal,
+      assumePlayerInvincible,
       assumeMonsterRbuff,
       targetRbuffKey,
       playerGold,
@@ -349,6 +361,7 @@ export function useCombatSimOutgoingState(
       setSkillInventory,
       setPotionSim,
       setAssumeWithdrawal,
+      setAssumePlayerInvincible,
       setAssumeMonsterRbuff,
       setPlayerGold,
       setTargetStripConditionCount,
@@ -368,6 +381,7 @@ export function useCombatSimOutgoingState(
       setSkillInventory,
       setPotionSim,
       setAssumeWithdrawal,
+      setAssumePlayerInvincible,
       setPlayerGold,
       setTargetStripConditionCount,
       setThrowItem,

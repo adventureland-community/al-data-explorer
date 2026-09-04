@@ -73,6 +73,7 @@ export function CombatSimOutgoingControls({
     skillInventory,
     potionSim,
     assumeWithdrawal,
+    assumePlayerInvincible,
     assumeMonsterRbuff,
     targetRbuffKey,
     playerGold,
@@ -95,6 +96,7 @@ export function CombatSimOutgoingControls({
     setSkillInventory,
     setPotionSim,
     setAssumeWithdrawal,
+    setAssumePlayerInvincible,
     setAssumeMonsterRbuff,
     setPlayerGold,
     setTargetStripConditionCount,
@@ -115,6 +117,7 @@ export function CombatSimOutgoingControls({
   const fieldgenSkin = gConditionSkin(G, "dampened");
   const killBuffSkin = gConditionSkin(G, targetRbuffKey);
   const withdrawalSkin = gConditionSkin(G, "withdrawal");
+  const invincibleSkin = gConditionSkin(G, "invincible");
   const skillConsumableSkin = gItemSkin(G, "shadowstone");
 
   const encounterBody = (
@@ -296,6 +299,14 @@ export function CombatSimOutgoingControls({
         caption="Withdraw"
       >
         <CombatSimSkinOrGlyph skin={withdrawalSkin} fallback="WD" size={iconSize} />
+      </CombatSimIconToggle>
+      <CombatSimIconToggle
+        selected={assumePlayerInvincible}
+        onToggle={() => setAssumePlayerInvincible(!assumePlayerInvincible)}
+        label="Assume player invincible (attack ×0.45 · immune to hits)"
+        caption="Invincible"
+      >
+        <CombatSimSkinOrGlyph skin={invincibleSkin} fallback="IV" size={iconSize} />
       </CombatSimIconToggle>
     </Box>
   );

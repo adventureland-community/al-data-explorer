@@ -83,6 +83,8 @@ export type CombatSimPanelProps = {
   onPotionSimChange?: (value: PotionSimConfig) => void;
   assumeWithdrawal?: boolean;
   onAssumeWithdrawalChange?: (value: boolean) => void;
+  assumePlayerInvincible?: boolean;
+  onAssumePlayerInvincibleChange?: (value: boolean) => void;
   skillInventory?: string[];
   onSkillInventoryChange?: (items: string[]) => void;
   throwItem?: string;
@@ -236,6 +238,7 @@ function computeBreakdown(args: {
   assumeConsumables: boolean;
   potionSim: PotionSimConfig;
   assumeWithdrawal: boolean;
+  assumePlayerInvincible: boolean;
   assumeMonsterRbuff: boolean;
   skillInventory: string[];
   throwItem: string;
@@ -262,6 +265,7 @@ function computeBreakdown(args: {
     assumeConsumables,
     potionSim,
     assumeWithdrawal,
+    assumePlayerInvincible,
     assumeMonsterRbuff,
     skillInventory,
     throwItem,
@@ -286,6 +290,7 @@ function computeBreakdown(args: {
       targetMonsterKey,
     }),
     mapKey,
+    assumePlayerInvincible,
   });
   const skillOpts = {
     useSkillRotation,
@@ -318,6 +323,7 @@ function computeBreakdown(args: {
           classKey: characterClass.className,
           splashTargetCount,
           assumeChargeBuffs,
+          assumePlayerInvincible,
           ...skillOpts,
           monsterAbilities,
           targetMonsterKey,
@@ -329,6 +335,7 @@ function computeBreakdown(args: {
           classKey: characterClass.className,
           splashTargetCount,
           assumeChargeBuffs,
+          assumePlayerInvincible,
           ...skillOpts,
           monsterAbilities,
           targetMonsterKey,
@@ -364,6 +371,8 @@ export function CombatSimPanel({
   onPotionSimChange,
   assumeWithdrawal: withdrawalProp,
   onAssumeWithdrawalChange,
+  assumePlayerInvincible: invincibleProp,
+  onAssumePlayerInvincibleChange,
   skillInventory: inventoryProp,
   onSkillInventoryChange,
   throwItem: throwItemProp,
@@ -445,6 +454,8 @@ export function CombatSimPanel({
     onPotionSimChange,
     assumeWithdrawal: withdrawalProp,
     onAssumeWithdrawalChange,
+    assumePlayerInvincible: invincibleProp,
+    onAssumePlayerInvincibleChange,
     skillInventory: inventoryProp,
     onSkillInventoryChange,
     throwItem: throwItemProp,
@@ -470,6 +481,7 @@ export function CombatSimPanel({
     assumeConsumables,
     potionSim,
     assumeWithdrawal,
+    assumePlayerInvincible,
     assumeMonsterRbuff,
     skillInventory,
     throwItem,
@@ -493,8 +505,19 @@ export function CombatSimPanel({
         targetMonsterKey: targetMonster,
       }),
       mapKey,
+      assumePlayerInvincible,
     });
-  }, [characterClass, gear, G, level, assumeWithdrawal, assumeMonsterRbuff, targetMonster, mapKey]);
+  }, [
+    characterClass,
+    gear,
+    G,
+    level,
+    assumeWithdrawal,
+    assumePlayerInvincible,
+    assumeMonsterRbuff,
+    targetMonster,
+    mapKey,
+  ]);
 
   const splashRadiusHint = useMemo(() => {
     if (!characterClass || !combatStats) return null;
@@ -526,6 +549,7 @@ export function CombatSimPanel({
       assumeConsumables,
       potionSim,
       assumeWithdrawal,
+      assumePlayerInvincible,
       assumeMonsterRbuff,
       skillInventory,
       throwItem,
@@ -557,6 +581,7 @@ export function CombatSimPanel({
     assumeConsumables,
     potionSim,
     assumeWithdrawal,
+    assumePlayerInvincible,
     assumeMonsterRbuff,
     skillInventory,
     throwItem,
@@ -681,6 +706,7 @@ export function CombatSimPanel({
         assumeConsumables,
         potionSim,
         assumeWithdrawal,
+        assumePlayerInvincible,
         assumeMonsterRbuff,
         skillInventory,
         throwItem,
