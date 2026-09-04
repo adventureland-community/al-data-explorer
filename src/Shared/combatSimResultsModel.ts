@@ -59,6 +59,43 @@ function isSkillKey(key: string): boolean {
   return key.startsWith("skill:") || key.startsWith("ability-");
 }
 
+/**
+ * Same aura under formulation (`skill:mcourage`) vs timeline (`mcourage`).
+ * Does not alias `skill:mfrenzy:mp_cost` — that stays a distinct Results row.
+ */
+export function auraIdentityKeys(key: string): string[] {
+  const keys = [key];
+  if (key.startsWith("skill:")) {
+    const rest = key.slice("skill:".length);
+    if (rest && !rest.includes(":")) {
+      keys.push(rest);
+    }
+  } else if (key && !key.includes(":")) {
+    keys.push(`skill:${key}`);
+  }
+  return keys;
+}
+
+function markAuraSeen(seen: Set<string>, key: string): void {
+  for (const k of auraIdentityKeys(key)) {
+    seen.add(k);
+  }
+}
+
+function auraAlreadySeen(seen: Set<string>, key: string): boolean {
+  for (const k of auraIdentityKeys(key)) {
+    if (seen.has(k)) return true;
+  }
+  return false;
+}
+
+/** Self-buff rotation lines (warcry / mcourage / mfrenzy) carry "% uptime" in detail. */
+function isClassBuffAbilityLine(line: { key: string; detail?: string }): boolean {
+  if (!isSkillKey(line.key)) return false;
+  if (line.key.endsWith(":mp_cost")) return true;
+  return /%\s*uptime/i.test(line.detail ?? "");
+}
+
 /** Parse "~13% uptime" / "82.4% uptime" from detail strings. */
 export function parseUptimePercent(detail: string | undefined): number | null {
   if (!detail) return null;
@@ -230,8 +267,10 @@ function resolveAuraUptimePct(
   detail: string | undefined,
   timeline: Map<string, TimelineAuraUptime>,
 ): number | null {
-  const fromLog = timeline.get(key);
-  if (fromLog) return fromLog.uptimePct;
+  for (const alias of auraIdentityKeys(key)) {
+    const fromLog = timeline.get(alias);
+    if (fromLog) return fromLog.uptimePct;
+  }
   return parseUptimePercent(detail);
 }
 
@@ -305,9 +344,10 @@ export function buildBuffRows(breakdown: DpsBreakdown): AuraRow[] {
   const rows: AuraRow[] = [];
   const seen = new Set<string>();
   for (const line of breakdown.abilityLines ?? []) {
-    if (!isBuffKey(line.key) && line.dps > 0) continue;
-    if (!isBuffKey(line.key) && line.dps <= 0 && isSkillKey(line.key)) continue;
-    if (!isBuffKey(line.key) && line.dps <= 0) {
+    const classBuff = isClassBuffAbilityLine(line);
+    if (!isBuffKey(line.key) && !classBuff && line.dps > 0) continue;
+    if (!isBuffKey(line.key) && !classBuff && line.dps <= 0 && isSkillKey(line.key)) continue;
+    if (!isBuffKey(line.key) && !classBuff && line.dps <= 0) {
       // Zero-DPS non-skill lines often are aura / utility notes.
       if (
         !/buff|aura|uptime|active|charge|stack|combo|fear|invis/i.test(
@@ -317,7 +357,8 @@ export function buildBuffRows(breakdown: DpsBreakdown): AuraRow[] {
         continue;
       }
     }
-    seen.add(line.key);
+    if (auraAlreadySeen(seen, line.key)) continue;
+    markAuraSeen(seen, line.key);
     rows.push({
       key: line.key,
       label: line.label,
@@ -327,7 +368,8 @@ export function buildBuffRows(breakdown: DpsBreakdown): AuraRow[] {
     });
   }
   for (const aura of timeline.values()) {
-    if (seen.has(aura.key)) continue;
+    if (auraAlreadySeen(seen, aura.key)) continue;
+    markAuraSeen(seen, aura.key);
     rows.push({
       key: aura.key,
       label: aura.label,
@@ -345,7 +387,8 @@ export function buildDebuffRows(breakdown: DpsBreakdown): AuraRow[] {
   const rows: AuraRow[] = [];
   const seen = new Set<string>();
   for (const line of breakdown.debuffLines ?? []) {
-    seen.add(line.key);
+    if (auraAlreadySeen(seen, line.key)) continue;
+    markAuraSeen(seen, line.key);
     rows.push({
       key: line.key,
       label: line.label,
@@ -355,7 +398,8 @@ export function buildDebuffRows(breakdown: DpsBreakdown): AuraRow[] {
     });
   }
   for (const aura of timeline.values()) {
-    if (seen.has(aura.key)) continue;
+    if (auraAlreadySeen(seen, aura.key)) continue;
+    markAuraSeen(seen, aura.key);
     rows.push({
       key: aura.key,
       label: aura.label,

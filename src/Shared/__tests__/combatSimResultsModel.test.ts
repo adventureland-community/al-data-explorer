@@ -2,6 +2,7 @@ import { DpsBreakdown } from "../../gameData/combat/types";
 import {
   aggregateTimelineAuraUptime,
   aggregateTimelineCastMetrics,
+  auraIdentityKeys,
   buildBuffRows,
   buildCastRows,
   buildDamageRows,
@@ -52,6 +53,57 @@ describe("combatSimResultsModel", () => {
     const debuffs = buildDebuffRows(sample);
     expect(debuffs).toHaveLength(1);
     expect(debuffs[0].uptimePct).toBe(22);
+  });
+
+  it("aliases skill:mcourage with timeline mcourage for Buffs dedupe", () => {
+    expect(auraIdentityKeys("skill:mcourage")).toStrictEqual(["skill:mcourage", "mcourage"]);
+    expect(auraIdentityKeys("skill:mfrenzy:mp_cost")).toStrictEqual(["skill:mfrenzy:mp_cost"]);
+
+    const withDup: DpsBreakdown = {
+      ...sample,
+      abilityLines: [
+        ...(sample.abilityLines ?? []),
+        {
+          key: "skill:mcourage",
+          label: "Merchant's Courage",
+          dps: 0,
+          detail: "+5 courage · 100% uptime (10s / 2s)",
+        },
+      ],
+      timelineLog: {
+        durationMs: 10_000,
+        casts: [],
+        auras: [
+          {
+            key: "mcourage",
+            label: "Merchant's Courage",
+            side: "player",
+            windows: [{ startMs: 0, endMs: 10_000, ticks: [] }],
+          },
+        ],
+        resources: [],
+      },
+    };
+    const buffs = buildBuffRows(withDup).filter((r) => /courage/i.test(r.label));
+    expect(buffs).toHaveLength(1);
+    expect(buffs[0].key).toBe("skill:mcourage");
+    expect(buffs[0].uptimePct).toBe(100);
+  });
+
+  it("lists class buff skill lines with uptime on the Buffs tab", () => {
+    const withWarcry: DpsBreakdown = {
+      ...sample,
+      abilityLines: [
+        ...(sample.abilityLines ?? []),
+        {
+          key: "skill:warcry",
+          label: "War Cry",
+          dps: 12,
+          detail: "+10 frequency · 13% uptime (8s / 60s)",
+        },
+      ],
+    };
+    expect(buildBuffRows(withWarcry).some((r) => r.key === "skill:warcry")).toBe(true);
   });
 
   it("builds a filterable summary log without timeline", () => {
