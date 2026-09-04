@@ -4,7 +4,8 @@ import type { PlayerStatBucket } from "./applyItemStats";
 import type { GearAbility } from "./estimateAbilityDps";
 import { collectGearAbilities } from "./estimateAbilityDps";
 import { estimateHitDamage } from "./estimateHitDamage";
-import { outgoingDreturnHitFrequency } from "./fearAndSneak";
+import { outgoingDreturnHitFrequency, dreturnSelfDamagePerHit } from "./fearAndSneak";
+import { expectedOutgoingReflectionSelfDamage } from "./reflectionSelfDamage";
 import { collectRotationProccingSkillLines } from "./rotationProccingHits";
 import { monsterIncomingDebuffImpact, type SkillUtilityDebuffSchedule } from "./gConditions";
 import {
@@ -429,6 +430,35 @@ export function estimateIncomingDps(
       (effectivePlayer.lifesteal ?? 0) > 0 && playerOutgoingHit > 0
         ? onHitSustain(effectivePlayer, playerOutgoingHit, monster.hp).lifestealHp
         : 0;
+    const playerDamageTypeForRisk =
+      (options.playerDamageType as CombatEntity["damage_type"]) ?? effectivePlayer.damage_type;
+    const riskAttacker: CombatEntity = {
+      ...effectivePlayer,
+      damage_type: playerDamageTypeForRisk,
+    };
+    const playerHitSelfDamage: { key: string; label: string; damage: number }[] = [];
+    if ((monster.reflection ?? 0) > 0 && playerDamageTypeForRisk === "magical") {
+      const commence = riskAttacker.attack ?? 0;
+      const selfHit = expectedOutgoingReflectionSelfDamage(commence, riskAttacker, monster);
+      const expected = selfHit * (Math.min(100, monster.reflection ?? 0) / 100);
+      if (expected > 0) {
+        playerHitSelfDamage.push({
+          key: "reflection",
+          label: "Reflect risk",
+          damage: expected,
+        });
+      }
+    }
+    if ((monster.dreturn ?? 0) > 0) {
+      const dreturnHit = dreturnSelfDamagePerHit(riskAttacker, monster, riskAttacker.attack ?? 0);
+      if (dreturnHit > 0) {
+        playerHitSelfDamage.push({
+          key: "dreturn",
+          label: "Dreturn risk",
+          damage: dreturnHit,
+        });
+      }
+    }
     const timeline = simulateIncomingAutoAttackTimeline({
       durationMs: options.durationMs ?? INCOMING_EVENT_SIM_MS,
       hitDamage,
@@ -459,6 +489,7 @@ export function estimateIncomingDps(
               heals: timelineHeals,
               hpPotions: timelineHpPotions,
               lifestealPerHit: lifestealPerHit > 0 ? lifestealPerHit : undefined,
+              playerHitSelfDamage: playerHitSelfDamage.length > 0 ? playerHitSelfDamage : undefined,
               auraSeeds,
               mshield:
                 mshieldForLog && playerMpForLog > 0

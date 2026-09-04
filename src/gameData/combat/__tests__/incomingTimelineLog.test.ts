@@ -125,6 +125,43 @@ describe("simulateIncomingAutoAttackTimeline recordTimeline", () => {
     expect(hpSustained).toBeGreaterThan(hpBare);
     expect(sustained.timelineLog!.casts.some((c) => c.key === "selfheal")).toBe(true);
   });
+
+  it("applies reflection/dreturn self-damage on player hits", () => {
+    const safe = simulateIncomingAutoAttackTimeline({
+      durationMs: 4000,
+      hitDamage: 20,
+      baseFrequency: 0.5,
+      playerHitFrequency: 2,
+      debuffSim: createNoopMonsterIncomingDebuffEventSim(),
+      playerHitDamage: 100,
+      recordTimeline: { playerHp: 500 },
+    });
+    const risky = simulateIncomingAutoAttackTimeline({
+      durationMs: 4000,
+      hitDamage: 20,
+      baseFrequency: 0.5,
+      playerHitFrequency: 2,
+      debuffSim: createNoopMonsterIncomingDebuffEventSim(),
+      playerHitDamage: 100,
+      recordTimeline: {
+        playerHp: 500,
+        playerHitSelfDamage: [
+          { key: "reflection", label: "Reflect risk", damage: 40 },
+          { key: "dreturn", label: "Dreturn risk", damage: 30 },
+        ],
+      },
+    });
+
+    const hpSafe = safe
+      .timelineLog!.resources.find((r) => r.key === "player_hp")!
+      .samples.slice(-1)[0]!.value;
+    const hpRisky = risky
+      .timelineLog!.resources.find((r) => r.key === "player_hp")!
+      .samples.slice(-1)[0]!.value;
+    expect(hpRisky).toBeLessThan(hpSafe);
+    expect(risky.timelineLog!.casts.some((c) => c.key === "reflection")).toBe(true);
+    expect(risky.timelineLog!.casts.some((c) => c.key === "dreturn")).toBe(true);
+  });
 });
 
 describe("estimateIncomingDps timelineLog", () => {

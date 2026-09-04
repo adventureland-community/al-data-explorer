@@ -45,6 +45,11 @@ export type IncomingTimelineRecordOptions = {
   hpPotions?: IncomingTimelineAbilityHit[];
   /** Lifesteal HP restored on each successful player hit. */
   lifestealPerHit?: number;
+  /**
+   * Self-damage on each successful player hit (reflective / dreturn monsters).
+   * Applied after lifesteal; drains Hero HP (and mshield MP when active).
+   */
+  playerHitSelfDamage?: { key: string; label: string; damage: number }[];
   /** Debuff/buff bars (typically full-fight for Incoming formulation auras). */
   auraSeeds?: IncomingTimelineAuraSeed[];
   /** Absorb incoming through Mana Shield (MP drain + MP resource row). */
@@ -154,6 +159,8 @@ export function simulateIncomingAutoAttackTimeline(options: {
         nextAt: 0,
       })) ?? [];
   const lifestealPerHit = recordTimeline?.lifestealPerHit ?? 0;
+  const playerHitSelfDamage =
+    recordTimeline?.playerHitSelfDamage?.filter((r) => r.damage > 0) ?? [];
   let nextHealAt =
     healRows.length > 0 ? Math.min(...healRows.map((r) => r.nextAt)) : Number.POSITIVE_INFINITY;
   let nextHpPotionAt =
@@ -230,6 +237,16 @@ export function simulateIncomingAutoAttackTimeline(options: {
         playerIncomingSim?.onPlayerProcHit(t);
         if (lifestealPerHit > 0) {
           applyHeroHeal(t, lifestealPerHit, "lifesteal", "Lifesteal");
+        }
+        for (const risk of playerHitSelfDamage) {
+          pushTimelineEvent(casts, {
+            tMs: t,
+            kind: "skill",
+            key: risk.key,
+            label: risk.label,
+            damage: risk.damage,
+          });
+          applyHeroDamage(t, risk.damage);
         }
         const lethal = targetHp != null && playerHitDamage >= targetHp;
         if (
