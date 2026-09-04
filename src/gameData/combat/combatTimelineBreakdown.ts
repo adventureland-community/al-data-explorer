@@ -300,8 +300,9 @@ export function buildCombatTimelineBreakdown(sim: CombatTimelineSimResult): DpsB
       : undefined;
 
   let hitsToKill: number | null = null;
-  if (target.hp != null && target.hp > 0 && scaledBaseHit > 0) {
-    hitsToKill = Math.ceil(target.hp / scaledBaseHit);
+  // Prefer measured average primary hit so miss/mitigation from the event run are reflected.
+  if (target.hp != null && target.hp > 0 && avgPrimaryHit > 0) {
+    hitsToKill = Math.ceil(target.hp / avgPrimaryHit);
   }
 
   const onHitUnsimulated =

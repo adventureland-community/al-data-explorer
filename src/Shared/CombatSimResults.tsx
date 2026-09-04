@@ -200,7 +200,11 @@ export function CombatSimResults({
         </Typography>
         {(breakdown.secondsToKill != null || breakdown.hitsToKill != null) && (
           <Typography variant="caption" display="block" color="text.secondary" sx={{ mt: 0.25 }}>
-            {breakdown.secondsToKill != null ? `TTK ${breakdown.secondsToKill.toFixed(1)}s` : null}
+            {breakdown.secondsToKill != null
+              ? `${
+                  breakdown.simDurationMs != null ? "Est. " : ""
+                }TTK ${breakdown.secondsToKill.toFixed(1)}s`
+              : null}
             {breakdown.secondsToKill != null && breakdown.hitsToKill != null ? " · " : null}
             {breakdown.hitsToKill != null ? `${breakdown.hitsToKill} hits` : null}
           </Typography>

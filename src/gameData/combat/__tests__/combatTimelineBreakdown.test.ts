@@ -178,6 +178,20 @@ describe("buildCombatTimelineBreakdown", () => {
     expect(bd.hitsToKill).toBe(40);
   });
 
+  it("computes hitsToKill from measured average primary hit when hits landed", () => {
+    const bd = buildCombatTimelineBreakdown(
+      makeSim({
+        tickState: baseTickState({
+          autoDamage: 500,
+          hits: 10,
+        }),
+        scalars: { scaledBaseHit: 250 },
+      }),
+    );
+    // 10_000 hp / (500/10 avg) = 200
+    expect(bd.hitsToKill).toBe(200);
+  });
+
   it("allocates event splash lines from measured splash damage", () => {
     const bd = buildCombatTimelineBreakdown(
       makeSim({
