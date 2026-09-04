@@ -365,12 +365,7 @@ export function simulateIncomingAutoAttackTimeline(options: {
       sampleHeroHp(atMs);
       if (heroHp <= 0) {
         const sc = recordTimeline.secondChance;
-        if (
-          opts?.allowSecondChance &&
-          sc &&
-          sc.attr0 > 0 &&
-          trySecondChanceRevive(sc.attr0, rng)
-        ) {
+        if (opts?.allowSecondChance && sc && sc.attr0 > 0 && trySecondChanceRevive(sc.attr0, rng)) {
           heroHp = heroHpMax;
           sampleHeroHp(atMs);
           pushTimelineEvent(casts, {
