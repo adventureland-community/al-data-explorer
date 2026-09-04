@@ -104,6 +104,25 @@ export function warpOnHitChance(abilities: Record<string, MonsterAbilityDef> | u
 }
 
 /**
+ * Sustained DPS multiplier from stacked chase downtime (warp_on_hit + escapist).
+ * Warp rolls on surviving hits; escapist fires on every projectile commence.
+ */
+export function combinedCombatChaseUptimeMultiplier(args: {
+  warpChance: number;
+  escapistActive: boolean;
+  hitFrequency: number;
+  repositionMs?: number;
+}): number {
+  const repositionMs = args.repositionMs ?? WARP_ON_HIT_REPOSITION_MS;
+  if (args.hitFrequency <= 0) return 1;
+  const escapistChance = args.escapistActive ? 1 : 0;
+  const downtimeFrac =
+    (repositionMs / 1000) * args.hitFrequency * (args.warpChance + escapistChance);
+  if (downtimeFrac <= 0) return 1;
+  return 1 / (1 + downtimeFrac);
+}
+
+/**
  * Sustained DPS multiplier from warp downtime.
  * Each surviving hit has `warpChance` to add `repositionMs` before the next swing.
  */
@@ -174,10 +193,6 @@ export function applyWarpOnHitAfterHit(args: {
   args.tickState.warpOnHitCount += 1;
 }
 
-function escapistContextFromInput(input: MonsterChaseUptimeInput): EscapistContext {
-  return buildEscapistContext(input);
-}
-
 /** Shared escapist / projectile context for formulation and event sim. */
 export function buildEscapistContext(
   options: Pick<
@@ -192,6 +207,10 @@ export function buildEscapistContext(
     konamiSkin: options.konamiSkin,
     assumeFieldgenDampening: options.assumeFieldgenDampening,
   };
+}
+
+function escapistContextFromInput(input: MonsterChaseUptimeInput): EscapistContext {
+  return buildEscapistContext(input);
 }
 
 /** Build chase uptime input from combat sim options (formulation + event sim). */
@@ -258,25 +277,6 @@ export function collectEscapistTargetEffects(
         "Escapist — teleports on projectile commence unless dampened (fieldgen); not modeled for this loadout",
     },
   ];
-}
-
-/**
- * Sustained DPS multiplier from stacked chase downtime (warp_on_hit + escapist).
- * Warp rolls on surviving hits; escapist fires on every projectile commence.
- */
-export function combinedCombatChaseUptimeMultiplier(args: {
-  warpChance: number;
-  escapistActive: boolean;
-  hitFrequency: number;
-  repositionMs?: number;
-}): number {
-  const repositionMs = args.repositionMs ?? WARP_ON_HIT_REPOSITION_MS;
-  if (args.hitFrequency <= 0) return 1;
-  const escapistChance = args.escapistActive ? 1 : 0;
-  const downtimeFrac =
-    (repositionMs / 1000) * args.hitFrequency * (args.warpChance + escapistChance);
-  if (downtimeFrac <= 0) return 1;
-  return 1 / (1 + downtimeFrac);
 }
 
 /** Formulation overlay only — needs sustained-DPS multiplier < 1. Event sim builds measured lines in buildCombatTimelineBreakdown. */
