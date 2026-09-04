@@ -16,6 +16,7 @@ import { buildDegenerateTimelineBreakdown } from "./combatTimelineBreakdown";
 import type { CombatTimelineRun, CombatTimelineSimResult } from "./combatTimelineSimResult";
 import type { TimelineTickContext } from "./combatTimelineTickState";
 import { createTimelineAuraBook, applyTimelineAura } from "./combatTimelineEvents";
+import { collectMonsterAuraPlayerConditionKeys } from "./incomingPlayerModifiers";
 import { estimateHitDamage, type HitDamageTarget } from "./estimateHitDamage";
 import { resolveSimAttackMpCost } from "./skillMpCost";
 import { collectGearAbilities, collectSplashIntensities } from "./estimateAbilityDps";
@@ -458,6 +459,10 @@ export function buildCombatTimelineRun(
   if (options?.assumeMarked) {
     const markedLabel = G.conditions?.marked?.name ?? "Marked";
     applyTimelineAura(tickState.timelineAuras, "marked", markedLabel, "target", 0, durationMs);
+  }
+  for (const condKey of collectMonsterAuraPlayerConditionKeys(G, mergedMonsterAbilities)) {
+    const label = G.conditions?.[condKey as keyof typeof G.conditions]?.name ?? condKey;
+    applyTimelineAura(tickState.timelineAuras, condKey, label, "player", 0, durationMs);
   }
 
   const potionConfig = resolvePotionSimConfig({

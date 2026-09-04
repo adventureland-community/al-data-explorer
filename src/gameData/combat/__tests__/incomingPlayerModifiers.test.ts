@@ -304,6 +304,31 @@ describe("monster aura outgoing impact", () => {
     expect(vsScorpion.totalDps).toBeLessThan(vsEnt.totalDps);
   });
 
+  it("event Timeline paints weakness_aura as a full-fight player aura bar", () => {
+    const warrior = { className: "warrior", ...data.classes.warrior };
+    const gear = { mainhand: matrixItemAtLevel("axe", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: warrior,
+      level: 80,
+      gear,
+      G,
+    });
+    const scorp = monsterToCombatEntity(data.monsters.bscorpion);
+    const bd = estimateTotalDps(stats, scorp, G, gear, {
+      classKey: "warrior",
+      playerLevel: 80,
+      mode: "event",
+      durationMs: 4_000,
+      monsterAbilities: data.monsters.bscorpion.abilities,
+      targetMonsterKey: "bscorpion",
+      rng: () => 0.5,
+      playerAuraResolveContext: { characterClass: warrior, level: 80, gear },
+    });
+    const weakness = bd.timelineLog?.auras.find((a) => a.key === "weakness");
+    expect(weakness?.side).toBe("player");
+    expect(weakness?.windows.some((w) => w.startMs === 0 && w.endMs >= 4000)).toBe(true);
+  });
+
   it("xmagefz deepfreeze near-zeroes outgoing DPS via G.conditions.deepfreezed blocked", () => {
     const warrior = { className: "warrior", ...data.classes.warrior };
     const gear = { mainhand: matrixItemAtLevel("axe", 0) };
