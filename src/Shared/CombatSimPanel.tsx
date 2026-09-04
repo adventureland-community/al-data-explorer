@@ -44,6 +44,7 @@ import {
   paladinMshieldEligible,
   resolveCombatStatsFromLoadout,
   type SplashSecondaryTarget,
+  fearFromTargetPack,
 } from "../gameData/combat";
 import { collectSkillUtilityDebuffSchedules } from "../gameData/combat/timedSkillRotation";
 import type { MonsterAbilityDef } from "../gameData/combat/monsterAbilityIncoming";
@@ -176,6 +177,7 @@ function CombatStatChips({ stats }: { stats: ReturnType<typeof resolveCombatStat
     { label: "attack", value: stats.attack },
     { label: "frequency", value: stats.frequency },
     { label: "range", value: stats.range },
+    { label: "speed", value: stats.speed },
     stats.damage_type === "physical"
       ? { label: "apiercing", value: stats.apiercing }
       : { label: "rpiercing", value: stats.rpiercing },
@@ -282,7 +284,7 @@ function computeBreakdown(args: {
     splashSecondaryTargets,
     durationMs,
   } = args;
-  const stats = resolveCombatStatsFromLoadout({
+  const statsBase = resolveCombatStatsFromLoadout({
     characterClass,
     level,
     gear,
@@ -294,6 +296,29 @@ function computeBreakdown(args: {
     mapKey,
     assumePlayerInvincible,
   });
+  const fearStacks = fearFromTargetPack({
+    splashTargetCount,
+    targetDamageType: targetEntity.damage_type,
+    courage: statsBase.courage,
+    mcourage: statsBase.mcourage,
+    pcourage: statsBase.pcourage,
+  }).fear;
+  const stats =
+    fearStacks > 0
+      ? resolveCombatStatsFromLoadout({
+          characterClass,
+          level,
+          gear,
+          G,
+          playerConditions: resolvePlayerConditionKeys(G, gear, assumeWithdrawal, {
+            assumeMonsterRbuff,
+            targetMonsterKey,
+          }),
+          mapKey,
+          assumePlayerInvincible,
+          fearStacks,
+        })
+      : statsBase;
   const skillOpts = {
     useSkillRotation,
     assumeMarked,
@@ -503,7 +528,7 @@ export function CombatSimPanel({
 
   const combatStats = useMemo(() => {
     if (!characterClass) return null;
-    return resolveCombatStatsFromLoadout({
+    const base = resolveCombatStatsFromLoadout({
       characterClass,
       level,
       gear,
@@ -515,6 +540,27 @@ export function CombatSimPanel({
       mapKey,
       assumePlayerInvincible,
     });
+    const fearStacks = fearFromTargetPack({
+      splashTargetCount,
+      targetDamageType: (monster.damage_type ?? "physical") as "physical" | "magical" | "pure",
+      courage: base.courage,
+      mcourage: base.mcourage,
+      pcourage: base.pcourage,
+    }).fear;
+    if (!(fearStacks > 0)) return base;
+    return resolveCombatStatsFromLoadout({
+      characterClass,
+      level,
+      gear,
+      G,
+      playerConditions: resolvePlayerConditionKeys(G, gear, assumeWithdrawal, {
+        assumeMonsterRbuff,
+        targetMonsterKey: targetMonster,
+      }),
+      mapKey,
+      assumePlayerInvincible,
+      fearStacks,
+    });
   }, [
     characterClass,
     gear,
@@ -525,6 +571,8 @@ export function CombatSimPanel({
     assumeMonsterRbuff,
     targetMonster,
     mapKey,
+    splashTargetCount,
+    monster.damage_type,
   ]);
 
   const splashRadiusHint = useMemo(() => {

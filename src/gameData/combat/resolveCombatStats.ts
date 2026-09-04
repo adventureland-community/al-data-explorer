@@ -18,6 +18,7 @@ import {
   SERVER_EVASION_CAP,
   SERVER_REFLECTION_CAP_DEFAULT,
   SERVER_WINTERLAND_SPEED_MULT,
+  fearSpeedFlatReduction,
   finalizeServerPlayerSpeed,
   scaleMonsterStatsByLevel,
   serverMonsterMpFromHp,
@@ -128,6 +129,11 @@ export function resolveCombatStatsFromLoadout(args: {
    * and mark entity invincible for incoming hits.
    */
   assumePlayerInvincible?: boolean;
+  /**
+   * Fear stacks from pack vs courage (server calculate_player_stats sredux).
+   * Applied to speed before winterland ×0.95 and the floor/round.
+   */
+  fearStacks?: number;
 }): ResolvedCombatStats {
   const {
     characterClass,
@@ -138,6 +144,7 @@ export function resolveCombatStatsFromLoadout(args: {
     playerConditions,
     mapKey,
     assumePlayerInvincible,
+    fearStacks,
   } = args;
   const { className } = characterClass;
   const classDef = G.classes[className as ClassKey] as unknown as LoadoutClassDef &
@@ -304,6 +311,10 @@ export function resolveCombatStatsFromLoadout(args: {
   }
   if (typeof stats.reflection === "number") {
     stats.reflection = Math.min(SERVER_REFLECTION_CAP_DEFAULT, Math.max(0, stats.reflection));
+  }
+  // Server: fear sredux before winterland ×0.95, then round(max(5, speed)).
+  if (typeof fearStacks === "number" && fearStacks > 0 && typeof stats.speed === "number") {
+    stats.speed -= fearSpeedFlatReduction(fearStacks);
   }
   // After item map extras (iceskates.winterland): winterland hardcodes speed *= 0.95.
   if (mapKey === "winterland" && typeof stats.speed === "number") {
