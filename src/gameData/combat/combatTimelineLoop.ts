@@ -22,12 +22,25 @@ import {
   processDueTimelineMonsterAbilityHits,
   nextTimelineMonsterAbilityHitAt,
 } from "./combatTimelineMonsterAbilityHits";
+import { resolveTimelineMshieldActive } from "./combatTimelineMshield";
 
 /** Advance the event timeline until durationMs, mutating sim totals and tick state. */
 export function runCombatTimelineLoop(sim: CombatTimelineSimResult): void {
-  const { loop, tickState, tickCtx, totals, chargeBuffEvent, killBuffEvent, target, G } = sim;
+  const { loop, tickState, tickCtx, totals, chargeBuffEvent, killBuffEvent, target, G, options } =
+    sim;
   const { durationMs } = sim.scalars;
   const chargeLabel = G.skills?.xpower?.name ?? G.skills?.power?.name ?? "Charge buff";
+  const mshieldActive = resolveTimelineMshieldActive(G, options);
+  const mshieldOpts = {
+    mshieldActive,
+    playerLevel: options?.playerLevel ?? 80,
+    G,
+    mpState: loop.mpState,
+  };
+  if (mshieldActive) {
+    const label = G.conditions?.mshield?.name ?? "Mana Shield";
+    applyTimelineAura(tickState.timelineAuras, "mshield", label, "player", 0, durationMs);
+  }
 
   while (loop.t < durationMs) {
     sim.playerOutgoingEvent?.tick(loop.t);
@@ -96,12 +109,14 @@ export function runCombatTimelineLoop(sim: CombatTimelineSimResult): void {
       loop,
       totals,
       targetMaxHp,
+      mshieldOpts,
     );
     processDueTimelineMonsterHeals(loop.t, tickState, loop, totals, targetMaxHp);
     processDueTimelineMonsterDegens(loop.t, tickState, loop, totals);
     processDueTimelineMonsterAbilityHits(loop.t, tickState, loop, G, {
       rng: loop.rng,
       playerTarget: sim.source,
+      mshield: mshieldOpts,
     });
 
     tickCtx.forcePoison = loop.poisonousSchedule != null && loop.t < loop.poisonousUntil;

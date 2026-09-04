@@ -3,9 +3,10 @@ import { playerDreturnReturnDps } from "./fearAndSneak";
 import { onHitSustain } from "./hitModifiers";
 import { playerReflectionReturnDps } from "./outgoingPlayerReflection";
 import type { CombatEntity } from "./types";
-import { applyPlayerHpDelta } from "./combatTimelineHp";
 import { applyTimelineAura, pushTimelineEvent } from "./combatTimelineEvents";
+import { applyTimelineIncomingPlayerHit } from "./combatTimelineMshield";
 import type { TimelineTickState } from "./combatTimelineTickState";
+import type { CustomGData } from "../../GDataContext";
 
 export type TimelineIncomingReturnKey = "reflection_return" | "dreturn_return";
 
@@ -86,6 +87,12 @@ export function processDueTimelineIncomingAutos(
   },
   totals?: { monsterHealTotal: number },
   maxHp?: number,
+  mshield?: {
+    mshieldActive: boolean;
+    playerLevel: number;
+    G: CustomGData;
+    mpState?: { current: number; max: number };
+  },
 ): number {
   const hasSwing = sched.monsterAutoHitDamage > 0 || sched.monsterAutoReturnDamage > 0;
   if (!(sched.monsterAutoFreq > 0) || !hasSwing) {
@@ -97,7 +104,7 @@ export function processDueTimelineIncomingAutos(
   while (tMs >= nextAt) {
     const playerHpBefore = tickState.playerHpRemaining ?? 0;
     if (sched.monsterAutoHitDamage > 0) {
-      applyPlayerHpDelta(tickState, -sched.monsterAutoHitDamage);
+      applyTimelineIncomingPlayerHit(tickState, sched.monsterAutoHitDamage, nextAt, mshield);
     }
     if (
       lifestealPct > 0 &&

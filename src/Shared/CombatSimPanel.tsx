@@ -240,6 +240,7 @@ function computeBreakdown(args: {
   assumeWithdrawal: boolean;
   assumePlayerInvincible: boolean;
   assumeMonsterRbuff: boolean;
+  assumeMshield?: boolean;
   skillInventory: string[];
   throwItem: string;
   targetStripConditionCount: number;
@@ -267,6 +268,7 @@ function computeBreakdown(args: {
     assumeWithdrawal,
     assumePlayerInvincible,
     assumeMonsterRbuff,
+    assumeMshield,
     skillInventory,
     throwItem,
     targetStripConditionCount,
@@ -314,6 +316,7 @@ function computeBreakdown(args: {
     konamiSkin: konamiSkin || undefined,
     konamiTargetLock: konamiSkin ? konamiTargetLock ?? targetMonsterKey : undefined,
     splashSecondaryTargets,
+    assumeMshield,
   };
   const simOpts =
     simMode === "event"
@@ -551,6 +554,7 @@ export function CombatSimPanel({
       assumeWithdrawal,
       assumePlayerInvincible,
       assumeMonsterRbuff,
+      assumeMshield,
       skillInventory,
       throwItem,
       targetStripConditionCount,
@@ -708,6 +712,7 @@ export function CombatSimPanel({
         assumeWithdrawal,
         assumePlayerInvincible,
         assumeMonsterRbuff,
+        assumeMshield,
         skillInventory,
         throwItem,
         targetStripConditionCount,

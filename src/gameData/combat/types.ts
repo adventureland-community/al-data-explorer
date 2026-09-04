@@ -150,6 +150,11 @@ export type CombatSimOptions = {
   /** Model elixir withdrawal debuff on player stats (post-elixir crash). */
   assumeWithdrawal?: boolean;
   /**
+   * Mana shield toggle (paladin mshield). When omitted, event Timeline enables it for
+   * paladin + skill rotation (same default as Incoming).
+   */
+  assumeMshield?: boolean;
+  /**
    * Model player.s.invincible: attack ×0.45 (server calculate_player_stats) and
    * incoming hits deal 0. Default off — spawn window / skills clear the condition.
    */

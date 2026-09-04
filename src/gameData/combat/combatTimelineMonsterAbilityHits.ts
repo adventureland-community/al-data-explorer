@@ -1,7 +1,7 @@
 import type { CustomGData } from "../../GDataContext";
 import { applyBurnProc } from "./conditionModel";
-import { applyPlayerHpDelta } from "./combatTimelineHp";
 import { applyTimelineAura, pushTimelineEvent } from "./combatTimelineEvents";
+import { applyTimelineIncomingPlayerHit } from "./combatTimelineMshield";
 import type { CombatTimelineLoopSched } from "./combatTimelineSimResult";
 import type { TimelineTickState } from "./combatTimelineTickState";
 import { conditionDurationMs } from "./gConditions";
@@ -93,6 +93,12 @@ export function processDueTimelineMonsterAbilityHits(
   opts?: {
     rng?: () => number;
     playerTarget?: HitTarget & { hp?: number };
+    mshield?: {
+      mshieldActive?: boolean;
+      playerLevel?: number;
+      G?: CustomGData;
+      mpState?: { current: number; max: number };
+    };
   },
 ): void {
   const schedules = sched.monsterAbilityHitSchedules;
@@ -102,7 +108,7 @@ export function processDueTimelineMonsterAbilityHits(
   for (const row of schedules) {
     while (tMs >= row.nextAt) {
       if (row.damage > 0) {
-        applyPlayerHpDelta(tickState, -row.damage);
+        applyTimelineIncomingPlayerHit(tickState, row.damage, row.nextAt, opts?.mshield);
         pushTimelineEvent(tickState.timelineEvents, {
           tMs: row.nextAt,
           kind: "skill",
