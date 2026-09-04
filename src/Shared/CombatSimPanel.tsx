@@ -736,6 +736,7 @@ export function CombatSimPanel({
 
   const incomingPanel = incoming && combatStats && (
     <CombatSimIncoming
+      G={G}
       incoming={incoming}
       playerHp={combatStats.hp ?? 0}
       monsterName={monster.name ?? targetMonster}

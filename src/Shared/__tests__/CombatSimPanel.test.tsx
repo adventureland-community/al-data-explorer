@@ -16,6 +16,12 @@ function openResultsTab(name: RegExp) {
   fireEvent.click(screen.getByRole("tab", { name }));
 }
 
+/** Open Incoming, then an Incoming sub-tab (Damage / Defense / Debuffs / …). */
+function openIncomingTab(name: RegExp) {
+  fireEvent.click(screen.getByRole("tab", { name: /incoming/i }));
+  fireEvent.click(screen.getByRole("tab", { name }));
+}
+
 function renderPanel(potionSim = DEFAULT_POTION_SIM, onPotionSimChange = jest.fn()) {
   return render(
     <GDataContext.Provider value={G}>
@@ -84,7 +90,7 @@ describe("CombatSimPanel incoming debuffs", () => {
       </GDataContext.Provider>,
     );
 
-    fireEvent.click(screen.getByRole("tab", { name: /incoming/i }));
+    openIncomingTab(/^Debuffs$/i);
     expect(screen.getByText(/Cursed/i)).toBeInTheDocument();
     expect(screen.getByText(/MONSTER DPS from/i)).toBeInTheDocument();
   });
@@ -100,7 +106,10 @@ describe("CombatSimPanel incoming debuffs", () => {
     );
 
     fireEvent.click(screen.getByRole("tab", { name: /incoming/i }));
-    expect(screen.getByRole("checkbox", { name: /mana shield/i })).toBeChecked();
+    expect(screen.getByRole("button", { name: /mana shield/i })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
   });
 
   it("mana shield checkbox can disable paladin auto shield", () => {
@@ -122,7 +131,10 @@ describe("CombatSimPanel incoming debuffs", () => {
 
     fireEvent.click(screen.getByRole("tab", { name: /incoming/i }));
     expect(screen.queryByText(/HP\/s absorbed/i)).not.toBeInTheDocument();
-    expect(screen.getByRole("checkbox", { name: /mana shield/i })).not.toBeChecked();
+    expect(screen.getByRole("button", { name: /mana shield/i })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
   });
 });
 
@@ -216,7 +228,7 @@ describe("CombatSimPanel monster ability debuffs", () => {
       </GDataContext.Provider>,
     );
 
-    fireEvent.click(screen.getByRole("tab", { name: /incoming/i }));
+    openIncomingTab(/^Debuffs$/i);
     expect(screen.getByText(/Dampened/i)).toBeInTheDocument();
   });
 
@@ -235,7 +247,7 @@ describe("CombatSimPanel monster ability debuffs", () => {
       </GDataContext.Provider>,
     );
 
-    fireEvent.click(screen.getByRole("tab", { name: /incoming/i }));
+    openIncomingTab(/^Debuffs$/i);
     expect(screen.getByText(/Burned/i)).toBeInTheDocument();
   });
 
@@ -254,7 +266,7 @@ describe("CombatSimPanel monster ability debuffs", () => {
       </GDataContext.Provider>,
     );
 
-    fireEvent.click(screen.getByRole("tab", { name: /incoming/i }));
+    openIncomingTab(/^Debuffs$/i);
     expect(screen.getByText(/Burned/i)).toBeInTheDocument();
   });
 
@@ -273,7 +285,7 @@ describe("CombatSimPanel monster ability debuffs", () => {
       </GDataContext.Provider>,
     );
 
-    fireEvent.click(screen.getByRole("tab", { name: /incoming/i }));
+    openIncomingTab(/^Debuffs$/i);
     expect(screen.getByText(/Tangled/i)).toBeInTheDocument();
   });
 });

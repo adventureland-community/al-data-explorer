@@ -1,34 +1,40 @@
-import { Box, Checkbox, FormControlLabel, Stack, Typography } from "@mui/material";
-import type { ReactNode } from "react";
+import { Box, Stack, Tab, Tabs, Typography } from "@mui/material";
+import { useMemo, useState } from "react";
 
 import type { IncomingDpsBreakdown } from "../gameData/combat/estimateIncomingDps";
+import { gConditionSkin } from "../gameData/combat/combatSimSettingsSkins";
+import type { CustomGData } from "../GDataContext";
+import { CombatSimIconToggle, CombatSimSkinOrGlyph } from "./CombatSimIconToggle";
 import { CombatSimMetricsTable } from "./CombatSimMetricsTable";
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <Box>
-      <Typography
-        variant="overline"
-        color="text.secondary"
-        sx={{ display: "block", letterSpacing: 1.4, mb: 0.75 }}
-      >
-        {title}
-      </Typography>
-      {children}
-    </Box>
-  );
-}
+type IncomingTabId = "damage" | "defense" | "debuffs" | "risk" | "skipped";
+
+const INCOMING_TABS: { id: IncomingTabId; label: string }[] = [
+  { id: "damage", label: "Damage" },
+  { id: "defense", label: "Defense" },
+  { id: "debuffs", label: "Debuffs" },
+  { id: "risk", label: "Risk" },
+];
+
+type DamageRow = {
+  key: string;
+  label: string;
+  dps: number;
+  detail?: string;
+};
 
 /**
- * Incoming fight readout: monster DPS header plus Defense / Debuffs / Risk —
- * same density as outgoing Results, not a checkbox dump.
+ * Incoming fight readout — WowSims-shaped tabs matching Results density:
+ * Damage share, Defense, Debuffs, Risk (plus Not modeled when needed).
  */
 export function CombatSimIncoming({
+  G,
   incoming,
   playerHp,
   monsterName,
   manaShield,
 }: {
+  G?: CustomGData;
   incoming: IncomingDpsBreakdown;
   playerHp: number;
   monsterName: string;
@@ -38,6 +44,41 @@ export function CombatSimIncoming({
     onChange: (value: boolean) => void;
   };
 }) {
+  const skipped = incoming.unsimulatedEffects ?? [];
+  const tabs = useMemo(() => {
+    const base = [...INCOMING_TABS];
+    if (skipped.length > 0) base.push({ id: "skipped", label: "Not modeled" });
+    return base;
+  }, [skipped.length]);
+
+  const [tab, setTab] = useState<IncomingTabId>("damage");
+  const activeTab = tabs.some((t) => t.id === tab) ? tab : "damage";
+
+  const damageRows = useMemo((): DamageRow[] => {
+    const rows: DamageRow[] = [];
+    if (incoming.autoAttackDps > 0) {
+      rows.push({
+        key: "auto",
+        label: "Auto attack",
+        dps: incoming.autoAttackDps,
+        detail: `~${incoming.hitDamage.toFixed(1)} hit`,
+      });
+    }
+    for (const line of incoming.abilityLines ?? []) {
+      if (line.dps <= 0) continue;
+      rows.push({
+        key: line.key,
+        label: line.label,
+        dps: line.dps,
+        detail: line.detail,
+      });
+    }
+    rows.sort((a, b) => b.dps - a.dps);
+    return rows;
+  }, [incoming]);
+
+  const maxDps = damageRows[0]?.dps ?? incoming.totalDps;
+
   const defenseRows: { key: string; label: string; value: string; detail?: string }[] = [
     { key: "hit", label: "Hit damage", value: incoming.hitDamage.toFixed(1) },
     { key: "hp", label: "Your HP", value: String(Math.round(playerHp)) },
@@ -84,10 +125,10 @@ export function CombatSimIncoming({
 
   const debuffs = incoming.debuffLines ?? [];
   const risks = incoming.riskLines ?? [];
-  const skipped = incoming.unsimulatedEffects ?? [];
+  const mshieldSkin = G ? gConditionSkin(G, "mshield") : undefined;
 
   return (
-    <Stack spacing={1.5}>
+    <Box sx={{ mt: 0.5 }}>
       <Box sx={{ textAlign: "center", py: 1 }}>
         <Typography
           variant="h4"
@@ -99,96 +140,221 @@ export function CombatSimIncoming({
         <Typography variant="caption" color="text.secondary">
           MONSTER DPS from {monsterName}
         </Typography>
+        {incoming.secondsToDeath != null && (
+          <Typography variant="caption" display="block" color="text.secondary" sx={{ mt: 0.25 }}>
+            TTD {incoming.secondsToDeath.toFixed(1)}s
+            {incoming.hitsToKill != null ? ` · ${incoming.hitsToKill} hits` : ""}
+          </Typography>
+        )}
       </Box>
 
-      <FormControlLabel
-        sx={{ mb: 0, display: "flex" }}
-        control={
-          <Checkbox
-            size="small"
-            checked={manaShield.checked}
-            onChange={(_, v) => manaShield.onChange(v)}
-          />
-        }
-        label={
-          <Typography variant="caption" color="text.secondary">
-            Mana shield
-            {manaShield.auto ? " (auto)" : ""}
-          </Typography>
-        }
-      />
-
-      <Section title="Defense">
-        <CombatSimMetricsTable
-          headers={["Name", "Value", "Detail"]}
-          empty="No defense lines."
-          rowCount={defenseRows.length}
+      <Box sx={{ display: "flex", justifyContent: "center", mb: 1 }}>
+        <CombatSimIconToggle
+          selected={manaShield.checked}
+          onToggle={() => manaShield.onChange(!manaShield.checked)}
+          label={
+            manaShield.auto
+              ? "Mana shield (auto from paladin rotation)"
+              : "Mana shield absorbs incoming with MP"
+          }
+          caption={manaShield.auto ? "Mshield auto" : "Mshield"}
         >
-          {defenseRows.map((row) => (
-            <tr key={row.key}>
-              <td>
-                <Typography variant="body2">{row.label}</Typography>
-              </td>
-              <td className="num">{row.value}</td>
-              <td>
-                <Typography variant="caption" color="text.secondary" title={row.detail}>
-                  {row.detail || "—"}
-                </Typography>
-              </td>
-            </tr>
-          ))}
-        </CombatSimMetricsTable>
-      </Section>
+          <CombatSimSkinOrGlyph skin={mshieldSkin} fallback="MS" size={36} />
+        </CombatSimIconToggle>
+      </Box>
 
-      <Section title="Debuffs">
-        <CombatSimMetricsTable
-          headers={["Name", "Detail"]}
-          empty="No incoming debuffs on you this fight."
-          rowCount={debuffs.length}
-        >
-          {debuffs.map((line) => (
-            <tr key={line.key}>
-              <td>
-                <Typography variant="body2">{line.label}</Typography>
-              </td>
-              <td>
-                <Typography variant="caption" color="text.secondary" title={line.detail}>
-                  {line.detail || "—"}
-                </Typography>
-              </td>
-            </tr>
-          ))}
-        </CombatSimMetricsTable>
-      </Section>
+      <Tabs
+        value={activeTab}
+        onChange={(_, v: IncomingTabId) => setTab(v)}
+        variant="scrollable"
+        scrollButtons="auto"
+        sx={{
+          minHeight: 34,
+          borderBottom: 1,
+          borderColor: "divider",
+          "& .MuiTab-root": { minHeight: 34, py: 0.5, px: 1.25, fontSize: "0.75rem" },
+        }}
+      >
+        {tabs.map((t) => (
+          <Tab key={t.id} value={t.id} label={t.label} />
+        ))}
+      </Tabs>
 
-      <Section title="Risk">
-        <CombatSimMetricsTable
-          headers={["Name", "Per second", "Detail"]}
-          empty="No self-damage or gold-steal risk."
-          rowCount={risks.length}
-        >
-          {risks.map((line) => (
-            <tr key={line.key}>
-              <td>
-                <Typography variant="body2">{line.label}</Typography>
-              </td>
-              <td className="num">
-                {line.key === "goldsteal"
-                  ? `${line.perSecond.toFixed(1)} gold/s`
-                  : `${line.perSecond.toFixed(1)}/s`}
-              </td>
-              <td>
-                <Typography variant="caption" color="text.secondary" title={line.detail}>
-                  {line.detail}
-                </Typography>
-              </td>
-            </tr>
-          ))}
-        </CombatSimMetricsTable>
-      </Section>
+      <Box sx={{ pt: 1.25 }}>
+        {activeTab === "damage" && (
+          <Stack spacing={1.5}>
+            <CombatSimMetricsTable
+              headers={["Name", "%", "DPS", "Detail"]}
+              empty="No incoming damage sources."
+              rowCount={damageRows.length}
+            >
+              {damageRows.map((row) => {
+                const pct = incoming.totalDps > 0 ? (row.dps / incoming.totalDps) * 100 : 0;
+                return (
+                  <tr key={row.key}>
+                    <td>
+                      <Typography variant="body2">{row.label}</Typography>
+                    </td>
+                    <td className="num">{pct.toFixed(1)}%</td>
+                    <td className="num accent">{row.dps.toFixed(1)}</td>
+                    <td>
+                      <Typography
+                        variant="caption"
+                        color="text.secondary"
+                        title={row.detail || undefined}
+                      >
+                        {row.detail || "—"}
+                      </Typography>
+                    </td>
+                  </tr>
+                );
+              })}
+            </CombatSimMetricsTable>
 
-      {skipped.length > 0 && (
-        <Section title="Not modeled">
+            <Box>
+              <Typography variant="subtitle2" gutterBottom>
+                Damage share
+              </Typography>
+              <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 1 }}>
+                Relative contribution by source (bar length = share of the top line).
+              </Typography>
+              <Stack spacing={0.75}>
+                {damageRows.map((row) => {
+                  const widthPct = maxDps > 0 ? (row.dps / maxDps) * 100 : 0;
+                  const pct = incoming.totalDps > 0 ? (row.dps / incoming.totalDps) * 100 : 0;
+                  return (
+                    <Box
+                      key={row.key}
+                      sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0 }}
+                    >
+                      <Typography
+                        variant="body2"
+                        sx={{ width: 120, flexShrink: 0 }}
+                        noWrap
+                        title={row.label}
+                      >
+                        {row.label}
+                      </Typography>
+                      <Box
+                        sx={{
+                          flex: 1,
+                          minWidth: 0,
+                          height: 10,
+                          borderRadius: 1,
+                          bgcolor: "action.hover",
+                          overflow: "hidden",
+                        }}
+                      >
+                        <Box
+                          sx={{
+                            width: `${Math.max(2, widthPct)}%`,
+                            height: "100%",
+                            bgcolor: "error.main",
+                            opacity: 0.85,
+                          }}
+                        />
+                      </Box>
+                      <Typography
+                        variant="caption"
+                        sx={{
+                          width: 56,
+                          textAlign: "right",
+                          fontVariantNumeric: "tabular-nums",
+                          flexShrink: 0,
+                        }}
+                      >
+                        {pct.toFixed(1)}%
+                      </Typography>
+                      <Typography
+                        variant="caption"
+                        color="text.secondary"
+                        sx={{
+                          width: 56,
+                          textAlign: "right",
+                          fontVariantNumeric: "tabular-nums",
+                          flexShrink: 0,
+                        }}
+                      >
+                        {row.dps.toFixed(1)}
+                      </Typography>
+                    </Box>
+                  );
+                })}
+              </Stack>
+            </Box>
+          </Stack>
+        )}
+
+        {activeTab === "defense" && (
+          <CombatSimMetricsTable
+            headers={["Name", "Value", "Detail"]}
+            empty="No defense lines."
+            rowCount={defenseRows.length}
+          >
+            {defenseRows.map((row) => (
+              <tr key={row.key}>
+                <td>
+                  <Typography variant="body2">{row.label}</Typography>
+                </td>
+                <td className="num">{row.value}</td>
+                <td>
+                  <Typography variant="caption" color="text.secondary" title={row.detail}>
+                    {row.detail || "—"}
+                  </Typography>
+                </td>
+              </tr>
+            ))}
+          </CombatSimMetricsTable>
+        )}
+
+        {activeTab === "debuffs" && (
+          <CombatSimMetricsTable
+            headers={["Name", "Detail"]}
+            empty="No incoming debuffs on you this fight."
+            rowCount={debuffs.length}
+          >
+            {debuffs.map((line) => (
+              <tr key={line.key}>
+                <td>
+                  <Typography variant="body2">{line.label}</Typography>
+                </td>
+                <td>
+                  <Typography variant="caption" color="text.secondary" title={line.detail}>
+                    {line.detail || "—"}
+                  </Typography>
+                </td>
+              </tr>
+            ))}
+          </CombatSimMetricsTable>
+        )}
+
+        {activeTab === "risk" && (
+          <CombatSimMetricsTable
+            headers={["Name", "Per second", "Detail"]}
+            empty="No self-damage or gold-steal risk."
+            rowCount={risks.length}
+          >
+            {risks.map((line) => (
+              <tr key={line.key}>
+                <td>
+                  <Typography variant="body2">{line.label}</Typography>
+                </td>
+                <td className="num">
+                  {line.key === "goldsteal"
+                    ? `${line.perSecond.toFixed(1)} gold/s`
+                    : `${line.perSecond.toFixed(1)}/s`}
+                </td>
+                <td>
+                  <Typography variant="caption" color="text.secondary" title={line.detail}>
+                    {line.detail}
+                  </Typography>
+                </td>
+              </tr>
+            ))}
+          </CombatSimMetricsTable>
+        )}
+
+        {activeTab === "skipped" && (
           <CombatSimMetricsTable headers={["Name", "Reason"]} empty="" rowCount={skipped.length}>
             {skipped.map((fx) => (
               <tr key={fx.key}>
@@ -203,8 +369,8 @@ export function CombatSimIncoming({
               </tr>
             ))}
           </CombatSimMetricsTable>
-        </Section>
-      )}
-    </Stack>
+        )}
+      </Box>
+    </Box>
   );
 }
