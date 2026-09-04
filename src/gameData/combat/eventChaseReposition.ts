@@ -14,11 +14,17 @@ export function eventChaseRepositionMs(args: {
   wovenStacks?: number;
   fallbackMs?: number;
   assumeNightSchedule?: boolean;
+  monsterLevel?: number;
+  monsterGrow?: boolean;
 }): number {
-  const nightOpts = { assumeNightSchedule: args.assumeNightSchedule };
+  const chaseOpts = {
+    assumeNightSchedule: args.assumeNightSchedule,
+    monsterLevel: args.monsterLevel,
+    monsterGrow: args.monsterGrow,
+  };
   if (args.wovenStacks == null) {
     return (
-      args.fallbackMs ?? resolveChaseRepositionMs(args.G, args.targetMonsterKey, 0, 0, nightOpts)
+      args.fallbackMs ?? resolveChaseRepositionMs(args.G, args.targetMonsterKey, 0, 0, chaseOpts)
     );
   }
   const tangled = timelineAuraActiveAt(args.timelineAuras, "tangled", args.tMs, "target");
@@ -27,6 +33,6 @@ export function eventChaseRepositionMs(args: {
     args.targetMonsterKey,
     args.wovenStacks,
     tangled ? 1 : 0,
-    nightOpts,
+    chaseOpts,
   );
 }

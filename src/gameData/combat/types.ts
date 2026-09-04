@@ -119,6 +119,10 @@ export type CombatSimOptions = {
   assumeFieldgenDampening?: boolean;
   /** Server E.schedule.night — monster speed ×0.7 (longer warp/escapist chase). */
   assumeNightSchedule?: boolean;
+  /** Monster instance level for charge speed += mlevel * speed_mult. */
+  monsterLevel?: number;
+  /** Soft grow-pack level speed_mult (server map_def.grow). */
+  monsterGrow?: boolean;
   /** Mobbing combo stack (2+ applies server combo_m to attack damage). */
   comboStacks?: number;
   /** Total targets in pack for mobbing combo (defaults to splashTargetCount + 1). */

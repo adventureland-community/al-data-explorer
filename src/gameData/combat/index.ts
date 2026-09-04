@@ -206,6 +206,7 @@ export {
   fearSpeedFlatReduction,
   finalizeServerPlayerSpeed,
   scaleMonsterStatsByLevel,
+  scaleMonsterSpeedByLevel,
   serverHardshellSetSpeed,
   serverMonsterMpFromHp,
   SERVER_REFLECTION_CAP_DEFAULT,

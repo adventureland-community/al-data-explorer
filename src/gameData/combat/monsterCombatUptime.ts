@@ -18,6 +18,7 @@ import {
   mergeMonsterAbilities,
   SERVER_FIELDGEN_DAMPENED_MS,
   applyServerNightMonsterSpeed,
+  scaleMonsterSpeedByLevel,
   serverMonsterChargeSpeed,
 } from "./serverCombatOverrides";
 
@@ -51,6 +52,10 @@ export type MonsterChaseUptimeInput = {
    * Lengthens warp/escapist chase (day charge remains the reposition baseline).
    */
   assumeNightSchedule?: boolean;
+  /** Monster instance level for calculate_monster_stats speed += mlevel * speed_mult. */
+  monsterLevel?: number;
+  /** Soft grow-pack speed_mult (server map_def.grow). */
+  monsterGrow?: boolean;
 };
 
 export type MonsterChaseUptimeResult = {
@@ -89,12 +94,19 @@ export function resolveChaseRepositionMs(
   monsterKey: string | undefined,
   wovenStacks: number,
   tangledUptime = 0,
-  options?: { assumeNightSchedule?: boolean },
+  options?: {
+    assumeNightSchedule?: boolean;
+    monsterLevel?: number;
+    monsterGrow?: boolean;
+  },
 ): number {
+  // Day L1 charge: WARP_ON_HIT_REPOSITION_MS calibration baseline.
   const baseSpeed = monsterCombatChargeSpeed(G, monsterKey);
   if (baseSpeed <= 0) return WARP_ON_HIT_REPOSITION_MS;
-  let effectiveSpeed = effectiveMonsterSpeedAfterWovenAndTangled(
-    baseSpeed,
+  const level = options?.monsterLevel ?? 1;
+  let effectiveSpeed = scaleMonsterSpeedByLevel(baseSpeed, level, { grow: options?.monsterGrow });
+  effectiveSpeed = effectiveMonsterSpeedAfterWovenAndTangled(
+    effectiveSpeed,
     wovenStacks,
     tangledUptime,
     G,
@@ -102,7 +114,7 @@ export function resolveChaseRepositionMs(
   if (options?.assumeNightSchedule) {
     effectiveSpeed = applyServerNightMonsterSpeed(effectiveSpeed);
   }
-  if (wovenStacks <= 0 && tangledUptime <= 0 && !options?.assumeNightSchedule) {
+  if (wovenStacks <= 0 && tangledUptime <= 0 && !options?.assumeNightSchedule && !(level > 1)) {
     return WARP_ON_HIT_REPOSITION_MS;
   }
   if (!(effectiveSpeed > 0) || effectiveSpeed === baseSpeed) {
@@ -251,6 +263,8 @@ export function buildMonsterChaseUptimeInput(
     | "playerAbilities"
     | "targetImmune"
     | "assumeNightSchedule"
+    | "monsterLevel"
+    | "monsterGrow"
   >,
 ): MonsterChaseUptimeInput {
   return {
@@ -269,6 +283,8 @@ export function buildMonsterChaseUptimeInput(
     playerAbilities: options.playerAbilities,
     targetImmune: options.targetImmune,
     assumeNightSchedule: options.assumeNightSchedule,
+    monsterLevel: options.monsterLevel,
+    monsterGrow: options.monsterGrow,
   };
 }
 
@@ -375,7 +391,11 @@ export function resolveMonsterChaseUptime(
     input.targetMonsterKey,
     wovenStacks,
     tangledUptime,
-    { assumeNightSchedule: input.assumeNightSchedule },
+    {
+      assumeNightSchedule: input.assumeNightSchedule,
+      monsterLevel: input.monsterLevel,
+      monsterGrow: input.monsterGrow,
+    },
   );
   if (hitFrequency > 0 && (effectiveWarpChance > 0 || escapistActive)) {
     chaseUptimeMult = combinedCombatChaseUptimeMultiplier({

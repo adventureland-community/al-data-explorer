@@ -234,6 +234,23 @@ export function scaleMonsterStatsByLevel(
 }
 
 /**
+ * Server calculate_monster_stats: `monster.speed += mlevel * speed_mult` (after charge swap).
+ * Additive — not a multiplier on attack/frequency.
+ */
+export function scaleMonsterSpeedByLevel(
+  speed: number,
+  level: number,
+  options?: { grow?: boolean },
+): number {
+  if (!(level > 1)) return speed;
+  const mlevel = Math.min(level, SERVER_MONSTER_LEVEL_SCALE.levelCap);
+  const mults = options?.grow
+    ? SERVER_MONSTER_LEVEL_SCALE.grow
+    : SERVER_MONSTER_LEVEL_SCALE.default;
+  return speed + mlevel * mults.speed;
+}
+
+/**
  * Server calculate_monster_stats: `if (E.schedule.night) monster.speed = ceil(speed * 0.7)`.
  * Not in G — schedule flag on the live server.
  * @see adventureland_mongodb node/server.js calculate_monster_stats

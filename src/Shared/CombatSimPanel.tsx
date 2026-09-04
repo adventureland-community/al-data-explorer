@@ -259,6 +259,8 @@ function computeBreakdown(args: {
   mapKey?: string;
   splashSecondaryTargets?: SplashSecondaryTarget[];
   durationMs?: number;
+  monsterLevel?: number;
+  monsterGrow?: boolean;
 }): DpsBreakdown {
   const {
     characterClass,
@@ -293,6 +295,8 @@ function computeBreakdown(args: {
     mapKey,
     splashSecondaryTargets,
     durationMs,
+    monsterLevel,
+    monsterGrow,
   } = args;
   const statsBase = resolveCombatStatsFromLoadout({
     characterClass,
@@ -357,6 +361,8 @@ function computeBreakdown(args: {
     konamiTargetLock: konamiSkin ? konamiTargetLock ?? targetMonsterKey : undefined,
     splashSecondaryTargets,
     assumeMshield,
+    monsterLevel,
+    monsterGrow,
   };
   const simOpts =
     simMode === "event"
@@ -659,6 +665,8 @@ export function CombatSimPanel({
       mapKey,
       splashSecondaryTargets,
       durationMs: eventDurationMs,
+      monsterLevel,
+      monsterGrow,
     });
     const spawnLines = monsterSpawnConditionLines(G, monster);
     if (!bd || spawnLines.length === 0) return bd;
@@ -696,6 +704,8 @@ export function CombatSimPanel({
     monster,
     splashSecondaryTargets,
     eventDurationMs,
+    monsterLevel,
+    monsterGrow,
   ]);
 
   const incoming = useMemo(() => {
@@ -752,6 +762,8 @@ export function CombatSimPanel({
         playerGold: playerGold > 0 ? playerGold : undefined,
         assumeFieldgenDampening,
         assumeNightSchedule,
+        monsterLevel,
+        monsterGrow,
         mode: simMode,
         durationMs: simMode === "event" ? eventDurationMs : undefined,
         rng: simMode === "event" ? () => 0.5 : undefined,
@@ -834,6 +846,8 @@ export function CombatSimPanel({
         mapKey,
         splashSecondaryTargets,
         durationMs: eventDurationMs,
+        monsterLevel,
+        monsterGrow,
       }),
     );
   };

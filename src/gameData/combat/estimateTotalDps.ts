@@ -968,6 +968,8 @@ export function estimateTotalDps(
       konamiSkin: options?.konamiSkin,
       assumeFieldgenDampening: options?.assumeFieldgenDampening,
       assumeNightSchedule: options?.assumeNightSchedule,
+      monsterLevel: options?.monsterLevel,
+      monsterGrow: options?.monsterGrow,
       hitFrequency:
         freq + damagingSkillLineHitFrequency(G, skillLines, options?.splashTargetCount ?? 0),
       disabledUptime,

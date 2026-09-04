@@ -42,6 +42,8 @@ function chaseRepositionAt(
     wovenStacks: wovenStacksAt(tickState.targetWoven, tMs),
     fallbackMs: ctx.warpRepositionMs,
     assumeNightSchedule: ctx.options?.assumeNightSchedule,
+    monsterLevel: ctx.options?.monsterLevel,
+    monsterGrow: ctx.options?.monsterGrow,
   });
 }
 

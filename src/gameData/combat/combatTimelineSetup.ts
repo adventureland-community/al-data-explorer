@@ -521,6 +521,8 @@ export function buildCombatTimelineRun(
     konamiSkin: options?.konamiSkin,
     assumeFieldgenDampening: options?.assumeFieldgenDampening,
     assumeNightSchedule: options?.assumeNightSchedule,
+    monsterLevel: options?.monsterLevel,
+    monsterGrow: options?.monsterGrow,
     hitFrequency: chaseHitFrequency,
     playerAbilities: abilities,
     targetImmune: Boolean(target.immune),
