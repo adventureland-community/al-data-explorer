@@ -7,6 +7,7 @@ import {
   resolveCombatStatsFromLoadout,
   secondChanceEffectiveHpMultiplier,
   secondChanceProcRate,
+  trySecondChanceRevive,
 } from "../index";
 import { matrixItemAtLevel } from "../resolveCombatStats";
 
@@ -21,6 +22,13 @@ describe("secondChance helpers", () => {
     expect(secondChanceEffectiveHpMultiplier(10)).toBeCloseTo(1 / 0.9, 5);
     expect(secondChanceEffectiveHpMultiplier(0)).toBe(1);
     expect(secondChanceEffectiveHpMultiplier(100)).toBe(Number.POSITIVE_INFINITY);
+  });
+
+  it("trySecondChanceRevive matches server Math.random()*100 < attr0", () => {
+    expect(trySecondChanceRevive(100, () => 0.99)).toBe(true);
+    expect(trySecondChanceRevive(0, () => 0)).toBe(false);
+    expect(trySecondChanceRevive(10, () => 0.05)).toBe(true);
+    expect(trySecondChanceRevive(10, () => 0.15)).toBe(false);
   });
 });
 

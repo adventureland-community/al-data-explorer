@@ -335,6 +335,12 @@ export function estimateIncomingDps(
         durationMs: number;
       }
     | undefined;
+  const secondChanceAttr0 =
+    options?.playerAbilities?.secondchance?.attr0 ??
+    (options?.gear && options?.G
+      ? collectGearAbilities(options.gear, options.G, options.classKey).secondchance?.attr0
+      : undefined) ??
+    0;
   const useEventDebuffs = options?.mode === "event" && options?.G && basePlayerHitFrequency > 0;
 
   if (useEventDebuffs) {
@@ -527,6 +533,10 @@ export function estimateIncomingDps(
               lifestealPerHit: lifestealPerHit > 0 ? lifestealPerHit : undefined,
               manastealPerHit: manastealPerHit > 0 ? manastealPerHit : undefined,
               playerHitSelfDamage: playerHitSelfDamage.length > 0 ? playerHitSelfDamage : undefined,
+              secondChance:
+                secondChanceAttr0 > 0
+                  ? { attr0: secondChanceAttr0, label: "Second Chance" }
+                  : undefined,
               goldsteal:
                 options.targetMonsterKey &&
                 monsterGoldstealEnabled(simG, options.targetMonsterKey) &&
@@ -929,22 +939,19 @@ export function estimateIncomingDps(
         : null;
   }
 
-  const secondChanceAttr0 =
-    options?.playerAbilities?.secondchance?.attr0 ??
-    (options?.gear && options?.G
-      ? collectGearAbilities(options.gear, options.G, options.classKey).secondchance?.attr0
-      : undefined) ??
-    0;
-  if (secondChanceAttr0 > 0 && secondsToDeath != null && secondsToDeath > 0) {
-    const hpMult = secondChanceEffectiveHpMultiplier(secondChanceAttr0);
-    if (hpMult === Number.POSITIVE_INFINITY) {
-      secondsToDeath = null;
-    } else {
-      secondsToDeath *= hpMult;
-    }
+  if (secondChanceAttr0 > 0) {
     const line = secondChanceBuffLine(secondChanceAttr0);
     if (!playerBuffLines) playerBuffLines = [];
     playerBuffLines.push(line);
+    // Event Timeline already rolls lethal revives into deathAtMs — don't also fold 1/(1-p).
+    if (!eventTimelineOwnsTtd && secondsToDeath != null && secondsToDeath > 0) {
+      const hpMult = secondChanceEffectiveHpMultiplier(secondChanceAttr0);
+      if (hpMult === Number.POSITIVE_INFINITY) {
+        secondsToDeath = null;
+      } else {
+        secondsToDeath *= hpMult;
+      }
+    }
   }
 
   const mergedDebuffLines = dedupeDebuffLines([

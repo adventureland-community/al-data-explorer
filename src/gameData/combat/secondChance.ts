@@ -10,6 +10,20 @@ export function secondChanceProcRate(attr0Percent: number): number {
   return Math.min(1, attr0Percent / 100);
 }
 
+/**
+ * Server complete_attack: `Math.random() * 100 < attr0` on lethal hit.
+ * Returns true when HP should restore to max instead of death.
+ */
+export function trySecondChanceRevive(
+  attr0Percent: number,
+  rng: () => number = Math.random,
+): boolean {
+  const p = secondChanceProcRate(attr0Percent);
+  if (p <= 0) return false;
+  if (p >= 1) return true;
+  return rng() * 100 < attr0Percent;
+}
+
 /** Effective HP multiplier vs sustained incoming DPS (∞ when attr0 ≥ 100). */
 export function secondChanceEffectiveHpMultiplier(attr0Percent: number): number {
   const p = secondChanceProcRate(attr0Percent);

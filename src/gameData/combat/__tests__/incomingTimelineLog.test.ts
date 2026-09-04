@@ -701,6 +701,48 @@ describe("simulateIncomingAutoAttackTimeline recordTimeline", () => {
     expect(result.timelineLog!.casts.some((c) => c.key === "mability:deepfreeze")).toBe(true);
     expect(result.timelineLog!.auras.some((a) => a.key === "deepfreezed")).toBe(true);
   });
+
+  it("revives Hero to max HP on lethal hit with secondchance", () => {
+    const result = simulateIncomingAutoAttackTimeline({
+      durationMs: 5000,
+      hitDamage: 100,
+      baseFrequency: 1,
+      playerHitFrequency: 0,
+      debuffSim: createNoopMonsterIncomingDebuffEventSim(),
+      playerHitDamage: 0,
+      rng: () => 0,
+      recordTimeline: {
+        playerHp: 80,
+        secondChance: { attr0: 100, label: "Second Chance" },
+      },
+    });
+
+    expect(result.timelineLog!.casts.some((c) => c.key === "secondchance")).toBe(true);
+    const hp = result.timelineLog!.resources.find((r) => r.key === "player_hp")!;
+    expect(hp.samples.some((s) => s.value === 0)).toBe(true);
+    expect(hp.samples[hp.samples.length - 1]!.value).toBe(hp.max);
+    expect(result.timelineMetrics!.deathAtMs).toBeNull();
+  });
+
+  it("dies on lethal hit when secondchance roll fails", () => {
+    const result = simulateIncomingAutoAttackTimeline({
+      durationMs: 5000,
+      hitDamage: 100,
+      baseFrequency: 1,
+      playerHitFrequency: 0,
+      debuffSim: createNoopMonsterIncomingDebuffEventSim(),
+      playerHitDamage: 0,
+      rng: () => 0.99,
+      recordTimeline: {
+        playerHp: 80,
+        secondChance: { attr0: 10, label: "Second Chance" },
+      },
+    });
+
+    expect(result.timelineLog!.casts.some((c) => c.key === "secondchance")).toBe(false);
+    expect(result.timelineMetrics!.deathAtMs).not.toBeNull();
+    expect(result.timelineMetrics!.deathAtMs).toBeLessThan(5000);
+  });
 });
 
 describe("estimateIncomingDps timelineLog", () => {

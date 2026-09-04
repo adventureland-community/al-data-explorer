@@ -17,6 +17,7 @@ import type { HitTarget } from "./hitModifiers";
 import { mshieldAbsorbHit } from "./mshieldModel";
 import type { MonsterIncomingDebuffEventSim } from "./monsterIncomingDebuffEventSim";
 import type { PlayerIncomingEventSim } from "./playerIncomingEventSim";
+import { trySecondChanceRevive } from "./secondChance";
 
 export type IncomingTimelineAbilityHit = {
   key: string;
@@ -91,6 +92,11 @@ export type IncomingTimelineRecordOptions = {
    * Event poisonous/putrid auras also apply at cast time when active.
    */
   assumePoisoned?: boolean;
+  /**
+   * Gear `a.secondchance.attr0` — on lethal monster→player damage, restore HP to max
+   * (server complete_attack). Not applied to reflection/dreturn self-damage or burn ticks.
+   */
+  secondChance?: { attr0: number; label?: string };
 };
 
 /** Event-sim monster auto-attack DPS with dynamic incoming debuff windows. */
@@ -334,7 +340,11 @@ export function simulateIncomingAutoAttackTimeline(options: {
     lastMpRegenAt = toMs;
   };
 
-  const applyHeroDamage = (atMs: number, amount: number) => {
+  const applyHeroDamage = (
+    atMs: number,
+    amount: number,
+    opts?: { allowSecondChance?: boolean },
+  ) => {
     if (!recordTimeline || !(amount > 0) || deathAtMs != null) return;
     applyMpRegen(atMs);
     let hpDamage = amount;
@@ -353,7 +363,37 @@ export function simulateIncomingAutoAttackTimeline(options: {
       hpDamageTotal += hpDamage;
       heroHp = Math.max(0, heroHp - hpDamage);
       sampleHeroHp(atMs);
-      if (heroHp <= 0) deathAtMs = atMs;
+      if (heroHp <= 0) {
+        const sc = recordTimeline.secondChance;
+        if (
+          opts?.allowSecondChance &&
+          sc &&
+          sc.attr0 > 0 &&
+          trySecondChanceRevive(sc.attr0, rng)
+        ) {
+          heroHp = heroHpMax;
+          sampleHeroHp(atMs);
+          pushTimelineEvent(casts, {
+            tMs: atMs,
+            kind: "skill",
+            key: "secondchance",
+            label: sc.label ?? "Second Chance",
+            damage: heroHpMax,
+          });
+          if (auraBook) {
+            applyTimelineAura(
+              auraBook,
+              "secondchance",
+              sc.label ?? "Second Chance",
+              "player",
+              atMs,
+              atMs + 400,
+            );
+          }
+        } else {
+          deathAtMs = atMs;
+        }
+      }
     }
   };
 
@@ -553,7 +593,7 @@ export function simulateIncomingAutoAttackTimeline(options: {
           label: "Auto attack",
           damage: dmg,
         });
-        applyHeroDamage(t, dmg);
+        applyHeroDamage(t, dmg, { allowSecondChance: true });
         tryMonsterOnHitBurn(t, dmg);
         applyGoldsteal(t);
       }
@@ -571,7 +611,7 @@ export function simulateIncomingAutoAttackTimeline(options: {
           label: row.label,
           damage: row.damage,
         });
-        applyHeroDamage(t, row.damage);
+        applyHeroDamage(t, row.damage, { allowSecondChance: true });
         if (row.conditionKey === "burned" && burnContext && row.damage > 0) {
           playerBurns = applyBurnProc(
             playerBurns,

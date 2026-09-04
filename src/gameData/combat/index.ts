@@ -309,6 +309,7 @@ export {
   secondChanceBuffLine,
   secondChanceEffectiveHpMultiplier,
   secondChanceProcRate,
+  trySecondChanceRevive,
 } from "./secondChance";
 export {
   estimateHealHitAmount,
