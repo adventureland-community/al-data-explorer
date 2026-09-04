@@ -424,7 +424,7 @@ export function CombatSimResults({
           ) : (
             <Placeholder
               title="Replay needs an event sim"
-              body="Set Mode to Event sim and click Simulate. Replay is a fight HUD: playhead, MP, live buffs/debuffs, and the cast stream from that iteration."
+              body="Set Mode to Event sim and click Simulate. Replay is a fight HUD: playhead, Hero/Target HP, live buffs/debuffs, and the cast stream from that iteration."
             />
           ))}
 

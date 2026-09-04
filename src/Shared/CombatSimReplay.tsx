@@ -91,7 +91,7 @@ function AuraRow({
 /**
  * WowSims-style combat replay for one event-sim iteration.
  * AdventureLand has no arena positions in the log, so this is a fight HUD:
- * playhead, MP, cumulative damage, live auras, and the recent cast stream.
+ * playhead, Hero / Target panels, cast stream, and live auras.
  */
 export function CombatSimReplay({ G, log }: { G: CustomGData; log: CombatTimelineLog }) {
   const duration = Math.max(log.durationMs, 1);
@@ -217,7 +217,7 @@ export function CombatSimReplay({ G, log }: { G: CustomGData; log: CombatTimelin
         sx={{
           display: "grid",
           gap: 1.5,
-          gridTemplateColumns: { xs: "1fr", md: "minmax(220px, 0.9fr) minmax(240px, 1.1fr)" },
+          gridTemplateColumns: { xs: "1fr", md: "1fr 1fr" },
         }}
       >
         <Box
@@ -293,11 +293,11 @@ export function CombatSimReplay({ G, log }: { G: CustomGData; log: CombatTimelin
           }}
         >
           <Typography variant="overline" color="text.secondary">
-            Cast stream
+            Target
           </Typography>
-          {targetHpSeries && (
+          {targetHpSeries ? (
             <>
-              <Typography variant="caption" color="text.secondary">
+              <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 0.5 }}>
                 {targetHpSeries.label} {targetHp.toFixed(0)} / {targetHpMax.toFixed(0)}
               </Typography>
               <LinearProgress
@@ -305,7 +305,7 @@ export function CombatSimReplay({ G, log }: { G: CustomGData; log: CombatTimelin
                 value={Math.min(100, (targetHp / targetHpMax) * 100)}
                 sx={{
                   mt: 0.5,
-                  mb: 1,
+                  mb: 0.75,
                   height: 8,
                   borderRadius: 1,
                   bgcolor: "rgba(224,85,85,0.15)",
@@ -313,64 +313,81 @@ export function CombatSimReplay({ G, log }: { G: CustomGData; log: CombatTimelin
                 }}
               />
             </>
-          )}
-          <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 1, minHeight: 28 }}>
-            {lastCastSkin ? <SkinImage skin={lastCastSkin} size={28} alt="" /> : null}
-            <Typography variant="body2">
-              {lastCast
-                ? `${lastCast.label}${
-                    lastCast.kind === "miss" ? " (miss)" : ""
-                  } · ${lastCast.damage.toFixed(0)}`
-                : "Waiting for first hit…"}
+          ) : (
+            <Typography variant="caption" color="text.disabled" display="block" sx={{ mt: 0.5 }}>
+              No target HP series
             </Typography>
-          </Box>
+          )}
           <AuraRow
             G={G}
             title="Debuffs"
             empty="No target auras"
             items={targetAuras.map((a) => ({ key: a.key, label: a.label }))}
           />
-          <Box
-            component="ul"
-            sx={{
-              m: 0,
-              mt: 1,
-              pl: 0,
-              listStyle: "none",
-              maxHeight: 160,
-              overflow: "auto",
-            }}
-          >
-            {recent.length === 0 ? (
-              <Typography variant="caption" color="text.secondary">
-                No casts in the last 2.5s.
-              </Typography>
-            ) : (
-              [...recent].reverse().map((c) => {
-                const skin = resolveResultsRowSkin(G, c.key);
-                return (
-                  <Box
-                    component="li"
-                    key={c.id}
-                    sx={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 0.75,
-                      py: 0.35,
-                      fontSize: "0.75rem",
-                      color: "text.secondary",
-                    }}
-                  >
-                    {skin ? <SkinImage skin={skin} size={18} alt="" /> : null}
-                    <span>
-                      {formatClock(c.tMs)} · {c.label}
-                      {c.kind === "miss" ? " miss" : ` ${c.damage.toFixed(0)}`}
-                    </span>
-                  </Box>
-                );
-              })
-            )}
-          </Box>
+        </Box>
+      </Box>
+
+      <Box
+        sx={{
+          p: 1.5,
+          borderRadius: 1,
+          border: 1,
+          borderColor: "divider",
+          bgcolor: "#12141a",
+        }}
+      >
+        <Typography variant="overline" color="text.secondary">
+          Cast stream
+        </Typography>
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1, mt: 0.75, mb: 1, minHeight: 28 }}>
+          {lastCastSkin ? <SkinImage skin={lastCastSkin} size={28} alt="" /> : null}
+          <Typography variant="body2">
+            {lastCast
+              ? `${lastCast.label}${
+                  lastCast.kind === "miss" ? " (miss)" : ""
+                } · ${lastCast.damage.toFixed(0)}`
+              : "Waiting for first hit…"}
+          </Typography>
+        </Box>
+        <Box
+          component="ul"
+          sx={{
+            m: 0,
+            pl: 0,
+            listStyle: "none",
+            maxHeight: 160,
+            overflow: "auto",
+          }}
+        >
+          {recent.length === 0 ? (
+            <Typography variant="caption" color="text.secondary">
+              No casts in the last 2.5s.
+            </Typography>
+          ) : (
+            [...recent].reverse().map((c) => {
+              const skin = resolveResultsRowSkin(G, c.key);
+              return (
+                <Box
+                  component="li"
+                  key={c.id}
+                  sx={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 0.75,
+                    py: 0.35,
+                    fontSize: "0.75rem",
+                    color: "text.secondary",
+                  }}
+                >
+                  {skin ? <SkinImage skin={skin} size={18} alt="" /> : null}
+                  <span>
+                    {formatClock(c.tMs)} · {c.label}
+                    {c.kind === "miss" ? " miss" : ` ${c.damage.toFixed(0)}`}
+                  </span>
+                </Box>
+              );
+            })
+          )}
         </Box>
       </Box>
     </Stack>
