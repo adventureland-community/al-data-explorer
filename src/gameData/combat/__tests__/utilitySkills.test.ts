@@ -56,6 +56,42 @@ describe("utility skill debuffs", () => {
     expect(tangledLine?.detail).toContain("~13% uptime");
     expect(bd.unsimulatedEffects?.some((e) => e.key === "skill:entangle")).toBeFalsy();
   });
+
+  it("heartwood tangle applies tangled via server entangle duration", () => {
+    const warrior = { className: "warrior", ...data.classes.warrior };
+    const gear = { mainhand: matrixItemAtLevel("heartwood", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: warrior,
+      level: 80,
+      gear,
+      G,
+    });
+    const without = estimateTotalDps(
+      stats,
+      ent,
+      G,
+      { mainhand: matrixItemAtLevel("sword", 0) },
+      {
+        classKey: "warrior",
+        useSkillRotation: true,
+        playerLevel: 80,
+        playerMp: stats.mp,
+        playerAttackMpCost: stats.mp_cost,
+      },
+    );
+    const withHeartwood = estimateTotalDps(stats, ent, G, gear, {
+      classKey: "warrior",
+      useSkillRotation: true,
+      playerLevel: 80,
+      playerMp: stats.mp,
+      playerAttackMpCost: stats.mp_cost,
+    });
+    expect(G.skills.tangle.condition).toBeFalsy();
+    expect(withHeartwood.debuffLines?.some((l) => l.key === "tangled")).toBe(true);
+    expect(without.debuffLines?.some((l) => l.key === "tangled")).toBeFalsy();
+    expect(withHeartwood.unsimulatedEffects?.some((e) => e.key === "ability-tangle")).toBeFalsy();
+    expect(withHeartwood.debuffLines?.find((l) => l.key === "tangled")?.detail).toMatch(/8%/);
+  });
 });
 
 describe("cburst multi-target", () => {

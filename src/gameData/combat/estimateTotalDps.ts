@@ -245,7 +245,10 @@ export function estimateTotalDps(
     };
   }
 
-  const effectiveTarget = withAssumedTargetDebuffs(target, G, options) as CombatEntity;
+  const effectiveTarget = withAssumedTargetDebuffs(target, G, {
+    ...options,
+    gear,
+  }) as CombatEntity;
   const {
     source: auraAdjustedSource,
     playerDebuffLines: auraPlayerDebuffLines,
@@ -744,7 +747,13 @@ export function estimateTotalDps(
   const putridAttackMult = putridImpact.attackMultiplier;
   const putridSkillBlock = putridImpact.skillBlockMultiplier;
 
-  const allDebuffs = collectRotationDebuffLines(G, source, options, skillLines, stunDebuffLine);
+  const allDebuffs = collectRotationDebuffLines(
+    G,
+    source,
+    { ...options, gear },
+    skillLines,
+    stunDebuffLine,
+  );
   allDebuffs.push(...debuffLines);
   if (putridImpact.lines.length > 0) {
     allDebuffs.push(...putridImpact.lines);

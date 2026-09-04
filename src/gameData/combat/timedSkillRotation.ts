@@ -36,6 +36,7 @@ import { hostileSkillBlockedByImmunity } from "./targetImmunity";
 import { mentalburstKillMpGain } from "./skillSustain";
 import type { CombatEntity, CombatSimOptions, DamageType } from "./types";
 import { gConditionEntry, gSkill, type ConditionKey, type SkillEntry } from "./gIndexTypes";
+import { resolveSkillDebuffCondition } from "./skillDebuffCondition";
 
 export type TimedClassSkill = {
   key: string;
@@ -167,9 +168,15 @@ function ratioChannelMp(key: string, skill: SkillEntry, ctx: TimedSkillContext):
   return pool;
 }
 
-/** Skills that only apply conditions (stomp, entangle) — no direct damage. */
+/**
+ * Server: entangle and tangle both use G.skills.entangle.duration → tangled.
+ * @see adventureland_mongodb node/server.js entangle/tangle
+ */
+export { resolveSkillDebuffCondition } from "./skillDebuffCondition";
+
+/** Skills that only apply conditions (stomp, entangle, heartwood tangle) — no direct damage. */
 export function isUtilityOnlySkill(key: string, skill: SkillEntry): boolean {
-  if (!skill.condition || !skill.cooldown) return false;
+  if (!skill.cooldown) return false;
   if (skill.damage && skill.damage > 0) return false;
   if (skill.ratio) return false;
   if (skill.damage_multiplier) return false;
@@ -177,6 +184,8 @@ export function isUtilityOnlySkill(key: string, skill: SkillEntry): boolean {
   if (skill.share === "attack" || skill.share === "quickpunch") return false;
   if (skill.multi || skill.max_targets) return false;
   if (!skill.hostile) return false;
+  // G.skills.tangle omits condition; server still applies tangled.
+  if (!skill.condition && key !== "tangle") return false;
   return true;
 }
 
@@ -675,6 +684,7 @@ type UtilitySkillEligibility = {
   assumeConsumables?: boolean;
   inventory?: string[];
   skipConditions?: Set<string>;
+  gear?: { [slot in SlotType]?: ItemInfo };
 };
 
 function* iterEligibleUtilitySkills(
@@ -702,23 +712,54 @@ function* iterEligibleUtilitySkills(
     const castMp = resolveSkillCastMpCost(key, skill, ctx.playerAttackMpCost, ctx.mpReduction);
     if (castMp > 0 && ctx.playerMp != null && castMp > ctx.playerMp) continue;
 
-    const condKey = skill.condition as string;
-    if (!condKey || seen.has(condKey) || ctx.skipConditions?.has(condKey)) continue;
-    const cond = G.conditions?.[condKey as ConditionKey];
+    const resolved = resolveSkillDebuffCondition(G, key, skill);
+    if (!resolved) continue;
+    if (seen.has(resolved.conditionKey) || ctx.skipConditions?.has(resolved.conditionKey)) continue;
+    const cond = G.conditions?.[resolved.conditionKey as ConditionKey];
     if (cond?.buff) continue;
-    seen.add(condKey);
+    seen.add(resolved.conditionKey);
 
-    yield { key, skill, castMp, condKey };
+    yield { key, skill, castMp, condKey: resolved.conditionKey };
+  }
+
+  // Classless slot skills (heartwood tangle).
+  for (const [key, skill] of Object.entries(G.skills) as [string, SkillEntry][]) {
+    if (skill.type !== "skill") continue;
+    if (!isUtilityOnlySkill(key, skill)) continue;
+    if (skill.class && skill.class.length > 0) continue;
+    if (skill.monsters === false) continue;
+    if (skill.target === "player" && skill.monsters !== true) continue;
+    if (!skillSlotRequirementsMet(skill, ctx.gear)) continue;
+    if (
+      !skillConsumeRequirementsMet(skill, {
+        assumeConsumables: ctx.assumeConsumables,
+        inventory: ctx.inventory,
+      })
+    ) {
+      continue;
+    }
+    const castMp = resolveSkillCastMpCost(key, skill, ctx.playerAttackMpCost, ctx.mpReduction);
+    if (castMp > 0 && ctx.playerMp != null && castMp > ctx.playerMp) continue;
+
+    const resolved = resolveSkillDebuffCondition(G, key, skill);
+    if (!resolved) continue;
+    if (seen.has(resolved.conditionKey) || ctx.skipConditions?.has(resolved.conditionKey)) continue;
+    const cond = G.conditions?.[resolved.conditionKey as ConditionKey];
+    if (cond?.buff) continue;
+    seen.add(resolved.conditionKey);
+
+    yield { key, skill, castMp, condKey: resolved.conditionKey };
   }
 }
 
-/** Hostile skills that apply a debuff condition (huntersmark, curse, stomp, entangle). */
-export function isHostileConditionSkill(skill: SkillEntry): boolean {
-  if (!skill.condition || !skill.cooldown) return false;
+/** Hostile skills that apply a debuff condition (huntersmark, curse, stomp, entangle, tangle). */
+export function isHostileConditionSkill(skillKey: string, skill: SkillEntry): boolean {
+  if (!skill.cooldown) return false;
   if (!skill.hostile) return false;
   if (skill.monsters === false) return false;
   if (skill.target === "player" && skill.monsters !== true) return false;
-  return true;
+  if (skill.condition) return true;
+  return skillKey === "tangle";
 }
 
 /**
@@ -745,6 +786,7 @@ type HostileConditionSkillOptions = {
   assumeConsumables?: boolean;
   inventory?: string[];
   skipConditions?: Set<string>;
+  gear?: { [slot in SlotType]?: ItemInfo };
 };
 
 function tryPushConditionSchedule(
@@ -779,16 +821,25 @@ function tryPushConditionSchedule(
   );
   if (castMp > 0 && options.playerMp != null && castMp > options.playerMp) return;
 
-  const condKey = skill.condition as string;
-  if (!condKey || options.seen.has(condKey) || options.skipConditions?.has(condKey)) return;
-  const cond = G.conditions?.[condKey as ConditionKey];
+  const resolved = resolveSkillDebuffCondition(G, key, skill);
+  if (!resolved) return;
+  if (
+    options.seen.has(resolved.conditionKey) ||
+    options.skipConditions?.has(resolved.conditionKey)
+  ) {
+    return;
+  }
+  const cond = G.conditions?.[resolved.conditionKey as ConditionKey];
   if (cond?.buff) return;
-  options.seen.add(condKey);
+  options.seen.add(resolved.conditionKey);
 
   const cooldownMs = skill.cooldown ?? 0;
-  const durationMs = skill.duration ?? cond?.duration ?? 0;
-  if (cooldownMs <= 0 || durationMs <= 0) return;
-  options.schedules.push({ key: condKey, cooldownMs, durationMs });
+  if (cooldownMs <= 0 || resolved.durationMs <= 0) return;
+  options.schedules.push({
+    key: resolved.conditionKey,
+    cooldownMs,
+    durationMs: resolved.durationMs,
+  });
 }
 
 /** Cooldown/duration for hostile debuff skills in rotation (incdmgamp, incoming output, etc.). */
@@ -806,6 +857,7 @@ export function collectHostileDebuffSchedules(
     assumeConsumables,
     inventory,
     skipConditions,
+    gear,
   } = options;
   const classSkills = listClassSkills(G, classKey, playerLevel);
   const schedules: { key: string; cooldownMs: number; durationMs: number }[] = [];
@@ -822,7 +874,7 @@ export function collectHostileDebuffSchedules(
   };
 
   for (const [key, skill] of classSkills) {
-    if (!isHostileConditionSkill(skill)) continue;
+    if (!isHostileConditionSkill(key, skill)) continue;
     if (skill.wtype && !skillWtypeMatches(skill.wtype, mainhandWtype)) continue;
     tryPushConditionSchedule(G, key, skill, pushCtx);
   }
@@ -831,6 +883,15 @@ export function collectHostileDebuffSchedules(
   for (const [key, skill] of Object.entries(G.skills) as [string, SkillEntry][]) {
     if (skill.type !== "skill") continue;
     if (!isMerchantUseConditionSkill(skill)) continue;
+    tryPushConditionSchedule(G, key, skill, pushCtx);
+  }
+
+  // Classless slot-gated utility (heartwood tangle).
+  for (const [key, skill] of Object.entries(G.skills) as [string, SkillEntry][]) {
+    if (skill.type !== "skill") continue;
+    if (!isHostileConditionSkill(key, skill)) continue;
+    if (skill.class && skill.class.length > 0) continue;
+    if (!skillSlotRequirementsMet(skill, gear)) continue;
     tryPushConditionSchedule(G, key, skill, pushCtx);
   }
 
@@ -850,6 +911,7 @@ export function collectUtilitySkillDebuffs(
     assumeConsumables?: boolean;
     inventory?: string[];
     skipConditions?: Set<string>;
+    gear?: { [slot in SlotType]?: ItemInfo };
   },
 ): { key: string; label: string; detail: string }[] {
   const {
@@ -862,6 +924,7 @@ export function collectUtilitySkillDebuffs(
     assumeConsumables,
     inventory,
     skipConditions,
+    gear,
   } = options;
   const out: { key: string; label: string; detail: string }[] = [];
 
@@ -873,12 +936,14 @@ export function collectUtilitySkillDebuffs(
     assumeConsumables,
     inventory,
     skipConditions,
+    gear,
   })) {
     const cond = G.conditions?.[condKey as ConditionKey];
     const label = cond?.name ?? skill.name ?? condKey;
     const explanation = cond?.explanation ?? skill.explanation ?? `Applied by ${skill.name ?? key}`;
     const cdSec = ((skill.cooldown ?? 0) / 1000).toFixed(1);
-    const durationMs = skill.duration ?? cond?.duration;
+    const resolved = resolveSkillDebuffCondition(G, key, skill);
+    const durationMs = resolved?.durationMs ?? skill.duration ?? cond?.duration;
     const uptimeSuffix =
       durationMs && skill.cooldown && durationMs < skill.cooldown
         ? ` · ~${((durationMs / skill.cooldown) * 100).toFixed(0)}% uptime`

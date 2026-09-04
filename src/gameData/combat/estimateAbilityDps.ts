@@ -312,7 +312,7 @@ const UNSIMULATED_ABILITY_REASONS: Record<string, string> = {
   warp: "Movement ability — not DPS",
   poke: "Utility ability — not DPS",
   restore_mp: "MP restore on consume_mp — modeled as sustain when equipped",
-  tangle: "Movement slow — not DPS",
+  tangle: "Heartwood Tangle — modeled when equipped and skill rotation is on",
   zapperzap: "Slot skill — modeled when Zapper ring is equipped and skill rotation is on",
   temporalsurge: "Hastens nearby monster respawns — not gear DPS",
   charm: "Crowd control — not DPS",
@@ -355,6 +355,15 @@ export function collectUnsimulatedOnHitEffects(
       abilitySkill.damage &&
       abilitySkill.cooldown &&
       (!abilitySkill.class || abilitySkill.class.length === 0)
+    ) {
+      continue;
+    }
+    // Heartwood tangle — utility condition skill modeled in rotation when equipped.
+    if (
+      useSkillRotation &&
+      key === "tangle" &&
+      abilitySkill &&
+      skillSlotRequirementsMet(abilitySkill, gear)
     ) {
       continue;
     }

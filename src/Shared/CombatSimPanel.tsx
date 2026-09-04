@@ -641,6 +641,7 @@ export function CombatSimPanel({
           mpReduction: combatStats.mp_reduction,
           assumeConsumables,
           inventory: assumeConsumables ? undefined : skillInventory,
+          gear,
         }),
         classKey: characterClass.className,
         playerLevel: level,

@@ -1,3 +1,5 @@
+import type { ItemInfo, SlotType } from "typed-adventureland";
+
 import type { CustomGData } from "../../GDataContext";
 import { conditionIncDmgAmp } from "./gConditions";
 import { estimatePoisonousBuffUptime } from "./classBuffDps";
@@ -20,9 +22,10 @@ type TargetDebuffOptions = Pick<
   | "mpReduction"
   | "playerLevel"
   | "mainhandWtype"
-  | "playerAttackMpCost"
-  | "mpReduction"
-> & { classKey?: string };
+> & {
+  classKey?: string;
+  gear?: { [slot in SlotType]?: ItemInfo };
+};
 
 export type ModeledTargetDebuffOptions = TargetDebuffOptions & {
   targetMonsterKey?: MonsterKey;
@@ -41,6 +44,7 @@ function hostileDebuffScheduleOptions(
     mpReduction: options.mpReduction,
     assumeConsumables: options.assumeConsumables,
     inventory: options.inventory,
+    gear: options.gear,
     skipConditions,
   };
 }
@@ -220,6 +224,7 @@ export function collectRotationDebuffLines(
           mpReduction: options.mpReduction,
           assumeConsumables: options.assumeConsumables,
           inventory: options.inventory,
+          gear: options.gear,
         }).find((s) => s.key === "marked")
       : undefined;
   const markedUptimePct = huntersmarkUptime
@@ -253,6 +258,7 @@ export function collectRotationDebuffLines(
           mpReduction: options.mpReduction,
           assumeConsumables: options.assumeConsumables,
           inventory: options.inventory,
+          gear: options.gear,
           skipConditions,
         })
       : [];

@@ -226,7 +226,9 @@ export {
   formulationComboHitFrequency,
   isHostileConditionSkill,
   isMerchantUseConditionSkill,
+  isUtilityOnlySkill,
   proccingTimedSkillHitFrequency,
+  resolveSkillDebuffCondition,
   rollSkillDamageMultiplier,
 } from "./timedSkillRotation";
 export {

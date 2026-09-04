@@ -68,6 +68,7 @@ export function estimateSkillRotationDps(
     assumeConsumables: options.assumeConsumables ?? options.simOptions?.assumeConsumables,
     inventory: options.inventory ?? options.simOptions?.inventory,
     skipConditions,
+    gear: options.gear,
   });
 
   const classSkills = Object.entries(G.skills).filter(

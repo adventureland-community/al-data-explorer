@@ -19,6 +19,7 @@ import {
 import { burnResistanceScale, type HitTarget } from "./hitModifiers";
 import type { HitDamageTarget } from "./estimateHitDamage";
 import { gConditionEntry, gSkill } from "./gIndexTypes";
+import { resolveSkillDebuffCondition } from "./skillDebuffCondition";
 
 /** @deprecated Use burnTickIntervalMs(G) — default matches G.conditions.burned.interval. */
 export const BURN_TICK_MS = 210;
@@ -108,11 +109,12 @@ export function recordSkillConditionProc(
   procTarget: HitDamageTarget,
   debuffProcCounts: Record<string, number>,
   mode: "onHit" | "utility" = "onHit",
-  onApplied?: (conditionKey: string) => void,
+  onApplied?: (conditionKey: string, durationMs?: number) => void,
 ): void {
   if (procTarget.immune) return;
   const skill = gSkill(G, skillKey);
-  const condKey = skill?.condition;
+  const resolved = resolveSkillDebuffCondition(G, skillKey, skill);
+  const condKey = resolved?.conditionKey;
   if (!condKey) return;
   const cond = gConditionEntry(G, condKey);
   if (cond?.buff) return;
@@ -122,7 +124,7 @@ export function recordSkillConditionProc(
       : onHitConditionAppliesForKey(condKey, hitDamage, procTarget.hp);
   if (!applies) return;
   debuffProcCounts[condKey] = (debuffProcCounts[condKey] ?? 0) + 1;
-  onApplied?.(condKey);
+  onApplied?.(condKey, resolved?.durationMs);
 }
 
 export function burnTicksInDuration(durationMs: number, tickMs = BURN_TICK_MS): number {
