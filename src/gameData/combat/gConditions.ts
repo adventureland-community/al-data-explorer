@@ -309,7 +309,24 @@ export function tangledSpeedCap(G: CustomGData): number {
 }
 
 /**
+ * Expected speed while tangled for a fraction of fight time (formulation average).
+ * Server applies the hard cap after night in calculate_common_stats — call this last.
+ */
+export function applyExpectedTangledSpeed(
+  speed: number,
+  tangledUptime: number,
+  G: CustomGData,
+): number {
+  const u = Math.min(1, Math.max(0, tangledUptime));
+  if (u <= 0) return speed;
+  const capped = Math.min(speed, tangledSpeedCap(G));
+  return speed * (1 - u) + capped * u;
+}
+
+/**
  * Expected charge speed with woven stacks and expected tangled uptime (speed cap while tangled).
+ * Does not apply night — server night runs before tangled; callers that model night must
+ * apply `applyServerNightMonsterSpeed` between woven and tangled.
  */
 export function effectiveMonsterSpeedAfterWovenAndTangled(
   baseSpeed: number,
@@ -318,10 +335,7 @@ export function effectiveMonsterSpeedAfterWovenAndTangled(
   G: CustomGData,
 ): number {
   const wovenSpeed = effectiveMonsterSpeedAfterWoven(baseSpeed, wovenStacks, G);
-  const u = Math.min(1, Math.max(0, tangledUptime));
-  if (u <= 0) return wovenSpeed;
-  const capped = Math.min(wovenSpeed, tangledSpeedCap(G));
-  return wovenSpeed * (1 - u) + capped * u;
+  return applyExpectedTangledSpeed(wovenSpeed, tangledUptime, G);
 }
 
 /** Average woven stacks from 100% weave procs, or 0 when immune / no weave gear. */

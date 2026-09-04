@@ -389,6 +389,7 @@ export {
   wovenSpeedPenalty,
   wovenStacksFromAbilities,
   wovenTotalSpeedDelta,
+  applyExpectedTangledSpeed,
   WOVEN_MAX_STACKS_MONSTER,
   WOVEN_MAX_STACKS_PLAYER,
   WOVEN_SPEED_PER_STACK_SERVER,

@@ -3,7 +3,8 @@ import type { MonsterAbilityDef } from "./monsterAbilityIncoming";
 import type { TimelineTickState } from "./combatTimelineTickState";
 import {
   conditionDebuffLine,
-  effectiveMonsterSpeedAfterWovenAndTangled,
+  applyExpectedTangledSpeed,
+  effectiveMonsterSpeedAfterWoven,
   wovenStacksFromAbilities,
 } from "./gConditions";
 import type { GearAbility } from "./gearAbilityTypes";
@@ -104,16 +105,14 @@ export function resolveChaseRepositionMs(
   const baseSpeed = monsterCombatChargeSpeed(G, monsterKey);
   if (baseSpeed <= 0) return WARP_ON_HIT_REPOSITION_MS;
   const level = options?.monsterLevel ?? 1;
+  // Server calculate_monster_stats: charge → conditions(woven) → level → night → common(tangled).
+  // Woven delta and level add commute; tangled must run after night (min cap).
   let effectiveSpeed = scaleMonsterSpeedByLevel(baseSpeed, level, { grow: options?.monsterGrow });
-  effectiveSpeed = effectiveMonsterSpeedAfterWovenAndTangled(
-    effectiveSpeed,
-    wovenStacks,
-    tangledUptime,
-    G,
-  );
+  effectiveSpeed = effectiveMonsterSpeedAfterWoven(effectiveSpeed, wovenStacks, G);
   if (options?.assumeNightSchedule) {
     effectiveSpeed = applyServerNightMonsterSpeed(effectiveSpeed);
   }
+  effectiveSpeed = applyExpectedTangledSpeed(effectiveSpeed, tangledUptime, G);
   if (wovenStacks <= 0 && tangledUptime <= 0 && !options?.assumeNightSchedule && !(level > 1)) {
     return WARP_ON_HIT_REPOSITION_MS;
   }

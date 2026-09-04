@@ -56,4 +56,20 @@ describe("night schedule monster speed", () => {
     expect(night.repositionMs).toBeGreaterThan(day.repositionMs);
     expect(night.chaseUptimeMult).toBeLessThan(day.chaseUptimeMult);
   });
+
+  it("applies tangled after night so the set_speed cap is not night-scaled", () => {
+    const charge = monsterCombatChargeSpeed(G, "harpy");
+    expect(charge).toBeGreaterThan(24);
+    const cap = G.conditions.tangled.set_speed;
+    expect(cap).toBe(24);
+
+    const nightTangled = resolveChaseRepositionMs(G, "harpy", 0, 1, {
+      assumeNightSchedule: true,
+    });
+    // Server: night then min(speed, 24) → effective 24, not ceil(24*0.7)=17.
+    expect(nightTangled).toBeCloseTo(WARP_ON_HIT_REPOSITION_MS * (charge / cap), 5);
+
+    const wrongOrderWouldBe = WARP_ON_HIT_REPOSITION_MS * (charge / Math.ceil(cap * 0.7));
+    expect(nightTangled).toBeLessThan(wrongOrderWouldBe);
+  });
 });
