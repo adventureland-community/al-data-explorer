@@ -627,4 +627,59 @@ describe("processTimelineSkillCasts invis sneak", () => {
     expect(tickState.abilityDamage).toBe(450);
     expect(tickState.sneakBonusDamage).toBe(50);
   });
+
+  it("does not scale fixed-damage purify by live output (server overwrites attack)", () => {
+    const { purify } = G.skills;
+    expect(purify.damage).toBe(2000);
+    const makeCtx = (outputMult: number) =>
+      makeTimelineTickContext({
+        source: { attack: 100, frequency: 1, damage_type: "physical", range: 32 },
+        skillSource: { attack: 100, frequency: 1, damage_type: "physical", range: 32 },
+        timedSkills: [
+          {
+            key: "purify",
+            label: purify.name ?? "purify",
+            cooldownMs: purify.cooldown ?? 1000,
+            procs: false,
+            castMp: 0,
+            rollDamage: () => 2000,
+          },
+        ],
+        selfBuffOutputMultAt: () => outputMult,
+        rng: () => 0.9,
+      });
+    const plain = baseTimelineTickState({ nextSkillAt: { purify: 0 } });
+    const boosted = baseTimelineTickState({ nextSkillAt: { purify: 0 } });
+    processTimelineSkillCasts(0, plain, makeCtx(1));
+    processTimelineSkillCasts(0, boosted, makeCtx(1.625));
+    expect(plain.abilityDamage).toBe(2000);
+    expect(boosted.abilityDamage).toBe(2000);
+  });
+
+  it("still scales weapon smash by live output", () => {
+    const { smash } = G.skills;
+    expect(smash.damage_multiplier).toBeGreaterThan(0);
+    const makeCtx = (outputMult: number) =>
+      makeTimelineTickContext({
+        source: { attack: 100, frequency: 1, damage_type: "physical", range: 32 },
+        skillSource: { attack: 100, frequency: 1, damage_type: "physical", range: 32 },
+        timedSkills: [
+          {
+            key: "smash",
+            label: smash.name ?? "smash",
+            cooldownMs: smash.cooldown ?? 1000,
+            procs: true,
+            castMp: 0,
+            rollDamage: () => 200,
+          },
+        ],
+        selfBuffOutputMultAt: () => outputMult,
+        rng: () => 0.9,
+      });
+    const plain = baseTimelineTickState({ nextSkillAt: { smash: 0 } });
+    const boosted = baseTimelineTickState({ nextSkillAt: { smash: 0 } });
+    processTimelineSkillCasts(0, plain, makeCtx(1));
+    processTimelineSkillCasts(0, boosted, makeCtx(1.5));
+    expect(boosted.abilityDamage).toBeCloseTo(plain.abilityDamage * 1.5, 5);
+  });
 });

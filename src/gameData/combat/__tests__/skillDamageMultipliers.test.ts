@@ -1,5 +1,28 @@
 import { loadCombatTestG } from "../testing/combatTestFixtures";
-import { skillCommenceIAttack, skillReflectionCommenceAttack } from "../skillDamageMultipliers";
+import {
+  skillCommenceIAttack,
+  skillCommenceOverwritesAttack,
+  skillReflectionCommenceAttack,
+} from "../skillDamageMultipliers";
+
+describe("skillCommenceOverwritesAttack", () => {
+  const G = loadCombatTestG();
+
+  it("flags G.skills.damage and ratio skills (server overwrites attack)", () => {
+    expect(skillCommenceOverwritesAttack(G, "purify")).toBe(true);
+    expect(skillCommenceOverwritesAttack(G, "poisonarrow")).toBe(true);
+    expect(skillCommenceOverwritesAttack(G, "burst")).toBe(true);
+    expect(skillCommenceOverwritesAttack(G, "cburst")).toBe(true);
+    expect(skillCommenceOverwritesAttack(G, "snowball")).toBe(true);
+  });
+
+  it("keeps weapon-scaled skills on attacker.attack", () => {
+    expect(skillCommenceOverwritesAttack(G, "cleave")).toBe(false);
+    expect(skillCommenceOverwritesAttack(G, "smash")).toBe(false);
+    expect(skillCommenceOverwritesAttack(G, "supershot")).toBe(false);
+    expect(skillCommenceOverwritesAttack(G, "mentalburst")).toBe(false);
+  });
+});
 
 describe("skillReflectionCommenceAttack", () => {
   const G = loadCombatTestG();

@@ -10,7 +10,10 @@ import { skillHitsPerCast } from "./skillMpCost";
 import { gSkill } from "./gIndexTypes";
 import { gCondition, gFrequencyToAps } from "./gConditions";
 import { channelMpForSkillCast } from "./skillMpChannel";
-import { skillReflectionCommenceAttack } from "./skillDamageMultipliers";
+import {
+  skillCommenceOverwritesAttack,
+  skillReflectionCommenceAttack,
+} from "./skillDamageMultipliers";
 import {
   dreturnSelfDamagePerHit,
   skillDreturnIAttack,
@@ -226,11 +229,12 @@ export function processTimelineSkillCasts(
       t,
       Boolean(skill.procs && (ctx.dynamicMobbingCombo || ctx.comboMult !== 1)),
     );
-    const liveAttackMult =
-      ctx.killBuffEvent.outputMult(t) *
-      ctx.selfBuffOutputMultAt(t) *
-      ctx.selfBuffFearScaleAt(t) *
-      ctx.playerOutgoingMultAt(t).attackMultiplier;
+    const liveAttackMult = skillCommenceOverwritesAttack(ctx.G, skill.key)
+      ? 1
+      : ctx.killBuffEvent.outputMult(t) *
+        ctx.selfBuffOutputMultAt(t) *
+        ctx.selfBuffFearScaleAt(t) *
+        ctx.playerOutgoingMultAt(t).attackMultiplier;
     const skillCommenceAttack = ctx.attackBeforeMitigationBase * procComboMult * liveAttackMult;
     let rogueStackBonus = 0;
     if (ctx.options?.classKey === "rogue" && !ctx.oneHp) {

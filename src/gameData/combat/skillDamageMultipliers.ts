@@ -30,6 +30,18 @@ export function expectedSkillDamageMultiplier(skillKey: string, skill: SkillEntr
 }
 
 /**
+ * Server commence_attack overwrites `attack` from G.skills.damage or MP×ratio
+ * after calculate_player_stats — output/fear/killbuff do not apply.
+ */
+export function skillCommenceOverwritesAttack(G: CustomGData, skillKey: string): boolean {
+  const skill = gSkill(G, skillKey);
+  if (!skill) return false;
+  if ((skill.damage ?? 0) > 0) return true;
+  if (skill.ratio) return true;
+  return false;
+}
+
+/**
  * commence_attack i_attack base for a skill (pre-defense; complete_attack dreturn).
  * Returns 0 when the skill does not deal weapon-scaled physical damage.
  */
