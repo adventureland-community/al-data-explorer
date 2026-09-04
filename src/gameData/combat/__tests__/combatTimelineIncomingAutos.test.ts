@@ -1,7 +1,9 @@
 import {
   processDueTimelineIncomingAutos,
   timelineIncomingAutoHitDamage,
+  timelineIncomingAutoSwing,
 } from "../combatTimelineIncomingAutos";
+import { playerReflectionReturnDps } from "../outgoingPlayerReflection";
 import { baseTimelineTickState } from "../testing/makeTimelineTickContext";
 import type { CombatEntity } from "../types";
 
@@ -34,18 +36,42 @@ describe("combatTimelineIncomingAutos", () => {
     expect(dmg).toBe(0);
   });
 
-  it("drains player HP on due monster autos", () => {
+  it("credits expected reflection return vs magical monsters", () => {
+    const monster: CombatEntity = {
+      attack: 1000,
+      frequency: 1,
+      damage_type: "magical",
+      resistance: 0,
+    };
+    const swing = timelineIncomingAutoSwing(monster, {
+      armor: 0,
+      resistance: 0,
+      reflection: 30,
+      rpiercing: 0,
+    });
+    expect(swing.playerDamage).toBeGreaterThan(0);
+    expect(swing.returnDamage).toBeGreaterThan(0);
+    // Expected return is chance-weighted; below full reflect hit.
+    expect(swing.returnDamage).toBeLessThan(
+      playerReflectionReturnDps({ reflection: 30, rpiercing: 0 }, monster)!.hitDamage,
+    );
+  });
+
+  it("drains player HP and target HP on due monster autos", () => {
     const tick = baseTimelineTickState({
       playerHpMax: 1000,
       playerHpRemaining: 1000,
       timelinePlayerHpMax: 1000,
+      remainingHp: 5000,
     });
     const next = processDueTimelineIncomingAutos(1000, tick, {
       monsterAutoFreq: 1,
       monsterAutoHitDamage: 100,
+      monsterAutoReturnDamage: 50,
       nextMonsterAutoAt: 0,
     });
     expect(tick.playerHpRemaining).toBe(800);
+    expect(tick.remainingHp).toBe(4900);
     expect(next).toBe(2000);
   });
 });

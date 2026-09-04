@@ -73,6 +73,8 @@ export type CombatTimelineLoopSched = {
   monsterAutoFreq: number;
   /** Expected damage per monster auto (mitigation + land factors). */
   monsterAutoHitDamage: number;
+  /** Expected reflection return to the monster per auto (0 if physical / no reflect). */
+  monsterAutoReturnDamage: number;
   nextMonsterAutoAt: number;
 };
 
