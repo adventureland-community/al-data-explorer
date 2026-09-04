@@ -12,7 +12,7 @@ import {
 } from "./combatTimelineEvents";
 import { applyBurnProc, tickBurnDoTs, type ActiveBurn } from "./conditionModel";
 import type { CustomGData } from "../../GDataContext";
-import { poisonedPotionMultiplier } from "./gConditions";
+import { playerPoisonedFrequencyMultiplier, poisonedPotionMultiplier } from "./gConditions";
 import type { HitTarget } from "./hitModifiers";
 import { mshieldAbsorbHit } from "./mshieldModel";
 import type { MonsterIncomingDebuffEventSim } from "./monsterIncomingDebuffEventSim";
@@ -232,6 +232,12 @@ export function simulateIncomingAutoAttackTimeline(options: {
   const scalePotionAmount = (atMs: number, amount: number) => {
     if (!(amount > 0) || !isPoisonedAt(atMs) || !burnContext?.G) return amount;
     return Math.round(amount * poisonedPotionMultiplier(burnContext.G));
+  };
+
+  /** Server calculate_common_stats: poisoned multiplies player frequency. */
+  const playerFrequencyMultAt = (atMs: number) => {
+    if (!isPoisonedAt(atMs)) return 1;
+    return burnContext?.G ? playerPoisonedFrequencyMultiplier(burnContext.G, true) : 0.9;
   };
 
   const healRows =
@@ -481,7 +487,8 @@ export function simulateIncomingAutoAttackTimeline(options: {
         ) {
           nextMonsterAt = Math.max(nextMonsterAt, t + warpRepositionMs);
         }
-        nextPlayerAt += 1000 / playerHitFrequency;
+        nextPlayerAt +=
+          playerHitFrequency > 0 ? 1000 / (playerHitFrequency * playerFrequencyMultAt(t)) : 50;
       } else {
         nextPlayerAt = t + 50;
       }

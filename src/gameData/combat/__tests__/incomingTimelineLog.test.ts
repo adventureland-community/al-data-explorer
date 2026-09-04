@@ -452,6 +452,54 @@ describe("simulateIncomingAutoAttackTimeline recordTimeline", () => {
     expect(pot).toBeDefined();
     expect(pot!.damage).toBe(Math.round(200 * potionsm));
   });
+
+  it("slows player hit cadence while event-poisoned (G frequencym)", () => {
+    const G = loadCombatTestG();
+    const freqm = G.conditions.poisoned?.frequencym ?? 0.9;
+    const playerIncomingSim = createPlayerIncomingEventSim(G, {
+      targetMonsterKey: "bscorpion",
+    });
+    expect(playerIncomingSim).not.toBeNull();
+
+    const hitMarker = {
+      playerHitSelfDamage: [{ key: "probe", label: "Hit probe", damage: 1 }],
+    };
+
+    const plain = simulateIncomingAutoAttackTimeline({
+      durationMs: 10000,
+      hitDamage: 5,
+      baseFrequency: 0.2,
+      playerHitFrequency: 2,
+      debuffSim: createNoopMonsterIncomingDebuffEventSim(),
+      playerHitDamage: 50,
+      recordTimeline: {
+        playerHp: 5000,
+        ...hitMarker,
+        burnContext: { G, player: { hp: 5000 } },
+      },
+    });
+    const poisoned = simulateIncomingAutoAttackTimeline({
+      durationMs: 10000,
+      hitDamage: 5,
+      baseFrequency: 1,
+      playerHitFrequency: 2,
+      debuffSim: createNoopMonsterIncomingDebuffEventSim(),
+      playerIncomingSim: playerIncomingSim!,
+      playerHitDamage: 50,
+      recordTimeline: {
+        playerHp: 5000,
+        ...hitMarker,
+        burnContext: { G, player: { hp: 5000 } },
+      },
+    });
+
+    const plainHits = plain.timelineLog!.casts.filter((c) => c.key === "probe").length;
+    const poisonedHits = poisoned.timelineLog!.casts.filter((c) => c.key === "probe").length;
+    expect(plainHits).toBeGreaterThan(0);
+    expect(poisonedHits).toBeLessThan(plainHits);
+    expect(poisonedHits / plainHits).toBeGreaterThan(freqm * 0.85);
+    expect(poisonedHits / plainHits).toBeLessThan(0.98);
+  });
 });
 
 describe("estimateIncomingDps timelineLog", () => {
