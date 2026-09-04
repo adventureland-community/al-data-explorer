@@ -232,6 +232,15 @@ function DpsResults({
   );
 }
 
+/** Deterministic RNG for auto-run Event sim; Re-simulate bumps the seed. */
+function makeCombatSimRng(seed: number): () => number {
+  let state = seed >>> 0 || 1;
+  return () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    return state / 0x100000000;
+  };
+}
+
 function computeBreakdown(args: {
   characterClass: SelectedCharacterClass | LoadoutClassDef;
   level: number;
@@ -271,6 +280,8 @@ function computeBreakdown(args: {
   durationMs?: number;
   monsterLevel?: number;
   monsterGrow?: boolean;
+  /** Event-sim RNG; omit for Math.random inside the timeline. */
+  rng?: () => number;
 }): DpsBreakdown {
   const {
     characterClass,
@@ -311,6 +322,7 @@ function computeBreakdown(args: {
     durationMs,
     monsterLevel,
     monsterGrow,
+    rng,
   } = args;
   const statsBase = resolveCombatStatsFromLoadout({
     characterClass,
@@ -400,6 +412,7 @@ function computeBreakdown(args: {
           targetMonsterKey,
           mapKey,
           playerAuraResolveContext: { characterClass, level, gear },
+          rng,
         }
       : {
           mode: "formulation" as const,
@@ -496,9 +509,9 @@ export function CombatSimPanel({
   const setCruiseSpeed = onCruiseSpeedChange ?? setInternalCruiseSpeed;
   const procMaps = useMemo(() => mapsWithProcMultipliers(G), [G]);
 
-  const [simMode, setSimMode] = useState<"formulation" | "event">("formulation");
+  const [simMode, setSimMode] = useState<"formulation" | "event">("event");
   const [eventDurationMs, setEventDurationMs] = useState(30_000);
-  const [eventBreakdown, setEventBreakdown] = useState<DpsBreakdown | null>(null);
+  const [eventSeed, setEventSeed] = useState(0);
   const [tab, setTab] = useState<"settings" | "results" | "incoming">("settings");
   const [internalMshieldOverride, setInternalMshieldOverride] = useState<boolean | undefined>(
     undefined,
@@ -758,6 +771,94 @@ export function CombatSimPanel({
     monsterGrow,
   ]);
 
+  const eventBreakdown = useMemo(() => {
+    if (!characterClass || simMode !== "event") return null;
+    const bd = computeBreakdown({
+      characterClass,
+      level,
+      gear,
+      G,
+      targetEntity,
+      simMode: "event",
+      splashTargetCount,
+      assumeChargeBuffs,
+      useSkillRotation,
+      assumeMarked,
+      assumeFieldgenDampening,
+      assumeNightSchedule,
+      assumeConsumables,
+      potionSim,
+      assumeWithdrawal,
+      assumeHardshell,
+      assumeReflection,
+      assumeMerchantStand,
+      assumeInvis,
+      assumeDash,
+      assumePlayerInvincible,
+      assumeMonsterRbuff,
+      assumeMshield,
+      skillInventory,
+      throwItem,
+      targetStripConditionCount,
+      playerGold,
+      cruiseSpeed,
+      comboStacks,
+      konamiSkin,
+      konamiTargetLock: effectiveKonamiTargetLock,
+      monsterAbilities: monster.abilities as Record<string, MonsterAbilityDef> | undefined,
+      targetMonsterKey: targetMonster,
+      mapKey,
+      splashSecondaryTargets,
+      durationMs: eventDurationMs,
+      monsterLevel,
+      monsterGrow,
+      rng: makeCombatSimRng(eventSeed),
+    });
+    const spawnLines = monsterSpawnConditionLines(G, monster);
+    if (!bd || spawnLines.length === 0) return bd;
+    return { ...bd, debuffLines: [...(bd.debuffLines ?? []), ...spawnLines] };
+  }, [
+    characterClass,
+    gear,
+    G,
+    level,
+    simMode,
+    splashTargetCount,
+    assumeChargeBuffs,
+    useSkillRotation,
+    assumeMarked,
+    assumeFieldgenDampening,
+    assumeNightSchedule,
+    assumeConsumables,
+    potionSim,
+    assumeWithdrawal,
+    assumeHardshell,
+    assumeReflection,
+    assumeMerchantStand,
+    assumeInvis,
+    assumeDash,
+    assumePlayerInvincible,
+    assumeMonsterRbuff,
+    assumeMshield,
+    skillInventory,
+    throwItem,
+    targetStripConditionCount,
+    playerGold,
+    cruiseSpeed,
+    comboStacks,
+    konamiSkin,
+    effectiveKonamiTargetLock,
+    targetEntity,
+    targetMonster,
+    mapKey,
+    monster,
+    splashSecondaryTargets,
+    eventDurationMs,
+    monsterLevel,
+    monsterGrow,
+    eventSeed,
+  ]);
+
   const incoming = useMemo(() => {
     if (!combatStats || !characterClass) return null;
     let playerHitFrequency = combatStats.frequency ?? 0;
@@ -861,49 +962,7 @@ export function CombatSimPanel({
   const breakdown = simMode === "event" ? eventBreakdown : formulationBreakdown;
 
   const runEventSim = () => {
-    if (!characterClass) return;
-    setEventBreakdown(
-      computeBreakdown({
-        characterClass,
-        level,
-        gear,
-        G,
-        targetEntity,
-        simMode: "event",
-        splashTargetCount,
-        assumeChargeBuffs,
-        useSkillRotation,
-        assumeMarked,
-        assumeFieldgenDampening,
-        assumeNightSchedule,
-        assumeConsumables,
-        potionSim,
-        assumeWithdrawal,
-        assumeHardshell,
-        assumeReflection,
-        assumeMerchantStand,
-        assumeInvis,
-        assumeDash,
-        assumePlayerInvincible,
-        assumeMonsterRbuff,
-        assumeMshield,
-        skillInventory,
-        throwItem,
-        targetStripConditionCount,
-        playerGold,
-        cruiseSpeed,
-        comboStacks,
-        konamiSkin,
-        konamiTargetLock: effectiveKonamiTargetLock,
-        monsterAbilities: monster.abilities as Record<string, MonsterAbilityDef> | undefined,
-        targetMonsterKey: targetMonster,
-        mapKey,
-        splashSecondaryTargets,
-        durationMs: eventDurationMs,
-        monsterLevel,
-        monsterGrow,
-      }),
-    );
+    setEventSeed((s) => s + 1);
   };
 
   if (!characterClass) {
@@ -982,7 +1041,6 @@ export function CombatSimPanel({
                   label="Mode"
                   onChange={(e) => {
                     setSimMode(e.target.value as "formulation" | "event");
-                    setEventBreakdown(null);
                   }}
                 >
                   <MenuItem value="formulation">Quick estimate</MenuItem>
@@ -997,7 +1055,7 @@ export function CombatSimPanel({
                   onClick={runEventSim}
                   sx={{ justifySelf: { sm: "start" } }}
                 >
-                  Simulate
+                  Re-simulate
                 </Button>
               )}
               {breakdown && (
@@ -1112,7 +1170,6 @@ export function CombatSimPanel({
                         label="Mode"
                         onChange={(e) => {
                           setSimMode(e.target.value as "formulation" | "event");
-                          setEventBreakdown(null);
                         }}
                       >
                         <MenuItem value="formulation">Quick estimate</MenuItem>
@@ -1136,7 +1193,6 @@ export function CombatSimPanel({
                       valueLabelFormat={(s) => `${s}s`}
                       onChange={(_, v) => {
                         setEventDurationMs((v as number) * 1000);
-                        setEventBreakdown(null);
                       }}
                     />
                     <TextField

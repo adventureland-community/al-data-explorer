@@ -415,7 +415,7 @@ export function CombatSimResults({
           ) : (
             <Placeholder
               title="Timeline needs an event sim"
-              body="Set Mode to Event sim and click Simulate. This tab shows MP over time, cast markers, and buff/debuff duration bars for that fight."
+              body="Event sim is the default Mode — open Results after the fight finishes computing. This tab shows MP over time, cast markers, and buff/debuff duration bars."
             />
           ))}
 
@@ -428,7 +428,7 @@ export function CombatSimResults({
           ) : (
             <Placeholder
               title="Replay needs an event sim"
-              body="Set Mode to Event sim and click Simulate. Replay is a fight HUD: playhead, Hero/Target HP, live buffs/debuffs, and the cast stream from that iteration."
+              body="Event sim is the default Mode — open Results after the fight finishes computing. Replay is a fight HUD: playhead, Hero/Target HP, live buffs/debuffs, and the cast stream."
             />
           ))}
 

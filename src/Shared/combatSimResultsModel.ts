@@ -783,7 +783,7 @@ export function buildSummaryLogRows(breakdown: DpsBreakdown): LogRow[] {
     section: "Summary",
     label: "Total DPS",
     value: breakdown.totalDps.toFixed(1),
-    detail: "Run Event sim for a chronological fight log",
+    detail: "Event sim timeline for a chronological fight log",
     sourceKey: "auto",
   });
   for (const row of buildDamageRows(breakdown)) {

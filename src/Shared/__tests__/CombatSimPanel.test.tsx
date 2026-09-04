@@ -450,13 +450,16 @@ describe("CombatSimPanel escapist tinyp", () => {
     );
 
     openResultsTab(/^Damage$/i);
-    expect(screen.getByTitle(/triggering hit avoided/i)).toBeInTheDocument();
+    // Event sim (default): ports / avoided counts; formulation used "triggering hit avoided".
+    expect(screen.getByTitle(/ports · .*avoided|triggering hit avoided/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("tab", { name: /^Settings$/i }));
     fireEvent.click(screen.getByLabelText(/fieldgen dampening/i));
     openResultsTab(/^Debuffs$/i);
     expect(screen.getByTitle(/fieldgen0 within 300 range/i)).toBeInTheDocument();
     openResultsTab(/^Damage$/i);
-    expect(screen.queryByTitle(/triggering hit avoided/i)).not.toBeInTheDocument();
+    expect(
+      screen.queryByTitle(/ports · .*avoided|triggering hit avoided/i),
+    ).not.toBeInTheDocument();
   });
 });
 

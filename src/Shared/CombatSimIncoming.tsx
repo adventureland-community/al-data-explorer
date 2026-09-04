@@ -464,7 +464,7 @@ export function CombatSimIncoming({
           ) : (
             <Placeholder
               title="Timeline needs an event Incoming sim"
-              body="Incoming already runs in Event sim when you Simulate. This tab shows Hero HP, monster auto/ability casts, and debuff duration bars from that fight."
+              body="Incoming already runs in Event sim with Mode. This tab shows Hero HP, monster auto/ability casts, and debuff duration bars from that fight."
             />
           ))}
 
