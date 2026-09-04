@@ -3,9 +3,13 @@ import {
   type CombatTimelineLog,
   type TimelineAuraSeries,
   type TimelineResourceSample,
+  applyTimelineAura,
+  createTimelineAuraBook,
+  finalizeTimelineAuras,
   pushTimelineEvent,
   pushTimelineResourceSample,
 } from "./combatTimelineEvents";
+import { mshieldAbsorbHit } from "./mshieldModel";
 import type { MonsterIncomingDebuffEventSim } from "./monsterIncomingDebuffEventSim";
 import type { PlayerIncomingEventSim } from "./playerIncomingEventSim";
 
@@ -22,6 +26,14 @@ export type IncomingTimelineAuraSeed = {
   side: "player" | "target";
 };
 
+export type IncomingTimelineMshieldOptions = {
+  playerMp: number;
+  playerLevel: number;
+  /** MP restored per second (potions). */
+  mpRegenPerSec?: number;
+  label?: string;
+};
+
 /** Optional WowSims fight-clock recording for Incoming event sims. */
 export type IncomingTimelineRecordOptions = {
   playerHp: number;
@@ -29,8 +41,8 @@ export type IncomingTimelineRecordOptions = {
   abilityHits?: IncomingTimelineAbilityHit[];
   /** Debuff/buff bars (typically full-fight for Incoming formulation auras). */
   auraSeeds?: IncomingTimelineAuraSeed[];
-  /** Show Mana Shield as a player aura while Hero HP remains. */
-  mshield?: boolean;
+  /** Absorb incoming through Mana Shield (MP drain + MP resource row). */
+  mshield?: IncomingTimelineMshieldOptions;
 };
 
 /** Event-sim monster auto-attack DPS with dynamic incoming debuff windows. */
@@ -86,9 +98,19 @@ export function simulateIncomingAutoAttackTimeline(options: {
 
   const casts: CombatTimelineEvent[] | undefined = recordTimeline ? [] : undefined;
   const playerHpSamples: TimelineResourceSample[] | undefined = recordTimeline ? [] : undefined;
+  const mpSamples: TimelineResourceSample[] | undefined =
+    recordTimeline?.mshield != null ? [] : undefined;
+  const auraBook = recordTimeline ? createTimelineAuraBook() : null;
   let heroHp = recordTimeline?.playerHp ?? 0;
   const heroHpMax = Math.max(1, recordTimeline?.playerHp ?? 1);
   let deathAtMs: number | null = null;
+  const mshieldOpts = recordTimeline?.mshield;
+  let mp = mshieldOpts?.playerMp ?? 0;
+  const mpMax = Math.max(1, mshieldOpts?.playerMp ?? 1);
+  const mpRegenPerMs = (mshieldOpts?.mpRegenPerSec ?? 0) / 1000;
+  let lastMpRegenAt = 0;
+  const mshieldLabel = mshieldOpts?.label ?? "Mana Shield";
+  const playerLevel = mshieldOpts?.playerLevel ?? 80;
 
   const abilityRows =
     recordTimeline?.abilityHits
@@ -115,14 +137,44 @@ export function simulateIncomingAutoAttackTimeline(options: {
     pushTimelineResourceSample(playerHpSamples, atMs, Math.max(0, heroHp));
   };
 
+  const sampleMp = (atMs: number) => {
+    if (!mpSamples) return;
+    pushTimelineResourceSample(mpSamples, atMs, Math.max(0, mp));
+  };
+
+  const applyMpRegen = (toMs: number) => {
+    if (!mshieldOpts || mpRegenPerMs <= 0 || toMs <= lastMpRegenAt) return;
+    const gained = (toMs - lastMpRegenAt) * mpRegenPerMs;
+    const next = Math.min(mpMax, mp + gained);
+    if (next !== mp) {
+      mp = next;
+      sampleMp(toMs);
+    }
+    lastMpRegenAt = toMs;
+  };
+
   const applyHeroDamage = (atMs: number, amount: number) => {
     if (!recordTimeline || !(amount > 0) || deathAtMs != null) return;
-    heroHp = Math.max(0, heroHp - amount);
-    sampleHeroHp(atMs);
-    if (heroHp <= 0) deathAtMs = atMs;
+    applyMpRegen(atMs);
+    let hpDamage = amount;
+    if (mshieldOpts) {
+      const absorbed = mshieldAbsorbHit(amount, mp, playerLevel);
+      mp = absorbed.mpAfter;
+      hpDamage = absorbed.hpDamage;
+      sampleMp(atMs);
+      if (absorbed.hpAbsorbed > 0 && auraBook) {
+        applyTimelineAura(auraBook, "mshield", mshieldLabel, "player", atMs, atMs + 400);
+      }
+    }
+    if (hpDamage > 0) {
+      heroHp = Math.max(0, heroHp - hpDamage);
+      sampleHeroHp(atMs);
+      if (heroHp <= 0) deathAtMs = atMs;
+    }
   };
 
   if (playerHpSamples) sampleHeroHp(0);
+  if (mpSamples) sampleMp(0);
 
   while (t < durationMs) {
     debuffSim.tick(t);
@@ -198,6 +250,7 @@ export function simulateIncomingAutoAttackTimeline(options: {
 
     const nextEvent = Math.min(nextMonsterAt, nextPlayerAt, nextAbilityAt, durationMs);
     samplePoisoned(nextEvent);
+    if (mshieldOpts) applyMpRegen(nextEvent);
     t = nextEvent;
   }
 
@@ -213,6 +266,12 @@ export function simulateIncomingAutoAttackTimeline(options: {
   ) {
     sampleHeroHp(durationMs);
   }
+  if (
+    mpSamples &&
+    (mpSamples.length === 0 || mpSamples[mpSamples.length - 1]?.tMs !== durationMs)
+  ) {
+    sampleMp(durationMs);
+  }
 
   const auraEndMs = deathAtMs != null ? Math.min(deathAtMs, durationMs) : durationMs;
   const auras: TimelineAuraSeries[] = [];
@@ -224,12 +283,26 @@ export function simulateIncomingAutoAttackTimeline(options: {
       windows: [{ startMs: 0, endMs: auraEndMs, ticks: [] }],
     });
   }
-  if (recordTimeline.mshield && auraEndMs > 0) {
-    auras.push({
-      key: "mshield",
-      label: "Mana Shield",
-      side: "player",
-      windows: [{ startMs: 0, endMs: auraEndMs, ticks: [] }],
+  if (auraBook) {
+    for (const series of finalizeTimelineAuras(auraBook, durationMs)) {
+      auras.push(series);
+    }
+  }
+
+  const resources = [
+    {
+      key: "player_hp",
+      label: "Hero HP",
+      max: heroHpMax,
+      samples: playerHpSamples,
+    },
+  ];
+  if (mpSamples) {
+    resources.push({
+      key: "mp",
+      label: "MP",
+      max: mpMax,
+      samples: mpSamples,
     });
   }
 
@@ -242,14 +315,7 @@ export function simulateIncomingAutoAttackTimeline(options: {
       durationMs,
       casts,
       auras,
-      resources: [
-        {
-          key: "player_hp",
-          label: "Hero HP",
-          max: heroHpMax,
-          samples: playerHpSamples,
-        },
-      ],
+      resources,
     },
   };
 }

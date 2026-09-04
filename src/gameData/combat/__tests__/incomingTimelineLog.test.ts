@@ -53,6 +53,44 @@ describe("simulateIncomingAutoAttackTimeline recordTimeline", () => {
       .samples.find((s) => s.value === 0);
     expect(deathSample?.tMs).toBeLessThan(30_000);
   });
+
+  it("absorbs Hero HP through mana shield and samples MP", () => {
+    const without = simulateIncomingAutoAttackTimeline({
+      durationMs: 3000,
+      hitDamage: 100,
+      baseFrequency: 1,
+      playerHitFrequency: 0,
+      debuffSim: createNoopMonsterIncomingDebuffEventSim(),
+      playerHitDamage: 0,
+      recordTimeline: { playerHp: 500 },
+    });
+    const withShield = simulateIncomingAutoAttackTimeline({
+      durationMs: 3000,
+      hitDamage: 100,
+      baseFrequency: 1,
+      playerHitFrequency: 0,
+      debuffSim: createNoopMonsterIncomingDebuffEventSim(),
+      playerHitDamage: 0,
+      recordTimeline: {
+        playerHp: 500,
+        mshield: { playerMp: 800, playerLevel: 80 },
+      },
+    });
+
+    const hpWithout = without
+      .timelineLog!.resources.find((r) => r.key === "player_hp")!
+      .samples.slice(-1)[0]!.value;
+    const hpWith = withShield
+      .timelineLog!.resources.find((r) => r.key === "player_hp")!
+      .samples.slice(-1)[0]!.value;
+    expect(hpWith).toBeGreaterThan(hpWithout);
+    expect(withShield.timelineLog!.resources.some((r) => r.key === "mp")).toBe(true);
+    expect(withShield.timelineLog!.auras.some((a) => a.key === "mshield")).toBe(true);
+    const mpLast = withShield
+      .timelineLog!.resources.find((r) => r.key === "mp")!
+      .samples.slice(-1)[0]!.value;
+    expect(mpLast).toBeLessThan(800);
+  });
 });
 
 describe("estimateIncomingDps timelineLog", () => {

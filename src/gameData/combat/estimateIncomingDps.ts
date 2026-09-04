@@ -359,6 +359,21 @@ export function estimateIncomingDps(
     for (const line of incomingBuffLines) {
       auraSeeds.push({ key: line.key, label: line.label, side: "player" });
     }
+    const earlyPotionConfig = resolvePotionSimConfig({
+      potionSim: options.potionSim,
+      assumeMpPotions: options.assumeMpPotions,
+    });
+    const earlyMpPotionDef =
+      earlyPotionConfig.enabled && earlyPotionConfig.mpPotion
+        ? potionDefByKey(simG, earlyPotionConfig.mpPotion)
+        : null;
+    const earlyMpRegen =
+      earlyMpPotionDef != null
+        ? potionRestorePerSecond(earlyMpPotionDef, simG, {
+            poisoned: earlyPotionConfig.poisoned,
+          })
+        : 0;
+    const playerMpForLog = options.playerMp ?? (player as { mp?: number }).mp ?? 0;
     const timeline = simulateIncomingAutoAttackTimeline({
       durationMs: options.durationMs ?? INCOMING_EVENT_SIM_MS,
       hitDamage,
@@ -387,7 +402,15 @@ export function estimateIncomingDps(
                   };
                 }),
               auraSeeds,
-              mshield: mshieldForLog,
+              mshield:
+                mshieldForLog && playerMpForLog > 0
+                  ? {
+                      playerMp: playerMpForLog,
+                      playerLevel: options.playerLevel ?? 80,
+                      mpRegenPerSec: earlyMpRegen,
+                      label: simG.conditions?.mshield?.name ?? "Mana Shield",
+                    }
+                  : undefined,
             }
           : undefined,
     });
