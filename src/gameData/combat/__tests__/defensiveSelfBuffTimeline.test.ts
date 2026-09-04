@@ -163,18 +163,18 @@ describe("defensive self-buff Timeline skills", () => {
   it("event mfrenzy paints aura and uses live −20 attack mp_cost while up", () => {
     expect(G.conditions.mfrenzy.mp_cost).toBe(-20);
     const merchant = { className: "merchant", ...G.classes.merchant };
-    const gear = { mainhand: matrixItemAtLevel("dagger", 0) };
+    const merchantGear = { mainhand: matrixItemAtLevel("dagger", 0) };
     const stats = resolveCombatStatsFromLoadout({
       characterClass: merchant,
       level: 85,
-      gear,
+      gear: merchantGear,
       G,
     });
     const baseCost = stats.mp_cost ?? 1;
     const liveCost = resolveSimAttackMpCost(baseCost, -20);
     expect(liveCost).toBeLessThan(baseCost);
 
-    const bd = estimateTotalDps(stats, target, G, gear, {
+    const bd = estimateTotalDps(stats, target, G, merchantGear, {
       classKey: "merchant",
       playerLevel: 85,
       mode: "event",
