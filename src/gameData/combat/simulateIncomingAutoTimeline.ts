@@ -47,6 +47,11 @@ export type IncomingTimelineBurnContext = {
   G: CustomGData;
   player: HitTarget & { hp?: number };
   rng?: () => number;
+  /**
+   * Monster `a.burn` on-hit proc (fireroamer / gredpro).
+   * Server prepare_attack → burned on landed autos; rolls `attr0/100` per hit.
+   */
+  onHitBurn?: { chancePercent: number; unlimited?: boolean };
 };
 
 /** Optional WowSims fight-clock recording for Incoming event sims. */
@@ -341,6 +346,25 @@ export function simulateIncomingAutoAttackTimeline(options: {
     }
   };
 
+  const tryMonsterOnHitBurn = (atMs: number, landedDamage: number) => {
+    const onHit = burnContext?.onHitBurn;
+    if (!burnContext || !onHit || !(landedDamage > 0) || deathAtMs != null) return;
+    const chance = Math.min(1, Math.max(0, onHit.chancePercent) / 100);
+    if (!(chance > 0) || rng() >= chance) return;
+    playerBurns = applyBurnProc(
+      playerBurns,
+      landedDamage,
+      onHit.unlimited,
+      { ...burnContext.player, hp: heroHp },
+      burnContext.G,
+      burnContext.rng ?? rng,
+    );
+    if (auraBook && playerBurns.length > 0) {
+      const burnEnd = atMs + Math.max(...playerBurns.map((b) => b.msRemaining), 0);
+      applyTimelineAura(auraBook, "burned", burnedLabel, "player", atMs, burnEnd);
+    }
+  };
+
   if (playerHpSamples) sampleHeroHp(0);
   if (mpSamples) sampleMp(0);
   if (goldSamples) sampleGold(0);
@@ -408,6 +432,7 @@ export function simulateIncomingAutoAttackTimeline(options: {
           damage: dmg,
         });
         applyHeroDamage(t, dmg);
+        tryMonsterOnHitBurn(t, dmg);
         applyGoldsteal(t);
       }
       const effFreq = baseFrequency * mult.frequencyMultiplier;

@@ -522,6 +522,13 @@ export function estimateIncomingDps(
                 G: simG,
                 player: effectivePlayer,
                 rng: options.rng,
+                onHitBurn:
+                  abilities?.burn && (abilities.burn.attr0 ?? 0) > 0
+                    ? {
+                        chancePercent: abilities.burn.attr0 ?? 0,
+                        unlimited: abilities.burn.unlimited,
+                      }
+                    : undefined,
               },
               mshield:
                 mshieldForLog && playerMpForLog > 0

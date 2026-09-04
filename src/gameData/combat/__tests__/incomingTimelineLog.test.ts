@@ -343,6 +343,31 @@ describe("simulateIncomingAutoAttackTimeline recordTimeline", () => {
     expect(result.timelineLog!.auras.some((a) => a.key === "poisoned")).toBe(true);
     expect(result.timelineLog!.auras.some((a) => a.key === "cursed")).toBe(true);
   });
+
+  it("ticks burned DoT from monster a.burn on landed autos", () => {
+    const G = loadCombatTestG();
+    const result = simulateIncomingAutoAttackTimeline({
+      durationMs: 5000,
+      hitDamage: 100,
+      baseFrequency: 1,
+      playerHitFrequency: 0,
+      debuffSim: createNoopMonsterIncomingDebuffEventSim(),
+      playerHitDamage: 0,
+      rng: () => 0,
+      recordTimeline: {
+        playerHp: 5000,
+        burnContext: {
+          G,
+          player: { hp: 5000, firesistance: 0 },
+          rng: () => 0,
+          onHitBurn: { chancePercent: 100 },
+        },
+      },
+    });
+
+    expect(result.timelineLog!.auras.some((a) => a.key === "burned")).toBe(true);
+    expect(result.timelineMetrics!.hpDamageTotal).toBeGreaterThan(100 * 5);
+  });
 });
 
 describe("estimateIncomingDps timelineLog", () => {
