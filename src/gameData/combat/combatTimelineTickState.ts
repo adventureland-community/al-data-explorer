@@ -70,6 +70,11 @@ export type TimelineTickState = {
    */
   selfBuffMpCostUntil: Record<string, number>;
   selfBuffMpCostAdd: Record<string, number>;
+  /**
+   * Class self-buff courage overlays (mcourage, …) → live fear attack mult while aura is up.
+   */
+  selfBuffCourageUntil: Record<string, number>;
+  selfBuffCourageAdd: Record<string, { courage: number; mcourage: number; pcourage: number }>;
   abilityTotals: Record<string, number>;
   debuffProcCounts: Record<string, number>;
   /** Accumulated self-damage from dreturn (complete_attack i_attack × dreturn%). */
@@ -151,6 +156,25 @@ export function selfBuffMpCostDeltaAt(
   return delta;
 }
 
+/** Courage budget adds from active class self-buff auras (server apply_stats). */
+export function selfBuffCourageBonusAt(
+  tickState: Pick<TimelineTickState, "selfBuffCourageUntil" | "selfBuffCourageAdd">,
+  time: number,
+): { courage: number; mcourage: number; pcourage: number } {
+  let courage = 0;
+  let mcourage = 0;
+  let pcourage = 0;
+  for (const [key, until] of Object.entries(tickState.selfBuffCourageUntil)) {
+    if (time >= until) continue;
+    const add = tickState.selfBuffCourageAdd[key];
+    if (!add) continue;
+    courage += add.courage;
+    mcourage += add.mcourage;
+    pcourage += add.pcourage;
+  }
+  return { courage, mcourage, pcourage };
+}
+
 /** Read-only timeline context built once before the main loop. */
 export type TimelineTickContext = {
   G: CustomGData;
@@ -209,6 +233,11 @@ export type TimelineTickContext = {
   currentFreq: (time: number) => number;
   /** Live class self-buff output → attack mult (darkblessing, mfrenzy, …). */
   selfBuffOutputMultAt: (time: number) => number;
+  /**
+   * Live courage → fear attack scale vs setup fearMult (event mode).
+   * Formulation bakes fear into base hits → always 1.
+   */
+  selfBuffFearScaleAt: (time: number) => number;
   killBuffEvent: KillBuffEventState;
   playerOutgoingMultAt: (time: number) => {
     frequencyMultiplier: number;

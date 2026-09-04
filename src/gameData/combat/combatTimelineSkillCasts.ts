@@ -108,6 +108,20 @@ export function processTimelineSkillCasts(
               t + durationMs,
             );
           }
+          const courageG = typeof cond?.courage === "number" ? cond.courage : 0;
+          const mcourageG = typeof cond?.mcourage === "number" ? cond.mcourage : 0;
+          const pcourageG = typeof cond?.pcourage === "number" ? cond.pcourage : 0;
+          if (courageG !== 0 || mcourageG !== 0 || pcourageG !== 0) {
+            tickState.selfBuffCourageAdd[condKey] = {
+              courage: courageG,
+              mcourage: mcourageG,
+              pcourage: pcourageG,
+            };
+            tickState.selfBuffCourageUntil[condKey] = Math.max(
+              tickState.selfBuffCourageUntil[condKey] ?? 0,
+              t + durationMs,
+            );
+          }
         }
         pushTimelineEvent(tickState.timelineEvents, {
           tMs: t,
@@ -274,7 +288,8 @@ export function processTimelineSkillCasts(
     if (dmg > 0 && skill.capDealtDamage) {
       dmg = skill.capDealtDamage(dmg, { remainingHp: tickState.remainingHp, oneHp: ctx.oneHp });
     }
-    const outputMult = ctx.killBuffEvent.outputMult(t) * ctx.selfBuffOutputMultAt(t);
+    const outputMult =
+      ctx.killBuffEvent.outputMult(t) * ctx.selfBuffOutputMultAt(t) * ctx.selfBuffFearScaleAt(t);
     if (outputMult !== 1) dmg *= outputMult;
     dmg *= ctx.playerOutgoingMultAt(t).attackMultiplier;
     if (dmg > 0 && skill.procs && procComboMult !== 1) {

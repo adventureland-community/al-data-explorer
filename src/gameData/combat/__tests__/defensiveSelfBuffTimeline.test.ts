@@ -345,4 +345,41 @@ describe("defensive self-buff Timeline skills", () => {
     const avgAfter = after.reduce((sum, c) => sum + (c.damage ?? 0), 0) / after.length;
     expect(avgDuring).toBeLessThan(avgAfter);
   });
+
+  it("event mcourage raises pack auto damage while the aura is up", () => {
+    expect(G.conditions.mcourage.courage).toBe(5);
+    const merchant = { className: "merchant", ...G.classes.merchant };
+    const merchantGear = { mainhand: matrixItemAtLevel("dagger", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: merchant,
+      level: 85,
+      gear: merchantGear,
+      G,
+    });
+    expect(stats.courage ?? 0).toBe(1);
+    // 6 targets − courage 1 → fear 5 → 0.2×; with mcourage +5 → fear 0 → 1×.
+    const bd = estimateTotalDps(stats, target, G, merchantGear, {
+      classKey: "merchant",
+      playerLevel: 85,
+      mode: "event",
+      durationMs: 20_000,
+      useSkillRotation: true,
+      splashTargetCount: 5,
+      // One mcourage cast (2400 MP) — aura ends at 10s, cannot refresh.
+      playerMp: 2400,
+      playerAttackMpCost: stats.mp_cost ?? 1,
+      rng: () => 0.01,
+    });
+    expect(bd.timelineLog?.auras.some((a) => a.key === "mcourage")).toBe(true);
+    const autos = (bd.timelineLog?.casts ?? []).filter(
+      (c) => c.kind === "auto" && (c.damage ?? 0) > 0,
+    );
+    const during = autos.filter((c) => c.tMs < 10_000);
+    const after = autos.filter((c) => c.tMs >= 10_000 && c.tMs < 20_000);
+    expect(during.length).toBeGreaterThan(0);
+    expect(after.length).toBeGreaterThan(0);
+    const avgDuring = during.reduce((sum, c) => sum + (c.damage ?? 0), 0) / during.length;
+    const avgAfter = after.reduce((sum, c) => sum + (c.damage ?? 0), 0) / after.length;
+    expect(avgDuring).toBeGreaterThan(avgAfter * 1.5);
+  });
 });

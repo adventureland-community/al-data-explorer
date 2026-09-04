@@ -64,6 +64,7 @@ export function makeTimelineTickContext(
     attackMpCostAt: () => 0,
     currentFreq: () => 10,
     selfBuffOutputMultAt: () => 1,
+    selfBuffFearScaleAt: () => 1,
     killBuffEvent: createKillBuffEventState(null, 100),
     playerOutgoingMultAt: () => ({
       frequencyMultiplier: 1,
@@ -122,6 +123,8 @@ export function baseTimelineTickState(
     selfBuffOutputAdd: {},
     selfBuffMpCostUntil: {},
     selfBuffMpCostAdd: {},
+    selfBuffCourageUntil: {},
+    selfBuffCourageAdd: {},
     abilityTotals: {},
     debuffProcCounts: {},
     dreturnSelfDamageTotal: 0,

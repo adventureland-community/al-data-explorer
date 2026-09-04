@@ -27,6 +27,7 @@ import {
   selfBuffFrequencyBonusAt,
   selfBuffOutputAttackMultAt,
   selfBuffMpCostDeltaAt,
+  selfBuffCourageBonusAt,
 } from "./combatTimelineTickState";
 import { createTimelineAuraBook, applyTimelineAura } from "./combatTimelineEvents";
 import { collectMonsterAuraPlayerConditionKeys } from "./incomingPlayerModifiers";
@@ -135,7 +136,7 @@ export function buildCombatTimelineRun(
       autoAttackDps: 0,
       hitDamage: 0,
     });
-    // Formulation bakes sustained APS/output/mp_cost; event applies them live while auras are up.
+    // Formulation bakes sustained APS/output/mp_cost/courage; event applies them live while auras are up.
     if (!isEventMode) {
       attackFreq += classBuff.frequencyBonus;
       attackMultiplier = classBuff.attackMultiplier;
@@ -145,12 +146,12 @@ export function buildCombatTimelineRun(
           classBuff.attackMpCostDelta,
         );
       }
+      classBuffCourage = {
+        courage: classBuff.courageBonus,
+        mcourage: classBuff.mcourageBonus,
+        pcourage: classBuff.pcourageBonus,
+      };
     }
-    classBuffCourage = {
-      courage: classBuff.courageBonus,
-      mcourage: classBuff.mcourageBonus,
-      pcourage: classBuff.pcourageBonus,
-    };
   }
 
   // Placeholder until tickState exists; event mode replaces with live sugarrush/selfBuff overlays.
@@ -455,6 +456,8 @@ export function buildCombatTimelineRun(
     selfBuffOutputAdd: {},
     selfBuffMpCostUntil: {},
     selfBuffMpCostAdd: {},
+    selfBuffCourageUntil: {},
+    selfBuffCourageAdd: {},
     abilityTotals: {},
     debuffProcCounts: {},
     dreturnSelfDamageTotal: 0,
@@ -697,6 +700,21 @@ export function buildCombatTimelineRun(
   const selfBuffOutputMultAt = (time: number) =>
     selfBuffOutputAttackMultAt(tickState, time, classBaseOutput);
 
+  const selfBuffFearScaleAt = (time: number) => {
+    if (!isEventMode) return 1;
+    if ((target as { "1hp"?: boolean })["1hp"]) return 1;
+    if (!(fearMult > 0)) return 1;
+    const bonus = selfBuffCourageBonusAt(tickState, time);
+    const liveFear = fearFromTargetPack({
+      splashTargetCount: options?.splashTargetCount ?? 0,
+      targetDamageType: target.damage_type ?? "physical",
+      courage: (source.courage ?? 0) + bonus.courage,
+      mcourage: (source.mcourage ?? 0) + bonus.mcourage,
+      pcourage: (source.pcourage ?? 0) + bonus.pcourage,
+    });
+    return fearAttackMultiplier(liveFear.fear) / fearMult;
+  };
+
   attackMpCostAt = (time: number) => {
     const deltas: number[] = [];
     if (chargeBuffEvent) deltas.push(chargeBuffEvent.attackMpCostDeltaAt(time));
@@ -758,6 +776,7 @@ export function buildCombatTimelineRun(
     attackMpCostAt,
     currentFreq,
     selfBuffOutputMultAt,
+    selfBuffFearScaleAt,
     killBuffEvent,
     playerOutgoingMultAt,
     targetAmpMultAt,

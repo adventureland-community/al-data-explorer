@@ -60,6 +60,7 @@ describe("processTimelineSkillCasts reflection", () => {
       attackMpCostAt: () => 0,
       currentFreq: () => 1,
       selfBuffOutputMultAt: () => 1,
+      selfBuffFearScaleAt: () => 1,
       killBuffEvent: createKillBuffEventState(null, 100),
       playerOutgoingMultAt: () => ({
         frequencyMultiplier: 1,
@@ -124,6 +125,7 @@ describe("processTimelineSkillCasts reflection", () => {
       attackMpCostAt: () => 0,
       currentFreq: () => 1,
       selfBuffOutputMultAt: () => 1,
+      selfBuffFearScaleAt: () => 1,
       killBuffEvent: createKillBuffEventState(null, 100),
       playerOutgoingMultAt: () => ({
         frequencyMultiplier: 1,
@@ -187,6 +189,7 @@ describe("processTimelineSkillCasts reflection", () => {
       attackMpCostAt: () => 0,
       currentFreq: () => 1,
       selfBuffOutputMultAt: () => 1,
+      selfBuffFearScaleAt: () => 1,
       killBuffEvent: createKillBuffEventState(null, 100),
       playerOutgoingMultAt: () => ({
         frequencyMultiplier: 1,
@@ -251,6 +254,7 @@ describe("processTimelineSkillCasts reflection", () => {
       attackMpCostAt: () => 0,
       currentFreq: () => 1,
       selfBuffOutputMultAt: () => 1,
+      selfBuffFearScaleAt: () => 1,
       killBuffEvent: createKillBuffEventState(null, 100),
       playerOutgoingMultAt: () => ({
         frequencyMultiplier: 1,
@@ -327,6 +331,7 @@ describe("processTimelineSkillCasts sustain", () => {
       attackMpCostAt: () => 0,
       currentFreq: () => 1,
       selfBuffOutputMultAt: () => 1,
+      selfBuffFearScaleAt: () => 1,
       killBuffEvent: createKillBuffEventState(null, 100),
       playerOutgoingMultAt: () => ({
         frequencyMultiplier: 1,
@@ -401,6 +406,7 @@ describe("processTimelineSkillCasts sustain", () => {
       attackMpCostAt: () => 0,
       currentFreq: () => 1,
       selfBuffOutputMultAt: () => 1,
+      selfBuffFearScaleAt: () => 1,
       killBuffEvent: createKillBuffEventState(null, 100),
       playerOutgoingMultAt: () => ({
         frequencyMultiplier: 1,
@@ -467,6 +473,7 @@ describe("processTimelineSkillCasts sustain", () => {
       attackMpCostAt: () => 0,
       currentFreq: () => 1,
       selfBuffOutputMultAt: () => 1,
+      selfBuffFearScaleAt: () => 1,
       killBuffEvent: createKillBuffEventState(null, 100),
       playerOutgoingMultAt: () => ({
         frequencyMultiplier: 1,
