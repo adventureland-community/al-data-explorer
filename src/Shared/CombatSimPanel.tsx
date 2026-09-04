@@ -587,6 +587,7 @@ export function CombatSimPanel({
     assumeWithdrawal,
     assumePlayerInvincible,
     assumeMonsterRbuff,
+    assumeMshield,
     skillInventory,
     throwItem,
     targetStripConditionCount,
