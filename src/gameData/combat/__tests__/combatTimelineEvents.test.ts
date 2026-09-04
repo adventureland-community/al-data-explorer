@@ -79,6 +79,24 @@ describe("combatTimelineEvents", () => {
     expect(damageDealtUpTo(log, 2500)).toBe(50);
   });
 
+  it("excludes heal and goldsteal casts from damageDealtUpTo", () => {
+    expect(
+      damageDealtUpTo(
+        {
+          durationMs: 5_000,
+          casts: [
+            { id: 0, tMs: 0, kind: "auto", key: "auto", label: "Auto", damage: 40 },
+            { id: 1, tMs: 100, kind: "skill", key: "selfheal", label: "Heal", damage: 200 },
+            { id: 2, tMs: 200, kind: "skill", key: "goldsteal", label: "Goldsteal", damage: 6 },
+          ],
+          auras: [],
+          resources: [],
+        },
+        5_000,
+      ),
+    ).toBe(40);
+  });
+
   it("groups casts, auras, and resources into ordered lanes", () => {
     const lanes = buildTimelineLanes({
       durationMs: 10_000,

@@ -70,6 +70,9 @@ describe("selfheal Timeline skills", () => {
         ?.value ?? 0;
     // Without incoming autos, selfheal should keep HP at max; casts still appear.
     expect(withHeal.timelineLog?.casts.some((c) => c.key === "selfheal")).toBe(true);
+    expect(withHeal.timelineLog?.casts.find((c) => c.key === "selfheal")?.damage).toBeGreaterThan(
+      0,
+    );
     expect(withHeal.timelineLog?.auras.some((a) => a.key === "skill:selfheal")).toBe(true);
     expect(endWith).toBeGreaterThanOrEqual(endWithout);
   });

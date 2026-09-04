@@ -362,10 +362,25 @@ export function recentCastsAt(
   return out;
 }
 
+/**
+ * Casts that store a non-HP-damage amount in `damage` (heals, potions, goldsteal).
+ * Excluded from damageDealtUpTo so Replay DPS stays honest.
+ */
+export function isTimelineNonDamageCast(key: string): boolean {
+  if (key === "goldsteal" || key === "lifesteal") return true;
+  if (key === "selfheal" || key === "partyheal") return true;
+  if (key.startsWith("potion:")) return true;
+  if (key === "hp" || key.startsWith("skill:selfheal") || key.startsWith("skill:partyheal")) {
+    return true;
+  }
+  return false;
+}
+
 export function damageDealtUpTo(log: CombatTimelineLog, tMs: number): number {
   let sum = 0;
   for (const cast of log.casts) {
     if (cast.tMs > tMs) break;
+    if (isTimelineNonDamageCast(cast.key)) continue;
     sum += cast.damage;
   }
   return sum;

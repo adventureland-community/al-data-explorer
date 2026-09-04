@@ -93,7 +93,7 @@ export function processTimelineSkillCasts(
           kind: "skill",
           key: skill.key,
           label: skillTimelineLabel(ctx, skill.key),
-          damage: 0,
+          damage: heal,
         });
         tickState.nextSkillAt[skill.key] = t + skill.cooldownMs;
         continue;

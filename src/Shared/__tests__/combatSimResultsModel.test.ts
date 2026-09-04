@@ -97,6 +97,28 @@ describe("combatSimResultsModel", () => {
     expect(log.every((r) => r.tMs != null)).toBe(true);
   });
 
+  it("formats heal and goldsteal cast amounts in the fight log", () => {
+    const withLog: DpsBreakdown = {
+      ...sample,
+      timelineLog: {
+        durationMs: 5_000,
+        casts: [
+          { id: 1, tMs: 100, kind: "skill", key: "selfheal", label: "Heal", damage: 200 },
+          { id: 2, tMs: 200, kind: "skill", key: "goldsteal", label: "Goldsteal", damage: 6.5 },
+          { id: 3, tMs: 300, kind: "skill", key: "potion:hp", label: "HP pot", damage: 50 },
+        ],
+        auras: [],
+        resources: [],
+      },
+    };
+    const log = buildLogRows(withLog);
+    expect(log.find((r) => r.sourceKey === "skill:selfheal")?.value).toBe("200 heal");
+    expect(log.find((r) => r.sourceKey === "skill:selfheal")?.detail).toBe("Heal");
+    expect(log.find((r) => r.sourceKey === "skill:goldsteal")?.value).toBe("7 gold");
+    expect(log.find((r) => r.sourceKey === "skill:potion:hp")?.value).toBe("50 heal");
+    expect(log.find((r) => r.sourceKey === "skill:potion:hp")?.detail).toBe("Potion");
+  });
+
   it("formats fight log clock as m:ss.mmm", () => {
     expect(formatFightLogTime(0)).toBe("0:00.000");
     expect(formatFightLogTime(65_432)).toBe("1:05.432");

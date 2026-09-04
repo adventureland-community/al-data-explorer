@@ -369,7 +369,7 @@ export function simulateIncomingAutoAttackTimeline(options: {
           kind: "skill",
           key: row.key,
           label: row.label,
-          damage: 0,
+          damage: row.damage,
         });
         row.nextAt = t + row.intervalMs;
       }
@@ -388,7 +388,7 @@ export function simulateIncomingAutoAttackTimeline(options: {
           kind: "skill",
           key: row.key,
           label: row.label,
-          damage: 0,
+          damage: row.damage,
         });
         row.nextAt = t + row.intervalMs;
       }

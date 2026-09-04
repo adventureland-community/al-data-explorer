@@ -128,6 +128,7 @@ describe("simulateIncomingAutoAttackTimeline recordTimeline", () => {
       .samples.slice(-1)[0]!.value;
     expect(hpSustained).toBeGreaterThan(hpBare);
     expect(sustained.timelineLog!.casts.some((c) => c.key === "selfheal")).toBe(true);
+    expect(sustained.timelineLog!.casts.find((c) => c.key === "selfheal")!.damage).toBe(200);
   });
 
   it("applies reflection/dreturn self-damage on player hits", () => {

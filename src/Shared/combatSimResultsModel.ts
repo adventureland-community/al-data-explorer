@@ -619,6 +619,14 @@ export function buildFightLogFromTimeline(log: CombatTimelineLog): LogRow[] {
       const isReturn = cast.key === "reflection_return" || cast.key === "dreturn_return";
       const isGoldsteal = cast.key === "goldsteal";
       const isRisk = cast.key === "reflection" || cast.key === "dreturn";
+      const isHeal =
+        cast.key === "selfheal" ||
+        cast.key === "partyheal" ||
+        cast.key === "lifesteal" ||
+        cast.key.startsWith("potion:") ||
+        cast.key === "hp" ||
+        cast.key.startsWith("skill:selfheal") ||
+        cast.key.startsWith("skill:partyheal");
       seq = pushFightLogDraft(
         drafts,
         {
@@ -628,6 +636,8 @@ export function buildFightLogFromTimeline(log: CombatTimelineLog): LogRow[] {
           label: cast.label || sourceKey,
           value: isGoldsteal
             ? `${cast.damage.toFixed(0)} gold`
+            : isHeal
+            ? `${cast.damage.toFixed(0)} heal`
             : cast.damage > 0
             ? cast.damage.toFixed(0)
             : "0",
@@ -638,6 +648,10 @@ export function buildFightLogFromTimeline(log: CombatTimelineLog): LogRow[] {
               ? "Return damage"
               : isGoldsteal
               ? "Gold stolen"
+              : isHeal
+              ? cast.key.startsWith("potion:") || cast.key === "hp"
+                ? "Potion"
+                : "Heal"
               : isRisk
               ? "Self-damage risk"
               : "Skill",
