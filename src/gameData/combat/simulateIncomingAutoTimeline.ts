@@ -114,6 +114,11 @@ export function simulateIncomingAutoAttackTimeline(options: {
   /** Surviving player hits teleport the monster (warp_on_hit) until it charges back. */
   warpOnHitChance?: number;
   warpRepositionMs?: number;
+  /**
+   * G.monsters.*.escapist — projectile commence ports the monster (chase downtime).
+   * Not kill-gated (unlike warp_on_hit).
+   */
+  escapistActive?: boolean;
   /** When set, emit casts + Hero HP samples for Timeline / Replay / Log. */
   recordTimeline?: IncomingTimelineRecordOptions;
 }): {
@@ -142,6 +147,7 @@ export function simulateIncomingAutoAttackTimeline(options: {
     targetHp,
     warpOnHitChance = 0,
     warpRepositionMs = 2000,
+    escapistActive = false,
     recordTimeline,
   } = options;
   const rng = options.rng ?? Math.random;
@@ -556,6 +562,19 @@ export function simulateIncomingAutoAttackTimeline(options: {
           applyHeroDamage(t, risk.damage);
         }
         const lethal = targetHp != null && playerHitDamage >= targetHp;
+        if (escapistActive) {
+          nextMonsterAt = Math.max(nextMonsterAt, t + warpRepositionMs);
+          pushTimelineEvent(casts, {
+            tMs: t,
+            kind: "skill",
+            key: "monster:escapist",
+            label: "Escapist",
+            damage: 0,
+          });
+          if (auraBook) {
+            applyTimelineAura(auraBook, "escapist", "Escapist", "target", t, t + warpRepositionMs);
+          }
+        }
         if (
           !lethal &&
           warpOnHitChance > 0 &&

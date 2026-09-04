@@ -509,6 +509,7 @@ export function estimateIncomingDps(
       rng: options.rng,
       warpOnHitChance: incomingChase?.warpChance ?? 0,
       warpRepositionMs: incomingChase?.repositionMs,
+      escapistActive: incomingChase?.escapistActive ?? false,
       recordTimeline:
         playerHp > 0
           ? {

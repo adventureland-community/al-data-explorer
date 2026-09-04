@@ -816,6 +816,41 @@ describe("simulateIncomingAutoAttackTimeline recordTimeline", () => {
     ).toBeGreaterThan(1);
     expect(warped.attackCount).toBeLessThan(plain.attackCount);
   });
+
+  it("paints escapist cast and chase aura on every player hit", () => {
+    const plain = simulateIncomingAutoAttackTimeline({
+      durationMs: 6000,
+      hitDamage: 40,
+      baseFrequency: 2,
+      playerHitFrequency: 2,
+      debuffSim: createNoopMonsterIncomingDebuffEventSim(),
+      playerHitDamage: 50,
+      targetHp: 100_000,
+      rng: () => 0,
+      recordTimeline: { playerHp: 5000 },
+    });
+    const escaped = simulateIncomingAutoAttackTimeline({
+      durationMs: 6000,
+      hitDamage: 40,
+      baseFrequency: 2,
+      playerHitFrequency: 2,
+      debuffSim: createNoopMonsterIncomingDebuffEventSim(),
+      playerHitDamage: 50,
+      targetHp: 100_000,
+      escapistActive: true,
+      warpRepositionMs: 2000,
+      rng: () => 0,
+      recordTimeline: { playerHp: 5000 },
+    });
+
+    expect(escaped.timelineLog!.casts.some((c) => c.key === "monster:escapist")).toBe(true);
+    const aura = escaped.timelineLog!.auras.find(
+      (a) => a.side === "target" && a.key === "escapist",
+    );
+    expect(aura).toBeDefined();
+    expect(aura!.windows[0]!.endMs - aura!.windows[0]!.startMs).toBeGreaterThanOrEqual(2000);
+    expect(escaped.attackCount).toBeLessThan(plain.attackCount);
+  });
 });
 
 describe("estimateIncomingDps timelineLog", () => {
