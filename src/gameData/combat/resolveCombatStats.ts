@@ -18,6 +18,7 @@ import {
   SERVER_EVASION_CAP,
   SERVER_REFLECTION_CAP_DEFAULT,
   SERVER_WINTERLAND_SPEED_MULT,
+  finalizeServerPlayerSpeed,
   scaleMonsterStatsByLevel,
   serverMonsterMpFromHp,
 } from "./serverCombatOverrides";
@@ -307,6 +308,10 @@ export function resolveCombatStatsFromLoadout(args: {
   // After item map extras (iceskates.winterland): winterland hardcodes speed *= 0.95.
   if (mapKey === "winterland" && typeof stats.speed === "number") {
     stats.speed *= SERVER_WINTERLAND_SPEED_MULT;
+  }
+  // Server calculate_player_stats: round(max(5, speed)) after map/fear/stand clamps.
+  if (typeof stats.speed === "number") {
+    stats.speed = finalizeServerPlayerSpeed(stats.speed);
   }
 
   return {

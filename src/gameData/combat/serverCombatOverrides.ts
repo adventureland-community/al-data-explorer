@@ -124,6 +124,17 @@ export const SERVER_ROGUE_STACK_MS = 10000;
 export const SERVER_WINTERLAND_SPEED_MULT = 0.95;
 
 /**
+ * Server calculate_player_stats end: `player.speed = round(max(5, player.speed))`.
+ * @see adventureland_mongodb node/server.js calculate_player_stats
+ */
+export const SERVER_PLAYER_SPEED_FLOOR = 5;
+
+/** Finalize player speed like calculate_player_stats (after winterland / fear / stand). */
+export function finalizeServerPlayerSpeed(speed: number): number {
+  return Math.round(Math.max(SERVER_PLAYER_SPEED_FLOOR, speed));
+}
+
+/**
  * Server `process_game_data`: fill `G.monsters.*.charge` from speed when omitted.
  * Public data.json leaves charge unset on many monsters (e.g. tinyp escapist).
  * @see adventureland_mongodb js/old_common_functions.js process_game_data
