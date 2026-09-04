@@ -168,6 +168,11 @@ export function poisonedPotionMultiplier(G: CustomGData): number {
   return gCondition(G, "poisoned")?.potionsm ?? 0.5;
 }
 
+/** Heal effectiveness while poisoned; from G.conditions.poisoned.healm. */
+export function poisonedHealMultiplier(G: CustomGData): number {
+  return gCondition(G, "poisoned")?.healm ?? 0.25;
+}
+
 /** Stack G.conditions.frequencym for active debuff keys (mirrors calculate_common_stats). */
 export function stackedFrequencyMultiplier(G: CustomGData, conditionKeys: string[]): number {
   let mult = 1;

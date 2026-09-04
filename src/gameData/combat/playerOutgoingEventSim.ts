@@ -18,6 +18,8 @@ export type PlayerOutgoingEventSim = {
   /** Player incdmgamp while putrid cursed is up (monster→player hits). */
   incDmgAmpMultiplierAt: (t: number) => number;
   isCursedAt: (t: number) => boolean;
+  /** Player poisoned from putrid and/or poisonous monster attacks. */
+  isPoisonedAt: (t: number) => boolean;
   debuffLines: (G: CustomGData) => { key: string; label: string; detail: string }[];
 };
 
@@ -73,6 +75,9 @@ export function createPlayerOutgoingEventSim(
     },
     isCursedAt(t) {
       return putrid?.isCursedAt(t) ?? false;
+    },
+    isPoisonedAt(t) {
+      return Boolean(putrid?.isPoisonedAt(t) || poisonous?.isPoisonedAt(t));
     },
     multipliersAt(t) {
       const putridFreq = putrid?.frequencyMultiplier(t) ?? 1;

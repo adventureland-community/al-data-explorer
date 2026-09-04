@@ -89,14 +89,20 @@ export function runCombatTimelineLoop(sim: CombatTimelineSimResult): void {
     }
 
     if (loop.mpPotionDef && loop.mpState && loop.t >= loop.nextPotionAt) {
-      const restored = effectivePotionRestore(loop.mpPotionDef, sim.G, sim.potionConfig.poisoned);
+      const livePoisoned =
+        Boolean(sim.potionConfig.poisoned) ||
+        Boolean(sim.playerOutgoingEvent?.isPoisonedAt(loop.t));
+      const restored = effectivePotionRestore(loop.mpPotionDef, sim.G, livePoisoned);
       loop.mpState.current = Math.min(loop.mpState.max, loop.mpState.current + restored);
       loop.nextPotionAt = loop.t + loop.mpPotionDef.cooldownMs;
       pushTimelineResourceSample(tickState.timelineMpSamples, loop.t, loop.mpState.current);
     }
     if (loop.hpPotionDef && loop.t >= loop.nextHpPotionAt) {
       loop.nextHpPotionAt = loop.t + loop.hpPotionDef.cooldownMs;
-      const restored = effectivePotionRestore(loop.hpPotionDef, sim.G, sim.potionConfig.poisoned);
+      const livePoisoned =
+        Boolean(sim.potionConfig.poisoned) ||
+        Boolean(sim.playerOutgoingEvent?.isPoisonedAt(loop.t));
+      const restored = effectivePotionRestore(loop.hpPotionDef, sim.G, livePoisoned);
       tickState.sustainHp += restored;
       totals.potionHpTotal += restored;
       applyPlayerHpDelta(tickState, restored);

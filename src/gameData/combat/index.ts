@@ -393,6 +393,7 @@ export {
   playerOutgoingDebuffFromSchedules,
   monsterFrequencyFactorFromPlayerDebuffs,
   poisonedPotionMultiplier,
+  poisonedHealMultiplier,
   playerPoisonedFrequencyMultiplier,
   stackedFrequencyMultiplier,
   conditionApplyChance,

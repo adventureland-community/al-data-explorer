@@ -76,4 +76,46 @@ describe("selfheal Timeline skills", () => {
     expect(withHeal.timelineLog?.auras.some((a) => a.key === "skill:selfheal")).toBe(true);
     expect(endWith).toBeGreaterThanOrEqual(endWithout);
   });
+
+  it("event selfheal is reduced by healm while putrid poisoned", () => {
+    expect(G.conditions.poisoned.healm).toBe(0.25);
+    const bruiser = {
+      ...monsterToCombatEntityFromG(G, G.monsters.gpurplepro),
+      attack: 50,
+      frequency: 1,
+      hp: 1_000_000,
+    };
+    const opts = {
+      classKey: "paladin" as const,
+      playerLevel: 80,
+      mode: "event" as const,
+      durationMs: 8_000,
+      useSkillRotation: true,
+      assumeConsumables: true,
+      playerMp: player.mp,
+      playerAttackMpCost: player.mp_cost,
+      monsterAttackFrequency: 1,
+      rng: () => 0.5,
+    };
+    const withPutrid = estimateTotalDps(player, bruiser, G, gear, {
+      ...opts,
+      targetMonsterKey: "gpurplepro",
+      monsterAbilities: G.monsters.gpurplepro.abilities,
+    });
+    const without = estimateTotalDps(player, bruiser, G, gear, {
+      ...opts,
+      targetMonsterKey: "goo",
+      monsterAbilities: {},
+    });
+    const healDmg = (bd: typeof withPutrid) =>
+      (bd.timelineLog?.casts ?? [])
+        .filter((c) => c.key === "selfheal" && (c.damage ?? 0) > 0)
+        .map((c) => c.damage ?? 0);
+    const putridHeals = healDmg(withPutrid);
+    const plainHeals = healDmg(without);
+    expect(plainHeals.length).toBeGreaterThan(0);
+    expect(putridHeals.length).toBeGreaterThan(0);
+    const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+    expect(mean(putridHeals)).toBeLessThan(mean(plainHeals) * 0.5);
+  });
 });

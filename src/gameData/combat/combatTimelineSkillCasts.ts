@@ -8,7 +8,7 @@ import { applySkillKillMpGain } from "./skillSustain";
 import { onHitSustain, applyRogueStackHit, rogueStackMaxFromG } from "./hitModifiers";
 import { skillHitsPerCast } from "./skillMpCost";
 import { gSkill } from "./gIndexTypes";
-import { gCondition, gFrequencyToAps } from "./gConditions";
+import { gCondition, gFrequencyToAps, poisonedHealMultiplier } from "./gConditions";
 import { channelMpForSkillCast } from "./skillMpChannel";
 import {
   skillCommenceOverwritesAttack,
@@ -170,7 +170,10 @@ export function processTimelineSkillCasts(
       }
       if (skill.selfHeal) {
         skill.rollDamage(ctx.skillSource, ctx.target, FORMULATION_SKILL_HIT, ctx.rng);
-        const heal = skill.healPerCast ?? 0;
+        let heal = skill.healPerCast ?? 0;
+        if (heal > 0 && ctx.playerOutgoingEvent?.isPoisonedAt(t)) {
+          heal = Math.round(heal * poisonedHealMultiplier(ctx.G));
+        }
         if (heal > 0) {
           applyPlayerHpDelta(tickState, heal);
           tickState.sustainHp += heal;

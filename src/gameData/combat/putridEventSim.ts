@@ -18,6 +18,8 @@ export type PutridEventSim = {
   incDmgAmpMultiplierAt: (t: number) => number;
   /** True while G.conditions.cursed window from putrid is open. */
   isCursedAt: (t: number) => boolean;
+  /** True while G.conditions.poisoned window from putrid is open. */
+  isPoisonedAt: (t: number) => boolean;
   debuffLines: (G: CustomGData) => { key: string; label: string; detail: string }[];
 };
 
@@ -60,6 +62,9 @@ export function createPutridEventSim(
     },
     isCursedAt(t) {
       return t < state.cursedUntil;
+    },
+    isPoisonedAt(t) {
+      return t < state.poisonedUntil;
     },
     incDmgAmpMultiplierAt(t) {
       return t < state.cursedUntil && cursedAmp > 0 ? incDmgAmpMult({ incdmgamp: cursedAmp }) : 1;

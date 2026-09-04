@@ -15,6 +15,8 @@ import {
   createPutridOnHitState,
   putridOutgoingMultipliersAt,
 } from "../monsterOnHitPlayerDebuffs";
+import { createPutridEventSim } from "../putridEventSim";
+import { effectivePotionRestore, potionDefByKey } from "../potionsAndElixirs";
 import { proccingPlayerHitFrequency, proccingSkillLineHitFrequency } from "../hitModifiers";
 import { mergeMonsterAbilities } from "../serverCombatOverrides";
 
@@ -218,6 +220,20 @@ describe("monster on-hit player debuffs (putrid)", () => {
       return best?.value ?? 0;
     };
     expect(hpAt(withAura, 5000)).toBeLessThan(hpAt(without, 5000));
+  });
+
+  it("putrid isPoisonedAt halves potion restores via potionsm", () => {
+    expect(G.conditions.poisoned.potionsm).toBe(0.5);
+    const putrid = createPutridEventSim(G, "gpurplepro", G.monsters.gpurplepro.abilities);
+    expect(putrid).not.toBeNull();
+    putrid!.onProcHit(0, true);
+    expect(putrid!.isPoisonedAt(100)).toBe(true);
+    const def = potionDefByKey(G, "hp");
+    expect(def).not.toBeNull();
+    expect(effectivePotionRestore(def!, G, putrid!.isPoisonedAt(100))).toBe(
+      Math.round(def!.restore * 0.5),
+    );
+    expect(effectivePotionRestore(def!, G, putrid!.isPoisonedAt(1_000_000))).toBe(def!.restore);
   });
 });
 

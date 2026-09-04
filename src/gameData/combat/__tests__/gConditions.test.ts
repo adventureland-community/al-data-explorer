@@ -10,6 +10,7 @@ import {
   monsterIncomingDebuffImpact,
   monsterFrequencyFactorFromPlayerDebuffs,
   poisonedPotionMultiplier,
+  poisonedHealMultiplier,
   playerPoisonedFrequencyMultiplier,
   playerOutgoingDebuffFromSchedules,
   stackedFrequencyMultiplier,
@@ -48,6 +49,10 @@ describe("gConditions", () => {
 
   it("reads poisoned potionsm from G", () => {
     expect(poisonedPotionMultiplier(G)).toBe(0.5);
+  });
+
+  it("reads poisoned healm from G", () => {
+    expect(poisonedHealMultiplier(G)).toBe(0.25);
   });
 
   it("estimateConditionUptime caps at 100%", () => {

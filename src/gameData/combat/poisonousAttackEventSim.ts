@@ -11,6 +11,7 @@ export type PoisonousAttackEventSim = {
   tick: (t: number) => void;
   frequencyMultiplier: (t: number) => number;
   attackMultiplier: (t: number) => number;
+  isPoisonedAt: (t: number) => boolean;
   debuffLines: (G: CustomGData) => { key: string; label: string; detail: string }[];
 };
 
@@ -50,6 +51,9 @@ export function createPoisonousAttackEventSim(
     },
     attackMultiplier(t) {
       return poisonousAttackOutgoingMultipliersAt(G, state, t).attackMultiplier;
+    },
+    isPoisonedAt(t) {
+      return t < state.poisonedUntil;
     },
     debuffLines(simG) {
       return buildPoisonousDebuffLines(simG, hitCounts);
