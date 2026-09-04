@@ -50,6 +50,11 @@ export type IncomingTimelineRecordOptions = {
    * Applied after lifesteal; drains Hero HP (and mshield MP when active).
    */
   playerHitSelfDamage?: { key: string; label: string; damage: number }[];
+  /**
+   * Monster goldsteal on landed autos (G.monsters.*.goldsteal).
+   * `perAuto` is expected gold stolen per non-blocked swing.
+   */
+  goldsteal?: { startingGold: number; perAuto: number; label?: string };
   /** Debuff/buff bars (typically full-fight for Incoming formulation auras). */
   auraSeeds?: IncomingTimelineAuraSeed[];
   /** Absorb incoming through Mana Shield (MP drain + MP resource row). */
@@ -119,6 +124,8 @@ export function simulateIncomingAutoAttackTimeline(options: {
   const playerHpSamples: TimelineResourceSample[] | undefined = recordTimeline ? [] : undefined;
   const mpSamples: TimelineResourceSample[] | undefined =
     recordTimeline?.mshield != null ? [] : undefined;
+  const goldSamples: TimelineResourceSample[] | undefined =
+    recordTimeline?.goldsteal != null && recordTimeline.goldsteal.startingGold > 0 ? [] : undefined;
   const auraBook = recordTimeline ? createTimelineAuraBook() : null;
   let heroHp = recordTimeline?.playerHp ?? 0;
   const heroHpMax = Math.max(1, recordTimeline?.playerHp ?? 1);
@@ -133,6 +140,11 @@ export function simulateIncomingAutoAttackTimeline(options: {
   let lastMpRegenAt = 0;
   const mshieldLabel = mshieldOpts?.label ?? "Mana Shield";
   const playerLevel = mshieldOpts?.playerLevel ?? 80;
+  const goldstealOpts = recordTimeline?.goldsteal;
+  let gold = goldstealOpts?.startingGold ?? 0;
+  const goldMax = Math.max(1, goldstealOpts?.startingGold ?? 1);
+  const goldstealLabel = goldstealOpts?.label ?? "Goldsteal";
+  const goldstealPerAuto = goldstealOpts?.perAuto ?? 0;
 
   const abilityRows =
     recordTimeline?.abilityHits
@@ -194,6 +206,26 @@ export function simulateIncomingAutoAttackTimeline(options: {
     pushTimelineResourceSample(mpSamples, atMs, Math.max(0, mp));
   };
 
+  const sampleGold = (atMs: number) => {
+    if (!goldSamples) return;
+    pushTimelineResourceSample(goldSamples, atMs, Math.max(0, gold));
+  };
+
+  const applyGoldsteal = (atMs: number) => {
+    if (!goldstealOpts || !(goldstealPerAuto > 0) || gold <= 0) return;
+    const stolen = Math.min(gold, goldstealPerAuto);
+    if (!(stolen > 0)) return;
+    gold -= stolen;
+    sampleGold(atMs);
+    pushTimelineEvent(casts, {
+      tMs: atMs,
+      kind: "skill",
+      key: "goldsteal",
+      label: goldstealLabel,
+      damage: stolen,
+    });
+  };
+
   const applyMpRegen = (toMs: number) => {
     if (!mshieldOpts || mpRegenPerMs <= 0 || toMs <= lastMpRegenAt) return;
     const gained = (toMs - lastMpRegenAt) * mpRegenPerMs;
@@ -240,6 +272,7 @@ export function simulateIncomingAutoAttackTimeline(options: {
 
   if (playerHpSamples) sampleHeroHp(0);
   if (mpSamples) sampleMp(0);
+  if (goldSamples) sampleGold(0);
 
   while (t < durationMs) {
     debuffSim.tick(t);
@@ -302,6 +335,7 @@ export function simulateIncomingAutoAttackTimeline(options: {
           damage: dmg,
         });
         applyHeroDamage(t, dmg);
+        applyGoldsteal(t);
       }
       const effFreq = baseFrequency * mult.frequencyMultiplier;
       nextMonsterAt += effFreq > 0 ? 1000 / effFreq : 50;
@@ -395,6 +429,12 @@ export function simulateIncomingAutoAttackTimeline(options: {
   ) {
     sampleMp(durationMs);
   }
+  if (
+    goldSamples &&
+    (goldSamples.length === 0 || goldSamples[goldSamples.length - 1]?.tMs !== durationMs)
+  ) {
+    sampleGold(durationMs);
+  }
 
   const auraEndMs = deathAtMs != null ? Math.min(deathAtMs, durationMs) : durationMs;
   const auras: TimelineAuraSeries[] = [];
@@ -426,6 +466,14 @@ export function simulateIncomingAutoAttackTimeline(options: {
       label: "MP",
       max: mpMax,
       samples: mpSamples,
+    });
+  }
+  if (goldSamples) {
+    resources.push({
+      key: "gold",
+      label: "Gold",
+      max: goldMax,
+      samples: goldSamples,
     });
   }
 

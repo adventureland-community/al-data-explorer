@@ -53,7 +53,12 @@ import { dedupeDebuffLines } from "./targetDebuffs";
 import { estimatePartyhealHpPerSecond, estimateSelfhealHpPerSecond } from "./selfhealSustain";
 import { mergeMonsterAbilities } from "./serverCombatOverrides";
 import { buildMonsterChaseUptimeInput, resolveMonsterChaseUptime } from "./monsterCombatUptime";
-import { monsterGoldstealHitLandFactor, monsterGoldstealIncomingRisk } from "./monsterGoldsteal";
+import {
+  EXPECTED_MONSTER_GOLDSTEAL_PER_HIT,
+  monsterGoldstealEnabled,
+  monsterGoldstealHitLandFactor,
+  monsterGoldstealIncomingRisk,
+} from "./monsterGoldsteal";
 import type { CombatTimelineLog } from "./combatTimelineEvents";
 import type { CombatEntity, DpsBreakdown } from "./types";
 
@@ -159,6 +164,8 @@ export function estimateIncomingDps(
     mapKey?: string;
     /** Nearby mobs for multi-target skill hit frequency (cleave/cburst/3shot). */
     splashTargetCount?: number;
+    /** Player gold pool for goldsteal Timeline resource (merchant / risk viz). */
+    playerGold?: number;
     mode?: IncomingDpsMode;
     durationMs?: number;
     rng?: () => number;
@@ -499,6 +506,18 @@ export function estimateIncomingDps(
               hpPotions: timelineHpPotions,
               lifestealPerHit: lifestealPerHit > 0 ? lifestealPerHit : undefined,
               playerHitSelfDamage: playerHitSelfDamage.length > 0 ? playerHitSelfDamage : undefined,
+              goldsteal:
+                options.targetMonsterKey &&
+                monsterGoldstealEnabled(simG, options.targetMonsterKey) &&
+                (options.playerGold ?? 0) > 0
+                  ? {
+                      startingGold: options.playerGold!,
+                      perAuto:
+                        EXPECTED_MONSTER_GOLDSTEAL_PER_HIT *
+                        monsterGoldstealHitLandFactor(monster, effectivePlayer),
+                      label: "Goldsteal",
+                    }
+                  : undefined,
               auraSeeds,
               mshield:
                 mshieldForLog && playerMpForLog > 0

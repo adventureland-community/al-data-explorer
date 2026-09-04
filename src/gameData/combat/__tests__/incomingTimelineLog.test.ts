@@ -166,6 +166,27 @@ describe("simulateIncomingAutoAttackTimeline recordTimeline", () => {
     expect(risky.timelineLog!.casts.some((c) => c.key === "reflection")).toBe(true);
     expect(risky.timelineLog!.casts.some((c) => c.key === "dreturn")).toBe(true);
   });
+
+  it("drains Gold resource on goldsteal autos", () => {
+    const result = simulateIncomingAutoAttackTimeline({
+      durationMs: 3000,
+      hitDamage: 40,
+      baseFrequency: 1,
+      playerHitFrequency: 0,
+      debuffSim: createNoopMonsterIncomingDebuffEventSim(),
+      playerHitDamage: 0,
+      recordTimeline: {
+        playerHp: 500,
+        goldsteal: { startingGold: 100, perAuto: 6.5, label: "Goldsteal" },
+      },
+    });
+
+    expect(result.timelineLog!.casts.some((c) => c.key === "goldsteal")).toBe(true);
+    const gold = result.timelineLog!.resources.find((r) => r.key === "gold");
+    expect(gold).toBeDefined();
+    expect(gold!.samples[0]?.value).toBe(100);
+    expect(gold!.samples[gold!.samples.length - 1]?.value).toBeLessThan(100);
+  });
 });
 
 describe("estimateIncomingDps timelineLog", () => {

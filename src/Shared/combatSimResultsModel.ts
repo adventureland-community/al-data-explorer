@@ -617,6 +617,8 @@ export function buildFightLogFromTimeline(log: CombatTimelineLog): LogRow[] {
       );
     } else {
       const isReturn = cast.key === "reflection_return" || cast.key === "dreturn_return";
+      const isGoldsteal = cast.key === "goldsteal";
+      const isRisk = cast.key === "reflection" || cast.key === "dreturn";
       seq = pushFightLogDraft(
         drafts,
         {
@@ -624,8 +626,21 @@ export function buildFightLogFromTimeline(log: CombatTimelineLog): LogRow[] {
           section: "Cast",
           sourceKey,
           label: cast.label || sourceKey,
-          value: cast.damage > 0 ? cast.damage.toFixed(0) : "0",
-          detail: cast.kind === "auto" ? "Auto attack" : isReturn ? "Return damage" : "Skill",
+          value: isGoldsteal
+            ? `${cast.damage.toFixed(0)} gold`
+            : cast.damage > 0
+            ? cast.damage.toFixed(0)
+            : "0",
+          detail:
+            cast.kind === "auto"
+              ? "Auto attack"
+              : isReturn
+              ? "Return damage"
+              : isGoldsteal
+              ? "Gold stolen"
+              : isRisk
+              ? "Self-damage risk"
+              : "Skill",
         },
         seq,
       );
