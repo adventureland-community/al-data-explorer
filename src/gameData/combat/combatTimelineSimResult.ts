@@ -14,6 +14,7 @@ import type { MonsterChaseUptimeResult } from "./monsterCombatUptime";
 import type { CombatEntity, DpsBreakdown } from "./types";
 import type { TotalDpsOptions } from "./totalDpsTypes";
 import type { TimelineIncomingReturnKey } from "./combatTimelineIncomingAutos";
+import type { TimelineMonsterHealSchedule } from "./combatTimelineMonsterHeal";
 
 /** Scalar combat values derived once before the event loop. */
 export type CombatTimelineSimScalars = {
@@ -79,6 +80,8 @@ export type CombatTimelineLoopSched = {
   monsterAutoReturnKey?: TimelineIncomingReturnKey;
   monsterAutoReturnLabel?: string;
   nextMonsterAutoAt: number;
+  /** Monster self_healing / heal / healing cooldown schedules. */
+  monsterHealSchedules: TimelineMonsterHealSchedule[];
 };
 
 /** Full event timeline run: setup → loop → breakdown. */

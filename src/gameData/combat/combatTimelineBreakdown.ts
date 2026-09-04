@@ -157,10 +157,11 @@ export function buildCombatTimelineBreakdown(sim: CombatTimelineSimResult): DpsB
   const abilityLines = Object.entries(abilityTotals).map(([key, total]) => {
     const skillKey = key.startsWith("skill:") ? key.slice("skill:".length) : null;
     const skillName = skillKey ? gSkill(G, skillKey)?.name ?? skillKey : key;
+    const isHeal = key === "eheal" || key.startsWith("monster:");
     return {
       key,
       label: skillName,
-      dps: key === "eheal" ? -(total / seconds) : total / seconds,
+      dps: isHeal ? -(total / seconds) : total / seconds,
       detail:
         key === "burn"
           ? "Event sim DoT ticks"
@@ -168,6 +169,8 @@ export function buildCombatTimelineBreakdown(sim: CombatTimelineSimResult): DpsB
           ? "Event sim eburn DoT ticks"
           : key === "eheal"
           ? "Event sim eheal HoT (heals target)"
+          : key.startsWith("monster:")
+          ? "Event sim monster self-heal"
           : skillKey
           ? "Event sim skill cast"
           : "Event sim proc rolls",

@@ -78,6 +78,25 @@ describe("self_healing in outgoing DPS", () => {
     expect(bd.sustainLines?.some((l) => l.key === "monster:self_healing")).toBe(true);
   });
 
+  it("event sim applies self_healing to Timeline target HP", () => {
+    const pink = monsterToCombatEntityFromG(G, G.monsters.pinkgoblin);
+    const bd = estimateTotalDps(stats, pink, G, gear, {
+      classKey: "warrior",
+      playerLevel: 80,
+      mode: "event",
+      durationMs: 8_000,
+      monsterAbilities: G.monsters.pinkgoblin.abilities,
+      targetMonsterKey: "pinkgoblin",
+      rng: () => 0.5,
+    });
+    expect(bd.monsterHealPerSecond).toBeGreaterThan(0);
+    const targetHp = bd.timelineLog?.resources.find((r) => r.key === "hp");
+    expect(targetHp).toBeDefined();
+    const end = targetHp!.samples[targetHp!.samples.length - 1]?.value ?? 0;
+    const start = targetHp!.samples[0]?.value ?? 0;
+    expect(end).toBeGreaterThan(start * 0.5);
+  });
+
   it("poison gear halves opposing self_healing HPS", () => {
     const withPoison = {
       mainhand: matrixItemAtLevel("axe", 0),

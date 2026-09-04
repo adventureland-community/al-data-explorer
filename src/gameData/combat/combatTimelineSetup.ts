@@ -45,6 +45,7 @@ import { applyKonamiDamageGate } from "./konamiCombat";
 import { applyMerchantAutoAttackGate } from "./merchantCombat";
 import { monsterGoldstealEnabled, monsterGoldstealHitLandFactor } from "./monsterGoldsteal";
 import { timelineIncomingAutoSwing } from "./combatTimelineIncomingAutos";
+import { buildTimelineMonsterHealSchedules } from "./combatTimelineMonsterHeal";
 import { resolveOutgoingPlayerReflection } from "./outgoingPlayerReflection";
 import {
   buildEscapistContext,
@@ -530,6 +531,7 @@ export function buildCombatTimelineRun(
       monsterAttackFrequency > 0 && (monsterAutoHitDamage > 0 || monsterAutoReturnDamage > 0)
         ? 0
         : Number.POSITIVE_INFINITY,
+    monsterHealSchedules: buildTimelineMonsterHealSchedules(options?.monsterAbilities),
   };
 
   const targetAmpMultAt = (time: number) =>
