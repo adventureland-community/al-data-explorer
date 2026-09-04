@@ -1,5 +1,6 @@
 import { CustomGData } from "../../GDataContext";
 import { estimateHitDamage, type HitDamageTarget } from "./estimateHitDamage";
+import { gFrequencyToAps } from "./gConditions";
 import { resolveSkillCastMpCost } from "./skillMpCost";
 import { resolvePurifyStripCount, type PurifyStripResolveOptions } from "./purifyStrip";
 import type { ClassBuffUplift } from "./classBuffDps";
@@ -37,6 +38,9 @@ export type KillBuffOnKillConfig = {
   label: string;
   durationMs: number;
   cooldownMs: number;
+  /** G.conditions frequency (display units). */
+  frequencyG: number;
+  /** APS bonus while buff is up (`apply_stats` ÷100). */
   frequencyBonus: number;
   outputAdd: number;
 };
@@ -53,13 +57,15 @@ export function purifyKillBuffConfig(
   if (skill.level != null && skill.level > playerLevel) return null;
   const cond = gConditionEntry(G, skill.kill_buff);
   if (!cond?.buff) return null;
+  const frequencyG = typeof cond.frequency === "number" ? cond.frequency : 0;
   return {
     skillKey: "purify",
     conditionKey: skill.kill_buff,
     label: cond.name ?? skill.kill_buff,
     durationMs: cond.duration ?? 8000,
     cooldownMs: skill.cooldown,
-    frequencyBonus: typeof cond.frequency === "number" ? cond.frequency : 0,
+    frequencyG,
+    frequencyBonus: gFrequencyToAps(frequencyG),
     outputAdd: typeof cond.output === "number" ? cond.output : 0,
   };
 }
@@ -85,7 +91,7 @@ export function killBuffAbilityLines(args: {
         key: `killbuff:${config.conditionKey}`,
         label: config.label,
         dps,
-        detail: `+${config.frequencyBonus} frequency · ${(uptime * 100).toFixed(
+        detail: `+${config.frequencyG} frequency · ${(uptime * 100).toFixed(
           0,
         )}% uptime${detailSuffix}`,
       });

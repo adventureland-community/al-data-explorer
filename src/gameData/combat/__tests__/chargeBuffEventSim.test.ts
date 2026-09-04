@@ -35,9 +35,9 @@ describe("charge buff event sim", () => {
   it("averageChargeBuffFrequencyBonus time-weights partial uptime", () => {
     const sim = {
       tick: () => {},
-      frequencyBonusAt: (t: number) => (t < 2000 ? 360 : 0),
+      frequencyBonusAt: (t: number) => (t < 2000 ? 3.6 : 0),
     };
-    expect(averageChargeBuffFrequencyBonus(sim, 4000, 50)).toBeCloseTo(180, 0);
+    expect(averageChargeBuffFrequencyBonus(sim, 4000, 50)).toBeCloseTo(1.8, 5);
   });
 
   it("event sim matches formulation DPS with assumeChargeBuffs", () => {
@@ -81,7 +81,7 @@ describe("charge buff event sim", () => {
     expect(powerLine?.dps).toBeCloseTo(buffDisplayHit * measured, 0);
   });
 
-  it("schedules more than 20 autos per second with charge buff (no stepMs cap)", () => {
+  it("schedules ~4–8 autos/s with charge buff APS (apply_stats ÷100)", () => {
     const simMs = 10_000;
     const event = estimateTotalDps(stats, ent, G, gear, {
       classKey: "mage",
@@ -90,7 +90,16 @@ describe("charge buff event sim", () => {
       durationMs: simMs,
       rng: () => 0.5,
     });
+    const bare = estimateTotalDps(stats, ent, G, gear, {
+      classKey: "mage",
+      assumeChargeBuffs: false,
+      mode: "event",
+      durationMs: simMs,
+      rng: () => 0.5,
+    });
     const hitsPerSec = (event.simIterations ?? 0) / (simMs / 1000);
-    expect(hitsPerSec).toBeGreaterThan(30);
+    const bareHitsPerSec = (bare.simIterations ?? 0) / (simMs / 1000);
+    expect(hitsPerSec).toBeLessThan(15);
+    expect(hitsPerSec).toBeGreaterThan(bareHitsPerSec + 2);
   });
 });

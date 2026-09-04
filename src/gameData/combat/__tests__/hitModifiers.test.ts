@@ -138,8 +138,8 @@ describe("rogue stack max from G", () => {
     };
     expect(hit(0)).toBe(1);
     expect(hit(500)).toBe(2);
-    expect(hit(SERVER_ROGUE_STACK_MS - 1)).toBe(3);
-    expect(hit(SERVER_ROGUE_STACK_MS)).toBe(1);
+    // Intermediate hits refresh the 10s window; expire only after a gap ≥ window.
+    expect(hit(500 + SERVER_ROGUE_STACK_MS)).toBe(1);
   });
 });
 

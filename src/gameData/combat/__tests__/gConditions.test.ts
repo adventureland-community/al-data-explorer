@@ -143,8 +143,8 @@ describe("gConditions", () => {
   });
 
   it("reads charge glove frequency from G.conditions", () => {
-    expect(chargeBuffFrequencyFromG(G, { power: { key: "power" } })).toBe(360);
-    expect(chargeBuffFrequencyFromG(G, { xpower: { key: "xpower" } })).toBe(480);
+    expect(chargeBuffFrequencyFromG(G, { power: { key: "power" } })).toBeCloseTo(3.6, 5);
+    expect(chargeBuffFrequencyFromG(G, { xpower: { key: "xpower" } })).toBeCloseTo(4.8, 5);
     expect(chargeBuffDurationMs(G, "power")).toBe(4000);
   });
 
@@ -155,7 +155,7 @@ describe("gConditions", () => {
   });
 
   it("reads sugarrush buff stats from G.conditions", () => {
-    expect(sugarrushFrequencyBonus(G)).toBe(240);
+    expect(sugarrushFrequencyBonus(G)).toBeCloseTo(2.4, 10);
     expect(sugarrushDurationMs(G)).toBe(10_000);
     expect(sugarrushAttackMpCostDelta(G)).toBe(-200);
   });

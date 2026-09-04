@@ -1,5 +1,5 @@
 import { CustomGData } from "../../GDataContext";
-import { conditionGrantsSelfBuffStats } from "./gConditions";
+import { conditionGrantsSelfBuffStats, gFrequencyToAps } from "./gConditions";
 import { resolveSkillCastMpCost } from "./skillMpCost";
 import { skillConsumeRequirementsMet } from "./skillRequirements";
 import type { ConditionKey, SkillEntry, SkillKey } from "./gIndexTypes";
@@ -118,7 +118,8 @@ export function estimateClassBuffUplift(
     const signed = (n: number, label: string) => `${n > 0 ? "+" : ""}${n} ${label}`;
 
     if (freqAdd !== 0) {
-      const sustained = freqAdd * uptime;
+      // apply_stats: frequency G units → APS via ÷100
+      const sustained = gFrequencyToAps(freqAdd) * uptime;
       frequencyBonus += sustained;
       const dps = hitDamage * sustained;
       if (dps !== 0) lineDps += dps;

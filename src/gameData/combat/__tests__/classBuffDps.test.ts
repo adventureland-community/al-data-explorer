@@ -19,7 +19,7 @@ describe("class self-buff DPS", () => {
       autoAttackDps: 1000,
       hitDamage: 100,
     });
-    expect(uplift.frequencyBonus).toBeCloseTo(10 * (8000 / 60000), 5);
+    expect(uplift.frequencyBonus).toBeCloseTo((10 / 100) * (8000 / 60000), 5);
     expect(uplift.lines.filter((l) => l.key === "skill:warcry")).toHaveLength(1);
     const warcry = uplift.lines.find((l) => l.key === "skill:warcry");
     expect(warcry?.detail).toMatch(/\+10 frequency/);
@@ -57,8 +57,8 @@ describe("class self-buff DPS", () => {
       autoAttackDps: 1000,
       hitDamage: 100,
     });
-    // duration 5s / cooldown 4s → 100% uptime
-    expect(uplift.frequencyBonus).toBeCloseTo(-40, 5);
+    // duration 5s / cooldown 4s → 100% uptime; G −40 → −0.40 APS
+    expect(uplift.frequencyBonus).toBeCloseTo(-0.4, 5);
     const phaseout = uplift.lines.find((l) => l.key === "skill:phaseout");
     expect(phaseout).toBeDefined();
     expect(phaseout?.detail).toMatch(/-40 frequency/);
@@ -99,7 +99,7 @@ describe("class self-buff DPS", () => {
       autoAttackDps: 1000,
       hitDamage: 100,
     });
-    expect(uplift.frequencyBonus).toBeCloseTo(80 * (800 / 4000), 5);
+    expect(uplift.frequencyBonus).toBeCloseTo((80 / 100) * (800 / 4000), 5);
     expect(uplift.lines.some((l) => l.key === "skill:energize")).toBe(true);
   });
 

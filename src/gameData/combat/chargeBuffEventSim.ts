@@ -4,6 +4,8 @@ import {
   chargeBuffAttackMpCostDelta,
   chargeBuffDurationMs,
   chargeBuffFrequencyFromG,
+  chargeBuffFrequencyGUnits,
+  formatGFrequencyDelta,
 } from "./gConditions";
 
 export type ChargeBuffEventSim = {
@@ -37,6 +39,7 @@ export function createChargeBuffEventSim(
   const abilityKey = abilities.xpower ? "xpower" : abilities.power ? "power" : null;
   if (!abilityKey) return null;
 
+  const freqG = chargeBuffFrequencyGUnits(G, abilities);
   const freqBonus = chargeBuffFrequencyFromG(G, abilities);
   const mpDelta = chargeBuffAttackMpCostDelta(G, abilities);
   if (freqBonus <= 0 && mpDelta === 0) return null;
@@ -68,7 +71,7 @@ export function createChargeBuffEventSim(
         {
           key: abilityKey,
           label: `${abilityKey} buff`,
-          detail: `+${freqBonus} frequency${mpDetail} · ${castCount} casts (event sim)`,
+          detail: `${formatGFrequencyDelta(freqG)}${mpDetail} · ${castCount} casts (event sim)`,
         },
       ];
     },

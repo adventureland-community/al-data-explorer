@@ -983,7 +983,7 @@ describe("simulateIncomingAutoAttackTimeline recordTimeline", () => {
         sugarrush: {
           attr0: 100,
           durationMs: 10_000,
-          frequencyBonus: 240,
+          frequencyBonus: 2.4,
           label: "Sugar Rush",
         },
       },

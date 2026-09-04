@@ -6,6 +6,13 @@ import {
   chargeBuffFrequencyBonus,
   sugarrushAttackMpCostDeltaWeighted,
 } from "./conditionModel";
+import {
+  chargeBuffFrequencyGUnits,
+  formatGFrequencyDelta,
+  conditionDebuffLine,
+  estimateMonsterDisabledUptime,
+  playerPoisonedFrequencyMultiplier,
+} from "./gConditions";
 import { estimateHitDamage, type HitDamageTarget } from "./estimateHitDamage";
 import {
   resolveSimAttackMpCost,
@@ -31,11 +38,6 @@ import { estimateSkillRotationDps } from "./skillRotationDps";
 import { formulationComboHitFrequency, expectedTangledUptime } from "./timedSkillRotation";
 import { estimateSkillSustainLines } from "./skillSustain";
 import { potionSustainLines, resolvePotionSimConfig } from "./potionsAndElixirs";
-import {
-  conditionDebuffLine,
-  estimateMonsterDisabledUptime,
-  playerPoisonedFrequencyMultiplier,
-} from "./gConditions";
 import { resolveBestAutoSwing, attackShareSwingProcs } from "./attackShareDps";
 import {
   attackShareOverlayDescriptor,
@@ -930,6 +932,7 @@ export function estimateTotalDps(
 
   if (options?.assumeChargeBuffs && chargeBuffFrequencyBonus(abilities, G) > 0) {
     const buffFreq = chargeBuffFrequencyBonus(abilities, G);
+    const buffFreqG = chargeBuffFrequencyGUnits(G, abilities);
     const buffKey = abilities.xpower ? "xpower" : "power";
     const mpDelta = chargeBuffAttackMpCostDelta(abilities, G);
     const mpDetail = mpDelta !== 0 ? ` · ${mpDelta > 0 ? "+" : ""}${mpDelta} attack mp_cost` : "";
@@ -937,7 +940,7 @@ export function estimateTotalDps(
       key: buffKey,
       label: `${buffKey} buff`,
       dps: hitDamage * buffFreq,
-      detail: `+${buffFreq} frequency${mpDetail} (charge ability assumed active)`,
+      detail: `${formatGFrequencyDelta(buffFreqG)}${mpDetail} (charge ability assumed active)`,
     });
   }
 

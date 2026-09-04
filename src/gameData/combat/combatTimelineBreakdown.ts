@@ -455,7 +455,7 @@ export function buildCombatTimelineBreakdown(sim: CombatTimelineSimResult): DpsB
           key: line.key,
           label: line.label,
           dps: buffDisplayHit * measuredChargeFreqBonus,
-          detail: `${line.detail} · ~${measuredChargeFreqBonus.toFixed(0)} avg freq bonus`,
+          detail: `${line.detail} · ~${(measuredChargeFreqBonus * 100).toFixed(0)} avg freq bonus`,
         })),
         ...eventAbilityLines,
       ];

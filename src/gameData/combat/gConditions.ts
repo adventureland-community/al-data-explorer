@@ -51,6 +51,20 @@ export function gCondition(G: CustomGData, key: string): GConditionEntry | undef
 }
 
 /**
+ * Server `apply_stats`: `player.frequency += prop.frequency / 100`.
+ * G.conditions / item props store frequency in G units; combat APS uses this scale.
+ * (Item loadout already divides in applyItemStats; condition buffs must too.)
+ */
+export function gFrequencyToAps(gFrequency: number): number {
+  return gFrequency / 100;
+}
+
+/** Format a G.conditions frequency delta for Buffs UI (G units, not APS). */
+export function formatGFrequencyDelta(gFrequency: number): string {
+  return `${gFrequency > 0 ? "+" : ""}${gFrequency} frequency`;
+}
+
+/**
  * Combat-relevant self-buff stats on a G.conditions entry.
  * Some skill conditions (e.g. charging) omit `buff: true` in public G but still apply via
  * player.s.* → apply_stats on the server.
@@ -178,8 +192,8 @@ export function burnDurationMs(G: CustomGData): number {
   return BURN_DURATION_MS_SERVER;
 }
 
-/** Charge glove buff frequency from G.conditions.power / xpower. */
-export function chargeBuffFrequencyFromG(
+/** Charge glove buff frequency in G units (for Buffs display). */
+export function chargeBuffFrequencyGUnits(
   G: CustomGData,
   abilities: Record<string, { key: string }>,
 ): number {
@@ -192,6 +206,14 @@ export function chargeBuffFrequencyFromG(
     return typeof freq === "number" ? freq : 360;
   }
   return 0;
+}
+
+/** Charge glove buff APS from G.conditions.power / xpower (`apply_stats` ÷100). */
+export function chargeBuffFrequencyFromG(
+  G: CustomGData,
+  abilities: Record<string, { key: string }>,
+): number {
+  return gFrequencyToAps(chargeBuffFrequencyGUnits(G, abilities));
 }
 
 /**
@@ -220,10 +242,15 @@ export function chargeBuffDurationMs(G: CustomGData, abilityKey: "power" | "xpow
     : 4000;
 }
 
-/** Sugar rush frequency bonus from G.conditions.sugarrush.frequency. */
-export function sugarrushFrequencyBonus(G: CustomGData): number {
+/** Sugar rush frequency in G units (for Buffs display). */
+export function sugarrushFrequencyGUnits(G: CustomGData): number {
   const freq = gCondition(G, "sugarrush")?.frequency;
   return typeof freq === "number" ? freq : 240;
+}
+
+/** Sugar rush APS bonus from G.conditions.sugarrush.frequency (`apply_stats` ÷100). */
+export function sugarrushFrequencyBonus(G: CustomGData): number {
+  return gFrequencyToAps(sugarrushFrequencyGUnits(G));
 }
 
 export function sugarrushDurationMs(G: CustomGData): number {

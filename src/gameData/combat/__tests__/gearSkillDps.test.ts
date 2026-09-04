@@ -414,13 +414,12 @@ describe("class buff coverage", () => {
       playerMp: stats.mp,
       playerAttackMpCost: stats.mp_cost,
     });
-    const frenzyLines = (bd.abilityLines ?? []).filter(
-      (l) => l.key === "skill:mfrenzy" || l.key.startsWith("skill:mfrenzy:"),
+    const frenzyBuff = (bd.abilityLines ?? []).find(
+      (l) => l.key === "skill:mfrenzy" && /frequency/.test(l.detail ?? ""),
     );
-    expect(frenzyLines.filter((l) => l.key === "skill:mfrenzy")).toHaveLength(1);
+    expect(frenzyBuff).toBeDefined();
+    expect(frenzyBuff?.detail).toMatch(/output/);
     expect(bd.abilityLines?.some((l) => l.key === "skill:mfrenzy:mp_cost")).toBe(true);
-    expect(bd.abilityLines?.find((l) => l.key === "skill:mfrenzy")?.detail).toMatch(/frequency/);
-    expect(bd.abilityLines?.find((l) => l.key === "skill:mfrenzy")?.detail).toMatch(/output/);
     expect(bd.abilityLines?.find((l) => l.key === "skill:mfrenzy:mp_cost")?.detail).toMatch(
       /-20 attack mp_cost/,
     );
@@ -507,8 +506,8 @@ describe("class buff coverage", () => {
       playerLevel: 85,
       playerMp: stats.mp,
       playerAttackMpCost: stats.mp_cost,
-      playerGold: 5000,
-      monsterAttackFrequency: 0.5,
+      playerGold: 50,
+      monsterAttackFrequency: 2,
     };
     const withoutSteal = estimateTotalDps(stats, target, G, gear, {
       ...baseOpts,

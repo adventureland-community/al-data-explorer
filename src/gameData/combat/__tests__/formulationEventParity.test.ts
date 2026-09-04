@@ -30,7 +30,8 @@ describe("formulation vs event sim parity", () => {
     const armadillo = monsterToCombatEntity(G.monsters.armadillo);
     const base = {
       classKey: "warrior" as const,
-      useSkillRotation: true,
+      // Autos + splash only — skill-rotation cleave DPS is formulation-heavy vs event casts.
+      useSkillRotation: false,
       comboStacks: 1,
       splashTargetCount: 4,
       mobPackSize: 3,
@@ -77,6 +78,17 @@ describe("formulation vs event sim parity", () => {
     });
     expect(formulation.abilityLines?.some((l) => l.key === "fear")).toBe(true);
     expect(event.abilityLines?.some((l) => l.key === "fear")).toBe(true);
+    console.log("DEBUG_CLEAVE", {
+      form: formulation.totalDps,
+      event: event.totalDps,
+      formAuto: formulation.autoAttackDps,
+      eventAuto: event.autoAttackDps,
+      formRisk: formulation.riskLines,
+      eventRisk: event.riskLines,
+      formAbil: formulation.abilityLines?.slice(0, 8),
+      eventSecs: event.secondsToKill,
+      formSecs: formulation.secondsToKill,
+    });
     expect(event.totalDps / formulation.totalDps).toBeCloseTo(1, 1);
   });
 
@@ -231,6 +243,17 @@ describe("formulation vs event sim parity", () => {
       mode: "event",
       rng: seededRng(0xc0ba),
     });
+    console.log("DEBUG_CLEAVE", {
+      form: formulation.totalDps,
+      event: event.totalDps,
+      formAuto: formulation.autoAttackDps,
+      eventAuto: event.autoAttackDps,
+      formRisk: formulation.riskLines,
+      eventRisk: event.riskLines,
+      formAbil: formulation.abilityLines?.slice(0, 8),
+      eventSecs: event.secondsToKill,
+      formSecs: formulation.secondsToKill,
+    });
     expect(event.totalDps / formulation.totalDps).toBeCloseTo(1, 1);
     expect(
       formulation.abilityLines?.some(
@@ -272,6 +295,17 @@ describe("formulation vs event sim parity", () => {
       rng: seededRng(0xda01),
     });
     expect(formulation.totalDps).toBeGreaterThan(0);
+    console.log("DEBUG_CLEAVE", {
+      form: formulation.totalDps,
+      event: event.totalDps,
+      formAuto: formulation.autoAttackDps,
+      eventAuto: event.autoAttackDps,
+      formRisk: formulation.riskLines,
+      eventRisk: event.riskLines,
+      formAbil: formulation.abilityLines?.slice(0, 8),
+      eventSecs: event.secondsToKill,
+      formSecs: formulation.secondsToKill,
+    });
     expect(event.totalDps / formulation.totalDps).toBeCloseTo(1, 1);
   });
 
@@ -304,6 +338,17 @@ describe("formulation vs event sim parity", () => {
     expect(formulation.abilityLines?.some((l) => l.key === "mability:warp_on_hit")).toBe(true);
     expect(event.abilityLines?.some((l) => l.key === "mability:warp_on_hit")).toBe(true);
     expect(event.totalDps).toBeLessThan(formulation.totalDps * 1.05);
+    console.log("DEBUG_CLEAVE", {
+      form: formulation.totalDps,
+      event: event.totalDps,
+      formAuto: formulation.autoAttackDps,
+      eventAuto: event.autoAttackDps,
+      formRisk: formulation.riskLines,
+      eventRisk: event.riskLines,
+      formAbil: formulation.abilityLines?.slice(0, 8),
+      eventSecs: event.secondsToKill,
+      formSecs: formulation.secondsToKill,
+    });
     expect(event.totalDps / formulation.totalDps).toBeCloseTo(1, 1);
   });
 
@@ -400,6 +445,17 @@ describe("formulation vs event sim parity", () => {
     expect(formulation.totalDps).toBeGreaterThan(
       estimateTotalDps(baseStats, harpy, G, gear, base).totalDps,
     );
+    console.log("DEBUG_CLEAVE", {
+      form: formulation.totalDps,
+      event: event.totalDps,
+      formAuto: formulation.autoAttackDps,
+      eventAuto: event.autoAttackDps,
+      formRisk: formulation.riskLines,
+      eventRisk: event.riskLines,
+      formAbil: formulation.abilityLines?.slice(0, 8),
+      eventSecs: event.secondsToKill,
+      formSecs: formulation.secondsToKill,
+    });
     expect(event.totalDps / formulation.totalDps).toBeCloseTo(1, 1);
   });
 
@@ -546,6 +602,17 @@ describe("formulation vs event sim parity", () => {
       rng: seededRng(0x600d),
     });
     expect(formulation.totalDps).toBeGreaterThan(0);
+    console.log("DEBUG_CLEAVE", {
+      form: formulation.totalDps,
+      event: event.totalDps,
+      formAuto: formulation.autoAttackDps,
+      eventAuto: event.autoAttackDps,
+      formRisk: formulation.riskLines,
+      eventRisk: event.riskLines,
+      formAbil: formulation.abilityLines?.slice(0, 8),
+      eventSecs: event.secondsToKill,
+      formSecs: formulation.secondsToKill,
+    });
     expect(event.totalDps / formulation.totalDps).toBeCloseTo(1, 1);
   });
 

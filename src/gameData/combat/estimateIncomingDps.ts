@@ -11,6 +11,7 @@ import {
   monsterIncomingDebuffImpact,
   sugarrushDurationMs,
   sugarrushFrequencyBonus,
+  sugarrushFrequencyGUnits,
   type SkillUtilityDebuffSchedule,
 } from "./gConditions";
 import {
@@ -1028,7 +1029,7 @@ export function estimateIncomingDps(
     playerBuffLines.push({
       key: "sugarrush",
       label: options.G.conditions?.sugarrush?.name ?? "Sugar Rush",
-      detail: `${sugarrushAttr0}% on hit · +${sugarrushFrequencyBonus(
+      detail: `${sugarrushAttr0}% on hit · +${sugarrushFrequencyGUnits(
         options.G,
       )} frequency · ~+${bonus.toFixed(1)} expected hits/s`,
     });

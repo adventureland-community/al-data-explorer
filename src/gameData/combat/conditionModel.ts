@@ -27,12 +27,12 @@ export const BURN_TICK_MS = 210;
 export const BURN_DURATION_MS = BURN_DURATION_MS_SERVER;
 /** Server G.conditions.sugarrush.duration */
 export const SUGARRUSH_DURATION_MS = 10_000;
-/** Server G.conditions.sugarrush.frequency bonus. */
-export const SUGARRUSH_FREQUENCY_BONUS = 240;
+/** Server G.conditions.sugarrush.frequency → APS (`apply_stats` ÷100). */
+export const SUGARRUSH_FREQUENCY_BONUS = 2.4;
 
-/** @deprecated Use chargeBuffFrequencyFromG(G, abilities). */
+/** @deprecated Use chargeBuffFrequencyFromG(G, abilities). G units before ÷100. */
 export const POWER_BUFF = { frequency: 360, durationMs: 4000 };
-/** @deprecated Use chargeBuffFrequencyFromG(G, abilities). */
+/** @deprecated Use chargeBuffFrequencyFromG(G, abilities). G units before ÷100. */
 export const XPOWER_BUFF = { frequency: 480, durationMs: 6000 };
 
 export function chargeBuffFrequencyBonus(
@@ -40,8 +40,8 @@ export function chargeBuffFrequencyBonus(
   G?: CustomGData,
 ): number {
   if (G) return chargeBuffFrequencyFromG(G, abilities);
-  if (abilities.xpower) return XPOWER_BUFF.frequency;
-  if (abilities.power) return POWER_BUFF.frequency;
+  if (abilities.xpower) return XPOWER_BUFF.frequency / 100;
+  if (abilities.power) return POWER_BUFF.frequency / 100;
   return 0;
 }
 

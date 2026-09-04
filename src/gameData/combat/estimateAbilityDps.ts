@@ -15,7 +15,7 @@ import {
 import {
   sugarrushAttackMpCostDelta,
   sugarrushDurationMs,
-  sugarrushFrequencyBonus,
+  sugarrushFrequencyGUnits,
 } from "./gConditions";
 import {
   abilityProcRateOnMap,
@@ -172,9 +172,9 @@ export function estimateAbilityDps(
         const sugarrushDuration = options?.G
           ? sugarrushDurationMs(options.G)
           : SUGARRUSH_DURATION_MS;
-        const sugarrushFreq = options?.G
-          ? sugarrushFrequencyBonus(options.G)
-          : SUGARRUSH_FREQUENCY_BONUS;
+        const sugarrushFreqG = options?.G
+          ? sugarrushFrequencyGUnits(options.G)
+          : SUGARRUSH_FREQUENCY_BONUS * 100;
         const mpDelta = options?.G ? sugarrushAttackMpCostDelta(options.G) : 0;
         const mpDetail =
           mpDelta !== 0 ? ` · ${mpDelta > 0 ? "+" : ""}${mpDelta} attack mp_cost while up` : "";
@@ -185,7 +185,7 @@ export function estimateAbilityDps(
             dps: extraAutoDps,
             detail: `${ability.attr0}% proc · +${
               sugarrushDuration / 1000
-            }s @ +${sugarrushFreq} frequency${mpDetail}`,
+            }s @ +${sugarrushFreqG} frequency${mpDetail}`,
           });
           abilityDps += extraAutoDps;
         }
