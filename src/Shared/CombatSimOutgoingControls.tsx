@@ -208,7 +208,7 @@ export function CombatSimOutgoingControls({
         <CombatSimIconToggle
           selected={konamiSkin}
           onToggle={() => setKonamiSkin(!konamiSkin)}
-          label="Konami skin (auto-attack only, target lock)"
+          label="Konami skin (range 120 · +0.25 frequency · auto-attack only, target lock)"
           caption="Konami"
         >
           <CombatSimLetterGlyph text="KO" />

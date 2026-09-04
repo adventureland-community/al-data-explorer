@@ -404,6 +404,9 @@ export {
   type SkillUtilityDebuffSchedule,
 } from "./gConditions";
 export {
+  applyKonamiTskinCombatStats,
+  SERVER_KONAMI_FREQUENCY_BONUS,
+  SERVER_KONAMI_RANGE,
   konamiBlocksSkills,
   konamiDamageAllowed,
   effectiveUseSkillRotation,

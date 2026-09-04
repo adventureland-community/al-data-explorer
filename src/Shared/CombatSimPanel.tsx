@@ -341,6 +341,7 @@ function computeBreakdown(args: {
     assumeMerchantStand,
     assumeInvis,
     assumeDash,
+    assumeKonamiTskin: konamiSkin,
   });
   const fearStacks = fearFromTargetPack({
     splashTargetCount,
@@ -369,6 +370,7 @@ function computeBreakdown(args: {
           assumeMerchantStand,
           assumeInvis,
           assumeDash,
+          assumeKonamiTskin: konamiSkin,
         })
       : statsBase;
   const skillOpts = {
@@ -624,6 +626,7 @@ export function CombatSimPanel({
       assumeMerchantStand,
       assumeInvis,
       assumeDash,
+      assumeKonamiTskin: konamiSkin,
     });
     const fearStacks = fearFromTargetPack({
       splashTargetCount,
@@ -651,6 +654,7 @@ export function CombatSimPanel({
       assumeMerchantStand,
       assumeInvis,
       assumeDash,
+      assumeKonamiTskin: konamiSkin,
     });
   }, [
     characterClass,
@@ -663,6 +667,7 @@ export function CombatSimPanel({
     assumeMerchantStand,
     assumeInvis,
     assumeDash,
+    konamiSkin,
     assumePlayerInvincible,
     assumeMonsterRbuff,
     targetMonster,

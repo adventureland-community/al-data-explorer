@@ -28,6 +28,7 @@ import {
   serverMonsterMpFromHp,
 } from "./serverCombatOverrides";
 import { applyPlayerInvincibleAttackMult } from "./playerInvincible";
+import { applyKonamiTskinCombatStats } from "./konamiCombat";
 import { reflectionBuffCap } from "./reflectionCap";
 import type { CombatEntity, DamageType } from "./types";
 
@@ -159,6 +160,11 @@ export function resolveCombatStatsFromLoadout(args: {
    * Applied after invis, before fear (matches calculate_player_stats).
    */
   assumeDash?: boolean;
+  /**
+   * Server player.tskin == "konami": range = 120, frequency += 0.25.
+   * Skill lock / target lock live in estimateTotalDps (konamiCombat).
+   */
+  assumeKonamiTskin?: boolean;
 }): ResolvedCombatStats {
   const {
     characterClass,
@@ -174,6 +180,7 @@ export function resolveCombatStatsFromLoadout(args: {
     assumeMerchantStand,
     assumeInvis,
     assumeDash,
+    assumeKonamiTskin,
   } = args;
   const { className } = characterClass;
   const classDef = G.classes[className as ClassKey] as unknown as LoadoutClassDef &
@@ -333,6 +340,11 @@ export function resolveCombatStatsFromLoadout(args: {
     rpiercing: stats.rpiercing,
     damageType,
   });
+
+  // Server: after output/attack round, before invis — tskin konami range + frequency.
+  if (assumeKonamiTskin) {
+    applyKonamiTskinCombatStats(stats);
+  }
 
   // Server: min(50, evasion), min((s.reflection && 50) || 30, reflection).
   if (typeof stats.evasion === "number") {

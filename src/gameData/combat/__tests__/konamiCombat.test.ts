@@ -2,10 +2,13 @@ import { estimateTotalDps, monsterToCombatEntity, resolveCombatStatsFromLoadout 
 import { matrixItemAtLevel } from "../resolveCombatStats";
 import {
   applyKonamiDamageGate,
+  applyKonamiTskinCombatStats,
   effectiveUseSkillRotation,
   konamiBlocksSkills,
   konamiDamageAllowed,
   konamiOverlayLine,
+  SERVER_KONAMI_FREQUENCY_BONUS,
+  SERVER_KONAMI_RANGE,
 } from "../konamiCombat";
 import { loadCombatTestG } from "../testing/combatTestFixtures";
 
@@ -21,6 +24,37 @@ describe("konamiCombat", () => {
         classKey: "warrior",
       }),
     ).toBe(false);
+  });
+
+  it("applyKonamiTskinCombatStats sets range 120 and +0.25 frequency like the server", () => {
+    expect(SERVER_KONAMI_RANGE).toBe(120);
+    expect(SERVER_KONAMI_FREQUENCY_BONUS).toBe(0.25);
+    const stats = { range: 40, frequency: 1.0 };
+    applyKonamiTskinCombatStats(stats);
+    expect(stats.range).toBe(120);
+    expect(stats.frequency).toBeCloseTo(1.25, 5);
+  });
+
+  it("resolveCombatStats applies konami tskin range and frequency", () => {
+    const warrior = { className: "warrior", ...G.classes.warrior };
+    const bare = resolveCombatStatsFromLoadout({
+      characterClass: warrior,
+      level: 80,
+      gear: {},
+      G,
+    });
+    const konami = resolveCombatStatsFromLoadout({
+      characterClass: warrior,
+      level: 80,
+      gear: {},
+      G,
+      assumeKonamiTskin: true,
+    });
+    expect(konami.range).toBe(SERVER_KONAMI_RANGE);
+    expect(konami.frequency ?? 0).toBeCloseTo(
+      (bare.frequency ?? 0) + SERVER_KONAMI_FREQUENCY_BONUS,
+      5,
+    );
   });
 
   it("allows damage only vs target lock monster type", () => {
