@@ -18,8 +18,24 @@ import {
   applyWarpOnHitAfterHit,
   applyEscapistAfterProjectileCommence,
 } from "./monsterCombatUptime";
+import { eventChaseRepositionMs } from "./eventChaseReposition";
 import type { OutgoingCombatSource } from "./totalDpsTypes";
 import { applyPlayerHpDelta } from "./combatTimelineHp";
+
+function chaseRepositionAt(
+  ctx: TimelineTickContext,
+  tickState: TimelineTickState,
+  tMs: number,
+): number {
+  return eventChaseRepositionMs({
+    G: ctx.G,
+    targetMonsterKey: ctx.options?.targetMonsterKey,
+    timelineAuras: tickState.timelineAuras,
+    tMs,
+    wovenStacks: ctx.chaseWovenStacks,
+    fallbackMs: ctx.warpRepositionMs,
+  });
+}
 
 /** Process all auto-attacks due at timeline time t (mutates tickState). */
 export function processDueTimelineAutoAttacks(
@@ -268,7 +284,7 @@ export function processDueTimelineAutoAttacks(
     applyEscapistAfterProjectileCommence({
       escapistActive: ctx.escapistActive ?? false,
       tickState,
-      repositionMs: ctx.warpRepositionMs,
+      repositionMs: chaseRepositionAt(ctx, tickState, attackT),
     });
     applyWarpOnHitAfterHit({
       warpChance: ctx.warpOnHitChance ?? 0,
@@ -277,7 +293,7 @@ export function processDueTimelineAutoAttacks(
       tickState,
       rng: ctx.rng,
       disabled: ctx.monsterDisabledAt?.(attackT),
-      repositionMs: ctx.warpRepositionMs,
+      repositionMs: chaseRepositionAt(ctx, tickState, attackT),
     });
   }
 }

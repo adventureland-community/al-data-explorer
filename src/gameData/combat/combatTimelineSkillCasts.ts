@@ -20,12 +20,28 @@ import {
   applyWarpOnHitAfterHit,
   applyEscapistAfterProjectileCommence,
 } from "./monsterCombatUptime";
+import { eventChaseRepositionMs } from "./eventChaseReposition";
 import { attackUsesEscapistPort } from "./projectileAttacks";
 import { resolveMultiTargetSkillHits } from "./outgoingHitBlockRoll";
 import { rollSplashFromProcHits } from "./splashSecondary";
 import { applySplashSustainHits } from "./splashSustain";
 import { invincibleBlocksHit } from "./targetInvincible";
 import { applyPlayerHpDelta } from "./combatTimelineHp";
+
+function chaseRepositionAt(
+  ctx: TimelineTickContext,
+  tickState: TimelineTickState,
+  tMs: number,
+): number {
+  return eventChaseRepositionMs({
+    G: ctx.G,
+    targetMonsterKey: ctx.options?.targetMonsterKey,
+    timelineAuras: tickState.timelineAuras,
+    tMs,
+    wovenStacks: ctx.chaseWovenStacks,
+    fallbackMs: ctx.warpRepositionMs,
+  });
+}
 
 function skillTimelineLabel(ctx: TimelineTickContext, key: string): string {
   return gSkill(ctx.G, key)?.name ?? key;
@@ -241,7 +257,7 @@ export function processTimelineSkillCasts(
         tickState,
         rng: ctx.rng,
         disabled: ctx.monsterDisabledAt?.(t),
-        repositionMs: ctx.warpRepositionMs,
+        repositionMs: chaseRepositionAt(ctx, tickState, t),
       });
     }
     tickState.abilityDamage += dmg;
@@ -258,7 +274,7 @@ export function processTimelineSkillCasts(
     applyEscapistAfterProjectileCommence({
       escapistActive: skillEscapist,
       tickState,
-      repositionMs: ctx.warpRepositionMs,
+      repositionMs: chaseRepositionAt(ctx, tickState, t),
     });
 
     const { throwItemKey } = skill as SlotTimedSkill;

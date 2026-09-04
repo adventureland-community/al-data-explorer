@@ -1,4 +1,5 @@
 import { processDueTimelineAutoAttacks } from "../combatTimelineAutoAttacks";
+import { applyTimelineAura } from "../combatTimelineEvents";
 import { splashSecondaryHitDamage } from "../splashSecondary";
 import { baseTimelineTickState, makeTimelineTickContext } from "../testing/makeTimelineTickContext";
 
@@ -110,6 +111,31 @@ describe("processDueTimelineAutoAttacks", () => {
     expect(tickState.hits).toBe(1);
     expect(tickState.warpOnHitCount).toBe(1);
     expect(tickState.warpOnHitDowntimeMs).toBeGreaterThan(0);
+  });
+
+  it("lengthens warp_on_hit chase while tangled aura is open", () => {
+    const plainCtx = makeTimelineTickContext({
+      warpOnHitChance: 1,
+      chaseWovenStacks: 0,
+      options: { targetMonsterKey: "harpy" },
+      rng: () => 0,
+    });
+    const plainState = baseTimelineTickState({ remainingHp: 50_000 });
+    processDueTimelineAutoAttacks(0, plainState, plainCtx);
+
+    const tangledCtx = makeTimelineTickContext({
+      warpOnHitChance: 1,
+      chaseWovenStacks: 0,
+      options: { targetMonsterKey: "harpy" },
+      rng: () => 0,
+    });
+    const tangledState = baseTimelineTickState({ remainingHp: 50_000 });
+    applyTimelineAura(tangledState.timelineAuras, "tangled", "Tangled", "target", 0, 5000);
+    processDueTimelineAutoAttacks(0, tangledState, tangledCtx);
+
+    expect(plainState.warpOnHitCount).toBe(1);
+    expect(tangledState.warpOnHitCount).toBe(1);
+    expect(tangledState.warpOnHitDowntimeMs).toBeGreaterThan(plainState.warpOnHitDowntimeMs);
   });
 
   it("skips warp_on_hit when monster is disabled (server is_disabled)", () => {

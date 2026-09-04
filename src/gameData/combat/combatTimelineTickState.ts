@@ -159,8 +159,10 @@ export type TimelineTickContext = {
   monsterDisabledAt?: (time: number) => boolean;
   /** G.monsters.*.abilities.warp_on_hit.attr0 — surviving-hit warp chance. */
   warpOnHitChance?: number;
-  /** Warp/escapist re-engage ms (woven-scaled charge-back). */
+  /** Warp/escapist re-engage ms (woven-scaled charge-back; formulation average). */
   warpRepositionMs?: number;
+  /** Woven stacks for live tangled speed-cap reposition in event sim. */
+  chaseWovenStacks?: number;
   /** G.monsters.*.escapist — port on projectile commence unless dampened. */
   escapistActive?: boolean;
   escapistContext?: EscapistContext;

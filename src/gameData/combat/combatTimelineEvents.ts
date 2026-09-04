@@ -68,6 +68,19 @@ export function createTimelineAuraBook(): TimelineAuraBook {
   return { open: {}, closed: [] };
 }
 
+/** Whether an aura key is open at tMs (optional side filter). */
+export function timelineAuraActiveAt(
+  book: TimelineAuraBook,
+  key: string,
+  tMs: number,
+  side?: TimelineAuraSide,
+): boolean {
+  const open = book.open[key];
+  if (!open) return false;
+  if (side != null && open.side !== side) return false;
+  return tMs >= open.startMs && tMs < open.endMs;
+}
+
 function pushClosedAura(book: TimelineAuraBook, key: string, open: OpenAura): void {
   book.closed.push({
     key,

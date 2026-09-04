@@ -11,6 +11,13 @@ import {
   chargeBuffFrequencyBonus,
   sugarrushAttackMpCostDeltaWeighted,
 } from "./conditionModel";
+import {
+  wovenStacksFromAbilities,
+  playerPoisonedFrequencyMultiplier,
+  sugarrushDurationMs,
+  sugarrushFrequencyBonus,
+  conditionDurationMs,
+} from "./gConditions";
 import { createChargeBuffEventSim } from "./chargeBuffEventSim";
 import { buildDegenerateTimelineBreakdown } from "./combatTimelineBreakdown";
 import type { CombatTimelineRun, CombatTimelineSimResult } from "./combatTimelineSimResult";
@@ -21,12 +28,6 @@ import { estimateHitDamage, type HitDamageTarget } from "./estimateHitDamage";
 import { resolveSimAttackMpCost } from "./skillMpCost";
 import { collectGearAbilities, collectSplashIntensities } from "./estimateAbilityDps";
 import { potionDefByKey, resolvePotionSimConfig } from "./potionsAndElixirs";
-import {
-  playerPoisonedFrequencyMultiplier,
-  sugarrushDurationMs,
-  sugarrushFrequencyBonus,
-  conditionDurationMs,
-} from "./gConditions";
 import { resolveBestAutoSwing, type ResolvedAutoSwing } from "./attackShareDps";
 import { comboDamageMultiplier } from "./comboMultiplier";
 import { createMobbingComboState, isDynamicMobbingCombo } from "./comboMobbing";
@@ -664,6 +665,13 @@ export function buildCombatTimelineRun(
     monsterDisabledAt: (time: number) => targetIncDmgAmp.isMonsterDisabledAt(time),
     warpOnHitChance: warpOnHit,
     warpRepositionMs: chaseEvent.repositionMs,
+    chaseWovenStacks: wovenStacksFromAbilities(
+      G,
+      abilities,
+      chaseHitFrequency,
+      Boolean(target.immune),
+      true,
+    ),
     escapistActive,
     escapistContext,
   };
