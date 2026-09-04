@@ -421,9 +421,7 @@ describe("defensive self-buff Timeline skills", () => {
     expect(during.length).toBeGreaterThan(0);
     const avgDuring = during.reduce((sum, c) => sum + (c.damage ?? 0), 0) / during.length;
     const avgAfter =
-      after.length > 0
-        ? after.reduce((sum, c) => sum + (c.damage ?? 0), 0) / after.length
-        : 0;
+      after.length > 0 ? after.reduce((sum, c) => sum + (c.damage ?? 0), 0) / after.length : 0;
     // Gear reflection is often 0 — outside the shield window return may be absent.
     expect(avgDuring).toBeGreaterThan(avgAfter);
   });
