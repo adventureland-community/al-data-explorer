@@ -19,6 +19,7 @@ import type { IncomingDefensiveSelfBuffSchedule } from "./incomingPlayerModifier
 import { mshieldAbsorbHit } from "./mshieldModel";
 import type { MonsterIncomingDebuffEventSim } from "./monsterIncomingDebuffEventSim";
 import type { PlayerIncomingEventSim } from "./playerIncomingEventSim";
+import { capPlayerReflectionDefault, reflectionBuffCap } from "./reflectionCap";
 import { SERVER_EVASION_CAP } from "./serverCombatOverrides";
 import { trySecondChanceRevive } from "./secondChance";
 import type { CombatEntity } from "./types";
@@ -127,8 +128,14 @@ export type IncomingTimelineRecordOptions = {
 /** Live class self-buff remittigation (server calculate_player_stats while aura is up). */
 export type IncomingRemittigateOptions = {
   monster: CombatEntity;
-  /** Player without uptime-averaged class armor/resistance/evasion. */
+  /** Player without uptime-averaged class armor/resistance/evasion/reflection. */
   player: CombatEntity;
+  /**
+   * Uncapped gear reflection before server min(30|50, …).
+   * Used to flip Reflective Shield cap while the aura is up.
+   */
+  baseReflection?: number;
+  G?: CustomGData;
 };
 
 /** Event-sim monster auto-attack DPS with dynamic incoming debuff windows. */
@@ -367,6 +374,8 @@ export function simulateIncomingAutoAttackTimeline(options: {
   const selfBuffResistanceAdd: Record<string, number> = {};
   const selfBuffEvasionUntil: Record<string, number> = {};
   const selfBuffEvasionAdd: Record<string, number> = {};
+  const selfBuffReflectionUntil: Record<string, number> = {};
+  const selfBuffReflectionAdd: Record<string, number> = {};
 
   const selfBuffArmorAt = (atMs: number) => {
     let add = 0;
@@ -389,15 +398,28 @@ export function simulateIncomingAutoAttackTimeline(options: {
     }
     return add;
   };
+  const selfBuffReflectionAt = (atMs: number) => {
+    let add = 0;
+    for (const [key, until] of Object.entries(selfBuffReflectionUntil)) {
+      if (atMs < until) add += selfBuffReflectionAdd[key] ?? 0;
+    }
+    return add;
+  };
 
   const livePlayerAt = (atMs: number): CombatEntity | null => {
     if (!remittigate) return null;
     const armorAdd = selfBuffArmorAt(atMs);
     const resistanceAdd = selfBuffResistanceAt(atMs);
     const evasionAdd = selfBuffEvasionAt(atMs);
-    if (armorAdd === 0 && resistanceAdd === 0 && evasionAdd === 0) {
+    const reflectionAdd = selfBuffReflectionAt(atMs);
+    if (armorAdd === 0 && resistanceAdd === 0 && evasionAdd === 0 && reflectionAdd === 0) {
       return remittigate.player;
     }
+    const baseReflection = remittigate.baseReflection ?? remittigate.player.reflection ?? 0;
+    const reflection =
+      reflectionAdd > 0
+        ? Math.min(reflectionBuffCap(remittigate.G), Math.max(0, baseReflection + reflectionAdd))
+        : capPlayerReflectionDefault(baseReflection);
     return {
       ...remittigate.player,
       armor: Math.max(0, (remittigate.player.armor ?? 0) + armorAdd),
@@ -406,6 +428,7 @@ export function simulateIncomingAutoAttackTimeline(options: {
         SERVER_EVASION_CAP,
         Math.max(0, (remittigate.player.evasion ?? 0) + evasionAdd),
       ),
+      reflection,
     };
   };
 
@@ -414,7 +437,8 @@ export function simulateIncomingAutoAttackTimeline(options: {
     if (
       selfBuffArmorAt(atMs) === 0 &&
       selfBuffResistanceAt(atMs) === 0 &&
-      selfBuffEvasionAt(atMs) === 0
+      selfBuffEvasionAt(atMs) === 0 &&
+      selfBuffReflectionAt(atMs) === 0
     ) {
       return hitDamage;
     }
@@ -700,6 +724,13 @@ export function simulateIncomingAutoAttackTimeline(options: {
           selfBuffEvasionAdd[row.conditionKey] = row.evasion;
           selfBuffEvasionUntil[row.conditionKey] = Math.max(
             selfBuffEvasionUntil[row.conditionKey] ?? 0,
+            endMs,
+          );
+        }
+        if (row.reflection !== 0) {
+          selfBuffReflectionAdd[row.conditionKey] = row.reflection;
+          selfBuffReflectionUntil[row.conditionKey] = Math.max(
+            selfBuffReflectionUntil[row.conditionKey] ?? 0,
             endMs,
           );
         }

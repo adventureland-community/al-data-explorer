@@ -168,7 +168,7 @@ function applyDefensiveBuffSkill(
   };
 }
 
-/** Self-buff schedule for Event Incoming remittigation (live armor/resistance/evasion). */
+/** Self-buff schedule for Event Incoming remittigation (live armor/resistance/evasion/reflection). */
 export type IncomingDefensiveSelfBuffSchedule = {
   skillKey: string;
   conditionKey: string;
@@ -178,10 +178,12 @@ export type IncomingDefensiveSelfBuffSchedule = {
   armor: number;
   resistance: number;
   evasion: number;
+  /** Flat G.conditions reflection while the aura is up (Reflective Shield +20). */
+  reflection: number;
 };
 
 /**
- * Class self-buffs that grant armor/resistance/evasion while active (server apply_stats).
+ * Class self-buffs that grant armor/resistance/evasion/reflection while active (server apply_stats).
  * Flat G deltas — Event Incoming remittigates during real cast windows.
  */
 export function listIncomingDefensiveSelfBuffs(
@@ -239,7 +241,9 @@ export function listIncomingDefensiveSelfBuffs(
 
     const raw = defensiveBuffSkillRaw(G, key, skill, buffCtx);
     if (!raw) return;
-    if (raw.armor === 0 && raw.resistance === 0 && raw.evasion === 0) return;
+    if (raw.armor === 0 && raw.resistance === 0 && raw.evasion === 0 && raw.reflection === 0) {
+      return;
+    }
 
     seen.add(key);
     out.push({
@@ -251,6 +255,7 @@ export function listIncomingDefensiveSelfBuffs(
       armor: raw.armor,
       resistance: raw.resistance,
       evasion: raw.evasion,
+      reflection: raw.reflection,
     });
   };
 

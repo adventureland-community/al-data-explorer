@@ -278,4 +278,71 @@ describe("defensive self-buff Timeline skills", () => {
     const avgAfter = after.reduce((sum, c) => sum + (c.damage ?? 0), 0) / after.length;
     expect(avgDuring).toBeLessThan(avgAfter);
   });
+
+  it("lists Reflective Shield for Incoming remittigation with reflection delta", () => {
+    const mage = { className: "mage", ...G.classes.mage };
+    const mageGear = { mainhand: matrixItemAtLevel("staff", 0) };
+    const mageStats = resolveCombatStatsFromLoadout({
+      characterClass: mage,
+      level: 80,
+      gear: mageGear,
+      G,
+    });
+    const listed = listIncomingDefensiveSelfBuffs(G, {
+      classKey: "mage",
+      playerLevel: 80,
+      playerMp: mageStats.mp,
+      playerAttackMpCost: mageStats.mp_cost,
+      playerStats: mageStats,
+    });
+    const shield = listed.find((b) => b.skillKey === "reflection");
+    expect(shield?.conditionKey).toBe("reflection");
+    expect(shield?.reflection).toBe(G.conditions.reflection.reflection);
+    expect(shield?.durationMs).toBe(5000);
+    expect(shield?.cooldownMs).toBe(30_000);
+  });
+
+  it("event Incoming remittigates magical autos during Reflective Shield", () => {
+    const mage = { className: "mage", ...G.classes.mage };
+    const mageGear = { mainhand: matrixItemAtLevel("staff", 0) };
+    const mageStats = resolveCombatStatsFromLoadout({
+      characterClass: mage,
+      level: 80,
+      gear: mageGear,
+      G,
+    });
+    const caster = {
+      ...monsterToCombatEntityFromG(G, G.monsters.goo),
+      attack: 1500,
+      frequency: 1,
+      damage_type: "magical" as const,
+      hp: 1_000_000,
+    };
+    const bd = estimateIncomingDps(caster, mageStats, {
+      G,
+      classKey: "mage",
+      playerLevel: 80,
+      mode: "event",
+      // Reflective Shield 5s / 30s — first window only in 12s fight.
+      durationMs: 12_000,
+      useSkillRotation: true,
+      playerMp: mageStats.mp,
+      playerStats: mageStats,
+      playerHitFrequency: mageStats.frequency ?? 1,
+      gear: mageGear,
+      rng: () => 0.5,
+    });
+    expect(bd.timelineLog?.auras.some((a) => a.key === "reflection")).toBe(true);
+    expect(bd.timelineLog?.casts.some((c) => c.key === "reflection")).toBe(true);
+    const autos = (bd.timelineLog?.casts ?? []).filter(
+      (c) => c.kind === "auto" && c.key === "auto" && (c.damage ?? 0) > 0,
+    );
+    const during = autos.filter((c) => c.tMs < 5000);
+    const after = autos.filter((c) => c.tMs >= 5000);
+    expect(during.length).toBeGreaterThan(0);
+    expect(after.length).toBeGreaterThan(0);
+    const avgDuring = during.reduce((sum, c) => sum + (c.damage ?? 0), 0) / during.length;
+    const avgAfter = after.reduce((sum, c) => sum + (c.damage ?? 0), 0) / after.length;
+    expect(avgDuring).toBeLessThan(avgAfter);
+  });
 });

@@ -223,7 +223,7 @@ export function estimateIncomingDps(
     if (classBuffs.lines.length > 0) {
       incomingBuffLines.push(...classBuffs.lines);
     }
-    // Event Incoming remittigates armor/res/eva during real cast windows; keep reflection averaged.
+    // Event Incoming remittigates armor/res/eva/reflection during real cast windows.
     const eventLiveArmor = options.mode === "event";
     if (eventLiveArmor) {
       defensiveSelfBuffs = listIncomingDefensiveSelfBuffs(options.G, classBuffOpts);
@@ -233,23 +233,27 @@ export function estimateIncomingDps(
           armorBonus: 0,
           evasionBonus: 0,
           resistanceBonus: 0,
-          reflectionBonus: classBuffs.reflectionBonus,
-          reflectionBuffUptime: classBuffs.reflectionBuffUptime,
+          reflectionBonus: 0,
+          reflectionBuffUptime: 0,
         },
         options.G,
       );
+      effectivePlayer = {
+        ...effectivePlayer,
+        reflection: capPlayerReflectionDefault(effectivePlayer.reflection),
+      };
     } else {
       effectivePlayer = playerForIncomingHits(
         { ...player, ...options.playerStats, reflection: gearReflection },
         classBuffs,
         options.G,
       );
-    }
-    if (!(classBuffs.reflectionBuffUptime > 0)) {
-      effectivePlayer = {
-        ...effectivePlayer,
-        reflection: capPlayerReflectionDefault(effectivePlayer.reflection),
-      };
+      if (!(classBuffs.reflectionBuffUptime > 0)) {
+        effectivePlayer = {
+          ...effectivePlayer,
+          reflection: capPlayerReflectionDefault(effectivePlayer.reflection),
+        };
+      }
     }
   }
 
@@ -608,7 +612,15 @@ export function estimateIncomingDps(
       warpRepositionMs: incomingChase?.repositionMs,
       escapistActive: incomingChase?.escapistActive ?? false,
       defensiveSelfBuffs: defensiveSelfBuffs.length > 0 ? defensiveSelfBuffs : undefined,
-      remittigate: defensiveSelfBuffs.length > 0 ? { monster, player: effectivePlayer } : undefined,
+      remittigate:
+        defensiveSelfBuffs.length > 0
+          ? {
+              monster,
+              player: effectivePlayer,
+              baseReflection: gearReflection,
+              G: simG,
+            }
+          : undefined,
       recordTimeline:
         playerHp > 0
           ? {
