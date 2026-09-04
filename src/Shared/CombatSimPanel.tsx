@@ -924,8 +924,30 @@ export function CombatSimPanel({
                       }
                       label="Grow-pack scaling"
                     />
+                  </Stack>
+                }
+                otherSlot={
+                  <Stack spacing={1}>
+                    <FormControl size="small" fullWidth>
+                      <InputLabel id="combat-settings-mode-label">Mode</InputLabel>
+                      <Select
+                        labelId="combat-settings-mode-label"
+                        value={simMode}
+                        label="Mode"
+                        onChange={(e) => {
+                          setSimMode(e.target.value as "formulation" | "event");
+                          setEventBreakdown(null);
+                        }}
+                      >
+                        <MenuItem value="formulation">Quick estimate</MenuItem>
+                        <MenuItem value="event">Event sim ({eventDurationMs / 1000}s)</MenuItem>
+                      </Select>
+                    </FormControl>
                     <Typography variant="caption" color="text.secondary" display="block">
-                      Fight duration: {eventDurationMs / 1000}s (Event sim)
+                      Fight duration: {eventDurationMs / 1000}s
+                      {simMode === "formulation"
+                        ? " · used when you switch to Event sim"
+                        : " · Event sim iteration length"}
                     </Typography>
                     <Slider
                       size="small"
@@ -976,8 +998,9 @@ export function CombatSimPanel({
             <Box sx={{ display: "flex", alignItems: "flex-start", gap: 0.75 }}>
               <ShieldIcon sx={{ fontSize: 16, color: "text.secondary", mt: 0.2 }} />
               <Typography variant="caption" color="text.secondary">
-                Settings is Encounter / Consumables / Buffs / Rotation. Results is Damage through
-                Replay. Quick mode uses expected crit; Event sim rolls the fight duration you set.
+                Settings is Encounter / Consumables / Buffs / Other / Rotation. Results is Damage
+                through Replay. Quick mode uses expected crit; Event sim rolls the fight duration
+                you set under Other.
               </Typography>
             </Box>
           </Stack>

@@ -45,6 +45,8 @@ export type CombatSimOutgoingControlsProps = {
   splashRadiusHint?: number | null;
   /** Encounter fields (target, level, map, grow) rendered in the Encounter group. */
   encounterSlot?: ReactNode;
+  /** Mode/duration/misc rendered in the Other group (WowSims Settings layout). */
+  otherSlot?: ReactNode;
 };
 
 export function CombatSimOutgoingControls({
@@ -57,6 +59,7 @@ export function CombatSimOutgoingControls({
   actions,
   splashRadiusHint = null,
   encounterSlot,
+  otherSlot,
 }: CombatSimOutgoingControlsProps) {
   const {
     splashTargetCount,
@@ -338,6 +341,7 @@ export function CombatSimOutgoingControls({
     return (
       <Stack spacing={1}>
         {encounterBody}
+        {otherSlot}
         {rotationBody}
         {buffsBody}
         {consumablesBody}
@@ -355,9 +359,16 @@ export function CombatSimOutgoingControls({
       }}
     >
       <CombatSimSettingsGroup title="Encounter">{encounterBody}</CombatSimSettingsGroup>
-      <CombatSimSettingsGroup title="Rotation">{rotationBody}</CombatSimSettingsGroup>
-      <CombatSimSettingsGroup title="Buffs">{buffsBody}</CombatSimSettingsGroup>
       <CombatSimSettingsGroup title="Consumables">{consumablesBody}</CombatSimSettingsGroup>
+      <CombatSimSettingsGroup title="Buffs">{buffsBody}</CombatSimSettingsGroup>
+      <CombatSimSettingsGroup title="Other">
+        {otherSlot ?? (
+          <Typography variant="caption" color="text.secondary">
+            Fight duration and sim mode live in the header above Settings.
+          </Typography>
+        )}
+      </CombatSimSettingsGroup>
+      <CombatSimSettingsGroup title="Rotation">{rotationBody}</CombatSimSettingsGroup>
     </Box>
   );
 }

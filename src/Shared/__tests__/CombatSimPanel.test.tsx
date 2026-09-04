@@ -54,6 +54,7 @@ describe("CombatSimPanel potion UX", () => {
     expect(screen.getByText(/^Encounter$/i)).toBeInTheDocument();
     expect(screen.getByText(/^Buffs$/i)).toBeInTheDocument();
     expect(screen.getByText(/^Consumables$/i)).toBeInTheDocument();
+    expect(screen.getByText(/^Other$/i)).toBeInTheDocument();
     expect(screen.getByText(/^Rotation$/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/Fight duration/i)).toBeInTheDocument();
   });
