@@ -172,6 +172,8 @@ export function estimateIncomingDps(
     splashTargetCount?: number;
     /** Player gold pool for goldsteal Timeline resource (merchant / risk viz). */
     playerGold?: number;
+    /** Suppress warpstomp stun (server fieldgen0 dampening). */
+    assumeFieldgenDampening?: boolean;
     mode?: IncomingDpsMode;
     durationMs?: number;
     rng?: () => number;
@@ -262,6 +264,7 @@ export function estimateIncomingDps(
       abilities,
       effectivePlayer,
       monster,
+      { assumeFieldgenDampening: options.assumeFieldgenDampening },
     );
     if (monsterPlayerImpact.lines.length > 0) {
       incomingBuffLines.push(...monsterPlayerImpact.lines);
@@ -331,6 +334,7 @@ export function estimateIncomingDps(
             monsterAbilities: abilities,
             classKey: options.classKey,
             gear: options.gear,
+            assumeFieldgenDampening: options.assumeFieldgenDampening,
             hitFrequency: effectivePlayerHitFrequency,
             playerAbilities: options.playerAbilities,
             targetImmune: Boolean(monster.immune),
@@ -380,6 +384,7 @@ export function estimateIncomingDps(
       monster,
       player: effectivePlayer,
       rng: options.rng,
+      assumeFieldgenDampening: options.assumeFieldgenDampening,
     });
     const playerOutgoingHit = estimateHitDamage(
       {
@@ -688,6 +693,7 @@ export function estimateIncomingDps(
       effectivePlayer,
       {
         mapProc: options.mapKey ? mapProcMultipliers(options.G, options.mapKey) : undefined,
+        assumeFieldgenDampening: options.assumeFieldgenDampening,
       },
     );
     abilityDps = abilityResult.abilityDps;

@@ -514,6 +514,7 @@ export function buildCombatTimelineRun(
     monsterAttackFrequency,
     monster: combatTarget,
     player: source,
+    assumeFieldgenDampening: options?.assumeFieldgenDampening,
   });
 
   const targetIncDmgAmp = createTargetIncDmgAmpEventSim(G, {

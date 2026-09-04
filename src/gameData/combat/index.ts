@@ -111,6 +111,8 @@ export {
   projectileTravelMs,
   resolvePlayerProjectileKey,
   targetIsEscapist,
+  targetHasWarpstomp,
+  targetShowsFieldgenDampening,
   type EscapistContext,
   type ProjectileLoadoutContext,
 } from "./projectileAttacks";

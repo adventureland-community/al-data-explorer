@@ -24,6 +24,8 @@ type PlayerOutgoingEventSimContext = {
   monsterAttackFrequency: number;
   monster?: CombatEntity;
   player?: HitDamageTarget & { hp?: number };
+  /** Suppress warpstomp stun schedules (server fieldgen0 dampening). */
+  assumeFieldgenDampening?: boolean;
 };
 
 /**
@@ -44,6 +46,7 @@ export function createPlayerOutgoingEventSim(
     createMonsterAbilityOutgoingEventSim(G, context.monsterAbilities, {
       monster: context.monster,
       player: context.player,
+      assumeFieldgenDampening: context.assumeFieldgenDampening,
     });
 
   if (!putrid && !poisonous && !monsterAbility) return null;

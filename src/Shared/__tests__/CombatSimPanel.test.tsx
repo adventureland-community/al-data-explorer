@@ -368,7 +368,7 @@ describe("CombatSimPanel mage entangle debuffs", () => {
 describe("CombatSimPanel escapist tinyp", () => {
   const warrior = { className: "warrior", ...G.classes.warrior };
 
-  it("shows fieldgen dampening checkbox only for escapist targets", () => {
+  it("shows fieldgen dampening checkbox for escapist and warpstomp targets", () => {
     const gear = { mainhand: matrixItemAtLevel("axe", 0) };
 
     const { unmount } = render(
@@ -386,6 +386,20 @@ describe("CombatSimPanel escapist tinyp", () => {
     expect(screen.getByLabelText(/fieldgen dampening/i)).toBeInTheDocument();
     unmount();
 
+    const { unmount: unmountPurple } = render(
+      <GDataContext.Provider value={G}>
+        <CombatSimPanel
+          G={G}
+          characterClass={warrior}
+          level={80}
+          gear={gear}
+          targetMonster="gpurplepro"
+        />
+      </GDataContext.Provider>,
+    );
+    expect(screen.getByLabelText(/fieldgen dampening/i)).toBeInTheDocument();
+    unmountPurple();
+
     render(
       <GDataContext.Provider value={G}>
         <CombatSimPanel G={G} characterClass={warrior} level={80} gear={gear} targetMonster="goo" />
@@ -393,6 +407,30 @@ describe("CombatSimPanel escapist tinyp", () => {
     );
 
     expect(screen.queryByLabelText(/fieldgen dampening/i)).not.toBeInTheDocument();
+  });
+
+  it("suppresses warpstomp stun on gpurplepro when fieldgen toggled", () => {
+    const gear = { mainhand: matrixItemAtLevel("axe", 0) };
+
+    render(
+      <GDataContext.Provider value={G}>
+        <CombatSimPanel
+          G={G}
+          characterClass={warrior}
+          level={80}
+          gear={gear}
+          targetMonster="gpurplepro"
+        />
+      </GDataContext.Provider>,
+    );
+
+    openResultsTab(/^Debuffs$/i);
+    expect(screen.getAllByText(/Stunned/i).length).toBeGreaterThanOrEqual(1);
+    fireEvent.click(screen.getByRole("tab", { name: /^Settings$/i }));
+    fireEvent.click(screen.getByLabelText(/fieldgen dampening/i));
+    openResultsTab(/^Debuffs$/i);
+    expect(screen.queryByText(/^Stunned$/i)).not.toBeInTheDocument();
+    expect(screen.getByTitle(/fieldgen0 within 300 range/i)).toBeInTheDocument();
   });
 
   it("shows escapist uptime line vs tinyp and dampened debuff when fieldgen toggled", () => {

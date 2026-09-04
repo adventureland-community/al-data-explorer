@@ -115,7 +115,7 @@ export type CombatSimOptions = {
   useSkillRotation?: boolean;
   /** Assume hunter's mark on target (+10% damage taken). */
   assumeMarked?: boolean;
-  /** Assume fieldgen0 within 300 range — suppresses escapist port on projectile commence. */
+  /** Assume fieldgen0 within 300 range — suppresses escapist port and warpstomp stomp. */
   assumeFieldgenDampening?: boolean;
   /** Mobbing combo stack (2+ applies server combo_m to attack damage). */
   comboStacks?: number;

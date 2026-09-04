@@ -297,14 +297,24 @@ export function resolveMonsterChaseUptime(
   const unsimulatedEffects = collectEscapistTargetEffects(input.G, escapistCtx);
 
   const debuffLines: MonsterChaseUptimeResult["debuffLines"] = [];
-  if (input.assumeFieldgenDampening && targetIsEscapist(input.G, input.targetMonsterKey)) {
-    debuffLines.push(
-      conditionDebuffLine(
-        input.G,
-        "dampened",
-        "fieldgen0 within 300 range — escapist port suppressed",
-      ),
-    );
+  if (input.assumeFieldgenDampening) {
+    if (targetIsEscapist(input.G, input.targetMonsterKey)) {
+      debuffLines.push(
+        conditionDebuffLine(
+          input.G,
+          "dampened",
+          "fieldgen0 within 300 range — escapist port suppressed",
+        ),
+      );
+    } else if (mergedMonsterAbilities?.warpstomp) {
+      debuffLines.push(
+        conditionDebuffLine(
+          input.G,
+          "dampened",
+          "fieldgen0 within 300 range — warpstomp suppressed",
+        ),
+      );
+    }
   }
 
   const abilityLines: MonsterChaseUptimeResult["abilityLines"] = [];

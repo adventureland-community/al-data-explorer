@@ -154,6 +154,7 @@ function sourceWithMonsterPlayerDebuffs(
         monsterAbilities,
         source,
         monster as CombatEntity,
+        { assumeFieldgenDampening: options?.assumeFieldgenDampening },
       );
       if (abilityDebuff.lines.length > 0) {
         lines.push(...abilityDebuff.lines);

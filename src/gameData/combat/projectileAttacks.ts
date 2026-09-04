@@ -60,6 +60,18 @@ export function targetIsEscapist(G: CustomGData, targetMonsterKey?: string): boo
   return Boolean(gMonster(G, targetMonsterKey)?.escapist);
 }
 
+/** Monsters with warpstomp — fieldgen0 dampening skips the stomp (server). */
+export function targetHasWarpstomp(G: CustomGData, targetMonsterKey?: string): boolean {
+  if (!targetMonsterKey) return false;
+  const abilities = gMonster(G, targetMonsterKey)?.abilities as { warpstomp?: unknown } | undefined;
+  return Boolean(abilities?.warpstomp);
+}
+
+/** Show fieldgen dampening toggle when escapist port or warpstomp can be suppressed. */
+export function targetShowsFieldgenDampening(G: CustomGData, targetMonsterKey?: string): boolean {
+  return targetIsEscapist(G, targetMonsterKey) || targetHasWarpstomp(G, targetMonsterKey);
+}
+
 /** Server port_monster self-magiport duration when monster ports itself. */
 export const ESCAPIST_MAGIPORT_MS = 80;
 

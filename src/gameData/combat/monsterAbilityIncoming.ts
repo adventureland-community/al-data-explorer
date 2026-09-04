@@ -319,7 +319,7 @@ export function estimateMonsterAbilityIncoming(
   G: CustomGData,
   monster: CombatEntity,
   player: CombatEntity,
-  context?: { mapProc?: MapProcMultipliers },
+  context?: { mapProc?: MapProcMultipliers; assumeFieldgenDampening?: boolean },
 ): {
   abilityDps: number;
   abilityLines: { key: string; label: string; dps: number; detail?: string }[];
@@ -416,6 +416,13 @@ export function estimateMonsterAbilityIncoming(
     }
 
     if (STUN_ABILITIES.has(key) && def.cooldown) {
+      // Server: fieldgen0 dampening skips warpstomp stomp (no stun on player).
+      if (context?.assumeFieldgenDampening && key === "warpstomp") {
+        debuffLines.push(
+          conditionDebuffLine(G, "dampened", "fieldgen0 within 300 range — warpstomp suppressed"),
+        );
+        continue;
+      }
       const condKey = resolveMonsterAbilityConditionKey(G, key, def);
       if (condKey) {
         const stunMs = monsterAbilityDebuffDurationMs(G, key, def, condKey);
@@ -520,6 +527,11 @@ export function collectMonsterAbilityPlayerDebuffSchedules(
      * Leave false for outgoing DPS impact so non-combat debuffs are not listed as DPS modifiers.
      */
     includeVisualOnlyDebuffs?: boolean;
+    /**
+     * Server: fieldgen0 within 300 applies dampened and skips warpstomp port/stomp.
+     * @see adventureland_mongodb node/server.js warpstomp
+     */
+    assumeFieldgenDampening?: boolean;
   },
 ): SkillUtilityDebuffSchedule[] {
   const schedules: SkillUtilityDebuffSchedule[] = [];
@@ -529,6 +541,8 @@ export function collectMonsterAbilityPlayerDebuffSchedules(
   for (const [key, def] of Object.entries(abilities)) {
     if (def.unlimited) continue;
     if (SKIP_ABILITIES.has(key)) continue;
+    // Server skips the whole warpstomp cast effect while dampened (no stun).
+    if (context?.assumeFieldgenDampening && key === "warpstomp") continue;
 
     const skillDef = gSkill(G, key);
     const auraCond = def.condition ?? skillDef?.condition;
@@ -568,15 +582,18 @@ export function monsterAbilityPlayerOutgoingImpact(
   abilities: Record<string, MonsterAbilityDef> | undefined,
   targetResist?: ConditionResistStats & { hp?: number; armor?: number; resistance?: number },
   monster?: CombatEntity,
+  options?: { assumeFieldgenDampening?: boolean },
 ): {
   frequencyMultiplier: number;
   attackMultiplier: number;
   skillBlockMultiplier: number;
   lines: { key: string; label: string; detail: string }[];
 } {
+  const assumeFieldgenDampening = Boolean(options?.assumeFieldgenDampening);
   const schedules = collectMonsterAbilityPlayerDebuffSchedules(G, abilities, {
     monster,
     player: targetResist,
+    assumeFieldgenDampening,
   });
   return playerOutgoingDebuffFromSchedules(
     G,

@@ -16,7 +16,7 @@ import { CustomGData } from "../GDataContext";
 import type { LoadoutClassDef } from "../gameData/loadoutStats";
 import { isDualWieldWeaponLoadout } from "../gameData/loadoutStats";
 import type { SelectedCharacterClass } from "../GearPlanner/types";
-import { targetIsEscapist } from "../gameData/combat/projectileAttacks";
+import { targetShowsFieldgenDampening } from "../gameData/combat/projectileAttacks";
 import { merchantCanAutoAttack } from "../gameData/combat/merchantCombat";
 import { PotionSimPicker } from "./PotionSimPicker";
 import { SkillConsumablePicker } from "./SkillConsumablePicker";
@@ -104,7 +104,7 @@ export function CombatSimOutgoingControls({
     setAssumeChargeBuffs,
   } = actions;
 
-  const targetIsEscapistMonster = targetIsEscapist(G, targetMonster);
+  const showFieldgenDampening = targetShowsFieldgenDampening(G, targetMonster);
   const dualWield = isDualWieldWeaponLoadout(characterClass, gear, G.items);
   const rbuffName =
     targetRbuffKey &&
@@ -272,11 +272,11 @@ export function CombatSimOutgoingControls({
       >
         <CombatSimSkinOrGlyph skin={gloveSkin} fallback="PG" size={iconSize} />
       </CombatSimIconToggle>
-      {targetIsEscapistMonster && (
+      {showFieldgenDampening && (
         <CombatSimIconToggle
           selected={assumeFieldgenDampening}
           onToggle={() => setAssumeFieldgenDampening(!assumeFieldgenDampening)}
-          label="Assume fieldgen dampening (suppress escapist port)"
+          label="Assume fieldgen dampening (suppress escapist / warpstomp)"
           caption="Fieldgen"
         >
           <CombatSimSkinOrGlyph skin={fieldgenSkin} fallback="FG" size={iconSize} />

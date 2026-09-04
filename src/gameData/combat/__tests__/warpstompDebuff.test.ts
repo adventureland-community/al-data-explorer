@@ -101,4 +101,48 @@ describe("warpstomp stunned debuff", () => {
     expect(eventRatio).toBeGreaterThan(formulationRatio * 0.85);
     expect(event.totalDps).toBeLessThan(vsEntEvent.totalDps);
   });
+
+  it("fieldgen dampening suppresses warpstomp stun vs gpurplepro", () => {
+    const warpOnly = { warpstomp: G.monsters.gpurplepro.abilities.warpstomp };
+    const withStun = estimateTotalDps(stats, ent, G, gear, {
+      classKey: "warrior",
+      playerLevel: 80,
+      monsterAbilities: warpOnly,
+      targetMonsterKey: "gpurplepro",
+    });
+    const dampened = estimateTotalDps(stats, ent, G, gear, {
+      classKey: "warrior",
+      playerLevel: 80,
+      monsterAbilities: warpOnly,
+      targetMonsterKey: "gpurplepro",
+      assumeFieldgenDampening: true,
+    });
+    expect(withStun.debuffLines?.some((l) => l.key === "stunned")).toBe(true);
+    expect(dampened.debuffLines?.some((l) => l.key === "stunned")).toBe(false);
+    expect(dampened.debuffLines?.some((l) => l.key === "dampened")).toBe(true);
+    expect(dampened.totalDps).toBeGreaterThan(withStun.totalDps);
+    expect(dampened.totalDps / withStun.totalDps).toBeCloseTo(1 / 0.875, 2);
+
+    const eventDampened = estimateTotalDps(stats, ent, G, gear, {
+      classKey: "warrior",
+      playerLevel: 80,
+      mode: "event",
+      durationMs: 30_000,
+      monsterAbilities: warpOnly,
+      targetMonsterKey: "gpurplepro",
+      assumeFieldgenDampening: true,
+      rng: () => 0.5,
+    });
+    expect(eventDampened.debuffLines?.some((l) => l.key === "stunned")).toBe(false);
+    expect(eventDampened.debuffLines?.some((l) => l.key === "dampened")).toBe(true);
+
+    const incoming = estimateIncomingDps(monsterToCombatEntityFromG(G, G.monsters.gpurplepro), stats, {
+      G,
+      abilities: warpOnly,
+      targetMonsterKey: "gpurplepro",
+      assumeFieldgenDampening: true,
+    });
+    expect(incoming.debuffLines?.some((l) => l.key === "stunned")).toBe(false);
+    expect(incoming.debuffLines?.some((l) => l.key === "dampened")).toBe(true);
+  });
 });

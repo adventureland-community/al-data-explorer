@@ -74,11 +74,14 @@ export function createMonsterAbilityOutgoingEventSim(
     monster?: CombatEntity;
     player?: HitDamageTarget & ConditionResistStats & { hp?: number };
     rng?: () => number;
+    /** Suppress warpstomp schedules (server fieldgen0 dampening). */
+    assumeFieldgenDampening?: boolean;
   },
 ): MonsterAbilityOutgoingEventSim | null {
   const schedules = collectMonsterAbilityPlayerDebuffSchedules(G, abilities, {
     ...context,
     includeVisualOnlyDebuffs: true,
+    assumeFieldgenDampening: context?.assumeFieldgenDampening,
   });
   if (schedules.length === 0) return null;
 

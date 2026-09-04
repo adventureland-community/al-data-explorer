@@ -41,6 +41,8 @@ type PlayerIncomingEventSimContext = {
   monster?: CombatEntity;
   player?: HitDamageTarget & ConditionResistStats & { hp?: number };
   rng?: () => number;
+  /** Suppress warpstomp casts/stun (server fieldgen0 dampening). */
+  assumeFieldgenDampening?: boolean;
 };
 
 /**
@@ -68,6 +70,7 @@ export function createPlayerIncomingEventSim(
       monster: context.monster,
       player: context.player,
       rng: context.rng,
+      assumeFieldgenDampening: context.assumeFieldgenDampening,
     });
 
   if (!putrid && !poisonous && !monsterAbility) return null;
