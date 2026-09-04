@@ -373,6 +373,27 @@ export function applyExpectedFrozenSpeed(
   return Math.max(SERVER_MIN_ENTITY_SPEED, speed + delta * u);
 }
 
+/** G.conditions.cursed.speed (−20) via apply_stats while cursed is active. */
+export function cursedConditionSpeed(G: CustomGData): number {
+  return gCondition(G, "cursed")?.speed ?? 0;
+}
+
+/**
+ * Expected charge speed with cursed uptime (apply_stats Δspeed × uptime).
+ * Runs with other conditions (woven/frozen) before night / tangled on the server.
+ */
+export function applyExpectedCursedSpeed(
+  speed: number,
+  cursedUptime: number,
+  G: CustomGData,
+): number {
+  const u = Math.min(1, Math.max(0, cursedUptime));
+  if (u <= 0) return speed;
+  const delta = cursedConditionSpeed(G);
+  if (delta === 0) return speed;
+  return Math.max(SERVER_MIN_ENTITY_SPEED, speed + delta * u);
+}
+
 /**
  * Steady-state frozen uptime from gear freeze procs (ability key → frozen).
  */

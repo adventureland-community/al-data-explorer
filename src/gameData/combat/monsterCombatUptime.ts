@@ -3,6 +3,7 @@ import type { MonsterAbilityDef } from "./monsterAbilityIncoming";
 import type { TimelineTickState } from "./combatTimelineTickState";
 import {
   conditionDebuffLine,
+  applyExpectedCursedSpeed,
   applyExpectedFrozenSpeed,
   applyExpectedTangledSpeed,
   effectiveMonsterSpeedAfterWoven,
@@ -50,6 +51,11 @@ export type MonsterChaseUptimeInput = {
    * Server calculate_monster_stats apply_stats: G.conditions.frozen.speed (−40).
    */
   frozenUptime?: number;
+  /**
+   * Expected cursed uptime (0–1) from priest Curse rotation.
+   * Server calculate_monster_stats apply_stats: G.conditions.cursed.speed (−20).
+   */
+  cursedUptime?: number;
   /** Hit rate for weave stacking; defaults to hitFrequency (proccing hits when known). */
   weaveHitFrequency?: number;
   playerAbilities?: Record<string, GearAbility>;
@@ -107,6 +113,8 @@ export function resolveChaseRepositionMs(
     monsterGrow?: boolean;
     /** Expected frozen uptime (0–1); apply_stats before night. */
     frozenUptime?: number;
+    /** Expected cursed uptime (0–1); apply_stats before night. */
+    cursedUptime?: number;
   },
 ): number {
   // Day L1 charge: WARP_ON_HIT_REPOSITION_MS calibration baseline.
@@ -114,11 +122,13 @@ export function resolveChaseRepositionMs(
   if (baseSpeed <= 0) return WARP_ON_HIT_REPOSITION_MS;
   const level = options?.monsterLevel ?? 1;
   const frozenUptime = Math.min(1, Math.max(0, options?.frozenUptime ?? 0));
-  // Server calculate_monster_stats: charge → conditions(woven, frozen) → level → night → common(tangled).
+  const cursedUptime = Math.min(1, Math.max(0, options?.cursedUptime ?? 0));
+  // Server calculate_monster_stats: charge → conditions(woven, frozen, cursed) → level → night → common(tangled).
   // Condition deltas and level add commute; tangled must run after night (min cap).
   let effectiveSpeed = scaleMonsterSpeedByLevel(baseSpeed, level, { grow: options?.monsterGrow });
   effectiveSpeed = effectiveMonsterSpeedAfterWoven(effectiveSpeed, wovenStacks, G);
   effectiveSpeed = applyExpectedFrozenSpeed(effectiveSpeed, frozenUptime, G);
+  effectiveSpeed = applyExpectedCursedSpeed(effectiveSpeed, cursedUptime, G);
   if (options?.assumeNightSchedule) {
     effectiveSpeed = applyServerNightMonsterSpeed(effectiveSpeed);
   }
@@ -127,6 +137,7 @@ export function resolveChaseRepositionMs(
     wovenStacks <= 0 &&
     tangledUptime <= 0 &&
     frozenUptime <= 0 &&
+    cursedUptime <= 0 &&
     !options?.assumeNightSchedule &&
     !(level > 1)
   ) {
@@ -275,6 +286,7 @@ export function buildMonsterChaseUptimeInput(
     | "wovenStacks"
     | "tangledUptime"
     | "frozenUptime"
+    | "cursedUptime"
     | "weaveHitFrequency"
     | "playerAbilities"
     | "targetImmune"
@@ -296,6 +308,7 @@ export function buildMonsterChaseUptimeInput(
     wovenStacks: options.wovenStacks,
     tangledUptime: options.tangledUptime,
     frozenUptime: options.frozenUptime,
+    cursedUptime: options.cursedUptime,
     weaveHitFrequency: options.weaveHitFrequency,
     playerAbilities: options.playerAbilities,
     targetImmune: options.targetImmune,
@@ -404,6 +417,7 @@ export function resolveMonsterChaseUptime(
     );
   const tangledUptime = Math.min(1, Math.max(0, input.tangledUptime ?? 0));
   const frozenUptime = Math.min(1, Math.max(0, input.frozenUptime ?? 0));
+  const cursedUptime = Math.min(1, Math.max(0, input.cursedUptime ?? 0));
   const repositionMs = resolveChaseRepositionMs(
     input.G,
     input.targetMonsterKey,
@@ -414,6 +428,7 @@ export function resolveMonsterChaseUptime(
       monsterLevel: input.monsterLevel,
       monsterGrow: input.monsterGrow,
       frozenUptime,
+      cursedUptime,
     },
   );
   if (hitFrequency > 0 && (effectiveWarpChance > 0 || escapistActive)) {

@@ -30,7 +30,9 @@ import {
   WOVEN_SPEED_PER_STACK_SERVER,
   wovenTotalSpeedDelta,
   applyExpectedFrozenSpeed,
+  applyExpectedCursedSpeed,
   frozenConditionSpeed,
+  cursedConditionSpeed,
   gearAbilityFrozenUptime,
 } from "../gConditions";
 import { estimateAbilityDps, type GearAbility } from "../estimateAbilityDps";
@@ -216,5 +218,12 @@ describe("gConditions", () => {
     expect(applyExpectedFrozenSpeed(96, 0.5, G)).toBe(76);
     expect(applyExpectedFrozenSpeed(96, 0, G)).toBe(96);
     expect(gearAbilityFrozenUptime(G, undefined, 2)).toBe(0);
+  });
+
+  it("applyExpectedCursedSpeed blends G.conditions.cursed.speed", () => {
+    expect(cursedConditionSpeed(G)).toBe(-20);
+    expect(applyExpectedCursedSpeed(96, 1, G)).toBe(76);
+    expect(applyExpectedCursedSpeed(96, 0.5, G)).toBe(86);
+    expect(applyExpectedCursedSpeed(96, 0, G)).toBe(96);
   });
 });

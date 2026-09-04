@@ -9,7 +9,7 @@ import {
   WARP_ON_HIT_REPOSITION_MS,
 } from "../monsterCombatUptime";
 import { deriveMonsterChargeFromSpeed } from "../serverCombatOverrides";
-import { expectedFrozenUptime } from "../timedSkillRotation";
+import { expectedFrozenUptime, expectedCursedUptime } from "../timedSkillRotation";
 import { loadCombatTestG } from "../testing/combatTestFixtures";
 
 describe("warp_on_hit uptime", () => {
@@ -162,6 +162,57 @@ describe("escapist uptime", () => {
       }),
     });
     expect(withSnow.repositionMs).toBeGreaterThan(plain.repositionMs);
+  });
+
+  it("cursed uptime lengthens harpy warp chase via apply_stats speed −20", () => {
+    const G = loadCombatTestG();
+    expect(G.conditions.cursed.speed).toBe(-20);
+    expect(G.monsters.harpy.charge).toBe(96);
+    const plain = resolveMonsterChaseUptime({
+      G,
+      targetMonsterKey: "harpy",
+      monsterAbilities: G.monsters.harpy.abilities as { warp_on_hit: { attr0: number } },
+      hitFrequency: 2,
+    });
+    const cursed = resolveMonsterChaseUptime({
+      G,
+      targetMonsterKey: "harpy",
+      monsterAbilities: G.monsters.harpy.abilities as { warp_on_hit: { attr0: number } },
+      hitFrequency: 2,
+      cursedUptime: 1,
+    });
+    // 2000ms × 96 / (96 − 20) ≈ 2526.32
+    expect(cursed.repositionMs).toBeCloseTo(WARP_ON_HIT_REPOSITION_MS * (96 / 76), 5);
+    expect(cursed.repositionMs).toBeGreaterThan(plain.repositionMs);
+    expect(cursed.chaseUptimeMult).toBeLessThan(plain.chaseUptimeMult);
+  });
+
+  it("priest Curse rotation yields near-100% cursed chase slow vs harpy", () => {
+    const G = loadCombatTestG();
+    const abilities = G.monsters.harpy.abilities as { warp_on_hit: { attr0: number } };
+    const plain = resolveMonsterChaseUptime({
+      G,
+      targetMonsterKey: "harpy",
+      monsterAbilities: abilities,
+      hitFrequency: 2,
+    });
+    const uptime = expectedCursedUptime(G, {
+      useSkillRotation: true,
+      classKey: "priest",
+      playerLevel: 80,
+      playerMp: 2000,
+      playerAttackMpCost: 10,
+      assumeConsumables: true,
+    });
+    expect(uptime).toBeCloseTo(1, 5);
+    const withCurse = resolveMonsterChaseUptime({
+      G,
+      targetMonsterKey: "harpy",
+      monsterAbilities: abilities,
+      hitFrequency: 2,
+      cursedUptime: uptime,
+    });
+    expect(withCurse.repositionMs).toBeGreaterThan(plain.repositionMs);
   });
 
   it("respects fieldgen dampening override", () => {

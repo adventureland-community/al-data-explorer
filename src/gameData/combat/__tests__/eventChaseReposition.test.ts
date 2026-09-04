@@ -74,6 +74,27 @@ describe("eventChaseRepositionMs", () => {
     expect(frozen).toBe(resolveChaseRepositionMs(G, "harpy", 0, 0, { frozenUptime: 1 }));
   });
 
+  it("lengthens chase while cursed aura is open on the target", () => {
+    const book = createTimelineAuraBook();
+    applyTimelineAura(book, "cursed", "Cursed", "target", 0, 5000);
+    const plain = eventChaseRepositionMs({
+      G,
+      targetMonsterKey: "harpy",
+      timelineAuras: createTimelineAuraBook(),
+      tMs: 100,
+      wovenStacks: 0,
+    });
+    const cursed = eventChaseRepositionMs({
+      G,
+      targetMonsterKey: "harpy",
+      timelineAuras: book,
+      tMs: 100,
+      wovenStacks: 0,
+    });
+    expect(cursed).toBeGreaterThan(plain);
+    expect(cursed).toBe(resolveChaseRepositionMs(G, "harpy", 0, 0, { cursedUptime: 1 }));
+  });
+
   it("ignores tangled when aura window has ended", () => {
     const book = createTimelineAuraBook();
     applyTimelineAura(book, "tangled", "Tangled", "target", 0, 5000);

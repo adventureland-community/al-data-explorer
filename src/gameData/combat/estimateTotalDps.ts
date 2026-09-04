@@ -39,6 +39,7 @@ import {
   formulationComboHitFrequency,
   expectedTangledUptime,
   expectedFrozenUptime,
+  expectedCursedUptime,
 } from "./timedSkillRotation";
 import { estimateSkillSustainLines } from "./skillSustain";
 import { potionSustainLines, resolvePotionSimConfig } from "./potionsAndElixirs";
@@ -1017,6 +1018,18 @@ export function estimateTotalDps(
           firesistance: effectiveTarget.firesistance,
         },
         mapProc: mapProcMultipliers(G, options?.mapKey),
+      }),
+      cursedUptime: expectedCursedUptime(G, {
+        useSkillRotation: skillRotationOn,
+        classKey: options?.classKey ?? "",
+        playerLevel: options?.playerLevel ?? 80,
+        mainhandWtype: options?.mainhandWtype,
+        playerMp: options?.playerMp,
+        playerAttackMpCost: options?.playerAttackMpCost,
+        mpReduction: options?.mpReduction,
+        assumeConsumables: options?.assumeConsumables,
+        inventory: options?.inventory,
+        gear,
       }),
     }),
   );

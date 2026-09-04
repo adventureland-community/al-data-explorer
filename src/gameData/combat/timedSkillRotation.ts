@@ -947,6 +947,21 @@ export function expectedFrozenUptime(
   return 1 - notFrozen;
 }
 
+/**
+ * Expected cursed uptime from priest Curse in the current rotation (0 when unavailable).
+ * Used for warp/escapist chase slow (G.conditions.cursed.speed).
+ */
+export function expectedCursedUptime(
+  G: CustomGData,
+  options: HostileConditionSkillOptions & { useSkillRotation?: boolean },
+): number {
+  if (options.useSkillRotation === false) return 0;
+  if (!options.classKey) return 0;
+  const cursed = collectHostileDebuffSchedules(G, options).find((s) => s.key === "cursed");
+  if (!cursed || cursed.cooldownMs <= 0 || cursed.durationMs <= 0) return 0;
+  return Math.min(1, cursed.durationMs / cursed.cooldownMs);
+}
+
 /** Condition debuffs from utility skills eligible in the current rotation. */
 export function collectUtilitySkillDebuffs(
   G: CustomGData,
