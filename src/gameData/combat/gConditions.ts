@@ -338,6 +338,8 @@ export type SkillUtilityDebuffSchedule = {
   key: string;
   cooldownMs: number;
   durationMs: number;
+  /** Monster/player ability that applies this condition (for Timeline cast markers). */
+  sourceAbilityKey?: string;
 };
 
 export type MonsterIncomingDebuffOptions = {

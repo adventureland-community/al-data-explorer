@@ -13,7 +13,7 @@ import { onHitSustain } from "./hitModifiers";
 import type { PeriodicIncomingHit } from "./mshieldModel";
 import { serverSkillDef, serverConditionDef, SERVER_DEGEN_DAMAGE } from "./serverCombatOverrides";
 import type { CombatEntity, DamageType } from "./types";
-import { gSkill, type ConditionKey, type MonsterKey } from "./gIndexTypes";
+import { gSkill, type ConditionKey } from "./gIndexTypes";
 
 export type MonsterAbilityDef = {
   cooldown?: number;
@@ -535,7 +535,12 @@ export function collectMonsterAbilityPlayerDebuffSchedules(
     const durationMs = monsterAbilityDebuffDurationMs(G, key, def, condKey);
     if (durationMs <= 0) continue;
 
-    schedules.push({ key: condKey, cooldownMs: def.cooldown, durationMs });
+    schedules.push({
+      key: condKey,
+      cooldownMs: def.cooldown,
+      durationMs,
+      sourceAbilityKey: key,
+    });
   }
 
   return schedules;

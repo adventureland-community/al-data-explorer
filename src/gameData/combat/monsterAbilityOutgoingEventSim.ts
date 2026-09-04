@@ -10,12 +10,21 @@ import {
   collectMonsterAbilityPlayerDebuffSchedules,
   type MonsterAbilityDef,
 } from "./monsterAbilityIncoming";
+import { gSkill } from "./gIndexTypes";
 import type { CombatEntity } from "./types";
 
 export type PlayerOutgoingDebuffMultipliers = {
   frequencyMultiplier: number;
   attackMultiplier: number;
   skillBlockMultiplier: number;
+};
+
+export type MonsterAbilityOutgoingCast = {
+  key: string;
+  label: string;
+  conditionKey: string;
+  conditionLabel: string;
+  endMs: number;
 };
 
 /** Combine fully-active player outgoing debuffs at time t. */
@@ -42,7 +51,8 @@ export function activePlayerOutgoingMultipliersAt(
 }
 
 export type MonsterAbilityOutgoingEventSim = {
-  tick: (t: number) => void;
+  /** Apply due casts; returns newly applied Timeline cast markers. */
+  tick: (t: number) => MonsterAbilityOutgoingCast[];
   multipliersAt: (t: number) => PlayerOutgoingDebuffMultipliers;
   /** Active player debuff aura windows at t (for Incoming Timeline). */
   playerDebuffAurasAt: (t: number) => { key: string; label: string; endMs: number }[];
@@ -76,16 +86,29 @@ export function createMonsterAbilityOutgoingEventSim(
 
   return {
     tick(t) {
+      const applied: MonsterAbilityOutgoingCast[] = [];
       for (const schedule of schedules) {
         const next = nextCastAt.get(schedule.key) ?? 0;
         if (t < next) continue;
-        activeUntil[schedule.key] = Math.max(
-          activeUntil[schedule.key] ?? 0,
-          t + schedule.durationMs,
-        );
+        const endMs = t + schedule.durationMs;
+        activeUntil[schedule.key] = Math.max(activeUntil[schedule.key] ?? 0, endMs);
         nextCastAt.set(schedule.key, t + schedule.cooldownMs);
         castCounts[schedule.key] = (castCounts[schedule.key] ?? 0) + 1;
+        const abilityKey = schedule.sourceAbilityKey ?? schedule.key;
+        const skillName = schedule.sourceAbilityKey
+          ? gSkill(G, schedule.sourceAbilityKey)?.name
+          : undefined;
+        applied.push({
+          key: schedule.sourceAbilityKey
+            ? `mability:${schedule.sourceAbilityKey}`
+            : `mdebuff:${schedule.key}`,
+          label: skillName ?? labels.get(schedule.key) ?? abilityKey,
+          conditionKey: schedule.key,
+          conditionLabel: labels.get(schedule.key) ?? schedule.key,
+          endMs,
+        });
       }
+      return applied;
     },
     multipliersAt(t) {
       return activePlayerOutgoingMultipliersAt(G, activeUntil, t);

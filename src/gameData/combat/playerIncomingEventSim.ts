@@ -10,7 +10,14 @@ import { createPutridPlayerIncomingEventSim } from "./putridPlayerIncomingEventS
 import type { CombatEntity } from "./types";
 
 export type PlayerIncomingEventSim = {
-  tick: (t: number) => void;
+  /** Advance cooldown casts; returns newly applied monster-ability cast markers. */
+  tick: (t: number) => {
+    key: string;
+    label: string;
+    conditionKey: string;
+    conditionLabel: string;
+    endMs: number;
+  }[];
   canPlayerHit: (t: number) => boolean;
   onPlayerProcHit: (t: number) => void;
   onMonsterAttack: (t: number) => void;
@@ -53,7 +60,7 @@ export function createPlayerIncomingEventSim(
 
   return {
     tick(t) {
-      monsterAbility?.tick(t);
+      return monsterAbility?.tick(t) ?? [];
     },
     canPlayerHit(t) {
       const mult = monsterAbility?.multipliersAt(t);

@@ -396,6 +396,7 @@ describe("simulateIncomingAutoAttackTimeline recordTimeline", () => {
     const stunned = result.timelineLog!.auras.find((a) => a.key === "stunned");
     expect(stunned).toBeDefined();
     expect(stunned!.windows.length).toBeGreaterThan(0);
+    expect(result.timelineLog!.casts.some((c) => c.key === "mability:warpstomp")).toBe(true);
   });
 });
 

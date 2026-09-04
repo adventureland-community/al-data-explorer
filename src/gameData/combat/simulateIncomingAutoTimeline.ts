@@ -371,7 +371,26 @@ export function simulateIncomingAutoAttackTimeline(options: {
 
   while (t < durationMs) {
     debuffSim.tick(t);
-    playerIncomingSim?.tick(t);
+    const abilityCasts = playerIncomingSim?.tick(t) ?? [];
+    for (const cast of abilityCasts) {
+      pushTimelineEvent(casts, {
+        tMs: t,
+        kind: "skill",
+        key: cast.key,
+        label: cast.label,
+        damage: 0,
+      });
+      if (auraBook) {
+        applyTimelineAura(
+          auraBook,
+          cast.conditionKey,
+          cast.conditionLabel,
+          "player",
+          t,
+          cast.endMs,
+        );
+      }
+    }
     paintPlayerIncomingDebuffAuras(t);
 
     if (t >= nextPlayerAt) {
