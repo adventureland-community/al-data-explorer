@@ -1,0 +1,61 @@
+import { readFileSync } from "fs";
+import { join } from "path";
+
+import { collectTimedClassSkills, isDefensiveSelfBuffSkill } from "../timedSkillRotation";
+import { estimateTotalDps } from "../estimateTotalDps";
+import { monsterToCombatEntityFromG } from "../index";
+import { resolveCombatStatsFromLoadout, matrixItemAtLevel } from "../resolveCombatStats";
+import { gSkill } from "../gIndexTypes";
+
+describe("defensive self-buff Timeline skills", () => {
+  const G = JSON.parse(readFileSync(join(process.cwd(), "public/data.json"), "utf8"));
+  const warrior = { className: "warrior", ...G.classes.warrior };
+  const gear = { mainhand: matrixItemAtLevel("axe", 0) };
+  const player = resolveCombatStatsFromLoadout({
+    characterClass: warrior,
+    level: 80,
+    gear,
+    G,
+  });
+  const target = monsterToCombatEntityFromG(G, G.monsters.goo);
+
+  it("detects hardshell as a defensive self buff", () => {
+    const skill = gSkill(G, "hardshell");
+    expect(skill).toBeDefined();
+    expect(isDefensiveSelfBuffSkill(G, "hardshell", skill!)).toBe(true);
+  });
+
+  it("includes hardshell in timed class skills for warrior", () => {
+    const timed = collectTimedClassSkills(player, target, G, {
+      classKey: "warrior",
+      playerLevel: 80,
+      playerMp: player.mp,
+      playerAttackMpCost: player.mp_cost,
+      gear,
+    });
+    const hard = timed.find((s) => s.key === "hardshell");
+    expect(hard?.selfBuff).toBe(true);
+    expect(hard?.buffDurationMs).toBe(8000);
+    expect(hard?.cooldownMs).toBe(16000);
+  });
+
+  it("event Timeline paints hardshell as a player aura", () => {
+    const bd = estimateTotalDps(player, target, G, gear, {
+      classKey: "warrior",
+      playerLevel: 80,
+      mode: "event",
+      durationMs: 20_000,
+      useSkillRotation: true,
+      assumeConsumables: true,
+      playerMp: player.mp,
+      playerAttackMpCost: player.mp_cost,
+      rng: () => 0.5,
+    });
+    const aura = bd.timelineLog?.auras.find((a) => a.key === "hardshell");
+    expect(aura?.side).toBe("player");
+    expect(aura?.windows.some((w) => w.startMs === 0)).toBe(true);
+    expect(
+      bd.timelineLog?.casts.some((c) => c.key === "hardshell" || c.key === "skill:hardshell"),
+    ).toBe(true);
+  });
+});

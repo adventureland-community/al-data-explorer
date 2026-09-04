@@ -51,6 +51,27 @@ export function processTimelineSkillCasts(
       if (mpState && castMp > mpState.current) {
         continue;
       }
+      if (skill.selfBuff) {
+        skill.rollDamage(ctx.skillSource, ctx.target, FORMULATION_SKILL_HIT, ctx.rng);
+        const condKey = gSkill(ctx.G, skill.key)?.condition;
+        const durationMs = skill.buffDurationMs ?? 0;
+        if (condKey && durationMs > 0) {
+          const label =
+            ctx.G.conditions?.[condKey as keyof typeof ctx.G.conditions]?.name ??
+            skill.label ??
+            condKey;
+          applyTimelineAura(tickState.timelineAuras, condKey, label, "player", t, t + durationMs);
+        }
+        pushTimelineEvent(tickState.timelineEvents, {
+          tMs: t,
+          kind: "skill",
+          key: skill.key,
+          label: skillTimelineLabel(ctx, skill.key),
+          damage: 0,
+        });
+        tickState.nextSkillAt[skill.key] = t + skill.cooldownMs;
+        continue;
+      }
       const hpBeforeUtility = tickState.remainingHp;
       skill.rollDamage(ctx.skillSource, ctx.target, FORMULATION_SKILL_HIT, ctx.rng);
       const procTarget = targetAtHp(ctx.target, hpBeforeUtility);

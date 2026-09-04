@@ -34,7 +34,7 @@ import {
 import { hostileSkillBlockedByImmunity } from "./targetImmunity";
 import { mentalburstKillMpGain } from "./skillSustain";
 import type { CombatEntity, CombatSimOptions, DamageType } from "./types";
-import { gSkill, type ConditionKey, type SkillEntry } from "./gIndexTypes";
+import { gConditionEntry, gSkill, type ConditionKey, type SkillEntry } from "./gIndexTypes";
 
 export type TimedClassSkill = {
   key: string;
@@ -53,6 +53,10 @@ export type TimedClassSkill = {
   capDealtDamage?: (rolledDamage: number, ctx: { remainingHp: number; oneHp: boolean }) => number;
   /** Zero-damage utility cast (stomp, curse, entangle). */
   conditionOnly?: boolean;
+  /** Self defensive buff (hardshell, reflection, phaseout, shelter). */
+  selfBuff?: boolean;
+  /** Buff duration for Timeline player aura windows. */
+  buffDurationMs?: number;
   /** MP consumed per cast (utility skills). */
   castMp?: number;
 };
@@ -171,6 +175,27 @@ export function isUtilityOnlySkill(key: string, skill: SkillEntry): boolean {
   return true;
 }
 
+/**
+ * Self defensive buff skills (hardshell, reflection, phaseout, shelter).
+ * Matches Incoming formulation uptime-weighted armor/reflection buffs.
+ */
+export function isDefensiveSelfBuffSkill(G: CustomGData, key: string, skill: SkillEntry): boolean {
+  if (!skill.condition || !skill.cooldown || skill.cooldown <= 0) return false;
+  if (skill.hostile) return false;
+  if (skill.heal) return false;
+  if (skill.damage && skill.damage > 0) return false;
+  if (skill.ratio || skill.damage_multiplier) return false;
+  if (skill.toggle) return false;
+  const cond = gConditionEntry(G, skill.condition);
+  if (!cond?.buff) return false;
+  return (
+    (typeof cond.armor === "number" && cond.armor !== 0) ||
+    (typeof cond.evasion === "number" && cond.evasion !== 0) ||
+    (typeof cond.resistance === "number" && cond.resistance !== 0) ||
+    (typeof cond.reflection === "number" && cond.reflection !== 0)
+  );
+}
+
 /** Server consume_mp bills for a skill cast (cleave split / PvE G.mp without humanoid). */
 function applyTimedSkillMpCost(
   skillKey: string,
@@ -205,6 +230,7 @@ function buildUtilityTimedSkill(
   skill: SkillEntry,
   castMp: number,
   ctx: TimedSkillContext,
+  extras?: { selfBuff?: boolean; buffDurationMs?: number },
 ): TimedClassSkill {
   return {
     key,
@@ -212,6 +238,8 @@ function buildUtilityTimedSkill(
     cooldownMs: skill.cooldown!,
     procs: false,
     conditionOnly: true,
+    selfBuff: extras?.selfBuff,
+    buffDurationMs: extras?.buffDurationMs,
     castMp,
     rollDamage: (_source, _target, _mode, rng) => {
       applyTimedSkillMpCost(key, skill, ctx, rng ?? Math.random);
@@ -248,6 +276,16 @@ function skillToTimed(
     if (skill.monsters === false) return null;
     if (skill.target === "player" && skill.monsters !== true) return null;
     return buildUtilityTimedSkill(key, skill, castMp, ctx);
+  }
+
+  if (ctx.G && isDefensiveSelfBuffSkill(ctx.G, key, skill)) {
+    const cond = gConditionEntry(ctx.G, skill.condition!);
+    const buffDurationMs = skill.duration ?? cond?.duration ?? 0;
+    if (buffDurationMs <= 0) return null;
+    return buildUtilityTimedSkill(key, skill, castMp, ctx, {
+      selfBuff: true,
+      buffDurationMs,
+    });
   }
 
   const aoeMult = isRangeAoeSkill(key) ? cleaveAoeTargetMultiplier(splashTargetCount) : 1;
@@ -492,6 +530,16 @@ export function collectTimedClassSkills(
 
   for (const [key, skill] of Object.entries(G.skills) as [string, SkillEntry][]) {
     if (skill.type !== "skill") continue;
+    if (!(skill.class as readonly string[] | undefined)?.includes(classKey)) continue;
+    if (skill.level != null && skill.level > playerLevel) continue;
+    if (!isDefensiveSelfBuffSkill(G, key, skill)) continue;
+    if (skills.some((s) => s.key === key)) continue;
+    const timed = skillToTimed(key, skill, skillCtx);
+    if (timed) skills.push(timed);
+  }
+
+  for (const [key, skill] of Object.entries(G.skills) as [string, SkillEntry][]) {
+    if (skill.type !== "skill") continue;
     const hostileLike =
       skill.hostile ||
       Boolean(skill.merchant_use && ((skill.damage ?? 0) > 0 || skill.damage_multiplier));
@@ -501,6 +549,16 @@ export function collectTimedClassSkills(
     if (skill.multi || skill.max_targets) continue;
     if (!skillSlotRequirementsMet(skill, gear)) continue;
     if (hostileSkillBlockedByImmunity(G, key, target)) continue;
+    const timed = skillToTimed(key, skill, skillCtx);
+    if (timed) skills.push(timed);
+  }
+
+  for (const [key, skill] of Object.entries(G.skills) as [string, SkillEntry][]) {
+    if (skill.type !== "skill") continue;
+    if (skills.some((s) => s.key === key)) continue;
+    if (!isDefensiveSelfBuffSkill(G, key, skill)) continue;
+    if (skill.class && skill.class.length > 0) continue;
+    if (!skillSlotRequirementsMet(skill, gear)) continue;
     const timed = skillToTimed(key, skill, skillCtx);
     if (timed) skills.push(timed);
   }
