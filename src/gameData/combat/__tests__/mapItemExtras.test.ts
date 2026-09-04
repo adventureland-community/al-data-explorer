@@ -43,6 +43,7 @@ describe("resolveCombatStats map extras", () => {
       gear: {},
       G,
     });
+    expect(bare.speed ?? 0).toBeGreaterThan(G.classes.ranger.speed);
     const bareWinter = resolveCombatStatsFromLoadout({
       characterClass: ranger,
       level: 80,

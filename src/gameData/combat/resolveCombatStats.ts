@@ -144,6 +144,7 @@ export function resolveCombatStatsFromLoadout(args: {
 
   stats.frequency = (classDef.frequency as number | undefined) ?? 0;
   stats.output = (classDef.output as number | undefined) ?? 0;
+  stats.speed = (classDef.speed as number | undefined) ?? 0;
   stats.attack = 0;
   stats.a_attack = 0;
   stats.apiercing = (classDef.apiercing as number | undefined) ?? 0;

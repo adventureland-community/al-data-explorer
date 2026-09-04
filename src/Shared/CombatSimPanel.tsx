@@ -403,7 +403,12 @@ export function CombatSimPanel({
   const targetMonster = targetMonsterProp ?? internalTarget;
   const setTargetMonster = onTargetMonsterChange ?? setInternalTarget;
   const [internalMapKey, setInternalMapKey] = useState<string | undefined>(undefined);
-  const mapKey = mapKeyProp !== undefined ? mapKeyProp : internalMapKey;
+  const mapKeyControlled = onMapKeyChange != null;
+  const mapKey = mapKeyControlled
+    ? mapKeyProp
+    : mapKeyProp !== undefined
+    ? mapKeyProp
+    : internalMapKey;
   const setMapKey = onMapKeyChange ?? setInternalMapKey;
   const [internalMonsterLevel, setInternalMonsterLevel] = useState(1);
   const monsterLevel = monsterLevelProp ?? internalMonsterLevel;
