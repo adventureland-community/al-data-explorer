@@ -28,7 +28,8 @@ export function calculateAttackMpCost(args: {
     mpCost += (args.rpiercing ?? 0) / 15.0;
   }
 
-  return Math.max(1, Math.floor(mpCost));
+  // Server: max(1, mp_cost) then round() with attack/heal/range/etc.
+  return Math.max(1, Math.round(mpCost));
 }
 
 function effectiveSkillMp(skillMp: number, mpReduction: number): number {
@@ -160,7 +161,8 @@ export function resolveSimAttackMpCost(baseAttackMpCost: number, ...deltas: numb
   for (const delta of deltas) {
     cost += delta;
   }
-  return Math.max(1, Math.floor(cost));
+  // Match calculate_player_stats: max(1, …) then round.
+  return Math.max(1, Math.round(cost));
 }
 
 /** Server skill use: cleave and shadowstrike commence_attack every monster in range. */

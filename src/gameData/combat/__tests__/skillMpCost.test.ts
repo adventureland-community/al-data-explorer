@@ -92,10 +92,31 @@ describe("skill MP costs", () => {
     );
   });
 
-  it("resolveSimAttackMpCost applies buff deltas and floors at 1", () => {
+  it("resolveSimAttackMpCost applies buff deltas and rounds at 1", () => {
     expect(resolveSimAttackMpCost(50, -200)).toBe(1);
     expect(resolveSimAttackMpCost(250, -200)).toBe(50);
     expect(resolveSimAttackMpCost(100, -20, -10)).toBe(70);
+    expect(resolveSimAttackMpCost(10, 0.6)).toBe(11);
+  });
+
+  it("calculateAttackMpCost rounds like calculate_player_stats (not floor)", () => {
+    // level 1, base 8 → 8 + 1*(8/10) = 8.8 → round 9 (floor would be 8)
+    expect(
+      calculateAttackMpCost({
+        level: 1,
+        baseMpCost: 8,
+        damageType: "physical",
+      }),
+    ).toBe(9);
+    // piercing 9 at level 80 base 1: 1 + 80*0.1 + 9/15 = 9.6 → round 10
+    expect(
+      calculateAttackMpCost({
+        level: 80,
+        baseMpCost: 1,
+        apiercing: 9,
+        damageType: "physical",
+      }),
+    ).toBe(10);
   });
 
   it("resolveCombatStats exposes attack mp_cost for warriors", () => {
