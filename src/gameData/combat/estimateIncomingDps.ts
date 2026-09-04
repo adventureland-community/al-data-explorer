@@ -13,7 +13,7 @@ import {
 } from "./monsterIncomingDebuffEventSim";
 import { createPlayerIncomingEventSim } from "./playerIncomingEventSim";
 import { simulateIncomingAutoAttackTimeline } from "./simulateIncomingAutoTimeline";
-import { outgoingReflectionHitFrequency, buildSustainLines } from "./hitModifiers";
+import { outgoingReflectionHitFrequency, buildSustainLines, onHitSustain } from "./hitModifiers";
 import { incomingProccingHitFrequency } from "./incomingHitFrequency";
 import { buildOutgoingCombatRiskLines } from "./outgoingCombatRiskLines";
 import {
@@ -38,6 +38,7 @@ import {
   simulateMshieldIncomingTimeline,
 } from "./mshieldModel";
 import {
+  effectivePotionRestore,
   potionSustainLines,
   potionDefByKey,
   potionRestorePerSecond,
@@ -373,7 +374,61 @@ export function estimateIncomingDps(
             poisoned: earlyPotionConfig.poisoned,
           })
         : 0;
+    const earlyHpPotionDef =
+      earlyPotionConfig.enabled && earlyPotionConfig.hpPotion
+        ? potionDefByKey(simG, earlyPotionConfig.hpPotion)
+        : null;
     const playerMpForLog = options.playerMp ?? (player as { mp?: number }).mp ?? 0;
+    const playerLevelForLog = options.playerLevel ?? 80;
+    const timelineHeals: {
+      key: string;
+      label: string;
+      damage: number;
+      intervalMs: number;
+    }[] = [];
+    if (options.useSkillRotation && options.classKey === "paladin") {
+      const selfheal = estimateSelfhealHpPerSecond(simG, playerLevelForLog, effectivePlayer, {
+        targetPoisoned: earlyPotionConfig.poisoned,
+        mpRegenPerSec: earlyMpRegen,
+      });
+      if (selfheal && selfheal.castsPerSecond > 0) {
+        timelineHeals.push({
+          key: "selfheal",
+          label: simG.skills?.selfheal?.name ?? "Heal",
+          damage: selfheal.perCast,
+          intervalMs: 1000 / selfheal.castsPerSecond,
+        });
+      }
+    }
+    if (options.useSkillRotation && options.classKey === "priest") {
+      const partyheal = estimatePartyhealHpPerSecond(simG, playerLevelForLog, effectivePlayer, {
+        targetPoisoned: earlyPotionConfig.poisoned,
+        mpRegenPerSec: earlyMpRegen,
+      });
+      if (partyheal && partyheal.castsPerSecond > 0) {
+        timelineHeals.push({
+          key: "partyheal",
+          label: simG.skills?.partyheal?.name ?? "Party Heal",
+          damage: partyheal.perCast,
+          intervalMs: 1000 / partyheal.castsPerSecond,
+        });
+      }
+    }
+    const timelineHpPotions =
+      earlyHpPotionDef != null
+        ? [
+            {
+              key: `potion:${earlyHpPotionDef.key}`,
+              label: earlyHpPotionDef.label ?? earlyHpPotionDef.key,
+              damage: effectivePotionRestore(earlyHpPotionDef, simG, earlyPotionConfig.poisoned),
+              intervalMs: earlyHpPotionDef.cooldownMs,
+            },
+          ]
+        : [];
+    const lifestealPerHit =
+      (effectivePlayer.lifesteal ?? 0) > 0 && playerOutgoingHit > 0
+        ? onHitSustain(effectivePlayer, playerOutgoingHit, monster.hp).lifestealHp
+        : 0;
     const timeline = simulateIncomingAutoAttackTimeline({
       durationMs: options.durationMs ?? INCOMING_EVENT_SIM_MS,
       hitDamage,
@@ -401,12 +456,15 @@ export function estimateIncomingDps(
                     intervalMs: h.intervalMs,
                   };
                 }),
+              heals: timelineHeals,
+              hpPotions: timelineHpPotions,
+              lifestealPerHit: lifestealPerHit > 0 ? lifestealPerHit : undefined,
               auraSeeds,
               mshield:
                 mshieldForLog && playerMpForLog > 0
                   ? {
                       playerMp: playerMpForLog,
-                      playerLevel: options.playerLevel ?? 80,
+                      playerLevel: playerLevelForLog,
                       mpRegenPerSec: earlyMpRegen,
                       label: simG.conditions?.mshield?.name ?? "Mana Shield",
                     }

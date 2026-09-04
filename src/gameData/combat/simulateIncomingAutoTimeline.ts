@@ -39,6 +39,12 @@ export type IncomingTimelineRecordOptions = {
   playerHp: number;
   /** Monster ability hits interleaved with autos (formulation schedules). */
   abilityHits?: IncomingTimelineAbilityHit[];
+  /** Timed heals (selfheal / partyheal) restoring Hero HP. */
+  heals?: IncomingTimelineAbilityHit[];
+  /** HP potion ticks restoring Hero HP. */
+  hpPotions?: IncomingTimelineAbilityHit[];
+  /** Lifesteal HP restored on each successful player hit. */
+  lifestealPerHit?: number;
   /** Debuff/buff bars (typically full-fight for Incoming formulation auras). */
   auraSeeds?: IncomingTimelineAuraSeed[];
   /** Absorb incoming through Mana Shield (MP drain + MP resource row). */
@@ -127,6 +133,34 @@ export function simulateIncomingAutoAttackTimeline(options: {
       ? Math.min(...abilityRows.map((r) => r.nextAt))
       : Number.POSITIVE_INFINITY;
 
+  const healRows =
+    recordTimeline?.heals
+      ?.filter((h) => h.damage > 0 && h.intervalMs > 0)
+      .map((h) => ({
+        key: h.key,
+        label: h.label,
+        damage: h.damage,
+        intervalMs: h.intervalMs,
+        nextAt: 0,
+      })) ?? [];
+  const hpPotionRows =
+    recordTimeline?.hpPotions
+      ?.filter((h) => h.damage > 0 && h.intervalMs > 0)
+      .map((h) => ({
+        key: h.key,
+        label: h.label,
+        damage: h.damage,
+        intervalMs: h.intervalMs,
+        nextAt: 0,
+      })) ?? [];
+  const lifestealPerHit = recordTimeline?.lifestealPerHit ?? 0;
+  let nextHealAt =
+    healRows.length > 0 ? Math.min(...healRows.map((r) => r.nextAt)) : Number.POSITIVE_INFINITY;
+  let nextHpPotionAt =
+    hpPotionRows.length > 0
+      ? Math.min(...hpPotionRows.map((r) => r.nextAt))
+      : Number.POSITIVE_INFINITY;
+
   const samplePoisoned = (toMs: number) => {
     playerIncomingSim?.accumulatePoisonedMs(prevT, toMs);
     prevT = toMs;
@@ -173,6 +207,16 @@ export function simulateIncomingAutoAttackTimeline(options: {
     }
   };
 
+  const applyHeroHeal = (atMs: number, amount: number, auraKey?: string, auraLabel?: string) => {
+    if (!recordTimeline || !(amount > 0) || deathAtMs != null) return;
+    if (heroHp >= heroHpMax) return;
+    heroHp = Math.min(heroHpMax, heroHp + amount);
+    sampleHeroHp(atMs);
+    if (auraBook && auraKey) {
+      applyTimelineAura(auraBook, auraKey, auraLabel ?? auraKey, "player", atMs, atMs + 400);
+    }
+  };
+
   if (playerHpSamples) sampleHeroHp(0);
   if (mpSamples) sampleMp(0);
 
@@ -184,6 +228,9 @@ export function simulateIncomingAutoAttackTimeline(options: {
       if (playerIncomingSim?.canPlayerHit(t) ?? true) {
         debuffSim.onPlayerHit(t, playerHitDamage, targetHp);
         playerIncomingSim?.onPlayerProcHit(t);
+        if (lifestealPerHit > 0) {
+          applyHeroHeal(t, lifestealPerHit, "lifesteal", "Lifesteal");
+        }
         const lethal = targetHp != null && playerHitDamage >= targetHp;
         if (
           !lethal &&
@@ -248,7 +295,52 @@ export function simulateIncomingAutoAttackTimeline(options: {
       }
     }
 
-    const nextEvent = Math.min(nextMonsterAt, nextPlayerAt, nextAbilityAt, durationMs);
+    if (t >= nextHealAt && healRows.length > 0) {
+      for (const row of healRows) {
+        if (row.nextAt !== t) continue;
+        applyHeroHeal(t, row.damage, `skill:${row.key}`, row.label);
+        pushTimelineEvent(casts, {
+          tMs: t,
+          kind: "skill",
+          key: row.key,
+          label: row.label,
+          damage: 0,
+        });
+        row.nextAt = t + row.intervalMs;
+      }
+      nextHealAt = Number.POSITIVE_INFINITY;
+      for (const row of healRows) {
+        if (row.nextAt < nextHealAt) nextHealAt = row.nextAt;
+      }
+    }
+
+    if (t >= nextHpPotionAt && hpPotionRows.length > 0) {
+      for (const row of hpPotionRows) {
+        if (row.nextAt !== t) continue;
+        applyHeroHeal(t, row.damage, row.key, row.label);
+        pushTimelineEvent(casts, {
+          tMs: t,
+          kind: "skill",
+          key: row.key,
+          label: row.label,
+          damage: 0,
+        });
+        row.nextAt = t + row.intervalMs;
+      }
+      nextHpPotionAt = Number.POSITIVE_INFINITY;
+      for (const row of hpPotionRows) {
+        if (row.nextAt < nextHpPotionAt) nextHpPotionAt = row.nextAt;
+      }
+    }
+
+    const nextEvent = Math.min(
+      nextMonsterAt,
+      nextPlayerAt,
+      nextAbilityAt,
+      nextHealAt,
+      nextHpPotionAt,
+      durationMs,
+    );
     samplePoisoned(nextEvent);
     if (mshieldOpts) applyMpRegen(nextEvent);
     t = nextEvent;

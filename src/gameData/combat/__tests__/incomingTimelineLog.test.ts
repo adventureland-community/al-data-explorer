@@ -91,6 +91,40 @@ describe("simulateIncomingAutoAttackTimeline recordTimeline", () => {
       .samples.slice(-1)[0]!.value;
     expect(mpLast).toBeLessThan(800);
   });
+
+  it("restores Hero HP from heal casts and lifesteal", () => {
+    const bare = simulateIncomingAutoAttackTimeline({
+      durationMs: 5000,
+      hitDamage: 80,
+      baseFrequency: 1,
+      playerHitFrequency: 1,
+      debuffSim: createNoopMonsterIncomingDebuffEventSim(),
+      playerHitDamage: 50,
+      recordTimeline: { playerHp: 400 },
+    });
+    const sustained = simulateIncomingAutoAttackTimeline({
+      durationMs: 5000,
+      hitDamage: 80,
+      baseFrequency: 1,
+      playerHitFrequency: 1,
+      debuffSim: createNoopMonsterIncomingDebuffEventSim(),
+      playerHitDamage: 50,
+      recordTimeline: {
+        playerHp: 400,
+        heals: [{ key: "selfheal", label: "Heal", damage: 200, intervalMs: 2000 }],
+        lifestealPerHit: 20,
+      },
+    });
+
+    const hpBare = bare
+      .timelineLog!.resources.find((r) => r.key === "player_hp")!
+      .samples.slice(-1)[0]!.value;
+    const hpSustained = sustained
+      .timelineLog!.resources.find((r) => r.key === "player_hp")!
+      .samples.slice(-1)[0]!.value;
+    expect(hpSustained).toBeGreaterThan(hpBare);
+    expect(sustained.timelineLog!.casts.some((c) => c.key === "selfheal")).toBe(true);
+  });
 });
 
 describe("estimateIncomingDps timelineLog", () => {
