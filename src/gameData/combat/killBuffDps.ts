@@ -1,6 +1,8 @@
-import { CustomGData } from "../../GDataContext";
+import type { CustomGData } from "../../GDataContext";
 import { estimateHitDamage, type HitDamageTarget } from "./estimateHitDamage";
 import { gFrequencyToAps } from "./gConditions";
+import type { PlayerAuraResolveContext } from "./incomingPlayerModifiers";
+import { resolveCombatStatsFromLoadout } from "./resolveCombatStats";
 import { resolveSkillCastMpCost } from "./skillMpCost";
 import { resolvePurifyStripCount, type PurifyStripResolveOptions } from "./purifyStrip";
 import type { ClassBuffUplift } from "./classBuffDps";
@@ -32,6 +34,44 @@ function purifyDamagePerCast(
   ).damage;
 }
 
+/** Loadout context to resolve purifier str+output into attack (calculate_player_stats). */
+export type KillBuffResolveContext = PlayerAuraResolveContext;
+
+/**
+ * Attack multiplier while kill_buff is fully active (str + output via full loadout resolve).
+ * Falls back to output-only when no gear context is available.
+ */
+export function killBuffAttackMultWhenActive(
+  G: CustomGData,
+  conditionKey: string,
+  baseOutput: number,
+  outputAdd: number,
+  resolveContext?: KillBuffResolveContext,
+): number {
+  if (resolveContext) {
+    const base = resolveCombatStatsFromLoadout({
+      characterClass: resolveContext.characterClass,
+      level: resolveContext.level,
+      gear: resolveContext.gear,
+      G,
+    });
+    const buffed = resolveCombatStatsFromLoadout({
+      characterClass: resolveContext.characterClass,
+      level: resolveContext.level,
+      gear: resolveContext.gear,
+      G,
+      playerConditions: [conditionKey],
+    });
+    if ((base.attack ?? 0) > 0) {
+      return (buffed.attack ?? 0) / (base.attack ?? 1);
+    }
+  }
+  if (outputAdd > 0 && baseOutput > 0) {
+    return 1 + outputAdd / baseOutput;
+  }
+  return 1;
+}
+
 export type KillBuffOnKillConfig = {
   skillKey: string;
   conditionKey: string;
@@ -43,6 +83,13 @@ export type KillBuffOnKillConfig = {
   /** APS bonus while buff is up (`apply_stats` ÷100). */
   frequencyBonus: number;
   outputAdd: number;
+  /** G.conditions.str while buff is up (display). */
+  strAdd: number;
+  /**
+   * Full active attack ratio vs bare loadout (str + output via calculate_player_stats).
+   * Event sim applies this live; formulation blends by uptime.
+   */
+  attackMultWhenActive: number;
 };
 
 /** Paladin purify → purifier when the skill is available in rotation. */
@@ -50,6 +97,7 @@ export function purifyKillBuffConfig(
   G: CustomGData,
   classKey: string | undefined,
   playerLevel: number,
+  resolveContext?: KillBuffResolveContext,
 ): KillBuffOnKillConfig | null {
   if (classKey !== "paladin") return null;
   const skill = gSkill(G, "purify");
@@ -58,6 +106,10 @@ export function purifyKillBuffConfig(
   const cond = gConditionEntry(G, skill.kill_buff);
   if (!cond?.buff) return null;
   const frequencyG = typeof cond.frequency === "number" ? cond.frequency : 0;
+  const outputAdd = typeof cond.output === "number" ? cond.output : 0;
+  const strAdd = typeof cond.str === "number" ? cond.str : 0;
+  const baseOutput =
+    (G.classes?.[classKey as "paladin"] as { output?: number } | undefined)?.output ?? 100;
   return {
     skillKey: "purify",
     conditionKey: skill.kill_buff,
@@ -66,7 +118,15 @@ export function purifyKillBuffConfig(
     cooldownMs: skill.cooldown,
     frequencyG,
     frequencyBonus: gFrequencyToAps(frequencyG),
-    outputAdd: typeof cond.output === "number" ? cond.output : 0,
+    outputAdd,
+    strAdd,
+    attackMultWhenActive: killBuffAttackMultWhenActive(
+      G,
+      skill.kill_buff,
+      baseOutput,
+      outputAdd,
+      resolveContext,
+    ),
   };
 }
 
@@ -80,7 +140,7 @@ export function killBuffAbilityLines(args: {
   baseOutput: number;
   detailSuffix: string;
 }): KillBuffAbilityLine[] {
-  const { config, uptime, hitDamage, autoAttackDps, baseOutput, detailSuffix } = args;
+  const { config, uptime, hitDamage, autoAttackDps, detailSuffix } = args;
   if (uptime <= 0) return [];
   const lines: KillBuffAbilityLine[] = [];
   if (config.frequencyBonus > 0 && hitDamage > 0) {
@@ -97,15 +157,22 @@ export function killBuffAbilityLines(args: {
       });
     }
   }
-  if (config.outputAdd > 0 && baseOutput > 0 && autoAttackDps > 0) {
-    const mult = 1 + (config.outputAdd / baseOutput) * uptime;
-    const dps = autoAttackDps * (mult - 1);
+  if (config.attackMultWhenActive > 1 && autoAttackDps > 0) {
+    const sustainedMult = 1 + (config.attackMultWhenActive - 1) * uptime;
+    const dps = autoAttackDps * (sustainedMult - 1);
     if (dps > 0) {
+      const parts: string[] = [];
+      if (config.strAdd !== 0) parts.push(`${config.strAdd > 0 ? "+" : ""}${config.strAdd} str`);
+      if (config.outputAdd !== 0) {
+        parts.push(`${config.outputAdd > 0 ? "+" : ""}${config.outputAdd} output`);
+      }
+      const effect =
+        parts.length > 0 ? parts.join(" · ") : `×${config.attackMultWhenActive.toFixed(3)} attack`;
       lines.push({
-        key: `killbuff:${config.conditionKey}:output`,
-        label: `${config.label} output`,
+        key: `killbuff:${config.conditionKey}:attack`,
+        label: `${config.label} attack`,
         dps,
-        detail: `+${config.outputAdd} output · ${(uptime * 100).toFixed(0)}% uptime${detailSuffix}`,
+        detail: `${effect} · ${(uptime * 100).toFixed(0)}% uptime${detailSuffix}`,
       });
     }
   }
@@ -131,6 +198,7 @@ export function estimateKillBuffUplift(
     hitDamage: number;
     simOptions?: CombatSimOptions;
     target: HitDamageTarget;
+    resolveContext?: KillBuffResolveContext;
   },
 ): ClassBuffUplift {
   const empty: ClassBuffUplift = {
@@ -144,7 +212,12 @@ export function estimateKillBuffUplift(
   };
   if (!options.useSkillRotation || options.classKey !== "paladin") return empty;
 
-  const config = purifyKillBuffConfig(G, options.classKey, options.playerLevel);
+  const config = purifyKillBuffConfig(
+    G,
+    options.classKey,
+    options.playerLevel,
+    options.resolveContext,
+  );
   if (!config) return empty;
 
   const skill = gSkill(G, config.skillKey);
@@ -178,8 +251,8 @@ export function estimateKillBuffUplift(
   if (config.frequencyBonus > 0) {
     frequencyBonus = config.frequencyBonus * uptime;
   }
-  if (config.outputAdd > 0 && options.baseOutput > 0) {
-    attackMultiplier = 1 + (config.outputAdd / options.baseOutput) * uptime;
+  if (config.attackMultWhenActive > 1) {
+    attackMultiplier = 1 + (config.attackMultWhenActive - 1) * uptime;
   }
 
   const detailSuffix = ` on purify kill (${(config.durationMs / 1000).toFixed(0)}s / ${(

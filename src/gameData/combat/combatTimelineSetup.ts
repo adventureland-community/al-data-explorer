@@ -158,7 +158,12 @@ export function buildCombatTimelineRun(
       : effectiveAttackMpCost;
 
   const purifyKillBuff = skillRotationOn
-    ? purifyKillBuffConfig(G, rotationClassKey, rotationOptions!.playerLevel ?? 80)
+    ? purifyKillBuffConfig(
+        G,
+        rotationClassKey,
+        rotationOptions!.playerLevel ?? 80,
+        options?.playerAuraResolveContext,
+      )
     : null;
   const killBuffEvent = createKillBuffEventState(purifyKillBuff, classBaseOutput);
 

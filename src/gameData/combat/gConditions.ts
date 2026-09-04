@@ -39,6 +39,12 @@ export type GConditionEntry = {
   evasion?: number;
   resistance?: number;
   range?: number;
+  /** Primary attributes applied via apply_stats (purifier str, weakness dex/str, …). */
+  str?: number;
+  dex?: number;
+  int?: number;
+  vit?: number;
+  for?: number;
   courage?: number;
   mcourage?: number;
   pcourage?: number;

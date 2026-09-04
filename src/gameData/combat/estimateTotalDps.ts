@@ -497,6 +497,7 @@ export function estimateTotalDps(
       hitDamage,
       simOptions: options,
       target: effectiveTarget,
+      resolveContext: options?.playerAuraResolveContext,
     });
     if (killBuff.frequencyBonus > 0) {
       freq += killBuff.frequencyBonus;

@@ -33,8 +33,8 @@ export function createKillBuffEventState(
 
   return {
     outputMult(t) {
-      if (!config || !isActive(t) || config.outputAdd <= 0) return 1;
-      return 1 + config.outputAdd / classBaseOutput;
+      if (!config || !isActive(t) || config.attackMultWhenActive <= 1) return 1;
+      return config.attackMultWhenActive;
     },
     freqBonus(t) {
       if (!config || !isActive(t)) return 0;
