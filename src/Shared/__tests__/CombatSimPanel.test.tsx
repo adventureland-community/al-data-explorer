@@ -110,6 +110,8 @@ describe("CombatSimPanel incoming debuffs", () => {
       "aria-pressed",
       "true",
     );
+    fireEvent.click(screen.getByRole("tab", { name: /^Sustain$/i }));
+    expect(screen.getByText(/Mana Shield drain/i)).toBeInTheDocument();
   });
 
   it("mana shield checkbox can disable paladin auto shield", () => {

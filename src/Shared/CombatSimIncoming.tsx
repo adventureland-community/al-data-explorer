@@ -2,17 +2,19 @@ import { Box, Stack, Tab, Tabs, Typography } from "@mui/material";
 import { useMemo, useState } from "react";
 
 import type { IncomingDpsBreakdown } from "../gameData/combat/estimateIncomingDps";
-import { gConditionSkin } from "../gameData/combat/combatSimSettingsSkins";
+import { gConditionSkin, resolveResultsRowSkin } from "../gameData/combat/combatSimSettingsSkins";
 import type { CustomGData } from "../GDataContext";
+import { SkinImage } from "../ItemImage";
 import { CombatSimIconToggle, CombatSimSkinOrGlyph } from "./CombatSimIconToggle";
 import { CombatSimMetricsTable } from "./CombatSimMetricsTable";
 
-type IncomingTabId = "damage" | "defense" | "debuffs" | "risk" | "skipped";
+type IncomingTabId = "damage" | "defense" | "debuffs" | "sustain" | "risk" | "skipped";
 
 const INCOMING_TABS: { id: IncomingTabId; label: string }[] = [
   { id: "damage", label: "Damage" },
   { id: "defense", label: "Defense" },
   { id: "debuffs", label: "Debuffs" },
+  { id: "sustain", label: "Sustain" },
   { id: "risk", label: "Risk" },
 ];
 
@@ -23,9 +25,33 @@ type DamageRow = {
   detail?: string;
 };
 
+function IncomingRowLabel({
+  G,
+  rowKey,
+  label,
+}: {
+  G?: CustomGData;
+  rowKey: string;
+  label: string;
+}) {
+  const skin = G ? resolveResultsRowSkin(G, rowKey) : undefined;
+  return (
+    <Box sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0 }}>
+      {skin ? (
+        <Box sx={{ flexShrink: 0, lineHeight: 0 }}>
+          <SkinImage skin={skin} size={28} alt="" />
+        </Box>
+      ) : null}
+      <Typography variant="body2" noWrap title={label}>
+        {label}
+      </Typography>
+    </Box>
+  );
+}
+
 /**
  * Incoming fight readout — WowSims-shaped tabs matching Results density:
- * Damage share, Defense, Debuffs, Risk (plus Not modeled when needed).
+ * Damage share, Defense, Debuffs, Sustain, Risk (plus Not modeled when needed).
  */
 export function CombatSimIncoming({
   G,
@@ -124,6 +150,7 @@ export function CombatSimIncoming({
   }
 
   const debuffs = incoming.debuffLines ?? [];
+  const sustains = incoming.sustainLines ?? [];
   const risks = incoming.riskLines ?? [];
   const mshieldSkin = G ? gConditionSkin(G, "mshield") : undefined;
 
@@ -193,7 +220,7 @@ export function CombatSimIncoming({
                 return (
                   <tr key={row.key}>
                     <td>
-                      <Typography variant="body2">{row.label}</Typography>
+                      <IncomingRowLabel G={G} rowKey={row.key} label={row.label} />
                     </td>
                     <td className="num">{pct.toFixed(1)}%</td>
                     <td className="num accent">{row.dps.toFixed(1)}</td>
@@ -229,11 +256,10 @@ export function CombatSimIncoming({
                     >
                       <Typography
                         variant="body2"
-                        sx={{ width: 120, flexShrink: 0 }}
-                        noWrap
-                        title={row.label}
+                        sx={{ width: 140, flexShrink: 0, minWidth: 0 }}
+                        component="div"
                       >
-                        {row.label}
+                        <IncomingRowLabel G={G} rowKey={row.key} label={row.label} />
                       </Typography>
                       <Box
                         sx={{
@@ -316,11 +342,35 @@ export function CombatSimIncoming({
             {debuffs.map((line) => (
               <tr key={line.key}>
                 <td>
-                  <Typography variant="body2">{line.label}</Typography>
+                  <IncomingRowLabel G={G} rowKey={line.key} label={line.label} />
                 </td>
                 <td>
                   <Typography variant="caption" color="text.secondary" title={line.detail}>
                     {line.detail || "—"}
+                  </Typography>
+                </td>
+              </tr>
+            ))}
+          </CombatSimMetricsTable>
+        )}
+
+        {activeTab === "sustain" && (
+          <CombatSimMetricsTable
+            headers={["Name", "Per second", "Detail"]}
+            empty="No sustain lines (lifesteal, mana shield absorb, potions…)."
+            rowCount={sustains.length}
+          >
+            {sustains.map((line) => (
+              <tr key={line.key}>
+                <td>
+                  <IncomingRowLabel G={G} rowKey={line.key} label={line.label} />
+                </td>
+                <td className="num">
+                  {`${line.perSecond >= 0 ? "+" : ""}${line.perSecond.toFixed(1)}/s`}
+                </td>
+                <td>
+                  <Typography variant="caption" color="text.secondary" title={line.detail}>
+                    {line.detail}
                   </Typography>
                 </td>
               </tr>
@@ -337,7 +387,7 @@ export function CombatSimIncoming({
             {risks.map((line) => (
               <tr key={line.key}>
                 <td>
-                  <Typography variant="body2">{line.label}</Typography>
+                  <IncomingRowLabel G={G} rowKey={line.key} label={line.label} />
                 </td>
                 <td className="num">
                   {line.key === "goldsteal"
