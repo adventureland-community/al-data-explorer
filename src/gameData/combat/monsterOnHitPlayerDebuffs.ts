@@ -124,10 +124,15 @@ export function applyPutridOnProcHit(
   state: PutridOnHitState,
   t: number,
   debuffProcCounts?: Record<string, number>,
+  targetResist?: ConditionResistStats,
 ): void {
   // Server always applies both when target.a.putrid exists (see collectMonsterOnHitPlayerConditionKeys).
-  state.poisonedUntil = Math.max(state.poisonedUntil, t + conditionDurationMs(G, "poisoned"));
-  state.cursedUntil = Math.max(state.cursedUntil, t + conditionDurationMs(G, "cursed"));
+  const poisonMs =
+    conditionDurationMs(G, "poisoned") * conditionDurationResistScale(G, "poisoned", targetResist);
+  const curseMs =
+    conditionDurationMs(G, "cursed") * conditionDurationResistScale(G, "cursed", targetResist);
+  state.poisonedUntil = Math.max(state.poisonedUntil, t + poisonMs);
+  state.cursedUntil = Math.max(state.cursedUntil, t + curseMs);
   if (debuffProcCounts) {
     debuffProcCounts.poisoned = (debuffProcCounts.poisoned ?? 0) + 1;
     debuffProcCounts.cursed = (debuffProcCounts.cursed ?? 0) + 1;
@@ -153,8 +158,11 @@ export function applyPoisonousMonsterHit(
   state: PoisonousAttackState,
   t: number,
   hitCounts?: Record<string, number>,
+  targetResist?: ConditionResistStats,
 ): void {
-  state.poisonedUntil = Math.max(state.poisonedUntil, t + conditionDurationMs(G, "poisoned"));
+  const poisonMs =
+    conditionDurationMs(G, "poisoned") * conditionDurationResistScale(G, "poisoned", targetResist);
+  state.poisonedUntil = Math.max(state.poisonedUntil, t + poisonMs);
   if (hitCounts) {
     hitCounts.poisoned = (hitCounts.poisoned ?? 0) + 1;
   }

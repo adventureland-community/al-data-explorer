@@ -324,6 +324,52 @@ describe("simulateIncomingAutoAttackTimeline recordTimeline", () => {
     expect(poisoned!.windows[0]!.endMs).toBeGreaterThan(poisoned!.windows[0]!.startMs);
   });
 
+  it("shortens poisonous aura duration with player pnresistance", () => {
+    const G = loadCombatTestG();
+    const poisonDuration = G.conditions.poisoned?.duration ?? 5000;
+    const plain = createPlayerIncomingEventSim(G, {
+      targetMonsterKey: "bscorpion",
+      player: { pnresistance: 0 },
+    });
+    const resisted = createPlayerIncomingEventSim(G, {
+      targetMonsterKey: "bscorpion",
+      player: { pnresistance: 50 },
+    });
+    expect(plain).not.toBeNull();
+    expect(resisted).not.toBeNull();
+
+    const plainLog = simulateIncomingAutoAttackTimeline({
+      durationMs: 12_000,
+      hitDamage: 20,
+      baseFrequency: 0.05,
+      playerHitFrequency: 0,
+      debuffSim: createNoopMonsterIncomingDebuffEventSim(),
+      playerIncomingSim: plain!,
+      playerHitDamage: 0,
+      recordTimeline: { playerHp: 2000 },
+    });
+    const resistLog = simulateIncomingAutoAttackTimeline({
+      durationMs: 12_000,
+      hitDamage: 20,
+      baseFrequency: 0.05,
+      playerHitFrequency: 0,
+      debuffSim: createNoopMonsterIncomingDebuffEventSim(),
+      playerIncomingSim: resisted!,
+      playerHitDamage: 0,
+      recordTimeline: { playerHp: 2000 },
+    });
+
+    const plainAura = plainLog.timelineLog!.auras.find((a) => a.key === "poisoned");
+    const resistAura = resistLog.timelineLog!.auras.find((a) => a.key === "poisoned");
+    expect(plainAura).toBeDefined();
+    expect(resistAura).toBeDefined();
+    const plainSpan = plainAura!.windows[0]!.endMs - plainAura!.windows[0]!.startMs;
+    const resistSpan = resistAura!.windows[0]!.endMs - resistAura!.windows[0]!.startMs;
+    expect(plainSpan).toBeCloseTo(poisonDuration, 0);
+    expect(resistSpan).toBeCloseTo(poisonDuration * 0.5, 0);
+    expect(resistSpan).toBeLessThan(plainSpan);
+  });
+
   it("paints poisoned and cursed auras from putrid proc hits", () => {
     const G = loadCombatTestG();
     const playerIncomingSim = createPlayerIncomingEventSim(G, {

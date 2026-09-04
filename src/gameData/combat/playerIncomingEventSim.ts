@@ -1,5 +1,6 @@
 import type { CustomGData } from "../../GDataContext";
 import type { HitDamageTarget } from "./estimateHitDamage";
+import type { ConditionResistStats } from "./gConditions";
 import {
   createMonsterAbilityOutgoingEventSim,
   type MonsterAbilityOutgoingEventSim,
@@ -38,7 +39,7 @@ type PlayerIncomingEventSimContext = {
   targetMonsterKey?: string;
   monsterAbilities?: Record<string, MonsterAbilityDef>;
   monster?: CombatEntity;
-  player?: HitDamageTarget & { hp?: number };
+  player?: HitDamageTarget & ConditionResistStats & { hp?: number };
 };
 
 /**
@@ -49,12 +50,18 @@ export function createPlayerIncomingEventSim(
   G: CustomGData,
   context: PlayerIncomingEventSimContext,
 ): PlayerIncomingEventSim | null {
+  const playerResist = context.player;
   const putrid = createPutridPlayerIncomingEventSim(
     G,
     context.targetMonsterKey,
     context.monsterAbilities,
+    playerResist,
   );
-  const poisonous = createPoisonousPlayerIncomingEventSim(G, context.targetMonsterKey);
+  const poisonous = createPoisonousPlayerIncomingEventSim(
+    G,
+    context.targetMonsterKey,
+    playerResist,
+  );
   const monsterAbility: MonsterAbilityOutgoingEventSim | null =
     createMonsterAbilityOutgoingEventSim(G, context.monsterAbilities, {
       monster: context.monster,
