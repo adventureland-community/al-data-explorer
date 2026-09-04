@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import {
   Box,
+  Chip,
   LinearProgress,
   Stack,
   Tab,
@@ -26,6 +27,7 @@ import {
   buildDebuffRows,
   buildLogRows,
   buildResourceRows,
+  FIGHT_LOG_ROW_CAP,
 } from "./combatSimResultsModel";
 
 function ResultsRowLabel({
@@ -160,6 +162,7 @@ export function CombatSimResults({
 }) {
   const [tab, setTab] = useState<ResultsTabId>("damage");
   const [logFilter, setLogFilter] = useState("");
+  const [logSection, setLogSection] = useState<"all" | "Cast" | "Miss" | "Aura">("all");
 
   const damageRows = useMemo(() => buildDamageRows(breakdown), [breakdown]);
   const buffRows = useMemo(() => buildBuffRows(breakdown), [breakdown]);
@@ -167,14 +170,18 @@ export function CombatSimResults({
   const castRows = useMemo(() => buildCastRows(breakdown), [breakdown]);
   const resourceRows = useMemo(() => buildResourceRows(breakdown), [breakdown]);
   const logRows = useMemo(() => buildLogRows(breakdown), [breakdown]);
+  const fightLogMode = logRows.some((row) => row.tMs != null);
 
   const filteredLog = useMemo(() => {
     const q = logFilter.trim().toLowerCase();
-    if (!q) return logRows;
-    return logRows.filter((row) =>
-      `${row.section} ${row.label} ${row.value} ${row.detail}`.toLowerCase().includes(q),
-    );
-  }, [logRows, logFilter]);
+    return logRows.filter((row) => {
+      if (fightLogMode && logSection !== "all" && row.section !== logSection) return false;
+      if (!q) return true;
+      return `${row.time} ${row.section} ${row.label} ${row.value} ${row.detail}`
+        .toLowerCase()
+        .includes(q);
+    });
+  }, [logRows, logFilter, logSection, fightLogMode]);
 
   const maxDps = damageRows[0]?.dps ?? breakdown.totalDps;
 
@@ -246,40 +253,65 @@ export function CombatSimResults({
                 Damage share
               </Typography>
               <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 1 }}>
-                Relative contribution by source for this estimate (tallest bar = highest DPS).
+                Relative contribution by source (bar length = DPS share of the top line).
               </Typography>
-              <Box
-                sx={{
-                  display: "flex",
-                  alignItems: "flex-end",
-                  gap: 0.5,
-                  height: 96,
-                  px: 0.5,
-                  border: 1,
-                  borderColor: "divider",
-                  borderRadius: 1,
-                  bgcolor: "background.paper",
-                }}
-              >
-                {damageRows.map((row, i) => {
-                  const h = maxDps > 0 ? (row.dps / maxDps) * 100 : 0;
-                  const inBand = row.pct >= 5 && row.pct <= 60;
+              <Stack spacing={0.75}>
+                {damageRows.map((row) => {
+                  const widthPct = maxDps > 0 ? (row.dps / maxDps) * 100 : 0;
                   return (
                     <Box
                       key={row.key}
-                      title={`${row.label}: ${row.dps.toFixed(1)} (${row.pct.toFixed(1)}%)`}
-                      sx={{
-                        flex: 1,
-                        minWidth: 6,
-                        height: `${Math.max(4, h)}%`,
-                        bgcolor: inBand ? "primary.main" : "error.light",
-                        opacity: 0.85 - (i % 3) * 0.08,
-                        borderRadius: "2px 2px 0 0",
-                      }}
-                    />
+                      sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0 }}
+                    >
+                      <Box sx={{ width: 140, flexShrink: 0, minWidth: 0 }}>
+                        <ResultsRowLabel G={G} rowKey={row.key} label={row.label} />
+                      </Box>
+                      <Box
+                        sx={{
+                          flex: 1,
+                          minWidth: 0,
+                          height: 10,
+                          borderRadius: 1,
+                          bgcolor: "action.hover",
+                          overflow: "hidden",
+                        }}
+                      >
+                        <Box
+                          sx={{
+                            width: `${Math.max(2, widthPct)}%`,
+                            height: "100%",
+                            bgcolor: "primary.main",
+                            opacity: 0.85,
+                          }}
+                        />
+                      </Box>
+                      <Typography
+                        variant="caption"
+                        sx={{
+                          width: 72,
+                          textAlign: "right",
+                          fontVariantNumeric: "tabular-nums",
+                          flexShrink: 0,
+                        }}
+                      >
+                        {row.pct.toFixed(1)}%
+                      </Typography>
+                      <Typography
+                        variant="caption"
+                        color="text.secondary"
+                        sx={{
+                          width: 64,
+                          textAlign: "right",
+                          fontVariantNumeric: "tabular-nums",
+                          flexShrink: 0,
+                        }}
+                      >
+                        {row.dps.toFixed(1)}
+                      </Typography>
+                    </Box>
                   );
                 })}
-              </Box>
+              </Stack>
             </Box>
 
             <Divider />
@@ -398,6 +430,37 @@ export function CombatSimResults({
 
         {tab === "log" && (
           <Stack spacing={1}>
+            {!fightLogMode ? (
+              <Typography variant="caption" color="text.secondary">
+                Formulation mode shows a sectioned summary. Set Mode to Event sim for a
+                chronological fight log (casts, misses, aura apply/expire/ticks).
+              </Typography>
+            ) : (
+              <Stack direction="row" spacing={0.75} sx={{ flexWrap: "wrap", gap: 0.75 }}>
+                {(
+                  [
+                    ["all", "All"],
+                    ["Cast", "Casts"],
+                    ["Miss", "Misses"],
+                    ["Aura", "Auras"],
+                  ] as const
+                ).map(([id, label]) => (
+                  <Chip
+                    key={id}
+                    size="small"
+                    label={label}
+                    color={logSection === id ? "primary" : "default"}
+                    variant={logSection === id ? "filled" : "outlined"}
+                    onClick={() => setLogSection(id)}
+                  />
+                ))}
+                {logRows.length >= FIGHT_LOG_ROW_CAP ? (
+                  <Typography variant="caption" color="text.secondary" sx={{ alignSelf: "center" }}>
+                    Showing first {FIGHT_LOG_ROW_CAP.toLocaleString()} events
+                  </Typography>
+                ) : null}
+              </Stack>
+            )}
             <TextField
               size="small"
               label="Filter"
@@ -406,19 +469,36 @@ export function CombatSimResults({
               fullWidth
             />
             <CombatSimMetricsTable
-              headers={["Section", "Name", "Value", "Detail"]}
-              empty="No log rows match the filter."
+              headers={
+                fightLogMode
+                  ? ["Time", "Type", "Name", "Value", "Detail"]
+                  : ["Section", "Name", "Value", "Detail"]
+              }
+              empty={
+                fightLogMode ? "No fight events match the filter." : "No log rows match the filter."
+              }
               rowCount={filteredLog.length}
             >
               {filteredLog.map((row) => (
                 <tr key={row.key}>
+                  {fightLogMode ? (
+                    <td>
+                      <Typography
+                        variant="caption"
+                        sx={{ fontVariantNumeric: "tabular-nums" }}
+                        color="text.secondary"
+                      >
+                        {row.time}
+                      </Typography>
+                    </td>
+                  ) : null}
                   <td>
                     <Typography variant="caption" color="text.secondary">
                       {row.section}
                     </Typography>
                   </td>
                   <td>
-                    <ResultsRowLabel G={G} rowKey={row.key} label={row.label} />
+                    <ResultsRowLabel G={G} rowKey={row.sourceKey} label={row.label} />
                   </td>
                   <td className="num">{row.value}</td>
                   <td>

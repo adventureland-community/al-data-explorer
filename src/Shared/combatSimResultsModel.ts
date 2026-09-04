@@ -552,77 +552,240 @@ export function buildResourceRows(breakdown: DpsBreakdown): ResourceRow[] {
 
 export type LogRow = {
   key: string;
+  /** Event time in ms; null for summary-only rows (formulation mode). */
+  tMs: number | null;
+  time: string;
   section: string;
+  /** Key used for result skins (skill:/auto/condition). */
+  sourceKey: string;
   label: string;
   value: string;
   detail: string;
 };
 
-export function buildLogRows(breakdown: DpsBreakdown): LogRow[] {
+/** Cap fight-log rows to keep the Log tab responsive. */
+export const FIGHT_LOG_ROW_CAP = 2500;
+
+/** Format event time as m:ss.mmm (WowSims-style fight clock). */
+export function formatFightLogTime(tMs: number): string {
+  const clamped = Math.max(0, tMs);
+  const totalSec = Math.floor(clamped / 1000);
+  const ms = Math.floor(clamped % 1000);
+  const minutes = Math.floor(totalSec / 60);
+  const seconds = totalSec % 60;
+  return `${minutes}:${String(seconds).padStart(2, "0")}.${String(ms).padStart(3, "0")}`;
+}
+
+type FightLogDraft = {
+  tMs: number;
+  section: string;
+  sourceKey: string;
+  label: string;
+  value: string;
+  detail: string;
+  seq: number;
+};
+
+function pushFightLogDraft(
+  out: FightLogDraft[],
+  draft: Omit<FightLogDraft, "seq">,
+  seq: number,
+): number {
+  out.push({ ...draft, seq });
+  return seq + 1;
+}
+
+/** Chronological fight events from an event-sim timelineLog. */
+export function buildFightLogFromTimeline(log: CombatTimelineLog): LogRow[] {
+  const drafts: FightLogDraft[] = [];
+  let seq = 0;
+
+  for (const cast of log.casts) {
+    const sourceKey = normalizeTimelineCastKey(cast.kind, cast.key);
+    if (cast.kind === "miss") {
+      seq = pushFightLogDraft(
+        drafts,
+        {
+          tMs: cast.tMs,
+          section: "Miss",
+          sourceKey,
+          label: cast.label || "Miss",
+          value: "0",
+          detail: "Miss / evade / reflect / avoid",
+        },
+        seq,
+      );
+    } else {
+      seq = pushFightLogDraft(
+        drafts,
+        {
+          tMs: cast.tMs,
+          section: "Cast",
+          sourceKey,
+          label: cast.label || sourceKey,
+          value: cast.damage > 0 ? cast.damage.toFixed(0) : "0",
+          detail: cast.kind === "auto" ? "Auto attack" : "Skill",
+        },
+        seq,
+      );
+    }
+  }
+
+  for (const aura of log.auras) {
+    const side = aura.side === "player" ? "self" : "target";
+    for (const window of aura.windows) {
+      seq = pushFightLogDraft(
+        drafts,
+        {
+          tMs: window.startMs,
+          section: "Aura",
+          sourceKey: aura.key,
+          label: aura.label,
+          value: "apply",
+          detail: `${side} · until ${formatFightLogTime(window.endMs)}`,
+        },
+        seq,
+      );
+      for (const tickMs of window.ticks) {
+        seq = pushFightLogDraft(
+          drafts,
+          {
+            tMs: tickMs,
+            section: "Aura",
+            sourceKey: aura.key,
+            label: aura.label,
+            value: "tick",
+            detail: side,
+          },
+          seq,
+        );
+      }
+      seq = pushFightLogDraft(
+        drafts,
+        {
+          tMs: window.endMs,
+          section: "Aura",
+          sourceKey: aura.key,
+          label: aura.label,
+          value: "expire",
+          detail: side,
+        },
+        seq,
+      );
+    }
+  }
+
+  drafts.sort((a, b) => a.tMs - b.tMs || a.seq - b.seq);
+  const capped = drafts.length > FIGHT_LOG_ROW_CAP ? drafts.slice(0, FIGHT_LOG_ROW_CAP) : drafts;
+  return capped.map((d, i) => ({
+    key: `evt:${i}:${d.section}:${d.sourceKey}:${d.tMs}`,
+    tMs: d.tMs,
+    time: formatFightLogTime(d.tMs),
+    section: d.section,
+    sourceKey: d.sourceKey,
+    label: d.label,
+    value: d.value,
+    detail: d.detail,
+  }));
+}
+
+/** Formulation / no-timeline fallback: sectioned summary (not a fight clock). */
+export function buildSummaryLogRows(breakdown: DpsBreakdown): LogRow[] {
   const rows: LogRow[] = [];
-  rows.push({
+  const push = (row: Omit<LogRow, "tMs" | "time" | "sourceKey"> & { sourceKey?: string }) => {
+    rows.push({
+      tMs: null,
+      time: "—",
+      sourceKey: row.sourceKey ?? row.key,
+      key: row.key,
+      section: row.section,
+      label: row.label,
+      value: row.value,
+      detail: row.detail,
+    });
+  };
+  push({
     key: "total",
     section: "Summary",
     label: "Total DPS",
     value: breakdown.totalDps.toFixed(1),
-    detail: "",
+    detail: "Run Event sim for a chronological fight log",
+    sourceKey: "auto",
   });
   for (const row of buildDamageRows(breakdown)) {
-    rows.push({
+    push({
       key: `dmg:${row.key}`,
       section: "Damage",
       label: row.label,
       value: row.dps.toFixed(1),
       detail: row.detail ?? "",
+      sourceKey: row.key,
     });
   }
   for (const row of buildBuffRows(breakdown)) {
-    rows.push({
+    push({
       key: `buff:${row.key}`,
       section: "Buffs",
       label: row.label,
       value: row.uptimePct != null ? `${row.uptimePct.toFixed(1)}%` : "—",
       detail: row.detail,
+      sourceKey: row.key,
     });
   }
   for (const row of buildDebuffRows(breakdown)) {
-    rows.push({
+    push({
       key: `debuff:${row.key}`,
       section: "Debuffs",
       label: row.label,
       value: row.uptimePct != null ? `${row.uptimePct.toFixed(1)}%` : "—",
       detail: row.detail,
+      sourceKey: row.key,
     });
   }
   for (const row of buildResourceRows(breakdown)) {
-    rows.push({
+    push({
       key: `res:${row.key}`,
       section: "Resources",
       label: row.label,
       value: `${row.perSecond.toFixed(1)}/s`,
       detail: row.detail,
+      sourceKey: row.key,
     });
   }
   for (const fx of breakdown.unsimulatedEffects ?? []) {
-    rows.push({
+    push({
       key: `unsim:${fx.key}`,
       section: "Unsimulated",
       label: fx.label,
       value: "—",
       detail: fx.reason,
+      sourceKey: fx.key,
     });
   }
   for (const line of breakdown.abilityLines ?? []) {
     if (line.dps > 0) continue;
     if (isBuffKey(line.key)) continue;
     if (isSkillKey(line.key)) continue;
-    rows.push({
+    push({
       key: `note:${line.key}`,
       section: "Notes",
       label: line.label,
       value: "—",
       detail: line.detail ?? "",
+      sourceKey: line.key,
     });
   }
   return rows;
+}
+
+/**
+ * Log tab rows: chronological fight events when timelineLog exists,
+ * otherwise a sectioned summary for formulation mode.
+ */
+export function buildLogRows(breakdown: DpsBreakdown): LogRow[] {
+  const log = breakdown.timelineLog;
+  if (log && (log.casts.length > 0 || log.auras.length > 0)) {
+    return buildFightLogFromTimeline(log);
+  }
+  return buildSummaryLogRows(breakdown);
 }

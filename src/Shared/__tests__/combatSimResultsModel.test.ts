@@ -8,6 +8,7 @@ import {
   buildDebuffRows,
   buildLogRows,
   buildResourceRows,
+  formatFightLogTime,
   parseUptimePercent,
   unionWindowDurationMs,
 } from "../combatSimResultsModel";
@@ -53,11 +54,52 @@ describe("combatSimResultsModel", () => {
     expect(debuffs[0].uptimePct).toBe(22);
   });
 
-  it("builds a filterable log of sections", () => {
+  it("builds a filterable summary log without timeline", () => {
     const log = buildLogRows(sample);
     expect(log.some((r) => r.section === "Damage")).toBe(true);
     expect(log.some((r) => r.section === "Buffs")).toBe(true);
     expect(log.some((r) => r.section === "Debuffs")).toBe(true);
+    expect(log.every((r) => r.tMs === null)).toBe(true);
+  });
+
+  it("builds a chronological fight log from timelineLog", () => {
+    const withLog: DpsBreakdown = {
+      ...sample,
+      timelineLog: {
+        durationMs: 10_000,
+        casts: [
+          { id: 1, tMs: 500, kind: "auto", key: "auto", label: "Auto", damage: 100 },
+          { id: 2, tMs: 1500, kind: "miss", key: "auto", label: "Auto", damage: 0 },
+          { id: 3, tMs: 2000, kind: "skill", key: "cleave", label: "Cleave", damage: 220 },
+        ],
+        auras: [
+          {
+            key: "burned",
+            label: "Burned",
+            side: "target",
+            windows: [{ startMs: 1000, endMs: 4000, ticks: [2000, 3000] }],
+          },
+        ],
+        resources: [],
+      },
+    };
+    const log = buildLogRows(withLog);
+    expect(log[0].time).toBe("0:00.500");
+    expect(log[0].section).toBe("Cast");
+    expect(log.some((r) => r.section === "Miss")).toBe(true);
+    expect(log.some((r) => r.value === "apply" && r.label === "Burned")).toBe(true);
+    expect(log.some((r) => r.value === "tick")).toBe(true);
+    expect(log.some((r) => r.value === "expire")).toBe(true);
+    // Chronological: cast 500 → aura apply 1000 → miss 1500 …
+    expect(log.map((r) => r.tMs)).toStrictEqual(
+      [...log].map((r) => r.tMs).sort((a, b) => (a ?? 0) - (b ?? 0)),
+    );
+    expect(log.every((r) => r.tMs != null)).toBe(true);
+  });
+
+  it("formats fight log clock as m:ss.mmm", () => {
+    expect(formatFightLogTime(0)).toBe("0:00.000");
+    expect(formatFightLogTime(65_432)).toBe("1:05.432");
   });
 
   it("formulation cast rows omit invented cast counts", () => {
