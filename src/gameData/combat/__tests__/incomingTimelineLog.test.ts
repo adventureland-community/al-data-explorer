@@ -618,6 +618,89 @@ describe("simulateIncomingAutoAttackTimeline recordTimeline", () => {
     expect(result.timelineLog!.casts.some((c) => c.key === "mability:mtangle")).toBe(true);
     expect(result.timelineLog!.auras.some((a) => a.key === "tangled")).toBe(true);
   });
+
+  it("paints stoned cast/aura and blocks player hits from oneeye stone", () => {
+    const G = loadCombatTestG();
+    const oneeye = combatTestMonsterEntityPlain(G, "oneeye");
+    const playerIncomingSim = createPlayerIncomingEventSim(G, {
+      targetMonsterKey: "oneeye",
+      monsterAbilities: { stone: G.monsters.oneeye.abilities?.stone as MonsterAbilityDef },
+      monster: oneeye!,
+      player: { hp: 20000, armor: 50, damage_type: "physical" },
+    });
+    expect(playerIncomingSim).not.toBeNull();
+
+    const hitMarker = {
+      playerHitSelfDamage: [{ key: "probe", label: "Hit probe", damage: 1 }],
+    };
+    const plain = simulateIncomingAutoAttackTimeline({
+      durationMs: 20000,
+      hitDamage: 5,
+      baseFrequency: 0.25,
+      playerHitFrequency: 2,
+      debuffSim: createNoopMonsterIncomingDebuffEventSim(),
+      playerHitDamage: 50,
+      recordTimeline: { playerHp: 20000, ...hitMarker },
+    });
+    const stoned = simulateIncomingAutoAttackTimeline({
+      durationMs: 20000,
+      hitDamage: 5,
+      baseFrequency: 0.25,
+      playerHitFrequency: 2,
+      debuffSim: createNoopMonsterIncomingDebuffEventSim(),
+      playerIncomingSim: playerIncomingSim!,
+      playerHitDamage: 50,
+      recordTimeline: { playerHp: 20000, ...hitMarker },
+    });
+
+    expect(stoned.timelineLog!.casts.some((c) => c.key === "mability:stone")).toBe(true);
+    expect(stoned.timelineLog!.auras.some((a) => a.key === "stoned")).toBe(true);
+    const plainHits = plain.timelineLog!.casts.filter((c) => c.key === "probe").length;
+    const stonedHits = stoned.timelineLog!.casts.filter((c) => c.key === "probe").length;
+    expect(plainHits).toBeGreaterThan(0);
+    expect(stonedHits).toBeLessThan(plainHits);
+  });
+
+  it("paints deepfreezed aura and deepfreeze ability casts from xmagefz", () => {
+    const G = loadCombatTestG();
+    const mage = combatTestMonsterEntityPlain(G, "xmagefz");
+    const abilities = G.monsters.xmagefz.abilities as Record<string, MonsterAbilityDef>;
+    const playerIncomingSim = createPlayerIncomingEventSim(G, {
+      targetMonsterKey: "xmagefz",
+      monsterAbilities: abilities,
+      monster: mage!,
+      player: { hp: 50000, armor: 50, resistance: 50, damage_type: "physical" },
+    });
+    expect(playerIncomingSim).not.toBeNull();
+
+    const abilityHits = [
+      {
+        key: "mability:deepfreeze",
+        label: "Deepfreeze",
+        damage: 200,
+        intervalMs: 6000,
+        conditionKey: "deepfreezed",
+        conditionDurationMs: G.conditions.deepfreezed?.duration ?? 12000,
+      },
+    ];
+
+    const result = simulateIncomingAutoAttackTimeline({
+      durationMs: 12000,
+      hitDamage: 20,
+      baseFrequency: 0.5,
+      playerHitFrequency: 1,
+      debuffSim: createNoopMonsterIncomingDebuffEventSim(),
+      playerIncomingSim: playerIncomingSim!,
+      playerHitDamage: 50,
+      recordTimeline: {
+        playerHp: 50000,
+        abilityHits,
+      },
+    });
+
+    expect(result.timelineLog!.casts.some((c) => c.key === "mability:deepfreeze")).toBe(true);
+    expect(result.timelineLog!.auras.some((a) => a.key === "deepfreezed")).toBe(true);
+  });
 });
 
 describe("estimateIncomingDps timelineLog", () => {
