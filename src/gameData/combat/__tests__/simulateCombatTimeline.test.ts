@@ -24,6 +24,30 @@ describe("simulateCombatTimeline live HP", () => {
     G,
   });
 
+  it("event sim samples player HP drain from monster autos", () => {
+    const target = {
+      ...baseEnt,
+      hp: DEFAULT_COMBAT_TEST_HP,
+      attack: 800,
+      frequency: 2,
+      damage_type: "physical" as const,
+    };
+    const bd = estimateTotalDps(stats, target, G, gear, {
+      classKey: "mage",
+      mode: "event",
+      durationMs: 5_000,
+      playerLevel: 80,
+      rng: () => 0.5,
+    });
+    const playerHp = bd.timelineLog?.resources.find((r) => r.key === "player_hp");
+    expect(playerHp).toBeDefined();
+    expect(playerHp!.max).toBeGreaterThan(0);
+    const start = playerHp!.samples[0]?.value ?? 0;
+    const end = playerHp!.samples[playerHp!.samples.length - 1]?.value ?? start;
+    expect(start).toBe(playerHp!.max);
+    expect(end).toBeLessThan(start);
+  });
+
   it("skips freeze procs on lethal autos (server target.hp > attack)", () => {
     const rng = () => 0;
     const highHp = estimateTotalDps(stats, { ...baseEnt, hp: DEFAULT_COMBAT_TEST_HP }, G, gear, {

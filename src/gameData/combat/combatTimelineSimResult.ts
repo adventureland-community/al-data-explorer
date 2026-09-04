@@ -69,6 +69,11 @@ export type CombatTimelineLoopSched = {
   monsterGoldsteal: boolean;
   effectiveMonsterGoldstealFreq: number;
   nextMonsterGoldstealAt: number;
+  /** Monster auto-attack rate for Replay/Timeline player HP drains. */
+  monsterAutoFreq: number;
+  /** Expected damage per monster auto (mitigation + land factors). */
+  monsterAutoHitDamage: number;
+  nextMonsterAutoAt: number;
 };
 
 /** Full event timeline run: setup → loop → breakdown. */

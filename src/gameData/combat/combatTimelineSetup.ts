@@ -44,6 +44,7 @@ import { resolveCombatSimPolicy } from "./combatSimPolicy";
 import { applyKonamiDamageGate } from "./konamiCombat";
 import { applyMerchantAutoAttackGate } from "./merchantCombat";
 import { monsterGoldstealEnabled, monsterGoldstealHitLandFactor } from "./monsterGoldsteal";
+import { timelineIncomingAutoHitDamage } from "./combatTimelineIncomingAutos";
 import {
   buildEscapistContext,
   buildMonsterChaseUptimeInput,
@@ -363,6 +364,10 @@ export function buildCombatTimelineRun(
       ? monsterGoldstealHitLandFactor(combatTarget, source)
       : 0;
   const effectiveMonsterGoldstealFreq = monsterAttackFrequency * monsterGoldstealLandFactor;
+  const monsterAutoHitDamage =
+    monsterAttackFrequency > 0 && (source.hp ?? 0) > 0
+      ? timelineIncomingAutoHitDamage(combatTarget, source)
+      : 0;
   const merchantPreCapAttack =
     options?.classKey === "merchant" && goldRemainingStart != null
       ? source.attack * comboMult * attackMultiplier * fearMult
@@ -507,6 +512,10 @@ export function buildCombatTimelineRun(
     monsterGoldsteal: Boolean(monsterGoldsteal),
     effectiveMonsterGoldstealFreq,
     nextMonsterGoldstealAt: monsterGoldsteal && effectiveMonsterGoldstealFreq > 0 ? 0 : Infinity,
+    monsterAutoFreq: monsterAttackFrequency,
+    monsterAutoHitDamage,
+    nextMonsterAutoAt:
+      monsterAttackFrequency > 0 && monsterAutoHitDamage > 0 ? 0 : Number.POSITIVE_INFINITY,
   };
 
   const targetAmpMultAt = (time: number) =>

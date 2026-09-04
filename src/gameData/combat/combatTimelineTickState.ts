@@ -78,7 +78,7 @@ export type TimelineTickState = {
   /** Target HP samples (remainingHp). */
   timelineTargetHpSamples: TimelineResourceSample[];
   timelineTargetHpMax: number;
-  /** Player HP pool samples (outgoing sustain / self-damage / potions). */
+  /** Player HP pool samples (incoming autos / sustain / self-damage / potions). */
   timelinePlayerHpSamples: TimelineResourceSample[];
   timelinePlayerHpMax: number;
   /** Live player HP during the event fight (starts at max). */
