@@ -1,5 +1,8 @@
 import { estimateIncomingDps } from "../estimateIncomingDps";
-import { createNoopMonsterIncomingDebuffEventSim } from "../monsterIncomingDebuffEventSim";
+import {
+  createMonsterIncomingDebuffEventSim,
+  createNoopMonsterIncomingDebuffEventSim,
+} from "../monsterIncomingDebuffEventSim";
 import { createPlayerIncomingEventSim } from "../playerIncomingEventSim";
 import { simulateIncomingAutoAttackTimeline } from "../simulateIncomingAutoTimeline";
 import {
@@ -742,6 +745,37 @@ describe("simulateIncomingAutoAttackTimeline recordTimeline", () => {
     expect(result.timelineLog!.casts.some((c) => c.key === "secondchance")).toBe(false);
     expect(result.timelineMetrics!.deathAtMs).not.toBeNull();
     expect(result.timelineMetrics!.deathAtMs).toBeLessThan(5000);
+  });
+
+  it("paints event-accurate poisoned target aura from gear poison procs", () => {
+    const G = loadCombatTestG();
+    const poisonDuration = G.conditions.poisoned?.duration ?? 5000;
+    const debuffSim = createMonsterIncomingDebuffEventSim(G, {
+      playerAbilities: { poison: { key: "poison", attr0: 100, unlimited: false } },
+      rng: () => 0,
+    });
+    expect(debuffSim).not.toBeNull();
+
+    const result = simulateIncomingAutoAttackTimeline({
+      durationMs: 12_000,
+      hitDamage: 10,
+      baseFrequency: 0.5,
+      playerHitFrequency: 0.1,
+      debuffSim: debuffSim!,
+      playerHitDamage: 50,
+      targetHp: 100_000,
+      rng: () => 0,
+      recordTimeline: { playerHp: 5000 },
+    });
+
+    const poisoned = result.timelineLog!.auras.find(
+      (a) => a.side === "target" && a.key === "poisoned",
+    );
+    expect(poisoned).toBeDefined();
+    expect(poisoned!.windows.length).toBeGreaterThan(0);
+    const window = poisoned!.windows[0]!;
+    expect(window.endMs - window.startMs).toBeCloseTo(poisonDuration, 0);
+    expect(window.endMs).toBeLessThan(12_000);
   });
 });
 

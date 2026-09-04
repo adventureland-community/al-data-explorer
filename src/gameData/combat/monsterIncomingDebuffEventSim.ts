@@ -21,6 +21,7 @@ import {
   applyWovenProc,
   createWovenStackState,
   wovenDebuffDetail,
+  wovenStacksAt,
   type WovenStackState,
 } from "./wovenStackEventSim";
 
@@ -56,6 +57,8 @@ export type MonsterIncomingDebuffEventSim = {
   tick: (t: number) => void;
   onPlayerHit: (t: number, hitDamage: number, targetHp?: number) => void;
   multipliersAt: (t: number) => MonsterIncomingDebuffMultipliers;
+  /** Active target (monster) debuff aura windows at t — for Incoming Timeline. */
+  targetDebuffAurasAt: (t: number) => { key: string; label: string; endMs: number }[];
   debuffLines: (G: CustomGData) => { key: string; label: string; detail: string }[];
 };
 
@@ -72,6 +75,9 @@ export function createNoopMonsterIncomingDebuffEventSim(): MonsterIncomingDebuff
     onPlayerHit() {},
     multipliersAt() {
       return NOOP_INCOMING_MULTIPLIERS;
+    },
+    targetDebuffAurasAt() {
+      return [];
     },
     debuffLines() {
       return [];
@@ -203,6 +209,22 @@ export function createMonsterIncomingDebuffEventSim(
     },
     multipliersAt(t) {
       return activeMonsterIncomingMultipliersAt(G, activeUntil, t);
+    },
+    targetDebuffAurasAt(t) {
+      const auras: { key: string; label: string; endMs: number }[] = [];
+      for (const [key, until] of Object.entries(activeUntil)) {
+        if (t >= until) continue;
+        const label = G.conditions?.[key as keyof typeof G.conditions]?.name ?? key;
+        auras.push({ key, label, endMs: until });
+      }
+      if (wovenStacksAt(wovenState, t) > 0) {
+        auras.push({
+          key: "woven",
+          label: G.conditions?.woven?.name ?? "Woven",
+          endMs: wovenState.until,
+        });
+      }
+      return auras;
     },
     debuffLines(simG) {
       const lines: { key: string; label: string; detail: string }[] = [];

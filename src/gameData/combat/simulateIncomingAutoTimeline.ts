@@ -469,6 +469,15 @@ export function simulateIncomingAutoAttackTimeline(options: {
     }
   };
 
+  const paintTargetDebuffAuras = (atMs: number) => {
+    if (!auraBook) return;
+    for (const aura of debuffSim.targetDebuffAurasAt(atMs)) {
+      if (aura.endMs > atMs) {
+        applyTimelineAura(auraBook, aura.key, aura.label, "target", atMs, aura.endMs);
+      }
+    }
+  };
+
   const tryMonsterOnHitBurn = (atMs: number, landedDamage: number) => {
     const onHit = burnContext?.onHitBurn;
     if (!burnContext || !onHit || !(landedDamage > 0) || deathAtMs != null) return;
@@ -515,12 +524,14 @@ export function simulateIncomingAutoAttackTimeline(options: {
       }
     }
     paintPlayerIncomingDebuffAuras(t);
+    paintTargetDebuffAuras(t);
 
     if (t >= nextPlayerAt) {
       if (playerIncomingSim?.canPlayerHit(t) ?? true) {
         debuffSim.onPlayerHit(t, playerHitDamage, targetHp);
         playerIncomingSim?.onPlayerProcHit(t);
         paintPlayerIncomingDebuffAuras(t);
+        paintTargetDebuffAuras(t);
         if (lifestealPerHit > 0) {
           applyHeroHeal(t, lifestealPerHit, "lifesteal", "Lifesteal");
           pushTimelineEvent(casts, {
