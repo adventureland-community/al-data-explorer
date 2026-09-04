@@ -877,11 +877,14 @@ export function estimateIncomingDps(
     .filter((line) => line.key !== "goldsteal")
     .reduce((sum, l) => sum + l.perSecond, 0);
 
-  if (mshieldActive && secondsToDeath != null && playerHp > 0) {
+  /** Event Timeline already applied reflect/dreturn/heals into deathAtMs — don't re-fold formulation risk/sustain. */
+  const eventTimelineOwnsTtd = Boolean(eventTimelineMetrics && eventTimelineLog);
+
+  if (mshieldActive && secondsToDeath != null && playerHp > 0 && !eventTimelineOwnsTtd) {
     const monsterHpRate = playerHp / secondsToDeath;
     const net = Math.max(0, monsterHpRate + riskPerSecond - hpRegen);
     secondsToDeath = net > 0 ? playerHp / net : null;
-  } else if (mshieldActive && secondsToDeath == null) {
+  } else if (mshieldActive && secondsToDeath == null && !eventTimelineOwnsTtd) {
     const net = Math.max(0, riskPerSecond - hpRegen);
     secondsToDeath = net > 0 && playerHp > 0 ? playerHp / net : null;
   } else if (secondsToDeath == null) {

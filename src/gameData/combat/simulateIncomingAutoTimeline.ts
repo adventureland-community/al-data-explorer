@@ -125,13 +125,28 @@ export function simulateIncomingAutoAttackTimeline(options: {
   } = options;
   const rng = options.rng ?? Math.random;
 
-  if (baseFrequency <= 0 || durationMs <= 0) {
+  if (durationMs <= 0) {
+    return { totalDamage: 0, attackCount: 0, blockedCount: 0, poisonedUptimeFraction: 0 };
+  }
+
+  const hasScheduledTimelineWork =
+    (recordTimeline?.abilityHits?.some((h) => h.damage > 0 && h.intervalMs > 0) ?? false) ||
+    (recordTimeline?.heals?.some((h) => h.damage > 0 && h.intervalMs > 0) ?? false) ||
+    (recordTimeline?.hpPotions?.some((h) => h.damage > 0 && h.intervalMs > 0) ?? false) ||
+    (recordTimeline?.playerHitSelfDamage?.some((r) => r.damage > 0) ?? false) ||
+    (recordTimeline?.lifestealPerHit ?? 0) > 0;
+
+  if (
+    baseFrequency <= 0 &&
+    !hasScheduledTimelineWork &&
+    !(playerHitFrequency > 0 && recordTimeline)
+  ) {
     return { totalDamage: 0, attackCount: 0, blockedCount: 0, poisonedUptimeFraction: 0 };
   }
 
   let t = 0;
   let prevT = 0;
-  let nextMonsterAt = 0;
+  let nextMonsterAt = baseFrequency > 0 ? 0 : Number.POSITIVE_INFINITY;
   let nextPlayerAt = playerHitFrequency > 0 ? 0 : Number.POSITIVE_INFINITY;
   let totalDamage = 0;
   let attackCount = 0;

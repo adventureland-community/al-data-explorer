@@ -273,6 +273,27 @@ describe("simulateIncomingAutoAttackTimeline recordTimeline", () => {
     expect(frozen).toBeDefined();
     expect(frozen!.windows[0]?.endMs - frozen!.windows[0]?.startMs).toBe(3200);
   });
+
+  it("records ability Timeline when monster auto frequency is zero", () => {
+    const result = simulateIncomingAutoAttackTimeline({
+      durationMs: 3000,
+      hitDamage: 0,
+      baseFrequency: 0,
+      playerHitFrequency: 0,
+      debuffSim: createNoopMonsterIncomingDebuffEventSim(),
+      playerHitDamage: 0,
+      recordTimeline: {
+        playerHp: 500,
+        abilityHits: [{ key: "mability:zap", label: "Zap", damage: 80, intervalMs: 1000 }],
+      },
+    });
+
+    expect(result.timelineLog).toBeDefined();
+    expect(result.timelineLog!.casts.some((c) => c.key === "mability:zap")).toBe(true);
+    expect(
+      result.timelineLog!.resources.find((r) => r.key === "player_hp")!.samples.slice(-1)[0]!.value,
+    ).toBeLessThan(500);
+  });
 });
 
 describe("estimateIncomingDps timelineLog", () => {
