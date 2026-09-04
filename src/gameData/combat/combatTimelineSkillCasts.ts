@@ -100,6 +100,14 @@ export function processTimelineSkillCasts(
               t + durationMs,
             );
           }
+          const mpCostG = cond?.mp_cost;
+          if (typeof mpCostG === "number" && mpCostG !== 0) {
+            tickState.selfBuffMpCostAdd[condKey] = mpCostG;
+            tickState.selfBuffMpCostUntil[condKey] = Math.max(
+              tickState.selfBuffMpCostUntil[condKey] ?? 0,
+              t + durationMs,
+            );
+          }
         }
         pushTimelineEvent(tickState.timelineEvents, {
           tMs: t,

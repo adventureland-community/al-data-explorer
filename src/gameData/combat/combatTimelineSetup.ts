@@ -15,6 +15,7 @@ import {
   playerPoisonedFrequencyMultiplier,
   sugarrushDurationMs,
   sugarrushFrequencyBonus,
+  sugarrushAttackMpCostDelta,
   conditionDurationMs,
 } from "./gConditions";
 import { createWovenStackState, applyWovenProc } from "./wovenStackEventSim";
@@ -22,7 +23,11 @@ import { createChargeBuffEventSim } from "./chargeBuffEventSim";
 import { buildDegenerateTimelineBreakdown } from "./combatTimelineBreakdown";
 import type { CombatTimelineRun, CombatTimelineSimResult } from "./combatTimelineSimResult";
 import type { TimelineTickContext } from "./combatTimelineTickState";
-import { selfBuffFrequencyBonusAt, selfBuffOutputAttackMultAt } from "./combatTimelineTickState";
+import {
+  selfBuffFrequencyBonusAt,
+  selfBuffOutputAttackMultAt,
+  selfBuffMpCostDeltaAt,
+} from "./combatTimelineTickState";
 import { createTimelineAuraBook, applyTimelineAura } from "./combatTimelineEvents";
 import { collectMonsterAuraPlayerConditionKeys } from "./incomingPlayerModifiers";
 import { estimateHitDamage, type HitDamageTarget } from "./estimateHitDamage";
@@ -100,8 +105,9 @@ export function buildCombatTimelineRun(
   let classBuffCourage = { courage: 0, mcourage: 0, pcourage: 0 };
   const baseAttackMpCost =
     options?.playerAttackMpCost ?? (source as OutgoingCombatSource).mp_cost ?? 1;
+  // Formulation: sustained sugarrush mp_cost. Event: live while sugarrushUntil (attackMpCostAt).
   const sugarrushMpDelta =
-    abilities.sugarrush && (abilities.sugarrush.attr0 ?? 0) > 0
+    !isEventMode && abilities.sugarrush && (abilities.sugarrush.attr0 ?? 0) > 0
       ? sugarrushAttackMpCostDeltaWeighted(abilities.sugarrush.attr0, durationMs, G)
       : 0;
   let effectiveAttackMpCost = resolveSimAttackMpCost(baseAttackMpCost, sugarrushMpDelta);
@@ -129,25 +135,26 @@ export function buildCombatTimelineRun(
       autoAttackDps: 0,
       hitDamage: 0,
     });
-    // Formulation bakes sustained average APS/output; event applies both live while auras are up.
+    // Formulation bakes sustained APS/output/mp_cost; event applies them live while auras are up.
     if (!isEventMode) {
       attackFreq += classBuff.frequencyBonus;
       attackMultiplier = classBuff.attackMultiplier;
+      if (classBuff.attackMpCostDelta !== 0) {
+        effectiveAttackMpCost = resolveSimAttackMpCost(
+          effectiveAttackMpCost,
+          classBuff.attackMpCostDelta,
+        );
+      }
     }
     classBuffCourage = {
       courage: classBuff.courageBonus,
       mcourage: classBuff.mcourageBonus,
       pcourage: classBuff.pcourageBonus,
     };
-    if (classBuff.attackMpCostDelta !== 0) {
-      effectiveAttackMpCost = resolveSimAttackMpCost(
-        effectiveAttackMpCost,
-        classBuff.attackMpCostDelta,
-      );
-    }
   }
 
-  const attackMpCostAt = (time: number) =>
+  // Placeholder until tickState exists; event mode replaces with live sugarrush/selfBuff overlays.
+  let attackMpCostAt = (time: number) =>
     chargeBuffEvent
       ? resolveSimAttackMpCost(effectiveAttackMpCost, chargeBuffEvent.attackMpCostDeltaAt(time))
       : effectiveAttackMpCost;
@@ -446,6 +453,8 @@ export function buildCombatTimelineRun(
     selfBuffFreqAps: {},
     selfBuffOutputUntil: {},
     selfBuffOutputAdd: {},
+    selfBuffMpCostUntil: {},
+    selfBuffMpCostAdd: {},
     abilityTotals: {},
     debuffProcCounts: {},
     dreturnSelfDamageTotal: 0,
@@ -687,6 +696,16 @@ export function buildCombatTimelineRun(
 
   const selfBuffOutputMultAt = (time: number) =>
     selfBuffOutputAttackMultAt(tickState, time, classBaseOutput);
+
+  attackMpCostAt = (time: number) => {
+    const deltas: number[] = [];
+    if (chargeBuffEvent) deltas.push(chargeBuffEvent.attackMpCostDeltaAt(time));
+    if (isEventMode) {
+      if (time < tickState.sugarrushUntil) deltas.push(sugarrushAttackMpCostDelta(G));
+      deltas.push(selfBuffMpCostDeltaAt(tickState, time));
+    }
+    return resolveSimAttackMpCost(effectiveAttackMpCost, ...deltas);
+  };
 
   const tickCtx: TimelineTickContext = {
     G,

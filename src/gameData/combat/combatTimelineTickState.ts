@@ -65,6 +65,11 @@ export type TimelineTickState = {
    */
   selfBuffOutputUntil: Record<string, number>;
   selfBuffOutputAdd: Record<string, number>;
+  /**
+   * Class self-buff mp_cost overlays (mfrenzy −20, …) → a_mp_cost while aura is up.
+   */
+  selfBuffMpCostUntil: Record<string, number>;
+  selfBuffMpCostAdd: Record<string, number>;
   abilityTotals: Record<string, number>;
   debuffProcCounts: Record<string, number>;
   /** Accumulated self-damage from dreturn (complete_attack i_attack × dreturn%). */
@@ -132,6 +137,18 @@ export function selfBuffOutputAttackMultAt(
   }
   if (add === 0) return 1;
   return (baseOutput + add) / baseOutput;
+}
+
+/** a_mp_cost delta from active class self-buff auras (server apply_stats mp_cost). */
+export function selfBuffMpCostDeltaAt(
+  tickState: Pick<TimelineTickState, "selfBuffMpCostUntil" | "selfBuffMpCostAdd">,
+  time: number,
+): number {
+  let delta = 0;
+  for (const [key, until] of Object.entries(tickState.selfBuffMpCostUntil)) {
+    if (time < until) delta += tickState.selfBuffMpCostAdd[key] ?? 0;
+  }
+  return delta;
 }
 
 /** Read-only timeline context built once before the main loop. */

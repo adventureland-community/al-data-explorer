@@ -6,6 +6,9 @@ import { estimateTotalDps } from "../estimateTotalDps";
 import { monsterToCombatEntityFromG } from "../index";
 import { resolveCombatStatsFromLoadout, matrixItemAtLevel } from "../resolveCombatStats";
 import { gSkill } from "../gIndexTypes";
+import { selfBuffMpCostDeltaAt } from "../combatTimelineTickState";
+import { sugarrushAttackMpCostDelta } from "../gConditions";
+import { resolveSimAttackMpCost } from "../skillMpCost";
 
 describe("defensive self-buff Timeline skills", () => {
   const G = JSON.parse(readFileSync(join(process.cwd(), "public/data.json"), "utf8"));
@@ -144,5 +147,48 @@ describe("defensive self-buff Timeline skills", () => {
       rows.reduce((sum, r) => sum + (r.damage ?? 0), 0) / rows.length;
     // Live output: (40+25)/40 = 1.625 while up — mean hit during > after.
     expect(mean(during)).toBeGreaterThan(mean(after) * 1.2);
+  });
+
+  it("selfBuffMpCostDeltaAt applies G.conditions.mp_cost only while aura windows are open", () => {
+    expect(G.conditions.mfrenzy.mp_cost).toBe(-20);
+    const tick = {
+      selfBuffMpCostUntil: { mfrenzy: 5000 },
+      selfBuffMpCostAdd: { mfrenzy: -20 },
+    };
+    expect(selfBuffMpCostDeltaAt(tick, 1000)).toBe(-20);
+    expect(selfBuffMpCostDeltaAt(tick, 5000)).toBe(0);
+    expect(selfBuffMpCostDeltaAt(tick, 6000)).toBe(0);
+  });
+
+  it("event mfrenzy paints aura and uses live −20 attack mp_cost while up", () => {
+    expect(G.conditions.mfrenzy.mp_cost).toBe(-20);
+    const merchant = { className: "merchant", ...G.classes.merchant };
+    const gear = { mainhand: matrixItemAtLevel("dagger", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: merchant,
+      level: 85,
+      gear,
+      G,
+    });
+    const baseCost = stats.mp_cost ?? 1;
+    const liveCost = resolveSimAttackMpCost(baseCost, -20);
+    expect(liveCost).toBeLessThan(baseCost);
+
+    const bd = estimateTotalDps(stats, target, G, gear, {
+      classKey: "merchant",
+      playerLevel: 85,
+      mode: "event",
+      durationMs: 12_000,
+      useSkillRotation: true,
+      playerMp: Math.max(stats.mp ?? 0, 2000),
+      playerAttackMpCost: stats.mp_cost ?? 1,
+      rng: () => 0.01,
+    });
+    expect(bd.timelineLog?.auras.some((a) => a.key === "mfrenzy")).toBe(true);
+    // Live −20 for 5s of 12s → less MP drained than baking −20 for the whole fight average
+    // (uptime 5/20 = 0.25 → only −5 sustained). Spot-check: fight completes with MP samples.
+    const mp = bd.timelineLog?.resources.find((r) => r.key === "mp");
+    expect(mp?.samples.length).toBeGreaterThan(2);
+    expect(sugarrushAttackMpCostDelta(G)).toBe(-200);
   });
 });

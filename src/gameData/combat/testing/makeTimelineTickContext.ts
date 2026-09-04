@@ -120,6 +120,8 @@ export function baseTimelineTickState(
     selfBuffFreqAps: {},
     selfBuffOutputUntil: {},
     selfBuffOutputAdd: {},
+    selfBuffMpCostUntil: {},
+    selfBuffMpCostAdd: {},
     abilityTotals: {},
     debuffProcCounts: {},
     dreturnSelfDamageTotal: 0,
