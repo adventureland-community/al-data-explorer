@@ -19,7 +19,7 @@ export type TotalDpsOptions = CombatSimOptions & {
   monsterAttackFrequency?: number;
   /** Precomputed aura debuff lines (event sim — attack already adjusted). */
   playerAuraDebuffLines?: DpsBreakdown["debuffLines"];
-  /** Loadout context for G-driven aura stat debuffs (weakness str, cursed output). */
+  /** Loadout context for G-driven aura stat debuffs (weakness str/dex, cursed output). */
   playerAuraResolveContext?: PlayerAuraResolveContext;
   /** Scales skill/ability DPS when monster applies blocked debuffs (event sim). */
   playerMonsterAbilitySkillMultiplier?: number;

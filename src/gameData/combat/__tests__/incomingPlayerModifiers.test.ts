@@ -12,6 +12,7 @@ import { matrixItemAtLevel } from "../resolveCombatStats";
 import {
   estimateIncomingClassBuffModifiers,
   monsterAuraPlayerDebuffModifiers,
+  monsterAuraPlayerOutgoingImpact,
 } from "../incomingPlayerModifiers";
 
 describe("incomingPlayerModifiers", () => {
@@ -324,6 +325,40 @@ describe("monster aura outgoing impact", () => {
     });
     expect(vsScorpion.debuffLines?.some((l) => l.key === "weakness")).toBe(true);
     expect(vsScorpion.totalDps).toBeLessThan(vsEnt.totalDps);
+  });
+
+  it("weakness_aura applies dex APS loss beyond attack-only str penalty", () => {
+    const warrior = { className: "warrior", ...data.classes.warrior };
+    const gear = { mainhand: matrixItemAtLevel("axe", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: warrior,
+      level: 80,
+      gear,
+      G,
+    });
+    expect(G.conditions.weakness.dex).toBe(-10);
+    expect(G.conditions.weakness.str).toBe(-10);
+    const ctx = { characterClass: warrior, level: 80, gear };
+    const aura = monsterAuraPlayerOutgoingImpact(G, data.monsters.bscorpion.abilities, 100, ctx);
+    expect(aura.attackMultiplier).toBeLessThan(1);
+    expect(aura.frequencyMultiplier).toBeLessThan(1);
+    // Dex −10 → ≈ −10/640 APS below soft cap
+    expect(aura.frequencyMultiplier).toBeLessThan(0.995);
+
+    const { bscorpion } = data.monsters;
+    const vsEnt = estimateTotalDps(stats, ent, G, gear, {
+      classKey: "warrior",
+      playerLevel: 80,
+      playerAuraResolveContext: ctx,
+    });
+    const vsScorpion = estimateTotalDps(stats, ent, G, gear, {
+      classKey: "warrior",
+      playerLevel: 80,
+      monsterAbilities: bscorpion.abilities,
+      playerAuraResolveContext: ctx,
+    });
+    // Combined str+dex loss exceeds attack-only ratio
+    expect(vsScorpion.totalDps / vsEnt.totalDps).toBeLessThan(aura.attackMultiplier * 0.999);
   });
 
   it("event Timeline paints weakness_aura as a full-fight player aura bar", () => {

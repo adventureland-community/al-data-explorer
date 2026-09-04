@@ -341,20 +341,26 @@ function monsterAuraPlayerDebuffLines(
 }
 
 /**
- * Monster aura debuffs on the player that reduce outgoing attack.
- * Uses full stat resolve (str/output from G.conditions) when context is provided.
+ * Monster aura debuffs on the player that reduce outgoing attack / APS.
+ * Uses full stat resolve (str/dex/output from G.conditions) when context is provided.
  */
 export function monsterAuraPlayerOutgoingImpact(
   G: CustomGData,
   abilities: Record<string, MonsterAbilityDef> | undefined,
   baseOutput: number,
   resolveContext?: PlayerAuraResolveContext,
-): { attackMultiplier: number; lines: { key: string; label: string; detail: string }[] } {
-  if (!abilities) return { attackMultiplier: 1, lines: [] };
+): {
+  attackMultiplier: number;
+  frequencyMultiplier: number;
+  lines: { key: string; label: string; detail: string }[];
+} {
+  if (!abilities) return { attackMultiplier: 1, frequencyMultiplier: 1, lines: [] };
 
   const conditionKeys = collectMonsterAuraPlayerConditionKeys(G, abilities);
   const lines = monsterAuraPlayerDebuffLines(G, abilities);
-  if (conditionKeys.length === 0) return { attackMultiplier: 1, lines: [] };
+  if (conditionKeys.length === 0) {
+    return { attackMultiplier: 1, frequencyMultiplier: 1, lines: [] };
+  }
 
   if (resolveContext) {
     const base = resolveCombatStatsFromLoadout({
@@ -371,7 +377,9 @@ export function monsterAuraPlayerOutgoingImpact(
       playerConditions: conditionKeys,
     });
     const attackMultiplier = base.attack > 0 ? debuffed.attack / base.attack : 1;
-    return { attackMultiplier, lines };
+    const frequencyMultiplier =
+      (base.frequency ?? 0) > 0 ? (debuffed.frequency ?? 0) / (base.frequency ?? 1) : 1;
+    return { attackMultiplier, frequencyMultiplier, lines };
   }
 
   let attackMultiplier = 1;
@@ -384,7 +392,7 @@ export function monsterAuraPlayerOutgoingImpact(
       if (line) fallbackLines.push(line);
     }
   }
-  return { attackMultiplier, lines: fallbackLines };
+  return { attackMultiplier, frequencyMultiplier: 1, lines: fallbackLines };
 }
 
 /** Apply sustained buff/debuff overlays to player combat stats for incoming hit calc. */

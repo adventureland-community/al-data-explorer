@@ -131,6 +131,7 @@ function sourceWithMonsterPlayerDebuffs(
 } {
   const lines: NonNullable<DpsBreakdown["debuffLines"]> = [];
   let attackMultiplier = 1;
+  let auraFrequencyMultiplier = 1;
   let monsterAbilityFrequencyMultiplier = 1;
   let skillBlockMultiplier = 1;
 
@@ -154,6 +155,7 @@ function sourceWithMonsterPlayerDebuffs(
       lines.push(...aura.lines);
     }
     attackMultiplier *= aura.attackMultiplier;
+    auraFrequencyMultiplier *= aura.frequencyMultiplier;
 
     if (!options?.skipMonsterAbilityDebuffs) {
       const abilityDebuff = monsterAbilityPlayerOutgoingImpact(
@@ -195,6 +197,7 @@ function sourceWithMonsterPlayerDebuffs(
 
   if (
     attackMultiplier === 1 &&
+    auraFrequencyMultiplier === 1 &&
     monsterAbilityFrequencyMultiplier === 1 &&
     skillBlockMultiplier === 1 &&
     lines.length === 0
@@ -207,11 +210,16 @@ function sourceWithMonsterPlayerDebuffs(
     };
   }
 
+  const adjustedSource: CombatEntity = { ...source };
+  if (attackMultiplier !== 1) {
+    adjustedSource.attack = Math.round(source.attack * attackMultiplier);
+  }
+  if (auraFrequencyMultiplier !== 1) {
+    adjustedSource.frequency = (source.frequency ?? 0) * auraFrequencyMultiplier;
+  }
+
   return {
-    source:
-      attackMultiplier !== 1
-        ? { ...source, attack: Math.round(source.attack * attackMultiplier) }
-        : source,
+    source: adjustedSource,
     playerDebuffLines: lines.length > 0 ? lines : undefined,
     skillBlockMultiplier,
     monsterAbilityFrequencyMultiplier,
