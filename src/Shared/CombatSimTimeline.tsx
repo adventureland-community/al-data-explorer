@@ -11,6 +11,12 @@ import {
 import { resolveResultsRowSkin } from "../gameData/combat/combatSimSettingsSkins";
 import { SkinImage } from "../ItemImage";
 import { formatFightLogTime } from "./combatSimResultsModel";
+import {
+  TIMELINE_COLORS as COLORS,
+  timelineAuraBarColor,
+  timelineCastMarkerColor,
+  timelineResourceFillColor,
+} from "./combatSimTimelineColors";
 
 const LABEL_W = 132;
 const RULER_H = 28;
@@ -20,31 +26,6 @@ const RESOURCE_LANE_H = 44;
 const PX_PER_SEC_DEFAULT = 28;
 const PX_PER_SEC_MIN = 12;
 const PX_PER_SEC_MAX = 64;
-
-const COLORS = {
-  canvas: "#12141a",
-  laneAlt: "#161922",
-  labelBg: "#1a1d26",
-  border: "rgba(255,255,255,0.08)",
-  ruler: "rgba(255,255,255,0.45)",
-  mp: "#2E93fA",
-  playerHp: "#3ecf8e",
-  targetHp: "#e05555",
-  auraPlayer: "rgba(30, 135, 240, 0.72)",
-  auraTarget: "rgba(237, 86, 83, 0.65)",
-  auraTick: "rgba(255,255,255,0.55)",
-  auto: "#f0b429",
-  skill: "#5b8def",
-  miss: "#e05555",
-  section: "rgba(255,255,255,0.38)",
-  playhead: "rgba(255, 214, 102, 0.95)",
-};
-
-function resourceFillColor(laneKey: string): string {
-  if (laneKey === "res:player_hp") return COLORS.playerHp;
-  if (laneKey === "res:hp") return COLORS.targetHp;
-  return COLORS.mp;
-}
 
 function laneSkinKey(lane: TimelineLane): string {
   if (lane.kind === "aura") {
@@ -321,7 +302,7 @@ export function CombatSimTimeline({
                           max: lane.max,
                         });
                         if (!curves) return null;
-                        const fill = resourceFillColor(lane.key);
+                        const fill = timelineResourceFillColor(lane.key);
                         const tip = lane.samples
                           .map(
                             (s) =>
@@ -361,12 +342,7 @@ export function CombatSimTimeline({
                     {lane.kind === "cast" &&
                       lane.events.map((ev) => {
                         const left = (ev.tMs / duration) * widthPx;
-                        const color =
-                          ev.kind === "miss"
-                            ? COLORS.miss
-                            : ev.kind === "auto"
-                            ? COLORS.auto
-                            : COLORS.skill;
+                        const color = timelineCastMarkerColor(ev.kind, ev.key);
                         return (
                           <Box
                             key={ev.id}
@@ -412,8 +388,7 @@ export function CombatSimTimeline({
                                 top: 6,
                                 width: w,
                                 height: AURA_LANE_H - 12,
-                                bgcolor:
-                                  lane.side === "player" ? COLORS.auraPlayer : COLORS.auraTarget,
+                                bgcolor: timelineAuraBarColor(lane.key, lane.side),
                                 borderRadius: 0.5,
                               }}
                             />

@@ -616,6 +616,7 @@ export function buildFightLogFromTimeline(log: CombatTimelineLog): LogRow[] {
         seq,
       );
     } else {
+      const isReturn = cast.key === "reflection_return" || cast.key === "dreturn_return";
       seq = pushFightLogDraft(
         drafts,
         {
@@ -624,7 +625,7 @@ export function buildFightLogFromTimeline(log: CombatTimelineLog): LogRow[] {
           sourceKey,
           label: cast.label || sourceKey,
           value: cast.damage > 0 ? cast.damage.toFixed(0) : "0",
-          detail: cast.kind === "auto" ? "Auto attack" : "Skill",
+          detail: cast.kind === "auto" ? "Auto attack" : isReturn ? "Return damage" : "Skill",
         },
         seq,
       );
