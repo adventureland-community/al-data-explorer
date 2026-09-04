@@ -100,6 +100,9 @@ export function estimateClassBuffUplift(
     const mcourageAdd = typeof cond.mcourage === "number" ? cond.mcourage : 0;
     const pcourageAdd = typeof cond.pcourage === "number" ? cond.pcourage : 0;
     const mpCostAdd = typeof cond.mp_cost === "number" ? cond.mp_cost : 0;
+    const armorAdd = typeof cond.armor === "number" ? cond.armor : 0;
+    const resistanceAdd = typeof cond.resistance === "number" ? cond.resistance : 0;
+    const speedAdd = typeof cond.speed === "number" ? cond.speed : 0;
 
     const uptimeDetail = `${(uptime * 100).toFixed(0)}% uptime (${(durationMs / 1000).toFixed(
       0,
@@ -133,6 +136,12 @@ export function estimateClassBuffUplift(
       if (mcourageAdd !== 0) effectParts.push(`+${mcourageAdd} mcourage`);
       if (pcourageAdd !== 0) effectParts.push(`+${pcourageAdd} pcourage`);
     }
+
+    // Defensive / mobility from G.conditions (e.g. warcry armor+resistance+speed).
+    // Outgoing DPS only uses frequency/output; Incoming applies armor/resistance separately.
+    if (armorAdd !== 0) effectParts.push(`+${armorAdd} armor`);
+    if (resistanceAdd !== 0) effectParts.push(`+${resistanceAdd} resistance`);
+    if (speedAdd !== 0) effectParts.push(`+${speedAdd} speed`);
 
     if (effectParts.length > 0) {
       lines.push({

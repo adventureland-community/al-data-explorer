@@ -39,6 +39,28 @@ describe("incomingPlayerModifiers", () => {
     expect(mods.armorBonus).toBeGreaterThan(350);
   });
 
+  it("warrior warcry adds uptime-weighted armor and resistance from G.conditions", () => {
+    const warrior = { className: "warrior", ...data.classes.warrior };
+    const gear = { mainhand: matrixItemAtLevel("axe", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: warrior,
+      level: 80,
+      gear,
+      G,
+    });
+    const mods = estimateIncomingClassBuffModifiers(G, {
+      classKey: "warrior",
+      playerLevel: 80,
+      playerMp: stats.mp,
+      playerAttackMpCost: stats.mp_cost,
+      playerStats: stats,
+    });
+    expect(mods.lines.some((l) => l.key === "skill:warcry")).toBe(true);
+    // G.conditions.warcry +160 armor/resistance · 8s / 60s ≈ +21.3 sustained
+    expect(mods.armorBonus).toBeGreaterThan(20);
+    expect(mods.resistanceBonus).toBeGreaterThan(20);
+  });
+
   it("mage reflection adds uptime-weighted reflection from G.conditions", () => {
     const mage = { className: "mage", ...data.classes.mage };
     const gear = { mainhand: matrixItemAtLevel("staff", 0) };

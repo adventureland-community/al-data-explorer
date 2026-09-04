@@ -21,6 +21,11 @@ describe("class self-buff DPS", () => {
     });
     expect(uplift.frequencyBonus).toBeCloseTo(10 * (8000 / 60000), 5);
     expect(uplift.lines.filter((l) => l.key === "skill:warcry")).toHaveLength(1);
+    const warcry = uplift.lines.find((l) => l.key === "skill:warcry");
+    expect(warcry?.detail).toMatch(/\+10 frequency/);
+    expect(warcry?.detail).toMatch(/\+160 armor/);
+    expect(warcry?.detail).toMatch(/\+160 resistance/);
+    expect(warcry?.detail).toMatch(/\+20 speed/);
   });
 
   it("mage energize adds sustained frequency bonus from G.conditions.energized", () => {
