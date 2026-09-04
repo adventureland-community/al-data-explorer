@@ -307,13 +307,11 @@ export function collectSplashIntensities(
 }
 
 const UNSIMULATED_ABILITY_REASONS: Record<string, string> = {
-  weave: "Slow debuff on target — not single-target DPS",
   power: "Charge ability (+360 frequency 4s) — activate in combat, not passive DPS",
   xpower: "Charge ability (+480 frequency 6s) — activate in combat, not passive DPS",
   warp: "Movement ability — not DPS",
   poke: "Utility ability — not DPS",
   restore_mp: "MP restore on consume_mp — modeled as sustain when equipped",
-  secondchance: "Survival proc — modeled on incoming (extends time-to-death)",
   tangle: "Movement slow — not DPS",
   zapperzap: "Slot skill — modeled when Zapper ring is equipped and skill rotation is on",
   temporalsurge: "Hastens nearby monster respawns — not gear DPS",
@@ -346,7 +344,7 @@ export function collectUnsimulatedOnHitEffects(
 
     const key = gItem.ability;
     if (GEAR_PROC_ABILITIES.has(key) || seen.has(key)) continue;
-    if (key === "restore_mp") continue;
+    if (key === "restore_mp" || key === "secondchance") continue;
     if (assumeChargeBuffs && (key === "power" || key === "xpower")) continue;
     const abilitySkill = gSkill(G, key);
     if (useSkillRotation && abilitySkill?.share === "attack") continue;

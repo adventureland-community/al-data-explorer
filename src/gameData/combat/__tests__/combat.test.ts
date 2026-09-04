@@ -348,6 +348,19 @@ describe("estimateTotalDps abilities", () => {
     expect(withCharge.totalDps).toBeGreaterThan(without.totalDps);
   });
 
+  it("secondchance gear is not flagged unsimulated (modeled on incoming TTD)", () => {
+    const gear = { mainhand: matrixItemAtLevel("merry", 0) };
+    const ranger = { className: "ranger", ...(data.classes.ranger as object) } as never;
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: ranger,
+      level: 80,
+      gear,
+      G,
+    });
+    const bd = estimateTotalDps(stats, ent, G, gear, { classKey: "ranger" });
+    expect(bd.unsimulatedEffects?.some((e) => e.key === "ability-secondchance")).toBeFalsy();
+  });
+
   it("event sim rolls ability procs with deterministic rng", () => {
     const fireGear = { mainhand: matrixItemAtLevel("firestaff", 0) };
     const stats = resolveCombatStatsFromLoadout({
