@@ -10,6 +10,7 @@ import {
   noteTimelineAuraTick,
   pushTimelineResourceSample,
 } from "./combatTimelineEvents";
+import { applyPlayerHpDelta, sampleTimelineHpPools } from "./combatTimelineHp";
 
 /** Advance the event timeline until durationMs, mutating sim totals and tick state. */
 export function runCombatTimelineLoop(sim: CombatTimelineSimResult): void {
@@ -74,6 +75,7 @@ export function runCombatTimelineLoop(sim: CombatTimelineSimResult): void {
       const restored = effectivePotionRestore(loop.hpPotionDef, sim.G, sim.potionConfig.poisoned);
       tickState.sustainHp += restored;
       totals.potionHpTotal += restored;
+      applyPlayerHpDelta(tickState, restored);
     }
 
     tickCtx.forcePoison = loop.poisonousSchedule != null && loop.t < loop.poisonousUntil;
@@ -83,6 +85,7 @@ export function runCombatTimelineLoop(sim: CombatTimelineSimResult): void {
     if (loop.mpState) {
       pushTimelineResourceSample(tickState.timelineMpSamples, loop.t, loop.mpState.current);
     }
+    sampleTimelineHpPools(tickState, loop.t);
 
     const stepMs = timelineStepMs(loop.t, durationMs, tickState.nextAttackAt);
 
@@ -124,4 +127,5 @@ export function runCombatTimelineLoop(sim: CombatTimelineSimResult): void {
   if (loop.mpState) {
     pushTimelineResourceSample(tickState.timelineMpSamples, durationMs, loop.mpState.current, 0);
   }
+  sampleTimelineHpPools(tickState, durationMs, 0);
 }

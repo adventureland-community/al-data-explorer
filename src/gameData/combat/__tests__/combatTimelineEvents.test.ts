@@ -40,7 +40,7 @@ describe("combatTimelineEvents", () => {
     applyTimelineAura(book, "cursed", "Cursed", "target", 3000, 8000);
     const series = finalizeTimelineAuras(book, 30_000);
     expect(series).toHaveLength(1);
-    expect(series[0].windows).toEqual([{ startMs: 0, endMs: 8000, ticks: [] }]);
+    expect(series[0].windows).toStrictEqual([{ startMs: 0, endMs: 8000, ticks: [] }]);
   });
 
   it("samples replay HUD helpers at a playhead", () => {
@@ -72,10 +72,10 @@ describe("combatTimelineEvents", () => {
     };
     expect(sampleResourceAt(log.resources[0], 1000)).toBe(100);
     expect(sampleResourceAt(log.resources[0], 2000)).toBe(0);
-    expect(aurasActiveAt(log, 1000).map((a) => a.key)).toEqual(["cursed"]);
+    expect(aurasActiveAt(log, 1000).map((a) => a.key)).toStrictEqual(["cursed"]);
     expect(aurasActiveAt(log, 3000)).toHaveLength(0);
     expect(lastCastAtOrBefore(log, 1500)?.label).toBe("Auto");
-    expect(recentCastsAt(log, 2100, 500).map((c) => c.key)).toEqual(["burst"]);
+    expect(recentCastsAt(log, 2100, 500).map((c) => c.key)).toStrictEqual(["burst"]);
     expect(damageDealtUpTo(log, 2500)).toBe(50);
   });
 
@@ -97,7 +97,7 @@ describe("combatTimelineEvents", () => {
       ],
       resources: [{ key: "mp", label: "MP", max: 100, samples: [{ tMs: 0, value: 80 }] }],
     });
-    expect(lanes.map((l) => l.kind)).toEqual(["resource", "cast", "cast", "aura"]);
+    expect(lanes.map((l) => l.kind)).toStrictEqual(["resource", "cast", "cast", "aura"]);
     expect(lanes[1].key).toBe("auto");
   });
 
@@ -149,5 +149,7 @@ describe("combatTimelineEvents", () => {
     expect(bd.timelineLog?.casts.length).toBeGreaterThan(0);
     expect(bd.timelineLog?.casts.some((e) => e.kind === "auto")).toBe(true);
     expect(bd.timelineLog?.resources.some((r) => r.key === "mp")).toBe(true);
+    expect(bd.timelineLog?.resources.some((r) => r.key === "hp")).toBe(true);
+    expect(bd.timelineLog?.resources.some((r) => r.key === "player_hp")).toBe(true);
   });
 });

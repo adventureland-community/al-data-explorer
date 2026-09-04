@@ -462,8 +462,18 @@ export function buildCombatTimelineBreakdown(sim: CombatTimelineSimResult): DpsB
       durationMs,
       casts: tickState.timelineEvents.slice(),
       auras: finalizeTimelineAuras(tickState.timelineAuras, durationMs),
-      resources:
-        tickState.timelineMpMax > 0 && tickState.timelineMpSamples.length > 0
+      resources: [
+        ...(tickState.timelinePlayerHpMax > 0 && tickState.timelinePlayerHpSamples.length > 0
+          ? [
+              {
+                key: "player_hp",
+                label: "Player HP",
+                max: tickState.timelinePlayerHpMax,
+                samples: tickState.timelinePlayerHpSamples.slice(),
+              },
+            ]
+          : []),
+        ...(tickState.timelineMpMax > 0 && tickState.timelineMpSamples.length > 0
           ? [
               {
                 key: "mp",
@@ -472,7 +482,18 @@ export function buildCombatTimelineBreakdown(sim: CombatTimelineSimResult): DpsB
                 samples: tickState.timelineMpSamples.slice(),
               },
             ]
-          : [],
+          : []),
+        ...(tickState.timelineTargetHpMax > 0 && tickState.timelineTargetHpSamples.length > 0
+          ? [
+              {
+                key: "hp",
+                label: "Target HP",
+                max: tickState.timelineTargetHpMax,
+                samples: tickState.timelineTargetHpSamples.slice(),
+              },
+            ]
+          : []),
+      ],
     },
     timelineEvents:
       tickState.timelineEvents.length > 0 ? tickState.timelineEvents.slice() : undefined,

@@ -127,12 +127,18 @@ export function CombatSimReplay({ G, log }: { G: CustomGData; log: CombatTimelin
     return () => cancelAnimationFrame(raf);
   }, [playing, speed, duration]);
 
-  const mpSeries = useMemo(
-    () => log.resources.find((r) => r.key === "mp") ?? log.resources[0],
+  const mpSeries = useMemo(() => log.resources.find((r) => r.key === "mp"), [log.resources]);
+  const playerHpSeries = useMemo(
+    () => log.resources.find((r) => r.key === "player_hp"),
     [log.resources],
   );
+  const targetHpSeries = useMemo(() => log.resources.find((r) => r.key === "hp"), [log.resources]);
   const mp = sampleResourceAt(mpSeries, tMs);
   const mpMax = Math.max(1, mpSeries?.max ?? 1);
+  const playerHp = sampleResourceAt(playerHpSeries, tMs);
+  const playerHpMax = Math.max(1, playerHpSeries?.max ?? 1);
+  const targetHp = sampleResourceAt(targetHpSeries, tMs);
+  const targetHpMax = Math.max(1, targetHpSeries?.max ?? 1);
   const dmg = damageDealtUpTo(log, tMs);
   const dps = tMs > 0 ? (dmg * 1000) / tMs : 0;
   const auras = aurasActiveAt(log, tMs);
@@ -232,6 +238,25 @@ export function CombatSimReplay({ G, log }: { G: CustomGData; log: CombatTimelin
           <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 1 }}>
             {dmg.toFixed(0)} damage this fight
           </Typography>
+          {playerHpSeries && (
+            <>
+              <Typography variant="caption" color="text.secondary">
+                {playerHpSeries.label} {playerHp.toFixed(0)} / {playerHpMax.toFixed(0)}
+              </Typography>
+              <LinearProgress
+                variant="determinate"
+                value={Math.min(100, (playerHp / playerHpMax) * 100)}
+                sx={{
+                  mt: 0.5,
+                  mb: 0.75,
+                  height: 8,
+                  borderRadius: 1,
+                  bgcolor: "rgba(62,207,142,0.15)",
+                  "& .MuiLinearProgress-bar": { bgcolor: "#3ecf8e" },
+                }}
+              />
+            </>
+          )}
           {mpSeries && (
             <>
               <Typography variant="caption" color="text.secondary">
@@ -270,6 +295,25 @@ export function CombatSimReplay({ G, log }: { G: CustomGData; log: CombatTimelin
           <Typography variant="overline" color="text.secondary">
             Cast stream
           </Typography>
+          {targetHpSeries && (
+            <>
+              <Typography variant="caption" color="text.secondary">
+                {targetHpSeries.label} {targetHp.toFixed(0)} / {targetHpMax.toFixed(0)}
+              </Typography>
+              <LinearProgress
+                variant="determinate"
+                value={Math.min(100, (targetHp / targetHpMax) * 100)}
+                sx={{
+                  mt: 0.5,
+                  mb: 1,
+                  height: 8,
+                  borderRadius: 1,
+                  bgcolor: "rgba(224,85,85,0.15)",
+                  "& .MuiLinearProgress-bar": { bgcolor: "#e05555" },
+                }}
+              />
+            </>
+          )}
           <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 1, minHeight: 28 }}>
             {lastCastSkin ? <SkinImage skin={lastCastSkin} size={28} alt="" /> : null}
             <Typography variant="body2">

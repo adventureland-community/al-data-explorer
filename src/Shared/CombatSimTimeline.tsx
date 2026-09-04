@@ -28,6 +28,8 @@ const COLORS = {
   border: "rgba(255,255,255,0.08)",
   ruler: "rgba(255,255,255,0.45)",
   mp: "#2E93fA",
+  playerHp: "#3ecf8e",
+  targetHp: "#e05555",
   auraPlayer: "rgba(30, 135, 240, 0.72)",
   auraTarget: "rgba(237, 86, 83, 0.65)",
   auraTick: "rgba(255,255,255,0.55)",
@@ -37,6 +39,12 @@ const COLORS = {
   section: "rgba(255,255,255,0.38)",
   playhead: "rgba(255, 214, 102, 0.95)",
 };
+
+function resourceFillColor(laneKey: string): string {
+  if (laneKey === "res:player_hp") return COLORS.playerHp;
+  if (laneKey === "res:hp") return COLORS.targetHp;
+  return COLORS.mp;
+}
 
 function laneSkinKey(lane: TimelineLane): string {
   if (lane.kind === "aura") {
@@ -313,6 +321,7 @@ export function CombatSimTimeline({
                           max: lane.max,
                         });
                         if (!curves) return null;
+                        const fill = resourceFillColor(lane.key);
                         const tip = lane.samples
                           .map(
                             (s) =>
@@ -336,11 +345,11 @@ export function CombatSimTimeline({
                               height="100%"
                               style={{ display: "block" }}
                             >
-                              <path d={curves.area} fill={COLORS.mp} fillOpacity={0.35} />
+                              <path d={curves.area} fill={fill} fillOpacity={0.35} />
                               <path
                                 d={curves.line}
                                 fill="none"
-                                stroke={COLORS.mp}
+                                stroke={fill}
                                 strokeWidth={1.5}
                                 vectorEffect="non-scaling-stroke"
                               />

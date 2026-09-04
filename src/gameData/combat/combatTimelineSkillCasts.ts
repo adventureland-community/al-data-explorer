@@ -25,6 +25,7 @@ import { resolveMultiTargetSkillHits } from "./outgoingHitBlockRoll";
 import { rollSplashFromProcHits } from "./splashSecondary";
 import { applySplashSustainHits } from "./splashSustain";
 import { invincibleBlocksHit } from "./targetInvincible";
+import { applyPlayerHpDelta } from "./combatTimelineHp";
 
 function skillTimelineLabel(ctx: TimelineTickContext, key: string): string {
   return gSkill(ctx.G, key)?.name ?? key;
@@ -122,6 +123,9 @@ export function processTimelineSkillCasts(
     );
     const { landedHits, reflectionSelfDamageTotal } = hitOutcome;
     tickState.reflectionSelfDamageTotal += reflectionSelfDamageTotal;
+    if (reflectionSelfDamageTotal > 0) {
+      applyPlayerHpDelta(tickState, -reflectionSelfDamageTotal);
+    }
     if (landedHits === 0) {
       dmg = 0;
     } else if (landedHits < hitsPerCast) {
@@ -136,8 +140,12 @@ export function processTimelineSkillCasts(
           skillCommenceAttack,
           ctx.skillSource.attack,
         );
-        tickState.dreturnSelfDamageTotal +=
+        const dreturnHit =
           dreturnSelfDamagePerHit(ctx.source, ctx.target, skillIAttack) * landedHits;
+        tickState.dreturnSelfDamageTotal += dreturnHit;
+        if (dreturnHit > 0) {
+          applyPlayerHpDelta(tickState, -dreturnHit);
+        }
       } else if (skillDamageType === "magical") {
         tickState.magicalSkillHits += landedHits;
       }
@@ -242,12 +250,18 @@ export function processTimelineSkillCasts(
         splashMpRemaining: tickState.splashMpRemaining,
       });
       tickState.sustainHp += splashSustain.sustainHp;
+      if (splashSustain.sustainHp > 0) {
+        applyPlayerHpDelta(tickState, splashSustain.sustainHp);
+      }
       tickState.manastealMpTotal += splashSustain.manastealMp;
       if (mpState && splashSustain.manastealMp > 0) {
         mpState.current = Math.min(mpState.max, mpState.current + splashSustain.manastealMp);
       }
       const sustain = onHitSustain(ctx.source, dmg, hpBeforeSkill, tickState.targetMpRemaining);
       tickState.sustainHp += sustain.lifestealHp;
+      if (sustain.lifestealHp > 0) {
+        applyPlayerHpDelta(tickState, sustain.lifestealHp);
+      }
       tickState.manastealMpTotal += sustain.manastealMp;
       if (sustain.targetMpRemaining != null) {
         tickState.targetMpRemaining = sustain.targetMpRemaining;

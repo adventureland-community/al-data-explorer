@@ -415,10 +415,22 @@ export function buildCombatTimelineRun(
     timelineAuras: createTimelineAuraBook(),
     timelineMpSamples: [] as import("./combatTimelineEvents").TimelineResourceSample[],
     timelineMpMax: mpState?.max ?? 0,
+    timelineTargetHpSamples: [] as import("./combatTimelineEvents").TimelineResourceSample[],
+    timelineTargetHpMax: Number.isFinite(target.hp) ? target.hp ?? 0 : 0,
+    timelinePlayerHpSamples: [] as import("./combatTimelineEvents").TimelineResourceSample[],
+    timelinePlayerHpMax: source.hp ?? 0,
+    playerHpRemaining: source.hp ?? 0,
+    playerHpMax: source.hp ?? 0,
   };
 
   if (mpState) {
     tickState.timelineMpSamples.push({ tMs: 0, value: mpState.current });
+  }
+  if (tickState.timelineTargetHpMax > 0 && Number.isFinite(tickState.remainingHp)) {
+    tickState.timelineTargetHpSamples.push({ tMs: 0, value: tickState.remainingHp });
+  }
+  if (tickState.timelinePlayerHpMax > 0) {
+    tickState.timelinePlayerHpSamples.push({ tMs: 0, value: tickState.playerHpRemaining });
   }
   if (options?.assumeMarked) {
     const markedLabel = G.conditions?.marked?.name ?? "Marked";

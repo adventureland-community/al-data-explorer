@@ -128,6 +128,12 @@ export function baseTimelineTickState(
     timelineAuras: createTimelineAuraBook(),
     timelineMpSamples: [],
     timelineMpMax: 0,
+    timelineTargetHpSamples: [],
+    timelineTargetHpMax: 0,
+    timelinePlayerHpSamples: [],
+    timelinePlayerHpMax: 0,
+    playerHpRemaining: 0,
+    playerHpMax: 0,
     ...overrides,
   };
 }

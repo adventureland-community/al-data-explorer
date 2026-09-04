@@ -19,6 +19,7 @@ import {
   applyEscapistAfterProjectileCommence,
 } from "./monsterCombatUptime";
 import type { OutgoingCombatSource } from "./totalDpsTypes";
+import { applyPlayerHpDelta } from "./combatTimelineHp";
 
 /** Process all auto-attacks due at timeline time t (mutates tickState). */
 export function processDueTimelineAutoAttacks(
@@ -44,6 +45,9 @@ export function processDueTimelineAutoAttacks(
     );
     if (!outcome.landed) {
       tickState.reflectionSelfDamageTotal += outcome.reflectionSelfDamage;
+      if (outcome.reflectionSelfDamage > 0) {
+        applyPlayerHpDelta(tickState, -outcome.reflectionSelfDamage);
+      }
       pushTimelineEvent(tickState.timelineEvents, {
         tMs: attackT,
         kind: "miss",
@@ -122,11 +126,15 @@ export function processDueTimelineAutoAttacks(
     }
     ctx.killBuffEvent.recordAutoHit(hit, postHitMult);
     tickState.hits += 1;
-    tickState.dreturnSelfDamageTotal += dreturnSelfDamagePerHit(
+    const dreturnHit = dreturnSelfDamagePerHit(
       ctx.source,
       ctx.target,
       ctx.attackBeforeMitigationBase * comboMultThisHit,
     );
+    tickState.dreturnSelfDamageTotal += dreturnHit;
+    if (dreturnHit > 0) {
+      applyPlayerHpDelta(tickState, -dreturnHit);
+    }
 
     const { mpState } = ctx;
     if (mpState) {
@@ -173,6 +181,9 @@ export function processDueTimelineAutoAttacks(
           tickState.targetMpRemaining,
         );
         tickState.sustainHp += sustain.lifestealHp;
+        if (sustain.lifestealHp > 0) {
+          applyPlayerHpDelta(tickState, sustain.lifestealHp);
+        }
         tickState.manastealMpTotal += sustain.manastealMp;
         if (sustain.targetMpRemaining != null) {
           tickState.targetMpRemaining = sustain.targetMpRemaining;
@@ -235,6 +246,9 @@ export function processDueTimelineAutoAttacks(
           splashMpRemaining: tickState.splashMpRemaining,
         });
         tickState.sustainHp += splashSustain.sustainHp;
+        if (splashSustain.sustainHp > 0) {
+          applyPlayerHpDelta(tickState, splashSustain.sustainHp);
+        }
         tickState.manastealMpTotal += splashSustain.manastealMp;
         if (mpState && splashSustain.manastealMp > 0) {
           mpState.current = Math.min(mpState.max, mpState.current + splashSustain.manastealMp);

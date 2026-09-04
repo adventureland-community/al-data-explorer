@@ -6,6 +6,7 @@ import { createTargetIncDmgAmpEventSim } from "../targetIncDmgAmpEventSim";
 import { baseTimelineTickState } from "../testing/makeTimelineTickContext";
 import { loadCombatTestG } from "../testing/combatTestFixtures";
 import type { TimelineTickState } from "../combatTimelineTickState";
+import { expectedOutgoingReflectionSelfDamage } from "../reflectionSelfDamage";
 
 const emptyChaseUptime = {
   warpChance: 0,
@@ -262,6 +263,15 @@ describe("buildCombatTimelineBreakdown", () => {
       }),
     );
     const reflection = bd.riskLines?.find((l) => l.key === "reflection");
-    expect(reflection?.perSecond).toBeCloseTo(500 * 2 * 0.3, 5);
+    const source = {
+      damage_type: "magical" as const,
+      attack: 500,
+      range: 120,
+      resistance: 0,
+      rpiercing: 0,
+    };
+    const target = { reflection: 30, rpiercing: 0 };
+    const selfHit = expectedOutgoingReflectionSelfDamage(500, source, target);
+    expect(reflection?.perSecond).toBeCloseTo(selfHit * 2 * 0.3, 5);
   });
 });
