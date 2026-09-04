@@ -28,8 +28,27 @@ describe("timeline tick state", () => {
 
     processTimelineSkillCasts(0, tickState, ctx);
     expect(tickState.rogueHitIndex).toBe(1);
+    expect(tickState.rogueStackUntil).toBeGreaterThan(0);
     processDueTimelineAutoAttacks(0, tickState, ctx);
     expect(tickState.rogueHitIndex).toBe(2);
     expect(tickState.hits).toBeGreaterThan(0);
+  });
+
+  it("resets rogue stack after server 10s refresh window", () => {
+    const tickState = baseTimelineTickState({
+      rogueHitIndex: 5,
+      rogueStackUntil: 10_000,
+      nextAttackAt: 10_000,
+    });
+    const ctx = makeTimelineTickContext({
+      options: { classKey: "rogue" },
+      attackBeforeMitigationBase: 500,
+      attackBeforeMitigation: 500,
+      baseAutoHit: 50,
+      scaledBaseHit: 50,
+      currentFreq: () => 0.001,
+    });
+    processDueTimelineAutoAttacks(10_000, tickState, ctx);
+    expect(tickState.rogueHitIndex).toBe(1);
   });
 });

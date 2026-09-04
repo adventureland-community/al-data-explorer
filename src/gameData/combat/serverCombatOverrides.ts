@@ -109,6 +109,13 @@ export const SERVER_MONSTER_MP_HP_RATIO = 2 / 100;
  */
 export const SERVER_FIELDGEN_DAMPENED_MS = 2000;
 
+/**
+ * Server complete_attack rogue stack: `target.s.stack = { ms: 10000, s: … }`.
+ * G.conditions.stack has no duration — stacks expire if no hit lands within 10s.
+ * @see adventureland_mongodb node/server.js complete_attack rogue branch
+ */
+export const SERVER_ROGUE_STACK_MS = 10000;
+
 /** Monster spawn MP from HP (server create_monster). */
 export function serverMonsterMpFromHp(hp: number | undefined): number {
   if (hp == null || hp <= 0) return 0;

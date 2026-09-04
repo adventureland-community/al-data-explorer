@@ -98,6 +98,7 @@ export function baseTimelineTickState(
     magicalSkillHits: 0,
     remainingHp: 10_000,
     rogueHitIndex: 0,
+    rogueStackUntil: 0,
     rogueStackBonusDamage: 0,
     sneakBonusDamage: 0,
     nextSneakAt: 0,

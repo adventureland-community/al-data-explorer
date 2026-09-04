@@ -3,7 +3,7 @@ import type { CustomGData } from "../../GDataContext";
 import { gSkill } from "./gIndexTypes";
 import { skillHitsPerCast } from "./skillMpCost";
 import type { CombatEntity } from "./types";
-import { SERVER_EVASION_CAP } from "./serverCombatOverrides";
+import { SERVER_EVASION_CAP, SERVER_ROGUE_STACK_MS } from "./serverCombatOverrides";
 
 export type HitTarget = Pick<
   CombatEntity,
@@ -86,6 +86,30 @@ export const ROGUE_STACK_MAX = ROGUE_STACK_MAX_DEFAULT;
 export function rogueStackBonusAtHit(hitIndex: number, stackMax = ROGUE_STACK_MAX_DEFAULT): number {
   if (hitIndex <= 0) return 0;
   return Math.min(stackMax, hitIndex);
+}
+
+/**
+ * Server rogue stack on target: increment (or restart at 1 after expiry), refresh 10s window.
+ * Returns the bonus applied on this hit (`target.s.stack.s` after update).
+ */
+export function applyRogueStackHit(args: {
+  rogueHitIndex: number;
+  rogueStackUntil: number;
+  tMs: number;
+  stackMax?: number;
+}): { bonus: number; rogueHitIndex: number; rogueStackUntil: number } {
+  const stackMax = args.stackMax ?? ROGUE_STACK_MAX_DEFAULT;
+  let { rogueHitIndex } = args;
+  if (args.tMs >= args.rogueStackUntil) {
+    rogueHitIndex = 0;
+  }
+  rogueHitIndex += 1;
+  const bonus = Math.min(stackMax, rogueHitIndex);
+  return {
+    bonus,
+    rogueHitIndex,
+    rogueStackUntil: args.tMs + SERVER_ROGUE_STACK_MS,
+  };
 }
 
 /** Average rogue stack bonus over n consecutive hits. */
@@ -432,6 +456,6 @@ export function rogueStackDpsBoost(args: {
     dps,
     detail: `~${avgBonus.toFixed(0)} bonus dmg/hit avg over ${Math.floor(
       hits,
-    )} hits${skillNote} (cap ${stackMax})`,
+    )} hits${skillNote} (cap ${stackMax}, ${SERVER_ROGUE_STACK_MS / 1000}s refresh)`,
   };
 }

@@ -10,7 +10,7 @@ import { collectMergedTimedSkills } from "./mergedTimedSkills";
 import { nextAutoAttackAt, timelineStepMs } from "./combatTimelineSchedule";
 import {
   onHitSustain,
-  rogueStackBonusAtHit,
+  applyRogueStackHit,
   rogueStackMaxFromG,
   targetHasOneHp,
 } from "./hitModifiers";
@@ -88,6 +88,7 @@ export function buildDamagingHitTimeline(
   const applyRogueStack = options.classKey === "rogue" && !targetHasOneHp(target);
   const stackMax = rogueStackMaxFromG(G);
   let rogueHitIndex = 0;
+  let rogueStackUntil = 0;
   // autoHitDamage is pre-combo; bake combo (and rogue stack) through complete_attack.
   const autoCompleteAttack =
     applyRogueStack || comboMult !== 1
@@ -101,11 +102,22 @@ export function buildDamagingHitTimeline(
         })
       : null;
 
-  const peekStackBonus = (): number =>
-    applyRogueStack ? rogueStackBonusAtHit(rogueHitIndex + 1, stackMax) : 0;
+  const peekStackBonus = (): number => {
+    if (!applyRogueStack) return 0;
+    const base = t >= rogueStackUntil ? 0 : rogueHitIndex;
+    return Math.min(stackMax, base + 1);
+  };
 
   const commitStackIfLanded = (hitDamage: number) => {
-    if (applyRogueStack && hitDamage > 0) rogueHitIndex += 1;
+    if (!applyRogueStack || hitDamage <= 0) return;
+    const stacked = applyRogueStackHit({
+      rogueHitIndex,
+      rogueStackUntil,
+      tMs: t,
+      stackMax,
+    });
+    rogueHitIndex = stacked.rogueHitIndex;
+    rogueStackUntil = stacked.rogueStackUntil;
   };
 
   const spendAttackMp = () => {

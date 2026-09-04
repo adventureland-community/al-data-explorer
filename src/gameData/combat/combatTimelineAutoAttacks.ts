@@ -6,7 +6,7 @@ import type { TimelineTickContext, TimelineTickState } from "./combatTimelineTic
 import { pushTimelineEvent, applyTimelineAura } from "./combatTimelineEvents";
 import { INVIS_SNEAK_MULTIPLIER, dreturnSelfDamagePerHit } from "./fearAndSneak";
 import { recordMobbingComboProc, resolveHitComboMult } from "./comboMobbing";
-import { onHitSustain, rogueStackBonusAtHit, rogueStackMaxFromG } from "./hitModifiers";
+import { onHitSustain, applyRogueStackHit, rogueStackMaxFromG } from "./hitModifiers";
 import { merchantHitWithGold } from "./merchantCombat";
 import { rollOutgoingHitOutcome } from "./outgoingHitBlockRoll";
 import { rollSplashFromProcHits } from "./splashSecondary";
@@ -87,8 +87,24 @@ export function processDueTimelineAutoAttacks(
 
     let rogueStackBonus = 0;
     if (ctx.options?.classKey === "rogue" && !ctx.oneHp) {
-      tickState.rogueHitIndex += 1;
-      rogueStackBonus = rogueStackBonusAtHit(tickState.rogueHitIndex, rogueStackMaxFromG(ctx.G));
+      const stacked = applyRogueStackHit({
+        rogueHitIndex: tickState.rogueHitIndex,
+        rogueStackUntil: tickState.rogueStackUntil,
+        tMs: attackT,
+        stackMax: rogueStackMaxFromG(ctx.G),
+      });
+      tickState.rogueHitIndex = stacked.rogueHitIndex;
+      tickState.rogueStackUntil = stacked.rogueStackUntil;
+      rogueStackBonus = stacked.bonus;
+      const stackLabel = `${ctx.G.conditions?.stack?.name ?? "Pure Damage"} ×${stacked.bonus}`;
+      applyTimelineAura(
+        tickState.timelineAuras,
+        "stack",
+        stackLabel,
+        "target",
+        attackT,
+        stacked.rogueStackUntil,
+      );
     }
 
     let hitScale = 1;

@@ -409,6 +409,7 @@ export function buildCombatTimelineRun(
     magicalSkillHits: 0,
     remainingHp: target.hp ?? Number.POSITIVE_INFINITY,
     rogueHitIndex: 0,
+    rogueStackUntil: 0,
     rogueStackBonusDamage: 0,
     sneakBonusDamage: 0,
     nextSneakAt: 0,

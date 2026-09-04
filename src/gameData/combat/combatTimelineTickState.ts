@@ -31,6 +31,8 @@ export type TimelineTickState = {
   magicalSkillHits: number;
   remainingHp: number;
   rogueHitIndex: number;
+  /** Server `target.s.stack.ms` expiry; stacks reset when hit lands at/after this time. */
+  rogueStackUntil: number;
   rogueStackBonusDamage: number;
   sneakBonusDamage: number;
   nextSneakAt: number;

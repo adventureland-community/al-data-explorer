@@ -11,6 +11,7 @@ import { estimateClassBuffUplift } from "./classBuffDps";
 import type { KillBuffEventState } from "./killBuffEventSim";
 import { gSkill } from "./gIndexTypes";
 import { rogueStackMaxFromG } from "./hitModifiers";
+import { SERVER_ROGUE_STACK_MS } from "./serverCombatOverrides";
 
 export type EventAbilityLine = { key: string; label: string; dps: number; detail: string };
 
@@ -203,7 +204,9 @@ export function buildEventSimOverlayLines(args: {
         key: "stack",
         label: "Rogue stack",
         upliftDps: rogueStackBonusDamage / seconds,
-        detail: `+stack per hit (cap ${rogueStackMaxFromG(G)})${suffix}`,
+        detail: `+stack per hit (cap ${rogueStackMaxFromG(G)}, ${
+          SERVER_ROGUE_STACK_MS / 1000
+        }s refresh)${suffix}`,
       }),
     );
   }

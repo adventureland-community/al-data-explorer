@@ -5,7 +5,7 @@ import type { TimelineTickContext, TimelineTickState } from "./combatTimelineTic
 import { pushTimelineEvent, applyTimelineAura } from "./combatTimelineEvents";
 import type { SlotTimedSkill } from "./gearSkillDps";
 import { applySkillKillMpGain } from "./skillSustain";
-import { onHitSustain, rogueStackBonusAtHit, rogueStackMaxFromG } from "./hitModifiers";
+import { onHitSustain, applyRogueStackHit, rogueStackMaxFromG } from "./hitModifiers";
 import { skillHitsPerCast } from "./skillMpCost";
 import { gSkill } from "./gIndexTypes";
 import { channelMpForSkillCast } from "./skillMpChannel";
@@ -153,10 +153,9 @@ export function processTimelineSkillCasts(
     const skillCommenceAttack = ctx.attackBeforeMitigationBase * procComboMult;
     let rogueStackBonus = 0;
     if (ctx.options?.classKey === "rogue" && !ctx.oneHp) {
-      rogueStackBonus = rogueStackBonusAtHit(
-        tickState.rogueHitIndex + 1,
-        rogueStackMaxFromG(ctx.G),
-      );
+      const expired = t >= tickState.rogueStackUntil;
+      const nextIndex = (expired ? 0 : tickState.rogueHitIndex) + 1;
+      rogueStackBonus = Math.min(rogueStackMaxFromG(ctx.G), nextIndex);
     }
     let dmg = skill.rollDamage(
       ctx.skillSource,
@@ -222,8 +221,24 @@ export function processTimelineSkillCasts(
       tickState.restoreMpSkillTotal += Math.max(0, mpState.current - baseline);
     }
     if (rogueStackBonus > 0 && dmg > 0) {
-      tickState.rogueHitIndex += 1;
+      const stacked = applyRogueStackHit({
+        rogueHitIndex: tickState.rogueHitIndex,
+        rogueStackUntil: tickState.rogueStackUntil,
+        tMs: t,
+        stackMax: rogueStackMaxFromG(ctx.G),
+      });
+      tickState.rogueHitIndex = stacked.rogueHitIndex;
+      tickState.rogueStackUntil = stacked.rogueStackUntil;
       tickState.rogueStackBonusDamage += rogueStackBonus * ctx.hitMult;
+      const stackLabel = `${ctx.G.conditions?.stack?.name ?? "Pure Damage"} ×${stacked.bonus}`;
+      applyTimelineAura(
+        tickState.timelineAuras,
+        "stack",
+        stackLabel,
+        "target",
+        t,
+        stacked.rogueStackUntil,
+      );
     }
     const hpBeforeSkill = tickState.remainingHp;
     if (dmg > 0 && skill.capDealtDamage) {

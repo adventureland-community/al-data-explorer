@@ -3,6 +3,7 @@ import { join } from "path";
 import {
   avoidanceHitFactor,
   averageRogueStackBonus,
+  applyRogueStackHit,
   buildSustainLines,
   buildSustainLinesFromProcHits,
   evasionHitFactor,
@@ -10,6 +11,7 @@ import {
   missHitFactor,
   rogueStackMaxFromG,
 } from "../hitModifiers";
+import { SERVER_ROGUE_STACK_MS } from "../serverCombatOverrides";
 import { estimateHitDamage } from "../estimateHitDamage";
 import { expectedCompleteAttackMitigatedDamage } from "../completeAttackDamage";
 import { estimateTotalDps } from "../estimateTotalDps";
@@ -123,6 +125,21 @@ describe("rogue stack max from G", () => {
 
   it("caps average bonus at stack max", () => {
     expect(averageRogueStackBonus(5000, 10)).toBeCloseTo(5.5);
+  });
+
+  it("uses server 10s stack refresh (G.conditions.stack has no duration)", () => {
+    expect(SERVER_ROGUE_STACK_MS).toBe(10_000);
+    expect(G.conditions.stack.duration).toBeUndefined();
+    let state = { rogueHitIndex: 0, rogueStackUntil: 0 };
+    const hit = (tMs: number) => {
+      const next = applyRogueStackHit({ ...state, tMs, stackMax: 2000 });
+      state = { rogueHitIndex: next.rogueHitIndex, rogueStackUntil: next.rogueStackUntil };
+      return next.bonus;
+    };
+    expect(hit(0)).toBe(1);
+    expect(hit(500)).toBe(2);
+    expect(hit(SERVER_ROGUE_STACK_MS - 1)).toBe(3);
+    expect(hit(SERVER_ROGUE_STACK_MS)).toBe(1);
   });
 });
 
