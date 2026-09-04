@@ -68,24 +68,29 @@ export type IncomingClassBuffOptions = {
   assumedFullUptimeConditions?: string[];
 };
 
-function applyDefensiveBuffSkill(
+type DefensiveBuffCtx = {
+  level: number;
+  flatStats: PlayerStatBucket;
+  baseArmor: number;
+  baseResistance: number;
+  baseEvasion: number;
+  playerStats: PlayerStatBucket;
+};
+
+/** Full (non-uptime) defensive deltas while a self-buff condition is active. */
+function defensiveBuffSkillRaw(
   G: CustomGData,
   key: string,
   skill: SkillEntry,
-  ctx: {
-    level: number;
-    flatStats: PlayerStatBucket;
-    baseArmor: number;
-    baseResistance: number;
-    baseEvasion: number;
-    playerStats: PlayerStatBucket;
-  },
+  ctx: DefensiveBuffCtx,
 ): {
-  armorBonus: number;
-  resistanceBonus: number;
-  evasionBonus: number;
-  reflectionBonus: number;
-  line?: IncomingClassBuffModifiers["lines"][number];
+  conditionKey: string;
+  durationMs: number;
+  cooldownMs: number;
+  armor: number;
+  resistance: number;
+  evasion: number;
+  reflection: number;
 } | null {
   if (!skill.condition || !skill.cooldown || skill.cooldown <= 0) return null;
 
@@ -100,39 +105,170 @@ function applyDefensiveBuffSkill(
   if (!hasDefensive) return null;
 
   const durationMs = skill.duration ?? cond.duration ?? 0;
-  const uptime = buffUptime(durationMs, skill.cooldown);
-  if (uptime <= 0) return null;
+  if (durationMs <= 0) return null;
 
   const buffBucket = { ...ctx.flatStats };
   applyPlayerConditionStats(buffBucket, G, [skill.condition]);
   const buffDerived = derivedArmorResistance(ctx.level, buffBucket);
 
-  const armorDelta = buffDerived.armor - ctx.baseArmor;
-  const resistanceDelta = buffDerived.resistance - ctx.baseResistance;
+  const armor = buffDerived.armor - ctx.baseArmor;
+  const resistance = buffDerived.resistance - ctx.baseResistance;
   const buffEvasion = Math.min(
     SERVER_EVASION_CAP,
     (ctx.playerStats.evasion ?? 0) + (cond.evasion ?? 0),
   );
-  const evasionDelta = buffEvasion - ctx.baseEvasion;
-  const reflectionDelta = cond.reflection ?? 0;
+  const evasion = buffEvasion - ctx.baseEvasion;
+  const reflection = cond.reflection ?? 0;
 
-  if (armorDelta === 0 && resistanceDelta === 0 && evasionDelta === 0 && reflectionDelta === 0) {
+  if (armor === 0 && resistance === 0 && evasion === 0 && reflection === 0) {
     return null;
   }
 
   return {
-    armorBonus: armorDelta * uptime,
-    resistanceBonus: resistanceDelta * uptime,
-    evasionBonus: evasionDelta * uptime,
-    reflectionBonus: reflectionDelta * uptime,
+    conditionKey: skill.condition,
+    durationMs,
+    cooldownMs: skill.cooldown,
+    armor,
+    resistance,
+    evasion,
+    reflection,
+  };
+}
+
+function applyDefensiveBuffSkill(
+  G: CustomGData,
+  key: string,
+  skill: SkillEntry,
+  ctx: DefensiveBuffCtx,
+): {
+  armorBonus: number;
+  resistanceBonus: number;
+  evasionBonus: number;
+  reflectionBonus: number;
+  line?: IncomingClassBuffModifiers["lines"][number];
+} | null {
+  const raw = defensiveBuffSkillRaw(G, key, skill, ctx);
+  if (!raw) return null;
+
+  const uptime = buffUptime(raw.durationMs, raw.cooldownMs);
+  if (uptime <= 0) return null;
+
+  return {
+    armorBonus: raw.armor * uptime,
+    resistanceBonus: raw.resistance * uptime,
+    evasionBonus: raw.evasion * uptime,
+    reflectionBonus: raw.reflection * uptime,
     line: {
       key: `skill:${key}`,
       label: skill.name ?? key,
-      detail: `${(uptime * 100).toFixed(0)}% uptime (${(durationMs / 1000).toFixed(0)}s / ${(
-        skill.cooldown / 1000
+      detail: `${(uptime * 100).toFixed(0)}% uptime (${(raw.durationMs / 1000).toFixed(0)}s / ${(
+        raw.cooldownMs / 1000
       ).toFixed(0)}s)`,
     },
   };
+}
+
+/** Self-buff schedule for Event Incoming remittigation (live armor/resistance/evasion). */
+export type IncomingDefensiveSelfBuffSchedule = {
+  skillKey: string;
+  conditionKey: string;
+  label: string;
+  cooldownMs: number;
+  durationMs: number;
+  armor: number;
+  resistance: number;
+  evasion: number;
+};
+
+/**
+ * Class self-buffs that grant armor/resistance/evasion while active (server apply_stats).
+ * Flat G deltas — Event Incoming remittigates during real cast windows.
+ */
+export function listIncomingDefensiveSelfBuffs(
+  G: CustomGData,
+  options: IncomingClassBuffOptions,
+): IncomingDefensiveSelfBuffSchedule[] {
+  const {
+    classKey,
+    playerLevel,
+    playerMp,
+    playerAttackMpCost = 1,
+    mpReduction = 0,
+    assumeConsumables,
+    inventory,
+    gear,
+    playerStats,
+    assumedFullUptimeConditions,
+  } = options;
+
+  const level = playerLevel;
+  const flatStats = preDerivedFromResolved(playerStats);
+  const baseDerived = derivedArmorResistance(level, flatStats);
+  const buffCtx = {
+    level,
+    flatStats,
+    baseArmor: baseDerived.armor,
+    baseResistance: baseDerived.resistance,
+    baseEvasion: Math.min(SERVER_EVASION_CAP, playerStats.evasion ?? 0),
+    playerStats,
+  };
+
+  const out: IncomingDefensiveSelfBuffSchedule[] = [];
+  const seen = new Set<string>();
+
+  const trySkill = (key: string, skill: SkillEntry) => {
+    if (seen.has(key)) return;
+    if (skill.type !== "skill") return;
+    if (skill.hostile) return;
+    if (skill.heal) return;
+    if (skill.level != null && skill.level > playerLevel) return;
+    if (skill.condition && assumedFullUptimeConditions?.includes(skill.condition)) {
+      return;
+    }
+    if (
+      !skillConsumeRequirementsMet(skill, {
+        assumeConsumables,
+        inventory,
+      })
+    ) {
+      return;
+    }
+
+    const castMp = resolveSkillCastMpCost(key, skill, playerAttackMpCost, mpReduction);
+    if (castMp > 0 && playerMp != null && castMp > playerMp) return;
+
+    const raw = defensiveBuffSkillRaw(G, key, skill, buffCtx);
+    if (!raw) return;
+    if (raw.armor === 0 && raw.resistance === 0 && raw.evasion === 0) return;
+
+    seen.add(key);
+    out.push({
+      skillKey: key,
+      conditionKey: raw.conditionKey,
+      label: skill.name ?? key,
+      cooldownMs: raw.cooldownMs,
+      durationMs: raw.durationMs,
+      armor: raw.armor,
+      resistance: raw.resistance,
+      evasion: raw.evasion,
+    });
+  };
+
+  if (classKey) {
+    for (const [key, skill] of Object.entries(G.skills) as [SkillKey, SkillEntry][]) {
+      if (!(skill.class as readonly string[] | undefined)?.includes(classKey)) continue;
+      trySkill(key, skill);
+    }
+  }
+
+  for (const [key, skill] of Object.entries(G.skills) as [SkillKey, SkillEntry][]) {
+    if (skill.class && skill.class.length > 0) continue;
+    if (!skill.slot || (skill.slot as unknown[]).length === 0) continue;
+    if (!skillSlotRequirementsMet(skill, gear)) continue;
+    trySkill(key, skill);
+  }
+
+  return out;
 }
 
 /**

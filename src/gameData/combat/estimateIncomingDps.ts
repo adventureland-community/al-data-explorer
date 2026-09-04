@@ -26,8 +26,10 @@ import { incomingProccingHitFrequency } from "./incomingHitFrequency";
 import { buildOutgoingCombatRiskLines } from "./outgoingCombatRiskLines";
 import {
   estimateIncomingClassBuffModifiers,
+  listIncomingDefensiveSelfBuffs,
   monsterAuraPlayerDebuffModifiers,
   playerForIncomingHits,
+  type IncomingDefensiveSelfBuffSchedule,
 } from "./incomingPlayerModifiers";
 import { mapProcMultipliers } from "./mapProcMultipliers";
 import { effectiveFrequencyWithSugarrush } from "./conditionModel";
@@ -201,11 +203,12 @@ export function estimateIncomingDps(
     reflection: capPlayerReflectionDefault(gearReflection),
   };
   const incomingBuffLines: DpsBreakdown["debuffLines"] = [];
+  let defensiveSelfBuffs: IncomingDefensiveSelfBuffSchedule[] = [];
   let onHitPlayerDebuffs: ReturnType<typeof monsterOnHitPlayerIncomingImpact> | undefined;
   let poisonousAttackDebuffs: ReturnType<typeof monsterPoisonousAttackIncomingImpact> | undefined;
 
   if (options?.G && options.useSkillRotation && options.playerStats) {
-    const classBuffs = estimateIncomingClassBuffModifiers(options.G, {
+    const classBuffOpts = {
       classKey: options.classKey,
       playerLevel: options.playerLevel ?? 80,
       playerMp: options.playerMp,
@@ -215,15 +218,33 @@ export function estimateIncomingDps(
       gear: options.gear,
       playerStats: options.playerStats,
       assumedFullUptimeConditions: options.assumedFullUptimeConditions,
-    });
+    };
+    const classBuffs = estimateIncomingClassBuffModifiers(options.G, classBuffOpts);
     if (classBuffs.lines.length > 0) {
       incomingBuffLines.push(...classBuffs.lines);
     }
-    effectivePlayer = playerForIncomingHits(
-      { ...player, ...options.playerStats, reflection: gearReflection },
-      classBuffs,
-      options.G,
-    );
+    // Event Incoming remittigates armor/res/eva during real cast windows; keep reflection averaged.
+    const eventLiveArmor = options.mode === "event";
+    if (eventLiveArmor) {
+      defensiveSelfBuffs = listIncomingDefensiveSelfBuffs(options.G, classBuffOpts);
+      effectivePlayer = playerForIncomingHits(
+        { ...player, ...options.playerStats, reflection: gearReflection },
+        {
+          armorBonus: 0,
+          evasionBonus: 0,
+          resistanceBonus: 0,
+          reflectionBonus: classBuffs.reflectionBonus,
+          reflectionBuffUptime: classBuffs.reflectionBuffUptime,
+        },
+        options.G,
+      );
+    } else {
+      effectivePlayer = playerForIncomingHits(
+        { ...player, ...options.playerStats, reflection: gearReflection },
+        classBuffs,
+        options.G,
+      );
+    }
     if (!(classBuffs.reflectionBuffUptime > 0)) {
       effectivePlayer = {
         ...effectivePlayer,
@@ -448,7 +469,10 @@ export function estimateIncomingDps(
       options.assumeMshield ??
       Boolean(options.useSkillRotation && paladinMshieldEligible(simG, options.classKey));
     const auraSeeds: { key: string; label: string; side: "player" | "target" }[] = [];
+    const liveBuffSkillKeys = new Set(defensiveSelfBuffs.map((b) => `skill:${b.skillKey}`));
     for (const line of incomingBuffLines) {
+      // Live defensive casts paint real windows; skip full-fight seeds for those.
+      if (liveBuffSkillKeys.has(line.key)) continue;
       auraSeeds.push({ key: line.key, label: line.label, side: "player" });
     }
     const earlyPotionConfig = resolvePotionSimConfig({
@@ -582,6 +606,8 @@ export function estimateIncomingDps(
       warpOnHitChance: incomingChase?.warpChance ?? 0,
       warpRepositionMs: incomingChase?.repositionMs,
       escapistActive: incomingChase?.escapistActive ?? false,
+      defensiveSelfBuffs: defensiveSelfBuffs.length > 0 ? defensiveSelfBuffs : undefined,
+      remittigate: defensiveSelfBuffs.length > 0 ? { monster, player: effectivePlayer } : undefined,
       recordTimeline:
         playerHp > 0
           ? {

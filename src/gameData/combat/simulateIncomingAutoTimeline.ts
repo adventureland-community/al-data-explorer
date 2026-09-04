@@ -12,12 +12,16 @@ import {
 } from "./combatTimelineEvents";
 import { applyBurnProc, tickBurnDoTs, type ActiveBurn } from "./conditionModel";
 import type { CustomGData } from "../../GDataContext";
+import { estimateHitDamage } from "./estimateHitDamage";
 import { playerPoisonedFrequencyMultiplier, poisonedPotionMultiplier } from "./gConditions";
 import type { HitTarget } from "./hitModifiers";
+import type { IncomingDefensiveSelfBuffSchedule } from "./incomingPlayerModifiers";
 import { mshieldAbsorbHit } from "./mshieldModel";
 import type { MonsterIncomingDebuffEventSim } from "./monsterIncomingDebuffEventSim";
 import type { PlayerIncomingEventSim } from "./playerIncomingEventSim";
+import { SERVER_EVASION_CAP } from "./serverCombatOverrides";
 import { trySecondChanceRevive } from "./secondChance";
+import type { CombatEntity } from "./types";
 
 export type IncomingTimelineAbilityHit = {
   key: string;
@@ -110,6 +114,13 @@ export type IncomingTimelineRecordOptions = {
   };
 };
 
+/** Live class self-buff remittigation (server calculate_player_stats while aura is up). */
+export type IncomingRemittigateOptions = {
+  monster: CombatEntity;
+  /** Player without uptime-averaged class armor/resistance/evasion. */
+  player: CombatEntity;
+};
+
 /** Event-sim monster auto-attack DPS with dynamic incoming debuff windows. */
 export function simulateIncomingAutoAttackTimeline(options: {
   durationMs: number;
@@ -130,6 +141,12 @@ export function simulateIncomingAutoAttackTimeline(options: {
    * Not kill-gated (unlike warp_on_hit).
    */
   escapistActive?: boolean;
+  /**
+   * Class defensive self-buffs (hardshell, warcry, phaseout, …).
+   * Cast on cooldown; remittigate autos while auras are up when `remittigate` is set.
+   */
+  defensiveSelfBuffs?: IncomingDefensiveSelfBuffSchedule[];
+  remittigate?: IncomingRemittigateOptions;
   /** When set, emit casts + Hero HP samples for Timeline / Replay / Log. */
   recordTimeline?: IncomingTimelineRecordOptions;
 }): {
@@ -159,6 +176,8 @@ export function simulateIncomingAutoAttackTimeline(options: {
     warpOnHitChance = 0,
     warpRepositionMs = 2000,
     escapistActive = false,
+    defensiveSelfBuffs = [],
+    remittigate,
     recordTimeline,
   } = options;
   const rng = options.rng ?? Math.random;
@@ -317,6 +336,67 @@ export function simulateIncomingAutoAttackTimeline(options: {
     mpPotionRows.length > 0
       ? Math.min(...mpPotionRows.map((r) => r.nextAt))
       : Number.POSITIVE_INFINITY;
+
+  const defensiveBuffRows = defensiveSelfBuffs
+    .filter((b) => b.cooldownMs > 0 && b.durationMs > 0)
+    .map((b) => ({
+      ...b,
+      nextAt: 0,
+    }));
+  let nextDefensiveBuffAt =
+    defensiveBuffRows.length > 0
+      ? Math.min(...defensiveBuffRows.map((r) => r.nextAt))
+      : Number.POSITIVE_INFINITY;
+  const selfBuffArmorUntil: Record<string, number> = {};
+  const selfBuffArmorAdd: Record<string, number> = {};
+  const selfBuffResistanceUntil: Record<string, number> = {};
+  const selfBuffResistanceAdd: Record<string, number> = {};
+  const selfBuffEvasionUntil: Record<string, number> = {};
+  const selfBuffEvasionAdd: Record<string, number> = {};
+
+  const selfBuffArmorAt = (atMs: number) => {
+    let add = 0;
+    for (const [key, until] of Object.entries(selfBuffArmorUntil)) {
+      if (atMs < until) add += selfBuffArmorAdd[key] ?? 0;
+    }
+    return add;
+  };
+  const selfBuffResistanceAt = (atMs: number) => {
+    let add = 0;
+    for (const [key, until] of Object.entries(selfBuffResistanceUntil)) {
+      if (atMs < until) add += selfBuffResistanceAdd[key] ?? 0;
+    }
+    return add;
+  };
+  const selfBuffEvasionAt = (atMs: number) => {
+    let add = 0;
+    for (const [key, until] of Object.entries(selfBuffEvasionUntil)) {
+      if (atMs < until) add += selfBuffEvasionAdd[key] ?? 0;
+    }
+    return add;
+  };
+
+  const liveHitDamageAt = (atMs: number) => {
+    if (!remittigate) return hitDamage;
+    const armorAdd = selfBuffArmorAt(atMs);
+    const resistanceAdd = selfBuffResistanceAt(atMs);
+    const evasionAdd = selfBuffEvasionAt(atMs);
+    if (armorAdd === 0 && resistanceAdd === 0 && evasionAdd === 0) {
+      return hitDamage;
+    }
+    const livePlayer: CombatEntity = {
+      ...remittigate.player,
+      armor: Math.max(0, (remittigate.player.armor ?? 0) + armorAdd),
+      resistance: Math.max(0, (remittigate.player.resistance ?? 0) + resistanceAdd),
+      evasion: Math.min(
+        SERVER_EVASION_CAP,
+        Math.max(0, (remittigate.player.evasion ?? 0) + evasionAdd),
+      ),
+    };
+    return estimateHitDamage(remittigate.monster, livePlayer, {
+      attackerIsPlayer: false,
+    }).damage;
+  };
 
   const samplePoisoned = (toMs: number) => {
     playerIncomingSim?.accumulatePoisonedMs(prevT, toMs);
@@ -550,6 +630,50 @@ export function simulateIncomingAutoAttackTimeline(options: {
     paintPlayerIncomingDebuffAuras(t);
     paintTargetDebuffAuras(t);
 
+    // Cast defensive self-buffs before monster autos at this tick (apply_stats order).
+    if (t >= nextDefensiveBuffAt && defensiveBuffRows.length > 0) {
+      for (const row of defensiveBuffRows) {
+        if (row.nextAt !== t) continue;
+        const endMs = t + row.durationMs;
+        if (row.armor !== 0) {
+          selfBuffArmorAdd[row.conditionKey] = row.armor;
+          selfBuffArmorUntil[row.conditionKey] = Math.max(
+            selfBuffArmorUntil[row.conditionKey] ?? 0,
+            endMs,
+          );
+        }
+        if (row.resistance !== 0) {
+          selfBuffResistanceAdd[row.conditionKey] = row.resistance;
+          selfBuffResistanceUntil[row.conditionKey] = Math.max(
+            selfBuffResistanceUntil[row.conditionKey] ?? 0,
+            endMs,
+          );
+        }
+        if (row.evasion !== 0) {
+          selfBuffEvasionAdd[row.conditionKey] = row.evasion;
+          selfBuffEvasionUntil[row.conditionKey] = Math.max(
+            selfBuffEvasionUntil[row.conditionKey] ?? 0,
+            endMs,
+          );
+        }
+        pushTimelineEvent(casts, {
+          tMs: t,
+          kind: "skill",
+          key: row.skillKey,
+          label: row.label,
+          damage: 0,
+        });
+        if (auraBook) {
+          applyTimelineAura(auraBook, row.conditionKey, row.label, "player", t, endMs);
+        }
+        row.nextAt = t + row.cooldownMs;
+      }
+      nextDefensiveBuffAt = Number.POSITIVE_INFINITY;
+      for (const row of defensiveBuffRows) {
+        if (row.nextAt < nextDefensiveBuffAt) nextDefensiveBuffAt = row.nextAt;
+      }
+    }
+
     if (t >= nextPlayerAt) {
       if (playerIncomingSim?.canPlayerHit(t) ?? true) {
         debuffSim.onPlayerHit(t, playerHitDamage, targetHp);
@@ -657,7 +781,7 @@ export function simulateIncomingAutoAttackTimeline(options: {
           damage: 0,
         });
       } else {
-        const dmg = hitDamage * mult.outputMultiplier * incDmgAmp;
+        const dmg = liveHitDamageAt(t) * mult.outputMultiplier * incDmgAmp;
         totalDamage += dmg;
         attackCount += 1;
         playerIncomingSim?.onMonsterAttack(t);
@@ -786,6 +910,7 @@ export function simulateIncomingAutoAttackTimeline(options: {
       nextHealAt,
       nextHpPotionAt,
       nextMpPotionAt,
+      nextDefensiveBuffAt,
       durationMs,
     );
     advanceBurns(t, nextEvent);

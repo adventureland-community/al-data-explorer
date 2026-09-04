@@ -2,12 +2,12 @@ import { readFileSync } from "fs";
 import { join } from "path";
 
 import { collectTimedClassSkills, isDefensiveSelfBuffSkill } from "../timedSkillRotation";
-import { estimateTotalDps } from "../estimateTotalDps";
-import { monsterToCombatEntityFromG } from "../index";
+import { estimateIncomingDps, estimateTotalDps, monsterToCombatEntityFromG } from "../index";
 import { resolveCombatStatsFromLoadout, matrixItemAtLevel } from "../resolveCombatStats";
 import { gSkill } from "../gIndexTypes";
 import { selfBuffMpCostDeltaAt } from "../combatTimelineTickState";
 import { sugarrushAttackMpCostDelta } from "../gConditions";
+import { listIncomingDefensiveSelfBuffs } from "../incomingPlayerModifiers";
 import { resolveSimAttackMpCost } from "../skillMpCost";
 
 describe("defensive self-buff Timeline skills", () => {
@@ -190,5 +190,57 @@ describe("defensive self-buff Timeline skills", () => {
     const mp = bd.timelineLog?.resources.find((r) => r.key === "mp");
     expect(mp?.samples.length).toBeGreaterThan(2);
     expect(sugarrushAttackMpCostDelta(G)).toBe(-200);
+  });
+
+  it("lists hardshell for Incoming remittigation with full armor delta", () => {
+    const listed = listIncomingDefensiveSelfBuffs(G, {
+      classKey: "warrior",
+      playerLevel: 80,
+      playerMp: player.mp,
+      playerAttackMpCost: player.mp_cost,
+      playerStats: player,
+    });
+    const hard = listed.find((b) => b.skillKey === "hardshell");
+    expect(hard?.conditionKey).toBe("hardshell");
+    expect(hard?.armor).toBe(G.conditions.hardshell.armor);
+    expect(hard?.durationMs).toBe(8000);
+    expect(hard?.cooldownMs).toBe(16_000);
+  });
+
+  it("event Incoming remittigates autos while hardshell is up", () => {
+    const bruiser = {
+      ...monsterToCombatEntityFromG(G, G.monsters.armadillo),
+      attack: 2000,
+      frequency: 1,
+      damage_type: "physical" as const,
+      hp: 1_000_000,
+    };
+    const bd = estimateIncomingDps(bruiser, player, {
+      G,
+      classKey: "warrior",
+      playerLevel: 80,
+      mode: "event",
+      // Hardshell 8s / 16s — first half buffed, second half bare.
+      durationMs: 16_000,
+      useSkillRotation: true,
+      playerMp: player.mp,
+      playerStats: player,
+      playerHitFrequency: player.frequency ?? 1,
+      gear,
+      rng: () => 0.5,
+    });
+    expect(bd.timelineLog?.auras.some((a) => a.key === "hardshell")).toBe(true);
+    expect(bd.timelineLog?.casts.some((c) => c.key === "hardshell")).toBe(true);
+    const autos = (bd.timelineLog?.casts ?? []).filter(
+      (c) => c.kind === "auto" && c.key === "auto" && (c.damage ?? 0) > 0,
+    );
+    expect(autos.length).toBeGreaterThan(4);
+    const during = autos.filter((c) => c.tMs < 8000);
+    const after = autos.filter((c) => c.tMs >= 8000 && c.tMs < 16_000);
+    expect(during.length).toBeGreaterThan(0);
+    expect(after.length).toBeGreaterThan(0);
+    const avgDuring = during.reduce((sum, c) => sum + (c.damage ?? 0), 0) / during.length;
+    const avgAfter = after.reduce((sum, c) => sum + (c.damage ?? 0), 0) / after.length;
+    expect(avgDuring).toBeLessThan(avgAfter);
   });
 });
