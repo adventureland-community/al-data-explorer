@@ -79,6 +79,14 @@ export function simulateIncomingAutoAttackTimeline(options: {
   blockedCount: number;
   poisonedUptimeFraction: number;
   timelineLog?: CombatTimelineLog;
+  /** Measured Hero HP/MP accounting while recording (for mshield hero DPS). */
+  timelineMetrics?: {
+    hpDamageTotal: number;
+    hpAbsorbedTotal: number;
+    mpSpentTotal: number;
+    deathAtMs: number | null;
+    durationMs: number;
+  };
 } {
   const {
     durationMs,
@@ -115,6 +123,9 @@ export function simulateIncomingAutoAttackTimeline(options: {
   let heroHp = recordTimeline?.playerHp ?? 0;
   const heroHpMax = Math.max(1, recordTimeline?.playerHp ?? 1);
   let deathAtMs: number | null = null;
+  let hpDamageTotal = 0;
+  let hpAbsorbedTotal = 0;
+  let mpSpentTotal = 0;
   const mshieldOpts = recordTimeline?.mshield;
   let mp = mshieldOpts?.playerMp ?? 0;
   const mpMax = Math.max(1, mshieldOpts?.playerMp ?? 1);
@@ -202,12 +213,15 @@ export function simulateIncomingAutoAttackTimeline(options: {
       const absorbed = mshieldAbsorbHit(amount, mp, playerLevel);
       mp = absorbed.mpAfter;
       hpDamage = absorbed.hpDamage;
+      hpAbsorbedTotal += absorbed.hpAbsorbed;
+      mpSpentTotal += absorbed.mpSpent;
       sampleMp(atMs);
       if (absorbed.hpAbsorbed > 0 && auraBook) {
         applyTimelineAura(auraBook, "mshield", mshieldLabel, "player", atMs, atMs + 400);
       }
     }
     if (hpDamage > 0) {
+      hpDamageTotal += hpDamage;
       heroHp = Math.max(0, heroHp - hpDamage);
       sampleHeroHp(atMs);
       if (heroHp <= 0) deathAtMs = atMs;
@@ -425,6 +439,13 @@ export function simulateIncomingAutoAttackTimeline(options: {
       casts,
       auras,
       resources,
+    },
+    timelineMetrics: {
+      hpDamageTotal,
+      hpAbsorbedTotal,
+      mpSpentTotal,
+      deathAtMs,
+      durationMs,
     },
   };
 }

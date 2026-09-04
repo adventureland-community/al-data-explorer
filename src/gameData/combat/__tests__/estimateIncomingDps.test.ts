@@ -513,6 +513,44 @@ describe("estimateIncomingDps", () => {
     ).toBe(true);
   });
 
+  it("event-mode mana shield hero DPS matches Timeline HP drain metrics", () => {
+    const G = loadCombatTestG();
+    const paladin = combatTestClass(G, "paladin");
+    const gear = { mainhand: matrixItemAtLevel("mace", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: paladin,
+      level: 80,
+      gear,
+      G,
+    });
+    const monster = { attack: 800, frequency: 1.5, damage_type: "physical" as const, hp: 5000 };
+    const shielded = estimateIncomingDps(monster, stats, {
+      G,
+      mode: "event",
+      playerHitFrequency: stats.frequency,
+      useSkillRotation: true,
+      classKey: "paladin",
+      playerLevel: 80,
+      playerMp: stats.mp ?? 2000,
+      assumeMshield: true,
+      durationMs: 10_000,
+      rng: () => 0.5,
+    });
+    expect(shielded.timelineLog).toBeDefined();
+    expect(shielded.debuffLines?.some((l) => l.key === "mshield")).toBe(true);
+    expect(shielded.sustainLines?.some((l) => l.key === "mshield:mp")).toBe(true);
+    expect(shielded.sustainLines!.find((l) => l.key === "mshield:mp")!.detail).toMatch(/event sim/);
+    const plain = estimateIncomingDps(monster, stats, {
+      G,
+      mode: "event",
+      playerHitFrequency: stats.frequency,
+      assumeMshield: false,
+      durationMs: 10_000,
+      rng: () => 0.5,
+    });
+    expect(shielded.totalDps).toBeLessThan(plain.totalDps);
+  });
+
   it("monster weakness_aura shows G-driven debuff line", () => {
     const G = loadCombatTestG();
     const monster = combatTestMonsterEntityPlain(G, "bscorpion");

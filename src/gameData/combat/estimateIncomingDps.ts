@@ -319,6 +319,15 @@ export function estimateIncomingDps(
   let eventPoisonedUptime: number | undefined;
   let eventPlayerDebuffLines: DpsBreakdown["debuffLines"];
   let eventTimelineLog: CombatTimelineLog | undefined;
+  let eventTimelineMetrics:
+    | {
+        hpDamageTotal: number;
+        hpAbsorbedTotal: number;
+        mpSpentTotal: number;
+        deathAtMs: number | null;
+        durationMs: number;
+      }
+    | undefined;
   const useEventDebuffs = options?.mode === "event" && options?.G && basePlayerHitFrequency > 0;
 
   if (useEventDebuffs) {
@@ -507,6 +516,7 @@ export function estimateIncomingDps(
     eventAutoAttackDps = timeline.totalDamage / seconds;
     eventPoisonedUptime = timeline.poisonedUptimeFraction;
     eventTimelineLog = timeline.timelineLog;
+    eventTimelineMetrics = timeline.timelineMetrics;
     const debuffLinesFromSim = debuffSim.debuffLines(simG);
     targetDebuffLines = debuffLinesFromSim.length > 0 ? debuffLinesFromSim : undefined;
     if (playerIncomingSim) {
@@ -640,47 +650,80 @@ export function estimateIncomingDps(
   let playerBuffLines: DpsBreakdown["debuffLines"];
 
   if (mshieldActive && playerMp > 0 && playerHp > 0 && options?.G) {
-    const hits = [
-      ...(freq > 0 && hitDamage > 0
-        ? [{ key: "auto", damage: hitDamage, intervalMs: 1000 / freq }]
-        : []),
-      ...abilityHitSchedules,
-    ];
-    const timeline = simulateMshieldIncomingTimeline({
-      hits,
-      playerHp,
-      playerMp,
-      playerLevel,
-      mpRegenPerSec,
-      playerMaxMp: playerMp,
-    });
-    totalDps = timeline.avgHpDps;
-    autoAttackDps =
-      freq > 0
-        ? (timeline.avgHpDps * (hitDamage * freq)) / Math.max(abilityDps + hitDamage * freq, 1)
-        : 0;
-    if (hitDamage > 0) {
-      hitDamage = timeline.firstAutoHpDamage ?? hitDamage;
-    }
-    secondsToDeath = timeline.secondsToDeath;
+    if (eventTimelineMetrics && eventTimelineLog) {
+      const simSec =
+        (eventTimelineMetrics.deathAtMs != null
+          ? eventTimelineMetrics.deathAtMs
+          : eventTimelineMetrics.durationMs) / 1000;
+      const avgHpDps = simSec > 0 ? eventTimelineMetrics.hpDamageTotal / simSec : 0;
+      const mpDrainPerSec = simSec > 0 ? eventTimelineMetrics.mpSpentTotal / simSec : 0;
+      const hpAbsorbedPerSec = simSec > 0 ? eventTimelineMetrics.hpAbsorbedTotal / simSec : 0;
+      totalDps = avgHpDps;
+      autoAttackDps =
+        freq > 0 ? (avgHpDps * (hitDamage * freq)) / Math.max(abilityDps + hitDamage * freq, 1) : 0;
+      secondsToDeath =
+        eventTimelineMetrics.deathAtMs != null ? eventTimelineMetrics.deathAtMs / 1000 : null;
 
-    if (timeline.hpAbsorbedPerSec > 0 || timeline.mpDrainPerSec > 0) {
-      const dpm =
-        timeline.mpDrainPerSec > 0 ? timeline.hpAbsorbedPerSec / timeline.mpDrainPerSec : 0;
-      playerBuffLines = [
-        mshieldBuffLine(
-          options.G,
-          `${timeline.hpAbsorbedPerSec.toFixed(0)} HP/s absorbed · ${timeline.mpDrainPerSec.toFixed(
-            0,
-          )} MP/s · ${dpm.toFixed(1)} HP/MP`,
-        ),
+      if (hpAbsorbedPerSec > 0 || mpDrainPerSec > 0) {
+        const dpm = mpDrainPerSec > 0 ? hpAbsorbedPerSec / mpDrainPerSec : 0;
+        playerBuffLines = [
+          mshieldBuffLine(
+            options.G,
+            `${hpAbsorbedPerSec.toFixed(0)} HP/s absorbed · ${mpDrainPerSec.toFixed(
+              0,
+            )} MP/s · ${dpm.toFixed(1)} HP/MP · event sim`,
+          ),
+        ];
+        sustainLines.push({
+          key: "mshield:mp",
+          label: "Mana Shield drain",
+          perSecond: -mpDrainPerSec,
+          detail: `${mpDrainPerSec.toFixed(0)} MP/s while shield holds (event sim)`,
+        });
+      }
+    } else {
+      const hits = [
+        ...(freq > 0 && hitDamage > 0
+          ? [{ key: "auto", damage: hitDamage, intervalMs: 1000 / freq }]
+          : []),
+        ...abilityHitSchedules,
       ];
-      sustainLines.push({
-        key: "mshield:mp",
-        label: "Mana Shield drain",
-        perSecond: -timeline.mpDrainPerSec,
-        detail: `${timeline.mpDrainPerSec.toFixed(0)} MP/s while shield holds`,
+      const timeline = simulateMshieldIncomingTimeline({
+        hits,
+        playerHp,
+        playerMp,
+        playerLevel,
+        mpRegenPerSec,
+        playerMaxMp: playerMp,
       });
+      totalDps = timeline.avgHpDps;
+      autoAttackDps =
+        freq > 0
+          ? (timeline.avgHpDps * (hitDamage * freq)) / Math.max(abilityDps + hitDamage * freq, 1)
+          : 0;
+      if (hitDamage > 0) {
+        hitDamage = timeline.firstAutoHpDamage ?? hitDamage;
+      }
+      secondsToDeath = timeline.secondsToDeath;
+
+      if (timeline.hpAbsorbedPerSec > 0 || timeline.mpDrainPerSec > 0) {
+        const dpm =
+          timeline.mpDrainPerSec > 0 ? timeline.hpAbsorbedPerSec / timeline.mpDrainPerSec : 0;
+        playerBuffLines = [
+          mshieldBuffLine(
+            options.G,
+            `${timeline.hpAbsorbedPerSec.toFixed(
+              0,
+            )} HP/s absorbed · ${timeline.mpDrainPerSec.toFixed(0)} MP/s · ${dpm.toFixed(1)} HP/MP`,
+          ),
+        ];
+        sustainLines.push({
+          key: "mshield:mp",
+          label: "Mana Shield drain",
+          perSecond: -timeline.mpDrainPerSec,
+          detail: `${timeline.mpDrainPerSec.toFixed(0)} MP/s while shield holds`,
+        });
+      }
     }
   } else if (eventAutoAttackDps == null) {
     totalDps = hitDamage * freq + abilityDps;

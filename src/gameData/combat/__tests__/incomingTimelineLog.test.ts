@@ -90,6 +90,10 @@ describe("simulateIncomingAutoAttackTimeline recordTimeline", () => {
       .timelineLog!.resources.find((r) => r.key === "mp")!
       .samples.slice(-1)[0]!.value;
     expect(mpLast).toBeLessThan(800);
+    expect(withShield.timelineMetrics!.hpAbsorbedTotal).toBeGreaterThan(0);
+    expect(withShield.timelineMetrics!.hpDamageTotal).toBeLessThan(
+      without.timelineMetrics!.hpDamageTotal,
+    );
   });
 
   it("restores Hero HP from heal casts and lifesteal", () => {
