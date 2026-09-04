@@ -112,39 +112,41 @@ export function estimateClassBuffUplift(
     )}s / ${(skill.cooldown / 1000).toFixed(0)}s)`;
 
     // One Results row per skill — mfrenzy has frequency+output and must not emit duplicate keys.
+    // Include negative G deltas (phaseout frequency/speed) — server apply_stats adds them as-is.
     const effectParts: string[] = [];
     let lineDps = 0;
+    const signed = (n: number, label: string) => `${n > 0 ? "+" : ""}${n} ${label}`;
 
-    if (freqAdd > 0) {
+    if (freqAdd !== 0) {
       const sustained = freqAdd * uptime;
       frequencyBonus += sustained;
       const dps = hitDamage * sustained;
-      if (dps > 0) lineDps += dps;
-      effectParts.push(`+${freqAdd} frequency`);
+      if (dps !== 0) lineDps += dps;
+      effectParts.push(signed(freqAdd, "frequency"));
     }
 
-    if (outputAdd > 0 && baseOutput > 0) {
+    if (outputAdd !== 0 && baseOutput > 0) {
       const mult = 1 + (outputAdd / baseOutput) * uptime;
       attackMultiplier *= mult;
       const dps = autoAttackDps * (mult - 1);
-      if (dps > 0) lineDps += dps;
-      effectParts.push(`+${outputAdd} output`);
+      if (dps !== 0) lineDps += dps;
+      effectParts.push(signed(outputAdd, "output"));
     }
 
     if (courageAdd !== 0 || mcourageAdd !== 0 || pcourageAdd !== 0) {
       courageBonus += courageAdd * uptime;
       mcourageBonus += mcourageAdd * uptime;
       pcourageBonus += pcourageAdd * uptime;
-      if (courageAdd !== 0) effectParts.push(`+${courageAdd} courage`);
-      if (mcourageAdd !== 0) effectParts.push(`+${mcourageAdd} mcourage`);
-      if (pcourageAdd !== 0) effectParts.push(`+${pcourageAdd} pcourage`);
+      if (courageAdd !== 0) effectParts.push(signed(courageAdd, "courage"));
+      if (mcourageAdd !== 0) effectParts.push(signed(mcourageAdd, "mcourage"));
+      if (pcourageAdd !== 0) effectParts.push(signed(pcourageAdd, "pcourage"));
     }
 
     // Defensive / mobility from G.conditions (e.g. warcry armor+resistance+speed).
     // Outgoing DPS only uses frequency/output; Incoming applies armor/resistance separately.
-    if (armorAdd !== 0) effectParts.push(`+${armorAdd} armor`);
-    if (resistanceAdd !== 0) effectParts.push(`+${resistanceAdd} resistance`);
-    if (speedAdd !== 0) effectParts.push(`+${speedAdd} speed`);
+    if (armorAdd !== 0) effectParts.push(signed(armorAdd, "armor"));
+    if (resistanceAdd !== 0) effectParts.push(signed(resistanceAdd, "resistance"));
+    if (speedAdd !== 0) effectParts.push(signed(speedAdd, "speed"));
 
     if (effectParts.length > 0) {
       lines.push({

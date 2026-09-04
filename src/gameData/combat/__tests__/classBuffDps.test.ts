@@ -45,6 +45,51 @@ describe("class self-buff DPS", () => {
     expect(charge?.detail).toMatch(/8% uptime/);
   });
 
+  it("priest phaseout applies negative frequency like server apply_stats", () => {
+    expect(G.conditions.phasedout.frequency).toBe(-40);
+    expect(G.conditions.phasedout.speed).toBe(-16);
+    const uplift = estimateClassBuffUplift(G, {
+      classKey: "priest",
+      playerLevel: 80,
+      playerMp: 2000,
+      assumeConsumables: true,
+      baseOutput: 100,
+      autoAttackDps: 1000,
+      hitDamage: 100,
+    });
+    // duration 5s / cooldown 4s → 100% uptime
+    expect(uplift.frequencyBonus).toBeCloseTo(-40, 5);
+    const phaseout = uplift.lines.find((l) => l.key === "skill:phaseout");
+    expect(phaseout).toBeDefined();
+    expect(phaseout?.detail).toMatch(/-40 frequency/);
+    expect(phaseout?.detail).toMatch(/-16 speed/);
+    expect(phaseout?.dps).toBeLessThan(0);
+  });
+
+  it("priest phaseout lowers auto frequency in total DPS with skill rotation", () => {
+    const priest = { className: "priest", ...data.classes.priest };
+    const gear = { mainhand: matrixItemAtLevel("firestaff", 9) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: priest,
+      level: 80,
+      gear,
+      G,
+    });
+    const withPhase = estimateTotalDps(stats, ent, G, gear, {
+      classKey: "priest",
+      playerLevel: 80,
+      playerMp: stats.mp,
+      playerAttackMpCost: stats.mp_cost,
+      useSkillRotation: true,
+      assumeConsumables: true,
+      mode: "formulation",
+    });
+    const line = withPhase.abilityLines?.find((l) => l.key === "skill:phaseout");
+    expect(line).toBeDefined();
+    expect(line?.detail).toMatch(/-40 frequency/);
+    expect(line?.dps).toBeLessThan(0);
+  });
+
   it("mage energize adds sustained frequency bonus from G.conditions.energized", () => {
     const uplift = estimateClassBuffUplift(G, {
       classKey: "mage",

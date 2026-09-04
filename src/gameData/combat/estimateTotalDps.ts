@@ -451,11 +451,11 @@ export function estimateTotalDps(
       autoAttackDps,
       hitDamage,
     });
-    if (classBuff.frequencyBonus > 0) {
+    if (classBuff.frequencyBonus !== 0) {
       freq += classBuff.frequencyBonus;
       autoAttackDps = hitDamage * freq;
     }
-    if (classBuff.attackMultiplier > 1) {
+    if (classBuff.attackMultiplier !== 1) {
       attackMultFromBuff = classBuff.attackMultiplier;
       autoAttackDps *= classBuff.attackMultiplier;
     }
