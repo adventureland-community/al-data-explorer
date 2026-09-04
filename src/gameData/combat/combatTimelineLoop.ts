@@ -83,8 +83,14 @@ export function runCombatTimelineLoop(sim: CombatTimelineSimResult): void {
       applyPlayerHpDelta(tickState, restored);
     }
 
-    loop.nextMonsterAutoAt = processDueTimelineIncomingAutos(loop.t, tickState, loop);
     const targetMaxHp = target.hp ?? tickState.timelineTargetHpMax;
+    loop.nextMonsterAutoAt = processDueTimelineIncomingAutos(
+      loop.t,
+      tickState,
+      loop,
+      totals,
+      targetMaxHp,
+    );
     processDueTimelineMonsterHeals(loop.t, tickState, loop, totals, targetMaxHp);
 
     tickCtx.forcePoison = loop.poisonousSchedule != null && loop.t < loop.poisonousUntil;

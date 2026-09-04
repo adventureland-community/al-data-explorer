@@ -79,6 +79,8 @@ export type CombatTimelineLoopSched = {
   monsterAutoReturnDamage: number;
   monsterAutoReturnKey?: TimelineIncomingReturnKey;
   monsterAutoReturnLabel?: string;
+  /** Monster lifesteal % applied on each auto that hits the player. */
+  monsterLifesteal?: number;
   nextMonsterAutoAt: number;
   /** Monster self_healing / heal / healing cooldown schedules. */
   monsterHealSchedules: TimelineMonsterHealSchedule[];

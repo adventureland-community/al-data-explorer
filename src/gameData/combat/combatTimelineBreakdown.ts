@@ -169,6 +169,8 @@ export function buildCombatTimelineBreakdown(sim: CombatTimelineSimResult): DpsB
           ? "Event sim eburn DoT ticks"
           : key === "eheal"
           ? "Event sim eheal HoT (heals target)"
+          : key === "monster:lifesteal"
+          ? "Event sim monster lifesteal on auto"
           : key.startsWith("monster:")
           ? "Event sim monster self-heal"
           : skillKey

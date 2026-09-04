@@ -527,6 +527,7 @@ export function buildCombatTimelineRun(
     monsterAutoReturnDamage,
     monsterAutoReturnKey,
     monsterAutoReturnLabel,
+    monsterLifesteal: combatTarget.lifesteal ?? 0,
     nextMonsterAutoAt:
       monsterAttackFrequency > 0 && (monsterAutoHitDamage > 0 || monsterAutoReturnDamage > 0)
         ? 0

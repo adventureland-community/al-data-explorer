@@ -1,9 +1,10 @@
 import { estimateHitDamage, type HitDamageTarget } from "./estimateHitDamage";
 import { playerDreturnReturnDps } from "./fearAndSneak";
+import { onHitSustain } from "./hitModifiers";
 import { playerReflectionReturnDps } from "./outgoingPlayerReflection";
 import type { CombatEntity } from "./types";
 import { applyPlayerHpDelta } from "./combatTimelineHp";
-import { pushTimelineEvent } from "./combatTimelineEvents";
+import { applyTimelineAura, pushTimelineEvent } from "./combatTimelineEvents";
 import type { TimelineTickState } from "./combatTimelineTickState";
 
 export type TimelineIncomingReturnKey = "reflection_return" | "dreturn_return";
@@ -68,6 +69,7 @@ export function timelineIncomingAutoSwing(
 /**
  * Apply due monster auto-attacks to live player HP and return damage to target HP.
  * Credits return hits into abilityTotals + cast log so Replay DPS matches Target HP.
+ * Applies monster lifesteal heal to target HP (server complete_attack sustain).
  */
 export function processDueTimelineIncomingAutos(
   tMs: number,
@@ -78,8 +80,12 @@ export function processDueTimelineIncomingAutos(
     monsterAutoReturnDamage: number;
     monsterAutoReturnKey?: TimelineIncomingReturnKey;
     monsterAutoReturnLabel?: string;
+    /** Monster lifesteal % (0–100+); heal applied after each hit on the player. */
+    monsterLifesteal?: number;
     nextMonsterAutoAt: number;
   },
+  totals?: { monsterHealTotal: number },
+  maxHp?: number,
 ): number {
   const hasSwing = sched.monsterAutoHitDamage > 0 || sched.monsterAutoReturnDamage > 0;
   if (!(sched.monsterAutoFreq > 0) || !hasSwing) {
@@ -87,9 +93,43 @@ export function processDueTimelineIncomingAutos(
   }
   let nextAt = sched.nextMonsterAutoAt;
   const intervalMs = 1000 / sched.monsterAutoFreq;
+  const lifestealPct = sched.monsterLifesteal ?? 0;
   while (tMs >= nextAt) {
+    const playerHpBefore = tickState.playerHpRemaining ?? 0;
     if (sched.monsterAutoHitDamage > 0) {
       applyPlayerHpDelta(tickState, -sched.monsterAutoHitDamage);
+    }
+    if (
+      lifestealPct > 0 &&
+      sched.monsterAutoHitDamage > 0 &&
+      totals &&
+      maxHp != null &&
+      maxHp > 0 &&
+      Number.isFinite(tickState.remainingHp)
+    ) {
+      const { lifestealHp } = onHitSustain(
+        { lifesteal: lifestealPct },
+        sched.monsterAutoHitDamage,
+        playerHpBefore,
+      );
+      if (lifestealHp > 0) {
+        const before = tickState.remainingHp;
+        tickState.remainingHp = Math.min(maxHp, tickState.remainingHp + lifestealHp);
+        const applied = tickState.remainingHp - before;
+        if (applied > 0) {
+          totals.monsterHealTotal += applied;
+          tickState.abilityTotals["monster:lifesteal"] =
+            (tickState.abilityTotals["monster:lifesteal"] ?? 0) + applied;
+          applyTimelineAura(
+            tickState.timelineAuras,
+            "monster:lifesteal",
+            "Lifesteal",
+            "target",
+            nextAt,
+            nextAt + Math.min(intervalMs, 500),
+          );
+        }
+      }
     }
     if (sched.monsterAutoReturnDamage > 0 && Number.isFinite(tickState.remainingHp)) {
       tickState.remainingHp = Math.max(0, tickState.remainingHp - sched.monsterAutoReturnDamage);

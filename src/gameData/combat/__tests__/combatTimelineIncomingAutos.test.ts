@@ -92,4 +92,60 @@ describe("combatTimelineIncomingAutos", () => {
     expect(tick.timelineEvents.some((e) => e.key === "dreturn_return")).toBe(true);
     expect(next).toBe(2000);
   });
+
+  it("heals target HP from monster lifesteal on autos", () => {
+    const tick = baseTimelineTickState({
+      playerHpMax: 1000,
+      playerHpRemaining: 1000,
+      timelinePlayerHpMax: 1000,
+      remainingHp: 4000,
+      timelineTargetHpMax: 5000,
+    });
+    const totals = { monsterHealTotal: 0 };
+    processDueTimelineIncomingAutos(
+      0,
+      tick,
+      {
+        monsterAutoFreq: 1,
+        monsterAutoHitDamage: 100,
+        monsterAutoReturnDamage: 0,
+        monsterLifesteal: 50,
+        nextMonsterAutoAt: 0,
+      },
+      totals,
+      5000,
+    );
+    // ceil(min(100, 1000) * 50 / 100) = 50
+    expect(tick.remainingHp).toBe(4050);
+    expect(totals.monsterHealTotal).toBe(50);
+    expect(tick.abilityTotals["monster:lifesteal"]).toBe(50);
+    expect(tick.playerHpRemaining).toBe(900);
+  });
+
+  it("caps lifesteal heal by remaining player HP before the hit", () => {
+    const tick = baseTimelineTickState({
+      playerHpMax: 1000,
+      playerHpRemaining: 30,
+      timelinePlayerHpMax: 1000,
+      remainingHp: 100,
+      timelineTargetHpMax: 5000,
+    });
+    const totals = { monsterHealTotal: 0 };
+    processDueTimelineIncomingAutos(
+      0,
+      tick,
+      {
+        monsterAutoFreq: 1,
+        monsterAutoHitDamage: 100,
+        monsterAutoReturnDamage: 0,
+        monsterLifesteal: 100,
+        nextMonsterAutoAt: 0,
+      },
+      totals,
+      5000,
+    );
+    // ceil(min(100, 30) * 100 / 100) = 30
+    expect(totals.monsterHealTotal).toBe(30);
+    expect(tick.remainingHp).toBe(130);
+  });
 });
