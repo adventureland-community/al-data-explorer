@@ -135,6 +135,25 @@ export function finalizeServerPlayerSpeed(speed: number): number {
 }
 
 /**
+ * Server calculate_player_stats fear speed table (not in G):
+ * `sredux = [0, 20, 40, 70, 80, 90, 100]; player.speed -= sredux[min(len-1, fear)]`.
+ * Applied before winterland ×0.95 and the speed floor/round.
+ */
+export const SERVER_FEAR_SPEED_REDUX = [0, 20, 40, 70, 80, 90, 100] as const;
+
+/** Flat speed subtracted for a fear stack count (server sredux). */
+export function fearSpeedFlatReduction(fear: number): number {
+  if (!(fear > 0)) return 0;
+  const idx = Math.min(SERVER_FEAR_SPEED_REDUX.length - 1, Math.floor(fear));
+  return SERVER_FEAR_SPEED_REDUX[idx] ?? 0;
+}
+
+/** Apply fear speed penalty then server floor/round. */
+export function applyFearSpeedPenalty(speed: number, fear: number): number {
+  return finalizeServerPlayerSpeed(speed - fearSpeedFlatReduction(fear));
+}
+
+/**
  * Server `process_game_data`: fill `G.monsters.*.charge` from speed when omitted.
  * Public data.json leaves charge unset on many monsters (e.g. tinyp escapist).
  * @see adventureland_mongodb js/old_common_functions.js process_game_data

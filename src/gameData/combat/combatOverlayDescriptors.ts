@@ -1,5 +1,6 @@
 import type { ResolvedAutoSwing } from "./attackShareDps";
 import type { FormulationComboResolution } from "./comboMobbing";
+import { fearSpeedFlatReduction } from "./serverCombatOverrides";
 
 export type CombatOverlayLine = {
   key: string;
@@ -54,11 +55,13 @@ export function fearOverlayDescriptor(
   detailSuffix = "",
 ): CombatOverlayLine | null {
   if (fearMult >= 1) return null;
+  const speedFlat = fearSpeedFlatReduction(fearInfo.fear);
+  const speedNote = speedFlat > 0 ? ` · −${speedFlat} speed` : "";
   return {
     key: "fear",
     label: "Fear",
     upliftDps: 0,
-    detail: `${fearInfo.targetCount} targets − ${fearInfo.courageBudget} courage → fear ${fearInfo.fear} · ${fearMult}× attack${detailSuffix}`,
+    detail: `${fearInfo.targetCount} targets − ${fearInfo.courageBudget} courage → fear ${fearInfo.fear} · ${fearMult}× attack${speedNote}${detailSuffix}`,
   };
 }
 
