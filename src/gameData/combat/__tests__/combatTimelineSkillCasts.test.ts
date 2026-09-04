@@ -59,6 +59,7 @@ describe("processTimelineSkillCasts reflection", () => {
       restoreMpAttr0: 0,
       attackMpCostAt: () => 0,
       currentFreq: () => 1,
+      selfBuffOutputMultAt: () => 1,
       killBuffEvent: createKillBuffEventState(null, 100),
       playerOutgoingMultAt: () => ({
         frequencyMultiplier: 1,
@@ -122,6 +123,7 @@ describe("processTimelineSkillCasts reflection", () => {
       restoreMpAttr0: 0,
       attackMpCostAt: () => 0,
       currentFreq: () => 1,
+      selfBuffOutputMultAt: () => 1,
       killBuffEvent: createKillBuffEventState(null, 100),
       playerOutgoingMultAt: () => ({
         frequencyMultiplier: 1,
@@ -184,6 +186,7 @@ describe("processTimelineSkillCasts reflection", () => {
       restoreMpAttr0: 0,
       attackMpCostAt: () => 0,
       currentFreq: () => 1,
+      selfBuffOutputMultAt: () => 1,
       killBuffEvent: createKillBuffEventState(null, 100),
       playerOutgoingMultAt: () => ({
         frequencyMultiplier: 1,
@@ -247,6 +250,7 @@ describe("processTimelineSkillCasts reflection", () => {
       restoreMpAttr0: 0,
       attackMpCostAt: () => 0,
       currentFreq: () => 1,
+      selfBuffOutputMultAt: () => 1,
       killBuffEvent: createKillBuffEventState(null, 100),
       playerOutgoingMultAt: () => ({
         frequencyMultiplier: 1,
@@ -322,6 +326,7 @@ describe("processTimelineSkillCasts sustain", () => {
       restoreMpAttr0: 0,
       attackMpCostAt: () => 0,
       currentFreq: () => 1,
+      selfBuffOutputMultAt: () => 1,
       killBuffEvent: createKillBuffEventState(null, 100),
       playerOutgoingMultAt: () => ({
         frequencyMultiplier: 1,
@@ -395,6 +400,7 @@ describe("processTimelineSkillCasts sustain", () => {
       restoreMpAttr0: 0,
       attackMpCostAt: () => 0,
       currentFreq: () => 1,
+      selfBuffOutputMultAt: () => 1,
       killBuffEvent: createKillBuffEventState(null, 100),
       playerOutgoingMultAt: () => ({
         frequencyMultiplier: 1,
@@ -460,6 +466,7 @@ describe("processTimelineSkillCasts sustain", () => {
       restoreMpAttr0: 0,
       attackMpCostAt: () => 0,
       currentFreq: () => 1,
+      selfBuffOutputMultAt: () => 1,
       killBuffEvent: createKillBuffEventState(null, 100),
       playerOutgoingMultAt: () => ({
         frequencyMultiplier: 1,

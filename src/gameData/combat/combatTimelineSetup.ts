@@ -22,7 +22,7 @@ import { createChargeBuffEventSim } from "./chargeBuffEventSim";
 import { buildDegenerateTimelineBreakdown } from "./combatTimelineBreakdown";
 import type { CombatTimelineRun, CombatTimelineSimResult } from "./combatTimelineSimResult";
 import type { TimelineTickContext } from "./combatTimelineTickState";
-import { selfBuffFrequencyBonusAt } from "./combatTimelineTickState";
+import { selfBuffFrequencyBonusAt, selfBuffOutputAttackMultAt } from "./combatTimelineTickState";
 import { createTimelineAuraBook, applyTimelineAura } from "./combatTimelineEvents";
 import { collectMonsterAuraPlayerConditionKeys } from "./incomingPlayerModifiers";
 import { estimateHitDamage, type HitDamageTarget } from "./estimateHitDamage";
@@ -129,11 +129,11 @@ export function buildCombatTimelineRun(
       autoAttackDps: 0,
       hitDamage: 0,
     });
-    // Formulation bakes sustained average APS; event applies frequency live while auras are up.
+    // Formulation bakes sustained average APS/output; event applies both live while auras are up.
     if (!isEventMode) {
       attackFreq += classBuff.frequencyBonus;
+      attackMultiplier = classBuff.attackMultiplier;
     }
-    attackMultiplier = classBuff.attackMultiplier;
     classBuffCourage = {
       courage: classBuff.courageBonus,
       mcourage: classBuff.mcourageBonus,
@@ -444,6 +444,8 @@ export function buildCombatTimelineRun(
     sugarrushUntil: 0,
     selfBuffFreqUntil: {},
     selfBuffFreqAps: {},
+    selfBuffOutputUntil: {},
+    selfBuffOutputAdd: {},
     abilityTotals: {},
     debuffProcCounts: {},
     dreturnSelfDamageTotal: 0,
@@ -683,6 +685,9 @@ export function buildCombatTimelineRun(
     return freq;
   };
 
+  const selfBuffOutputMultAt = (time: number) =>
+    selfBuffOutputAttackMultAt(tickState, time, classBaseOutput);
+
   const tickCtx: TimelineTickContext = {
     G,
     source,
@@ -733,6 +738,7 @@ export function buildCombatTimelineRun(
     humanoidSkillTarget: Boolean(target.humanoid),
     attackMpCostAt,
     currentFreq,
+    selfBuffOutputMultAt,
     killBuffEvent,
     playerOutgoingMultAt,
     targetAmpMultAt,

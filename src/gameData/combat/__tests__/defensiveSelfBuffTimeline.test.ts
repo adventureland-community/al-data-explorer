@@ -109,4 +109,40 @@ describe("defensive self-buff Timeline skills", () => {
     // +0.10 APS for 8s of 16s ≈ +0.8 hits vs bare (tolerance for MP/skill interleaving).
     expect(withHits).toBeGreaterThan(bareHits);
   });
+
+  it("event darkblessing boosts auto hit damage only while the aura is up", () => {
+    expect(G.conditions.darkblessing.output).toBe(25);
+    expect(G.classes.priest.output).toBe(40);
+    const priest = { className: "priest", ...G.classes.priest };
+    const priestGear = { mainhand: matrixItemAtLevel("staff", 0) };
+    const priestStats = resolveCombatStatsFromLoadout({
+      characterClass: priest,
+      level: 80,
+      gear: priestGear,
+      G,
+    });
+    const bd = estimateTotalDps(priestStats, target, G, priestGear, {
+      classKey: "priest",
+      playerLevel: 80,
+      mode: "event",
+      // Dark Blessing: 8s / 60s — first window only in 16s fight.
+      durationMs: 16_000,
+      useSkillRotation: true,
+      playerMp: priestStats.mp,
+      playerAttackMpCost: priestStats.mp_cost,
+      rng: () => 0.01,
+    });
+    expect(bd.timelineLog?.auras.some((a) => a.key === "darkblessing")).toBe(true);
+    const autos = (bd.timelineLog?.casts ?? []).filter(
+      (c) => c.key === "auto" && (c.damage ?? 0) > 0,
+    );
+    const during = autos.filter((c) => c.tMs < 8000);
+    const after = autos.filter((c) => c.tMs >= 8000);
+    expect(during.length).toBeGreaterThan(0);
+    expect(after.length).toBeGreaterThan(0);
+    const mean = (rows: { damage?: number }[]) =>
+      rows.reduce((sum, r) => sum + (r.damage ?? 0), 0) / rows.length;
+    // Live output: (40+25)/40 = 1.625 while up — mean hit during > after.
+    expect(mean(during)).toBeGreaterThan(mean(after) * 1.2);
+  });
 });

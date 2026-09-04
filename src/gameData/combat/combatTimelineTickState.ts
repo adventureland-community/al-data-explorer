@@ -59,6 +59,12 @@ export type TimelineTickState = {
    */
   selfBuffFreqUntil: Record<string, number>;
   selfBuffFreqAps: Record<string, number>;
+  /**
+   * Class self-buff output overlays (darkblessing, mfrenzy, …).
+   * Event sim applies G.conditions.output via attack × (base+Σadds)/base while auras are up.
+   */
+  selfBuffOutputUntil: Record<string, number>;
+  selfBuffOutputAdd: Record<string, number>;
   abilityTotals: Record<string, number>;
   debuffProcCounts: Record<string, number>;
   /** Accumulated self-damage from dreturn (complete_attack i_attack × dreturn%). */
@@ -108,6 +114,24 @@ export function selfBuffFrequencyBonusAt(
     if (time < until) bonus += tickState.selfBuffFreqAps[key] ?? 0;
   }
   return bonus;
+}
+
+/**
+ * Attack multiplier from active class self-buff output (server apply_stats then × output/100).
+ * Adds stack; empty → 1.
+ */
+export function selfBuffOutputAttackMultAt(
+  tickState: Pick<TimelineTickState, "selfBuffOutputUntil" | "selfBuffOutputAdd">,
+  time: number,
+  baseOutput: number,
+): number {
+  if (!(baseOutput > 0)) return 1;
+  let add = 0;
+  for (const [key, until] of Object.entries(tickState.selfBuffOutputUntil)) {
+    if (time < until) add += tickState.selfBuffOutputAdd[key] ?? 0;
+  }
+  if (add === 0) return 1;
+  return (baseOutput + add) / baseOutput;
 }
 
 /** Read-only timeline context built once before the main loop. */
@@ -166,6 +190,8 @@ export type TimelineTickContext = {
   humanoidSkillTarget?: boolean;
   attackMpCostAt: (time: number) => number;
   currentFreq: (time: number) => number;
+  /** Live class self-buff output → attack mult (darkblessing, mfrenzy, …). */
+  selfBuffOutputMultAt: (time: number) => number;
   killBuffEvent: KillBuffEventState;
   playerOutgoingMultAt: (time: number) => {
     frequencyMultiplier: number;

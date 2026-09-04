@@ -82,12 +82,21 @@ export function processTimelineSkillCasts(
             skill.label ??
             condKey;
           applyTimelineAura(tickState.timelineAuras, condKey, label, "player", t, t + durationMs);
-          // Live apply_stats frequency while the aura is up (event currentFreq).
-          const freqG = gCondition(ctx.G, condKey)?.frequency;
+          // Live apply_stats frequency / output while the aura is up (event currentFreq / hit mult).
+          const cond = gCondition(ctx.G, condKey);
+          const freqG = cond?.frequency;
           if (typeof freqG === "number" && freqG !== 0) {
             tickState.selfBuffFreqAps[condKey] = gFrequencyToAps(freqG);
             tickState.selfBuffFreqUntil[condKey] = Math.max(
               tickState.selfBuffFreqUntil[condKey] ?? 0,
+              t + durationMs,
+            );
+          }
+          const outputG = cond?.output;
+          if (typeof outputG === "number" && outputG !== 0) {
+            tickState.selfBuffOutputAdd[condKey] = outputG;
+            tickState.selfBuffOutputUntil[condKey] = Math.max(
+              tickState.selfBuffOutputUntil[condKey] ?? 0,
               t + durationMs,
             );
           }
@@ -257,7 +266,7 @@ export function processTimelineSkillCasts(
     if (dmg > 0 && skill.capDealtDamage) {
       dmg = skill.capDealtDamage(dmg, { remainingHp: tickState.remainingHp, oneHp: ctx.oneHp });
     }
-    const outputMult = ctx.killBuffEvent.outputMult(t);
+    const outputMult = ctx.killBuffEvent.outputMult(t) * ctx.selfBuffOutputMultAt(t);
     if (outputMult !== 1) dmg *= outputMult;
     dmg *= ctx.playerOutgoingMultAt(t).attackMultiplier;
     if (dmg > 0 && skill.procs && procComboMult !== 1) {

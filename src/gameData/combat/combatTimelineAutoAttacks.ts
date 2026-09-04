@@ -86,7 +86,9 @@ export function processDueTimelineAutoAttacks(
 
     const ampMult = ctx.targetAmpMultAt(attackT);
     const postHitMult =
-      ctx.playerOutgoingMultAt(attackT).attackMultiplier * ctx.killBuffEvent.outputMult(attackT);
+      ctx.playerOutgoingMultAt(attackT).attackMultiplier *
+      ctx.killBuffEvent.outputMult(attackT) *
+      ctx.selfBuffOutputMultAt(attackT);
 
     let rogueStackBonus = 0;
     if (ctx.options?.classKey === "rogue" && !ctx.oneHp) {
