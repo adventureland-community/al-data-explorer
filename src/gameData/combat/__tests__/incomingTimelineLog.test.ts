@@ -500,6 +500,72 @@ describe("simulateIncomingAutoAttackTimeline recordTimeline", () => {
     expect(poisonedHits / plainHits).toBeGreaterThan(freqm * 0.85);
     expect(poisonedHits / plainHits).toBeLessThan(0.98);
   });
+
+  it("emits lifesteal cast markers on player hits", () => {
+    const result = simulateIncomingAutoAttackTimeline({
+      durationMs: 3000,
+      hitDamage: 10,
+      baseFrequency: 0.5,
+      playerHitFrequency: 2,
+      debuffSim: createNoopMonsterIncomingDebuffEventSim(),
+      playerHitDamage: 50,
+      recordTimeline: {
+        playerHp: 200,
+        lifestealPerHit: 25,
+      },
+    });
+
+    const steals = result.timelineLog!.casts.filter((c) => c.key === "lifesteal");
+    expect(steals.length).toBeGreaterThan(0);
+    expect(steals[0]!.damage).toBe(25);
+  });
+
+  it("slows player hits while frozen from monster ability", () => {
+    const G = loadCombatTestG();
+    const frozenFreq = G.conditions.frozen?.frequencym ?? 0.3;
+    const purple = combatTestMonsterEntityPlain(G, "gpurplepro");
+    // Use a short-cd frozen schedule via warpstomp-shaped ability with frozen condition.
+    // icegolem multi_freeze is collected as player debuff when it affects incoming.
+    const ice = combatTestMonsterEntityPlain(G, "icegolem");
+    const playerIncomingSim = createPlayerIncomingEventSim(G, {
+      targetMonsterKey: "icegolem",
+      monsterAbilities: G.monsters.icegolem.abilities as Record<string, MonsterAbilityDef>,
+      monster: ice ?? purple,
+      player: { hp: 20000, armor: 50, damage_type: "physical" },
+    });
+    expect(playerIncomingSim).not.toBeNull();
+
+    const hitMarker = {
+      playerHitSelfDamage: [{ key: "probe", label: "Hit probe", damage: 1 }],
+    };
+    const plain = simulateIncomingAutoAttackTimeline({
+      durationMs: 12000,
+      hitDamage: 5,
+      baseFrequency: 0.2,
+      playerHitFrequency: 2,
+      debuffSim: createNoopMonsterIncomingDebuffEventSim(),
+      playerHitDamage: 50,
+      recordTimeline: { playerHp: 20000, ...hitMarker },
+    });
+    const frozen = simulateIncomingAutoAttackTimeline({
+      durationMs: 12000,
+      hitDamage: 5,
+      baseFrequency: 0.2,
+      playerHitFrequency: 2,
+      debuffSim: createNoopMonsterIncomingDebuffEventSim(),
+      playerIncomingSim: playerIncomingSim!,
+      playerHitDamage: 50,
+      recordTimeline: { playerHp: 20000, ...hitMarker },
+    });
+
+    const plainHits = plain.timelineLog!.casts.filter((c) => c.key === "probe").length;
+    const frozenHits = frozen.timelineLog!.casts.filter((c) => c.key === "probe").length;
+    expect(plainHits).toBeGreaterThan(0);
+    expect(frozenHits).toBeLessThan(plainHits);
+    // multi_freeze uptime is partial; require a clear slow vs full rate.
+    expect(frozenHits / plainHits).toBeLessThan(0.95);
+    expect(frozenHits / plainHits).toBeGreaterThan(frozenFreq * 0.5);
+  });
 });
 
 describe("estimateIncomingDps timelineLog", () => {

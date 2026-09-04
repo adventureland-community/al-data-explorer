@@ -467,6 +467,13 @@ export function simulateIncomingAutoAttackTimeline(options: {
         paintPlayerIncomingDebuffAuras(t);
         if (lifestealPerHit > 0) {
           applyHeroHeal(t, lifestealPerHit, "lifesteal", "Lifesteal");
+          pushTimelineEvent(casts, {
+            tMs: t,
+            kind: "skill",
+            key: "lifesteal",
+            label: "Lifesteal",
+            damage: lifestealPerHit,
+          });
         }
         for (const risk of playerHitSelfDamage) {
           pushTimelineEvent(casts, {
@@ -487,8 +494,11 @@ export function simulateIncomingAutoAttackTimeline(options: {
         ) {
           nextMonsterAt = Math.max(nextMonsterAt, t + warpRepositionMs);
         }
-        nextPlayerAt +=
-          playerHitFrequency > 0 ? 1000 / (playerHitFrequency * playerFrequencyMultAt(t)) : 50;
+        const effPlayerFreq =
+          playerHitFrequency *
+          playerFrequencyMultAt(t) *
+          (playerIncomingSim?.playerHitFrequencyMultiplierAt(t) ?? 1);
+        nextPlayerAt += effPlayerFreq > 0 ? 1000 / effPlayerFreq : 50;
       } else {
         nextPlayerAt = t + 50;
       }

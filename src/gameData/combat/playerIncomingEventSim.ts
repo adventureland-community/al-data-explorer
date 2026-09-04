@@ -19,6 +19,11 @@ export type PlayerIncomingEventSim = {
     endMs: number;
   }[];
   canPlayerHit: (t: number) => boolean;
+  /**
+   * Extra player auto frequency scale from monster-ability debuffs (frozen, etc.).
+   * Poisoned frequencym is applied separately via poisonous/putrid auras.
+   */
+  playerHitFrequencyMultiplierAt: (t: number) => number;
   onPlayerProcHit: (t: number) => void;
   onMonsterAttack: (t: number) => void;
   incDmgAmpMultiplierAt: (t: number) => number;
@@ -65,6 +70,9 @@ export function createPlayerIncomingEventSim(
     canPlayerHit(t) {
       const mult = monsterAbility?.multipliersAt(t);
       return !mult || (mult.frequencyMultiplier > 0 && mult.skillBlockMultiplier > 0);
+    },
+    playerHitFrequencyMultiplierAt(t) {
+      return monsterAbility?.multipliersAt(t).frequencyMultiplier ?? 1;
     },
     onPlayerProcHit(t) {
       putrid?.onPlayerProcHit(t);
