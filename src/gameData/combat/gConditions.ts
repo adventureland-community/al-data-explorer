@@ -20,6 +20,8 @@ export type GConditionEntry = {
   potionsm?: number;
   healm?: number;
   speed?: number;
+  /** Cap entity.speed while active (server calculate_common_stats for tangled). */
+  set_speed?: number;
   frequency?: number;
   output?: number;
   /** Attack mp_cost delta while buff is active (server → a_mp_cost). */
@@ -296,6 +298,30 @@ export function effectiveMonsterSpeedAfterWoven(
   G: CustomGData,
 ): number {
   return Math.max(SERVER_MIN_ENTITY_SPEED, baseSpeed + wovenTotalSpeedDelta(stacks, G));
+}
+
+/**
+ * Server calculate_common_stats: if (entity.s.tangled) entity.speed = min(speed, 24).
+ * Prefer G.conditions.tangled.set_speed when present.
+ */
+export function tangledSpeedCap(G: CustomGData): number {
+  return gCondition(G, "tangled")?.set_speed ?? 24;
+}
+
+/**
+ * Expected charge speed with woven stacks and expected tangled uptime (speed cap while tangled).
+ */
+export function effectiveMonsterSpeedAfterWovenAndTangled(
+  baseSpeed: number,
+  wovenStacks: number,
+  tangledUptime: number,
+  G: CustomGData,
+): number {
+  const wovenSpeed = effectiveMonsterSpeedAfterWoven(baseSpeed, wovenStacks, G);
+  const u = Math.min(1, Math.max(0, tangledUptime));
+  if (u <= 0) return wovenSpeed;
+  const capped = Math.min(wovenSpeed, tangledSpeedCap(G));
+  return wovenSpeed * (1 - u) + capped * u;
 }
 
 /** Average woven stacks from 100% weave procs, or 0 when immune / no weave gear. */

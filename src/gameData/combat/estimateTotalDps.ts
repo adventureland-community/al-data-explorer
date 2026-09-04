@@ -92,6 +92,7 @@ import {
   buildMonsterChaseUptimeInput,
   resolveMonsterChaseUptime,
 } from "./monsterCombatUptime";
+import { expectedTangledUptime } from "./timedSkillRotation";
 import { escapistProjectileLandMultiplier } from "./projectileAttacks";
 import { outgoingReflectionReturn } from "./outgoingPlayerReflection";
 import { buildSplashBreakdown } from "./totalDpsSplash";
@@ -973,6 +974,18 @@ export function estimateTotalDps(
       weaveHitFrequency: procHitFrequency,
       playerAbilities: abilities,
       targetImmune: Boolean(effectiveTarget.immune),
+      tangledUptime: expectedTangledUptime(G, {
+        useSkillRotation: skillRotationOn,
+        classKey: options?.classKey ?? "",
+        playerLevel: options?.playerLevel ?? 80,
+        mainhandWtype: options?.mainhandWtype,
+        playerMp: options?.playerMp,
+        playerAttackMpCost: options?.playerAttackMpCost,
+        mpReduction: options?.mpReduction,
+        assumeConsumables: options?.assumeConsumables,
+        inventory: options?.inventory,
+        gear,
+      }),
     }),
   );
   const { chaseUptimeMult } = chaseUptime;

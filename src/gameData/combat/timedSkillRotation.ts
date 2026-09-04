@@ -898,6 +898,18 @@ export function collectHostileDebuffSchedules(
   return schedules;
 }
 
+/** Expected tangled uptime from entangle/tangle in the current rotation (0 when unavailable). */
+export function expectedTangledUptime(
+  G: CustomGData,
+  options: HostileConditionSkillOptions & { useSkillRotation?: boolean },
+): number {
+  if (options.useSkillRotation === false) return 0;
+  if (!options.classKey) return 0;
+  const tangled = collectHostileDebuffSchedules(G, options).find((s) => s.key === "tangled");
+  if (!tangled || tangled.cooldownMs <= 0) return 0;
+  return Math.min(1, tangled.durationMs / tangled.cooldownMs);
+}
+
 /** Condition debuffs from utility skills eligible in the current rotation. */
 export function collectUtilitySkillDebuffs(
   G: CustomGData,

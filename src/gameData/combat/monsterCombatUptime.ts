@@ -3,7 +3,7 @@ import type { MonsterAbilityDef } from "./monsterAbilityIncoming";
 import type { TimelineTickState } from "./combatTimelineTickState";
 import {
   conditionDebuffLine,
-  effectiveMonsterSpeedAfterWoven,
+  effectiveMonsterSpeedAfterWovenAndTangled,
   wovenStacksFromAbilities,
 } from "./gConditions";
 import type { GearAbility } from "./gearAbilityTypes";
@@ -32,6 +32,11 @@ export type MonsterChaseUptimeInput = {
   disabledUptime?: number;
   /** Average woven stacks (100% weave proc). Slows monster charge-back after warp/escapist. */
   wovenStacks?: number;
+  /**
+   * Expected tangled uptime (0–1) from entangle/tangle rotation.
+   * Server calculate_common_stats: speed = min(speed, G.conditions.tangled.set_speed || 24).
+   */
+  tangledUptime?: number;
   /** Hit rate for weave stacking; defaults to hitFrequency (proccing hits when known). */
   weaveHitFrequency?: number;
   playerAbilities?: Record<string, GearAbility>;
@@ -74,13 +79,20 @@ export function resolveChaseRepositionMs(
   G: CustomGData,
   monsterKey: string | undefined,
   wovenStacks: number,
+  tangledUptime = 0,
 ): number {
   const baseSpeed = monsterCombatChargeSpeed(G, monsterKey);
-  if (baseSpeed <= 0 || wovenStacks <= 0) return WARP_ON_HIT_REPOSITION_MS;
+  if (baseSpeed <= 0) return WARP_ON_HIT_REPOSITION_MS;
+  if (wovenStacks <= 0 && tangledUptime <= 0) return WARP_ON_HIT_REPOSITION_MS;
   return scaleChaseRepositionMs({
     baseRepositionMs: WARP_ON_HIT_REPOSITION_MS,
     baseSpeed,
-    effectiveSpeed: effectiveMonsterSpeedAfterWoven(baseSpeed, wovenStacks, G),
+    effectiveSpeed: effectiveMonsterSpeedAfterWovenAndTangled(
+      baseSpeed,
+      wovenStacks,
+      tangledUptime,
+      G,
+    ),
   });
 }
 
@@ -196,6 +208,7 @@ export function buildMonsterChaseUptimeInput(
     | "hitFrequency"
     | "disabledUptime"
     | "wovenStacks"
+    | "tangledUptime"
     | "weaveHitFrequency"
     | "playerAbilities"
     | "targetImmune"
@@ -212,6 +225,7 @@ export function buildMonsterChaseUptimeInput(
     hitFrequency: options.hitFrequency,
     disabledUptime: options.disabledUptime,
     wovenStacks: options.wovenStacks,
+    tangledUptime: options.tangledUptime,
     weaveHitFrequency: options.weaveHitFrequency,
     playerAbilities: options.playerAbilities,
     targetImmune: options.targetImmune,
@@ -329,7 +343,13 @@ export function resolveMonsterChaseUptime(
       input.targetImmune,
       true,
     );
-  const repositionMs = resolveChaseRepositionMs(input.G, input.targetMonsterKey, wovenStacks);
+  const tangledUptime = Math.min(1, Math.max(0, input.tangledUptime ?? 0));
+  const repositionMs = resolveChaseRepositionMs(
+    input.G,
+    input.targetMonsterKey,
+    wovenStacks,
+    tangledUptime,
+  );
   if (hitFrequency > 0 && (effectiveWarpChance > 0 || escapistActive)) {
     chaseUptimeMult = combinedCombatChaseUptimeMultiplier({
       warpChance: effectiveWarpChance,

@@ -223,6 +223,7 @@ export {
   collectSkillUtilityDebuffSchedules,
   estimateTimedSkillsDps,
   expectedSkillDamageMultiplier,
+  expectedTangledUptime,
   formulationComboHitFrequency,
   isHostileConditionSkill,
   isMerchantUseConditionSkill,

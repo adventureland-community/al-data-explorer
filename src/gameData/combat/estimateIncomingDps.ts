@@ -59,6 +59,7 @@ import { dedupeDebuffLines } from "./targetDebuffs";
 import { estimatePartyhealHpPerSecond, estimateSelfhealHpPerSecond } from "./selfhealSustain";
 import { mergeMonsterAbilities } from "./serverCombatOverrides";
 import { buildMonsterChaseUptimeInput, resolveMonsterChaseUptime } from "./monsterCombatUptime";
+import { expectedTangledUptime } from "./timedSkillRotation";
 import {
   EXPECTED_MONSTER_GOLDSTEAL_PER_HIT,
   monsterGoldstealEnabled,
@@ -338,6 +339,15 @@ export function estimateIncomingDps(
             hitFrequency: effectivePlayerHitFrequency,
             playerAbilities: options.playerAbilities,
             targetImmune: Boolean(monster.immune),
+            tangledUptime: expectedTangledUptime(options.G, {
+              useSkillRotation: options.useSkillRotation,
+              classKey: options.classKey ?? "",
+              playerLevel: options.playerLevel ?? 80,
+              playerMp: options.playerMp,
+              assumeConsumables: options.assumeConsumables,
+              inventory: options.inventory,
+              gear: options.gear,
+            }),
           }),
         )
       : undefined;

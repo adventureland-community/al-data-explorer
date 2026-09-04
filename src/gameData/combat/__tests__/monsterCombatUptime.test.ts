@@ -92,6 +92,26 @@ describe("escapist uptime", () => {
     expect(woven.chaseUptimeMult).toBeLessThan(plain.chaseUptimeMult);
   });
 
+  it("tangled uptime lengthens harpy warp chase via speed cap 24", () => {
+    const G = loadCombatTestG();
+    expect(G.conditions.tangled.set_speed).toBe(24);
+    const plain = resolveMonsterChaseUptime({
+      G,
+      targetMonsterKey: "harpy",
+      monsterAbilities: G.monsters.harpy.abilities as { warp_on_hit: { attr0: number } },
+      hitFrequency: 2,
+    });
+    const tangled = resolveMonsterChaseUptime({
+      G,
+      targetMonsterKey: "harpy",
+      monsterAbilities: G.monsters.harpy.abilities as { warp_on_hit: { attr0: number } },
+      hitFrequency: 2,
+      tangledUptime: 1,
+    });
+    expect(tangled.repositionMs).toBeGreaterThan(plain.repositionMs);
+    expect(tangled.chaseUptimeMult).toBeLessThan(plain.chaseUptimeMult);
+  });
+
   it("respects fieldgen dampening override", () => {
     const G = loadCombatTestG();
     expect(

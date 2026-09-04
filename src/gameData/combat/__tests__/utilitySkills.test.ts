@@ -92,6 +92,45 @@ describe("utility skill debuffs", () => {
     expect(withHeartwood.unsimulatedEffects?.some((e) => e.key === "ability-tangle")).toBeFalsy();
     expect(withHeartwood.debuffLines?.find((l) => l.key === "tangled")?.detail).toMatch(/8%/);
   });
+
+  it("mage entangle vs harpy lengthens warp chase via tangled speed cap", () => {
+    const mage = { className: "mage", ...data.classes.mage };
+    const harpy = monsterToCombatEntity(data.monsters.harpy);
+    const gear = { mainhand: matrixItemAtLevel("firestaff", 0) };
+    const stats = resolveCombatStatsFromLoadout({
+      characterClass: mage,
+      level: 80,
+      gear,
+      G,
+    });
+    const without = estimateTotalDps(stats, harpy, G, gear, {
+      classKey: "mage",
+      useSkillRotation: false,
+      playerLevel: 80,
+      targetMonsterKey: "harpy",
+      monsterAbilities: data.monsters.harpy.abilities,
+    });
+    const withEntangle = estimateTotalDps(stats, harpy, G, gear, {
+      classKey: "mage",
+      useSkillRotation: true,
+      playerLevel: 80,
+      playerMp: stats.mp,
+      playerAttackMpCost: stats.mp_cost,
+      assumeConsumables: false,
+      inventory: ["essenceofnature"],
+      targetMonsterKey: "harpy",
+      monsterAbilities: data.monsters.harpy.abilities,
+    });
+    expect(withEntangle.debuffLines?.some((l) => l.key === "tangled")).toBe(true);
+    const plainWarp = without.abilityLines?.find((l) => l.key === "mability:warp_on_hit");
+    const tangledWarp = withEntangle.abilityLines?.find((l) => l.key === "mability:warp_on_hit");
+    expect(plainWarp).toBeDefined();
+    expect(tangledWarp).toBeDefined();
+    // Longer chase → lower sustained DPS multiplier in the warp line detail.
+    const plainMult = Number(plainWarp!.detail?.match(/([\d.]+)×/)?.[1]);
+    const tangledMult = Number(tangledWarp!.detail?.match(/([\d.]+)×/)?.[1]);
+    expect(tangledMult).toBeLessThan(plainMult);
+  });
 });
 
 describe("cburst multi-target", () => {
