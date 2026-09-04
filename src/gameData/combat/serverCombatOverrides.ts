@@ -116,6 +116,36 @@ export const SERVER_FIELDGEN_DAMPENED_MS = 2000;
  */
 export const SERVER_ROGUE_STACK_MS = 10000;
 
+/**
+ * Server `process_game_data`: fill `G.monsters.*.charge` from speed when omitted.
+ * Public data.json leaves charge unset on many monsters (e.g. tinyp escapist).
+ * @see adventureland_mongodb js/old_common_functions.js process_game_data
+ */
+export function deriveMonsterChargeFromSpeed(speed: number): number {
+  if (!(speed > 0)) return 0;
+  if (speed >= 60) return Math.round(speed * 1.2);
+  if (speed >= 50) return Math.round(speed * 1.3);
+  if (speed >= 32) return Math.round(speed * 1.4);
+  if (speed >= 20) return Math.round(speed * 1.6);
+  if (speed >= 10) return Math.round(speed * 1.7);
+  return Math.round(speed * 2);
+}
+
+/** Prefer explicit G.charge; otherwise derive like process_game_data. */
+export function serverMonsterChargeSpeed(
+  def:
+    | {
+        speed?: number;
+        charge?: number;
+      }
+    | null
+    | undefined,
+): number {
+  if (!def) return 0;
+  if (typeof def.charge === "number" && def.charge > 0) return def.charge;
+  return deriveMonsterChargeFromSpeed(def.speed ?? 0);
+}
+
 /** Monster spawn MP from HP (server create_monster). */
 export function serverMonsterMpFromHp(hp: number | undefined): number {
   if (hp == null || hp <= 0) return 0;

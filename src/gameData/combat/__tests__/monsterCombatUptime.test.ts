@@ -1,12 +1,14 @@
 import {
   combinedCombatChaseUptimeMultiplier,
   escapistApplies,
+  monsterCombatChargeSpeed,
   resolveMonsterChaseUptime,
   rollWarpOnHitDowntime,
   warpOnHitChance,
   warpOnHitUptimeMultiplier,
   WARP_ON_HIT_REPOSITION_MS,
 } from "../monsterCombatUptime";
+import { deriveMonsterChargeFromSpeed } from "../serverCombatOverrides";
 import { loadCombatTestG } from "../testing/combatTestFixtures";
 
 describe("warp_on_hit uptime", () => {
@@ -130,5 +132,22 @@ describe("escapist uptime", () => {
         assumeFieldgenDampening: false,
       }),
     ).toBe(true);
+  });
+});
+
+describe("monster combat charge speed", () => {
+  it("derives charge from speed when G omits charge (process_game_data)", () => {
+    const G = loadCombatTestG();
+    expect(G.monsters.tinyp.charge).toBeUndefined();
+    expect(G.monsters.tinyp.speed).toBe(24);
+    expect(monsterCombatChargeSpeed(G, "tinyp")).toBe(38);
+    expect(deriveMonsterChargeFromSpeed(12)).toBe(20);
+    expect(deriveMonsterChargeFromSpeed(6)).toBe(12);
+  });
+
+  it("prefers explicit G.charge over derived speed", () => {
+    const G = loadCombatTestG();
+    expect(G.monsters.harpy.charge).toBe(96);
+    expect(monsterCombatChargeSpeed(G, "harpy")).toBe(96);
   });
 });

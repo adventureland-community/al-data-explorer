@@ -14,7 +14,11 @@ import {
   type EscapistContext,
   type ProjectileGear,
 } from "./projectileAttacks";
-import { mergeMonsterAbilities, SERVER_FIELDGEN_DAMPENED_MS } from "./serverCombatOverrides";
+import {
+  mergeMonsterAbilities,
+  SERVER_FIELDGEN_DAMPENED_MS,
+  serverMonsterChargeSpeed,
+} from "./serverCombatOverrides";
 
 /** Estimated chase/re-engage time after warp_on_hit / escapist port (server has no fixed constant). */
 export const WARP_ON_HIT_REPOSITION_MS = 2000;
@@ -58,8 +62,7 @@ export type MonsterChaseUptimeResult = {
 export function monsterCombatChargeSpeed(G: CustomGData, monsterKey?: string): number {
   if (!monsterKey) return 0;
   const def = gMonster(G, monsterKey) as { speed?: number; charge?: number } | undefined;
-  if (!def) return 0;
-  return def.charge ?? def.speed ?? 0;
+  return serverMonsterChargeSpeed(def);
 }
 
 /**
