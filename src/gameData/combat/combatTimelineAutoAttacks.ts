@@ -21,6 +21,7 @@ import {
 import { eventChaseRepositionMs } from "./eventChaseReposition";
 import type { OutgoingCombatSource } from "./totalDpsTypes";
 import { applyPlayerHpDelta } from "./combatTimelineHp";
+import { wovenStacksAt } from "./wovenStackEventSim";
 
 function chaseRepositionAt(
   ctx: TimelineTickContext,
@@ -32,7 +33,7 @@ function chaseRepositionAt(
     targetMonsterKey: ctx.options?.targetMonsterKey,
     timelineAuras: tickState.timelineAuras,
     tMs,
-    wovenStacks: ctx.chaseWovenStacks,
+    wovenStacks: wovenStacksAt(tickState.targetWoven, tMs),
     fallbackMs: ctx.warpRepositionMs,
   });
 }

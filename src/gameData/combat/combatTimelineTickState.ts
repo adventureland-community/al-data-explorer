@@ -70,6 +70,8 @@ export type TimelineTickState = {
   /** Sum of combo multipliers applied on dynamic mobbing proc hits (autos + proccing skills). */
   mobbingComboMultSum: number;
   mobbingComboProcCount: number;
+  /** Live woven stacks on the target (weave procs) for chase reposition. */
+  targetWoven: import("./wovenStackEventSim").WovenStackState;
   /** Cast/miss markers for Results → Timeline. */
   timelineEvents: CombatTimelineEvent[];
   /** Aura apply/refresh windows for Results → Timeline. */
@@ -159,10 +161,8 @@ export type TimelineTickContext = {
   monsterDisabledAt?: (time: number) => boolean;
   /** G.monsters.*.abilities.warp_on_hit.attr0 — surviving-hit warp chance. */
   warpOnHitChance?: number;
-  /** Warp/escapist re-engage ms (woven-scaled charge-back; formulation average). */
+  /** Warp/escapist re-engage ms (formulation average; event sim prefers live woven/tangled). */
   warpRepositionMs?: number;
-  /** Woven stacks for live tangled speed-cap reposition in event sim. */
-  chaseWovenStacks?: number;
   /** G.monsters.*.escapist — port on projectile commence unless dampened. */
   escapistActive?: boolean;
   escapistContext?: EscapistContext;

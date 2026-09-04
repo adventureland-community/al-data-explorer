@@ -2,6 +2,7 @@ import { processDueTimelineAutoAttacks } from "../combatTimelineAutoAttacks";
 import { applyTimelineAura } from "../combatTimelineEvents";
 import { splashSecondaryHitDamage } from "../splashSecondary";
 import { baseTimelineTickState, makeTimelineTickContext } from "../testing/makeTimelineTickContext";
+import { applyWovenProc } from "../wovenStackEventSim";
 
 describe("processDueTimelineAutoAttacks", () => {
   it("skips damage when evasion roll succeeds", () => {
@@ -116,7 +117,6 @@ describe("processDueTimelineAutoAttacks", () => {
   it("lengthens warp_on_hit chase while tangled aura is open", () => {
     const plainCtx = makeTimelineTickContext({
       warpOnHitChance: 1,
-      chaseWovenStacks: 0,
       options: { targetMonsterKey: "harpy" },
       rng: () => 0,
     });
@@ -125,7 +125,6 @@ describe("processDueTimelineAutoAttacks", () => {
 
     const tangledCtx = makeTimelineTickContext({
       warpOnHitChance: 1,
-      chaseWovenStacks: 0,
       options: { targetMonsterKey: "harpy" },
       rng: () => 0,
     });
@@ -136,6 +135,32 @@ describe("processDueTimelineAutoAttacks", () => {
     expect(plainState.warpOnHitCount).toBe(1);
     expect(tangledState.warpOnHitCount).toBe(1);
     expect(tangledState.warpOnHitDowntimeMs).toBeGreaterThan(plainState.warpOnHitDowntimeMs);
+  });
+
+  it("lengthens warp_on_hit chase with live woven stacks", () => {
+    const plainCtx = makeTimelineTickContext({
+      warpOnHitChance: 1,
+      options: { targetMonsterKey: "harpy" },
+      rng: () => 0,
+    });
+    const plainState = baseTimelineTickState({ remainingHp: 50_000 });
+    processDueTimelineAutoAttacks(0, plainState, plainCtx);
+
+    const wovenCtx = makeTimelineTickContext({
+      warpOnHitChance: 1,
+      options: { targetMonsterKey: "harpy" },
+      rng: () => 0,
+    });
+    const wovenState = baseTimelineTickState({ remainingHp: 50_000 });
+    applyWovenProc(wovenCtx.G, wovenState.targetWoven, 0, undefined, true);
+    for (let i = 0; i < 9; i += 1) {
+      applyWovenProc(wovenCtx.G, wovenState.targetWoven, 0, undefined, true);
+    }
+    processDueTimelineAutoAttacks(0, wovenState, wovenCtx);
+
+    expect(plainState.warpOnHitCount).toBe(1);
+    expect(wovenState.warpOnHitCount).toBe(1);
+    expect(wovenState.warpOnHitDowntimeMs).toBeGreaterThan(plainState.warpOnHitDowntimeMs);
   });
 
   it("skips warp_on_hit when monster is disabled (server is_disabled)", () => {

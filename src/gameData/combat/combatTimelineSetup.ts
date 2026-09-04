@@ -12,12 +12,12 @@ import {
   sugarrushAttackMpCostDeltaWeighted,
 } from "./conditionModel";
 import {
-  wovenStacksFromAbilities,
   playerPoisonedFrequencyMultiplier,
   sugarrushDurationMs,
   sugarrushFrequencyBonus,
   conditionDurationMs,
 } from "./gConditions";
+import { createWovenStackState, applyWovenProc } from "./wovenStackEventSim";
 import { createChargeBuffEventSim } from "./chargeBuffEventSim";
 import { buildDegenerateTimelineBreakdown } from "./combatTimelineBreakdown";
 import type { CombatTimelineRun, CombatTimelineSimResult } from "./combatTimelineSimResult";
@@ -434,6 +434,7 @@ export function buildCombatTimelineRun(
     mobbingCombo: createMobbingComboState(),
     mobbingComboMultSum: 0,
     mobbingComboProcCount: 0,
+    targetWoven: createWovenStackState(),
     warpOnHitDowntimeMs: 0,
     warpOnHitCount: 0,
     escapistDowntimeMs: 0,
@@ -576,6 +577,20 @@ export function buildCombatTimelineRun(
     targetIncDmgAmp.incDmgAmpMultAt(time) / baseTargetAmpMult;
   const onTargetCondition = (key: string, condDurationMs?: number) => {
     targetIncDmgAmp.onCondition(key, loop.t, condDurationMs);
+    if (key === "woven") {
+      applyWovenProc(G, tickState.targetWoven, loop.t, combatTarget, true);
+      const { stacks } = tickState.targetWoven;
+      const label = `${G.conditions?.woven?.name ?? "Woven"} ×${stacks}`;
+      applyTimelineAura(
+        tickState.timelineAuras,
+        "woven",
+        label,
+        "target",
+        loop.t,
+        tickState.targetWoven.until,
+      );
+      return;
+    }
     const auraDurationMs = condDurationMs ?? conditionDurationMs(G, key);
     if (auraDurationMs <= 0) return;
     const label = G.conditions?.[key as keyof typeof G.conditions]?.name ?? key;
@@ -665,13 +680,6 @@ export function buildCombatTimelineRun(
     monsterDisabledAt: (time: number) => targetIncDmgAmp.isMonsterDisabledAt(time),
     warpOnHitChance: warpOnHit,
     warpRepositionMs: chaseEvent.repositionMs,
-    chaseWovenStacks: wovenStacksFromAbilities(
-      G,
-      abilities,
-      chaseHitFrequency,
-      Boolean(target.immune),
-      true,
-    ),
     escapistActive,
     escapistContext,
   };

@@ -2,6 +2,7 @@ import { createKillBuffEventState } from "../killBuffEventSim";
 import type { TimelineTickContext, TimelineTickState } from "../combatTimelineTickState";
 import { createMobbingComboState } from "../comboMobbing";
 import { createTimelineAuraBook } from "../combatTimelineEvents";
+import { createWovenStackState } from "../wovenStackEventSim";
 import { loadCombatTestG } from "./combatTestFixtures";
 
 export function splashArraysFromCtx(partial: Partial<TimelineTickContext>): {
@@ -120,6 +121,7 @@ export function baseTimelineTickState(
     mobbingCombo: createMobbingComboState(),
     mobbingComboMultSum: 0,
     mobbingComboProcCount: 0,
+    targetWoven: createWovenStackState(),
     warpOnHitDowntimeMs: 0,
     warpOnHitCount: 0,
     escapistDowntimeMs: 0,
