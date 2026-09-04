@@ -29,6 +29,7 @@ export function useGearPlannerUrlState(args: {
   playerGold: number;
   comboStacks: number;
   potionSim: PotionSimConfig;
+  mapKey?: string;
   setGear: (gear: { [slot in SlotType]?: ItemInfo }) => void;
   setSelectedClass: (c: SelectedCharacterClass | undefined) => void;
   setLevel: (level: number) => void;
@@ -45,6 +46,7 @@ export function useGearPlannerUrlState(args: {
   setPlayerGold: (gold: number) => void;
   setComboStacks: (count: number) => void;
   setPotionSim: (value: PotionSimConfig) => void;
+  setMapKey: (key: string | undefined) => void;
 }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const hydrated = useRef(false);
@@ -80,6 +82,7 @@ export function useGearPlannerUrlState(args: {
       if (parsed.playerGold != null) args.setPlayerGold(parsed.playerGold);
       if (parsed.comboStacks != null) args.setComboStacks(parsed.comboStacks);
       if (parsed.potionSim != null) args.setPotionSim(parsed.potionSim);
+      if (parsed.mapKey != null) args.setMapKey(parsed.mapKey);
     }
     hydrated.current = true;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- hydrate once from URL on mount
@@ -109,6 +112,7 @@ export function useGearPlannerUrlState(args: {
       playerGold: args.playerGold || undefined,
       comboStacks: args.comboStacks,
       potionSim: args.potionSim,
+      mapKey: args.mapKey,
     };
     const next = writeGearPlannerSearchParams(searchParams, state);
     if (next.toString() !== searchParams.toString()) {
@@ -131,6 +135,7 @@ export function useGearPlannerUrlState(args: {
     args.playerGold,
     args.comboStacks,
     args.potionSim,
+    args.mapKey,
     searchParams,
     setSearchParams,
   ]);

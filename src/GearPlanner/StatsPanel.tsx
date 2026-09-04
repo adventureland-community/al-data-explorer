@@ -104,10 +104,13 @@ export function StatsPanel({
   selectedCharacterClass,
   level,
   gear,
+  mapKey,
 }: {
   selectedCharacterClass?: SelectedCharacterClass;
   level: number;
   gear: { [slot in SlotType]?: ItemInfo };
+  /** Combat sim map (winterland speed ×0.95, iceskates extras, …). */
+  mapKey?: string;
 }) {
   const G = useContext(GDataContext);
 
@@ -145,6 +148,7 @@ export function StatsPanel({
         level,
         gear,
         G,
+        mapKey,
       })
     : {};
 

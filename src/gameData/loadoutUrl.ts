@@ -139,6 +139,7 @@ export function parseGearPlannerSearchParams(
         fromGear.targetStripConditionCount ?? simFromUrl.targetStripConditionCount,
       playerGold: fromGear.playerGold ?? simFromUrl.playerGold,
       potionSim: fromGear.potionSim ?? simFromUrl.potionSim,
+      mapKey: fromGear.mapKey ?? simFromUrl.mapKey,
     };
   }
 
@@ -157,7 +158,8 @@ export function parseGearPlannerSearchParams(
     simFromUrl.throwItem != null ||
     simFromUrl.targetStripConditionCount != null ||
     simFromUrl.playerGold != null ||
-    simFromUrl.potionSim != null;
+    simFromUrl.potionSim != null ||
+    simFromUrl.mapKey != null;
   if (!classKey && !levelRaw && !target && !hasSim) return null;
 
   return {

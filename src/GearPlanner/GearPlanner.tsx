@@ -69,6 +69,7 @@ export function GearPlanner() {
   const [playerGold, setPlayerGold] = useState(0);
   const [comboStacks, setComboStacks] = useState(1);
   const [potionSim, setPotionSim] = useState<PotionSimConfig>(DEFAULT_POTION_SIM);
+  const [mapKey, setMapKey] = useState<string | undefined>(undefined);
 
   const classes = Object.entries(G?.classes ?? []).map(
     ([className, item]) => ({ className, ...item } as SelectedCharacterClass),
@@ -92,6 +93,7 @@ export function GearPlanner() {
     playerGold,
     comboStacks,
     potionSim,
+    mapKey,
     setGear,
     setSelectedClass,
     setLevel,
@@ -108,6 +110,7 @@ export function GearPlanner() {
     setPlayerGold,
     setComboStacks,
     setPotionSim,
+    setMapKey,
   });
 
   if (!G) {
@@ -176,7 +179,12 @@ export function GearPlanner() {
             />
           </Grid>
           <Grid item xs={12} md={8} lg={9}>
-            <StatsPanel selectedCharacterClass={selectedClass} level={level} gear={gear} />
+            <StatsPanel
+              selectedCharacterClass={selectedClass}
+              level={level}
+              gear={gear}
+              mapKey={mapKey}
+            />
           </Grid>
         </Grid>
         <CombatSimPanel
@@ -210,6 +218,8 @@ export function GearPlanner() {
           onComboStacksChange={setComboStacks}
           potionSim={potionSim}
           onPotionSimChange={setPotionSim}
+          mapKey={mapKey}
+          onMapKeyChange={setMapKey}
         />
         <Info />
       </Stack>
