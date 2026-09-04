@@ -115,6 +115,12 @@ export type CombatSimPanelProps = {
   /** Server E.schedule.night — monster speed ×0.7 (longer chase). */
   assumeNightSchedule?: boolean;
   onAssumeNightScheduleChange?: (value: boolean) => void;
+  /**
+   * Server player.cruise upper speed cap (`min(speed, cruise || 200000)`).
+   * Undefined = default (no practical cap).
+   */
+  cruiseSpeed?: number;
+  onCruiseSpeedChange?: (speed: number | undefined) => void;
 };
 
 export type CombatSimPanelCompactProps = CombatSimPanelProps & {
@@ -254,6 +260,7 @@ function computeBreakdown(args: {
   throwItem: string;
   targetStripConditionCount: number;
   playerGold: number;
+  cruiseSpeed?: number;
   monsterAbilities?: Record<string, MonsterAbilityDef>;
   targetMonsterKey?: MonsterKey;
   mapKey?: string;
@@ -287,6 +294,7 @@ function computeBreakdown(args: {
     throwItem,
     targetStripConditionCount,
     playerGold,
+    cruiseSpeed,
     comboStacks,
     konamiSkin,
     konamiTargetLock,
@@ -311,6 +319,7 @@ function computeBreakdown(args: {
     }),
     mapKey,
     assumePlayerInvincible,
+    cruiseSpeed,
   });
   const fearStacks = fearFromTargetPack({
     splashTargetCount,
@@ -335,6 +344,7 @@ function computeBreakdown(args: {
           mapKey,
           assumePlayerInvincible,
           fearStacks,
+          cruiseSpeed,
         })
       : statsBase;
   const skillOpts = {
@@ -446,6 +456,8 @@ export function CombatSimPanel({
   onMonsterGrowChange,
   assumeNightSchedule: nightProp,
   onAssumeNightScheduleChange,
+  cruiseSpeed: cruiseProp,
+  onCruiseSpeedChange,
 }: CombatSimPanelCompactProps) {
   const [internalTarget, setInternalTarget] = useState<MonsterKey>("ent");
   const targetMonster = targetMonsterProp ?? internalTarget;
@@ -467,6 +479,9 @@ export function CombatSimPanel({
   const [internalNightSchedule, setInternalNightSchedule] = useState(false);
   const assumeNightSchedule = nightProp ?? internalNightSchedule;
   const setAssumeNightSchedule = onAssumeNightScheduleChange ?? setInternalNightSchedule;
+  const [internalCruiseSpeed, setInternalCruiseSpeed] = useState<number | undefined>(undefined);
+  const cruiseSpeed = cruiseProp ?? internalCruiseSpeed;
+  const setCruiseSpeed = onCruiseSpeedChange ?? setInternalCruiseSpeed;
   const procMaps = useMemo(() => mapsWithProcMultipliers(G), [G]);
 
   const [simMode, setSimMode] = useState<"formulation" | "event">("formulation");
@@ -577,6 +592,7 @@ export function CombatSimPanel({
       }),
       mapKey,
       assumePlayerInvincible,
+      cruiseSpeed,
     });
     const fearStacks = fearFromTargetPack({
       splashTargetCount,
@@ -600,6 +616,7 @@ export function CombatSimPanel({
       mapKey,
       assumePlayerInvincible,
       fearStacks,
+      cruiseSpeed,
     });
   }, [
     characterClass,
@@ -615,6 +632,7 @@ export function CombatSimPanel({
     mapKey,
     splashTargetCount,
     monster.damage_type,
+    cruiseSpeed,
   ]);
 
   const splashRadiusHint = useMemo(() => {
@@ -657,6 +675,7 @@ export function CombatSimPanel({
       throwItem,
       targetStripConditionCount,
       playerGold,
+      cruiseSpeed,
       comboStacks,
       konamiSkin,
       konamiTargetLock: effectiveKonamiTargetLock,
@@ -695,6 +714,7 @@ export function CombatSimPanel({
     throwItem,
     targetStripConditionCount,
     playerGold,
+    cruiseSpeed,
     comboStacks,
     konamiSkin,
     effectiveKonamiTargetLock,
@@ -838,6 +858,7 @@ export function CombatSimPanel({
         throwItem,
         targetStripConditionCount,
         playerGold,
+        cruiseSpeed,
         comboStacks,
         konamiSkin,
         konamiTargetLock: effectiveKonamiTargetLock,
@@ -1083,6 +1104,28 @@ export function CombatSimPanel({
                       onChange={(_, v) => {
                         setEventDurationMs((v as number) * 1000);
                         setEventBreakdown(null);
+                      }}
+                    />
+                    <TextField
+                      size="small"
+                      fullWidth
+                      type="number"
+                      label="Cruise speed cap"
+                      helperText="Server cruise() upper bound · empty = uncapped (200000)"
+                      value={cruiseSpeed ?? ""}
+                      inputProps={{ min: 5, step: 1 }}
+                      onChange={(e) => {
+                        const raw = e.target.value.trim();
+                        if (!raw) {
+                          setCruiseSpeed(undefined);
+                          return;
+                        }
+                        const n = Number(raw);
+                        if (!Number.isFinite(n) || n <= 0) {
+                          setCruiseSpeed(undefined);
+                          return;
+                        }
+                        setCruiseSpeed(Math.round(n));
                       }}
                     />
                   </Stack>

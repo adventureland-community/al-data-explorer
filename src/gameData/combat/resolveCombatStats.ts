@@ -18,6 +18,7 @@ import {
   SERVER_EVASION_CAP,
   SERVER_REFLECTION_CAP_DEFAULT,
   SERVER_WINTERLAND_SPEED_MULT,
+  applyServerCruiseSpeedCap,
   fearSpeedFlatReduction,
   finalizeServerPlayerSpeed,
   scaleMonsterStatsByLevel,
@@ -136,6 +137,11 @@ export function resolveCombatStatsFromLoadout(args: {
    * Applied to speed before winterland ×0.95 and the floor/round.
    */
   fearStacks?: number;
+  /**
+   * Server player.cruise upper cap (`min(speed, cruise || 200000)`).
+   * Applied after stand/hardshell, before floor/round. Omit for default (no practical cap).
+   */
+  cruiseSpeed?: number;
 }): ResolvedCombatStats {
   const {
     characterClass,
@@ -147,6 +153,7 @@ export function resolveCombatStatsFromLoadout(args: {
     mapKey,
     assumePlayerInvincible,
     fearStacks,
+    cruiseSpeed,
   } = args;
   const { className } = characterClass;
   const classDef = G.classes[className as ClassKey] as unknown as LoadoutClassDef &
@@ -325,11 +332,15 @@ export function resolveCombatStatsFromLoadout(args: {
   if (mapKey === "winterland" && typeof stats.speed === "number") {
     stats.speed *= SERVER_WINTERLAND_SPEED_MULT;
   }
-  // Server: stand || hardshell → speed = 10 (after fear/winterland; before floor).
+  // Server: stand || hardshell → speed = 10 (after fear/winterland; before cruise/floor).
   if (playerConditions?.includes("hardshell") && typeof stats.speed === "number") {
     stats.speed = serverHardshellSetSpeed(G);
   }
-  // Server calculate_player_stats: round(max(5, speed)) after map/fear/stand clamps.
+  // Server: min(speed, cruise || 200000) after stand/hardshell.
+  if (typeof stats.speed === "number") {
+    stats.speed = applyServerCruiseSpeedCap(stats.speed, cruiseSpeed);
+  }
+  // Server calculate_player_stats: round(max(5, speed)) after map/fear/stand/cruise clamps.
   if (typeof stats.speed === "number") {
     stats.speed = finalizeServerPlayerSpeed(stats.speed);
   }

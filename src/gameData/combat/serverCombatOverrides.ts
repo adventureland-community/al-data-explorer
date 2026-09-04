@@ -135,6 +135,20 @@ export function finalizeServerPlayerSpeed(speed: number): number {
 }
 
 /**
+ * Server calculate_player_stats: `player.speed = min(player.speed, player.cruise || 200000)`.
+ * Not in G — player sets cruise via socket `cruise` (runner `cruise(speed)`).
+ * Applied after stand/hardshell absolute set, before the floor/round.
+ * @see adventureland_mongodb node/server.js calculate_player_stats
+ */
+export const SERVER_CRUISE_DEFAULT = 200000;
+
+/** Cap speed at cruise (server `cruise || 200000`; falsy cruise → default). */
+export function applyServerCruiseSpeedCap(speed: number, cruise?: number): number {
+  const cap = cruise && cruise > 0 ? cruise : SERVER_CRUISE_DEFAULT;
+  return Math.min(speed, cap);
+}
+
+/**
  * Server calculate_player_stats: `if (player.p.stand || player.s.hardshell) player.speed = 10`.
  * G.conditions.hardshell.set_speed is 10; prefer G when present.
  * @see adventureland_mongodb node/server.js calculate_player_stats
