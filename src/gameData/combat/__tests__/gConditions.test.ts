@@ -29,6 +29,9 @@ import {
   sugarrushAttackMpCostDelta,
   WOVEN_SPEED_PER_STACK_SERVER,
   wovenTotalSpeedDelta,
+  applyExpectedFrozenSpeed,
+  frozenConditionSpeed,
+  gearAbilityFrozenUptime,
 } from "../gConditions";
 import { estimateAbilityDps, type GearAbility } from "../estimateAbilityDps";
 
@@ -205,5 +208,13 @@ describe("gConditions", () => {
     expect(impact.lines.some((l) => l.key === "stoned")).toBe(true);
     expect(impact.frequencyMultiplier).toBeCloseTo(0.375, 2);
     expect(impact.skillBlockMultiplier).toBeCloseTo(0.375, 2);
+  });
+
+  it("applyExpectedFrozenSpeed blends G.conditions.frozen.speed", () => {
+    expect(frozenConditionSpeed(G)).toBe(-40);
+    expect(applyExpectedFrozenSpeed(96, 1, G)).toBe(56);
+    expect(applyExpectedFrozenSpeed(96, 0.5, G)).toBe(76);
+    expect(applyExpectedFrozenSpeed(96, 0, G)).toBe(96);
+    expect(gearAbilityFrozenUptime(G, undefined, 2)).toBe(0);
   });
 });

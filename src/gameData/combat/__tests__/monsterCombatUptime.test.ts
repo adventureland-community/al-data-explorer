@@ -9,6 +9,7 @@ import {
   WARP_ON_HIT_REPOSITION_MS,
 } from "../monsterCombatUptime";
 import { deriveMonsterChargeFromSpeed } from "../serverCombatOverrides";
+import { expectedFrozenUptime } from "../timedSkillRotation";
 import { loadCombatTestG } from "../testing/combatTestFixtures";
 
 describe("warp_on_hit uptime", () => {
@@ -112,6 +113,55 @@ describe("escapist uptime", () => {
     });
     expect(tangled.repositionMs).toBeGreaterThan(plain.repositionMs);
     expect(tangled.chaseUptimeMult).toBeLessThan(plain.chaseUptimeMult);
+  });
+
+  it("frozen uptime lengthens harpy warp chase via apply_stats speed −40", () => {
+    const G = loadCombatTestG();
+    expect(G.conditions.frozen.speed).toBe(-40);
+    expect(G.monsters.harpy.charge).toBe(96);
+    const plain = resolveMonsterChaseUptime({
+      G,
+      targetMonsterKey: "harpy",
+      monsterAbilities: G.monsters.harpy.abilities as { warp_on_hit: { attr0: number } },
+      hitFrequency: 2,
+    });
+    const frozen = resolveMonsterChaseUptime({
+      G,
+      targetMonsterKey: "harpy",
+      monsterAbilities: G.monsters.harpy.abilities as { warp_on_hit: { attr0: number } },
+      hitFrequency: 2,
+      frozenUptime: 1,
+    });
+    // 2000ms × 96 / (96 − 40) ≈ 3428.57
+    expect(frozen.repositionMs).toBeCloseTo(WARP_ON_HIT_REPOSITION_MS * (96 / 56), 5);
+    expect(frozen.repositionMs).toBeGreaterThan(plain.repositionMs);
+    expect(frozen.chaseUptimeMult).toBeLessThan(plain.chaseUptimeMult);
+  });
+
+  it("snowball frozen uptime lengthens harpy chase vs no-freeze loadout", () => {
+    const G = loadCombatTestG();
+    const abilities = G.monsters.harpy.abilities as { warp_on_hit: { attr0: number } };
+    const plain = resolveMonsterChaseUptime({
+      G,
+      targetMonsterKey: "harpy",
+      monsterAbilities: abilities,
+      hitFrequency: 2,
+    });
+    const withSnow = resolveMonsterChaseUptime({
+      G,
+      targetMonsterKey: "harpy",
+      monsterAbilities: abilities,
+      hitFrequency: 2,
+      frozenUptime: expectedFrozenUptime(G, {
+        useSkillRotation: true,
+        classKey: "mage",
+        playerLevel: 80,
+        playerMp: 2000,
+        playerAttackMpCost: 10,
+        assumeConsumables: true,
+      }),
+    });
+    expect(withSnow.repositionMs).toBeGreaterThan(plain.repositionMs);
   });
 
   it("respects fieldgen dampening override", () => {

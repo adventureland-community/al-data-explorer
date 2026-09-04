@@ -35,7 +35,11 @@ import {
   estimateAbilityDps,
 } from "./estimateAbilityDps";
 import { estimateSkillRotationDps } from "./skillRotationDps";
-import { formulationComboHitFrequency, expectedTangledUptime } from "./timedSkillRotation";
+import {
+  formulationComboHitFrequency,
+  expectedTangledUptime,
+  expectedFrozenUptime,
+} from "./timedSkillRotation";
 import { estimateSkillSustainLines } from "./skillSustain";
 import { potionSustainLines, resolvePotionSimConfig } from "./potionsAndElixirs";
 import { resolveBestAutoSwing, attackShareSwingProcs } from "./attackShareDps";
@@ -990,6 +994,29 @@ export function estimateTotalDps(
         assumeConsumables: options?.assumeConsumables,
         inventory: options?.inventory,
         gear,
+      }),
+      frozenUptime: expectedFrozenUptime(G, {
+        useSkillRotation: skillRotationOn,
+        classKey: options?.classKey ?? "",
+        playerLevel: options?.playerLevel ?? 80,
+        mainhandWtype: options?.mainhandWtype,
+        playerMp: options?.playerMp,
+        playerAttackMpCost: options?.playerAttackMpCost,
+        mpReduction: options?.mpReduction,
+        assumeConsumables: options?.assumeConsumables,
+        inventory: options?.inventory,
+        gear,
+        playerAbilities: abilities,
+        playerHitFrequency: procHitFrequency,
+        targetImmune: Boolean(effectiveTarget.immune),
+        targetResist: {
+          phresistance: effectiveTarget.phresistance,
+          fzresistance: effectiveTarget.fzresistance,
+          stresistance: effectiveTarget.stresistance,
+          pnresistance: effectiveTarget.pnresistance,
+          firesistance: effectiveTarget.firesistance,
+        },
+        mapProc: mapProcMultipliers(G, options?.mapKey),
       }),
     }),
   );

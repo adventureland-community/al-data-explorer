@@ -352,6 +352,50 @@ export function effectiveMonsterSpeedAfterWoven(
   return Math.max(SERVER_MIN_ENTITY_SPEED, baseSpeed + wovenTotalSpeedDelta(stacks, G));
 }
 
+/** G.conditions.frozen.speed (−40) via apply_stats while frozen is active. */
+export function frozenConditionSpeed(G: CustomGData): number {
+  return gCondition(G, "frozen")?.speed ?? 0;
+}
+
+/**
+ * Expected charge speed with frozen uptime (apply_stats Δspeed × uptime).
+ * Runs with other conditions (woven) before night / tangled on the server.
+ */
+export function applyExpectedFrozenSpeed(
+  speed: number,
+  frozenUptime: number,
+  G: CustomGData,
+): number {
+  const u = Math.min(1, Math.max(0, frozenUptime));
+  if (u <= 0) return speed;
+  const delta = frozenConditionSpeed(G);
+  if (delta === 0) return speed;
+  return Math.max(SERVER_MIN_ENTITY_SPEED, speed + delta * u);
+}
+
+/**
+ * Steady-state frozen uptime from gear freeze procs (ability key → frozen).
+ */
+export function gearAbilityFrozenUptime(
+  G: CustomGData,
+  abilities: Record<string, GearAbility> | undefined,
+  hitFrequency: number,
+  options?: {
+    targetImmune?: boolean;
+    targetResist?: ConditionResistStats;
+    mapProc?: MapProcMultipliers;
+  },
+): number {
+  if (options?.targetImmune || hitFrequency <= 0 || !abilities?.freeze) return 0;
+  const applyChance = conditionApplyChance(G, "frozen", options?.targetResist);
+  if (applyChance <= 0) return 0;
+  const procRate = gearAbilityProcRate(abilities.freeze, options?.mapProc) * applyChance;
+  const durationMs =
+    conditionDurationMs(G, "frozen") *
+    conditionDurationResistScale(G, "frozen", options?.targetResist);
+  return estimateConditionUptime(procRate, hitFrequency, durationMs);
+}
+
 /**
  * Server calculate_common_stats: if (entity.s.tangled) entity.speed = min(speed, 24).
  * Prefer G.conditions.tangled.set_speed when present.

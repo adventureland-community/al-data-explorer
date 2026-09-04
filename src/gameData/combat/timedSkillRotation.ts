@@ -1,7 +1,14 @@
 import { ItemInfo, SlotType } from "typed-adventureland";
 
 import { CustomGData } from "../../GDataContext";
-import { conditionAffectsIncomingDps, conditionGrantsSelfBuffStats } from "./gConditions";
+import {
+  conditionAffectsIncomingDps,
+  conditionGrantsSelfBuffStats,
+  gearAbilityFrozenUptime,
+} from "./gConditions";
+import type { ConditionResistStats } from "./gConditions";
+import type { MapProcMultipliers } from "./mapProcMultipliers";
+import type { GearAbility } from "./estimateAbilityDps";
 import {
   formulationSkillHitMode,
   resolveSkillCompleteAttackHit,
@@ -906,6 +913,38 @@ export function expectedTangledUptime(
   const tangled = collectHostileDebuffSchedules(G, options).find((s) => s.key === "tangled");
   if (!tangled || tangled.cooldownMs <= 0) return 0;
   return Math.min(1, tangled.durationMs / tangled.cooldownMs);
+}
+
+/**
+ * Expected frozen uptime from snowball / freeze gear (independent sources, union).
+ * Used for warp/escapist chase slow (G.conditions.frozen.speed).
+ */
+export function expectedFrozenUptime(
+  G: CustomGData,
+  options: HostileConditionSkillOptions & {
+    useSkillRotation?: boolean;
+    playerAbilities?: Record<string, GearAbility>;
+    playerHitFrequency?: number;
+    targetImmune?: boolean;
+    targetResist?: ConditionResistStats;
+    mapProc?: MapProcMultipliers;
+  },
+): number {
+  let notFrozen = 1;
+  if (options.useSkillRotation !== false && options.classKey) {
+    const frozen = collectHostileDebuffSchedules(G, options).find((s) => s.key === "frozen");
+    if (frozen && frozen.cooldownMs > 0 && frozen.durationMs > 0) {
+      notFrozen *= 1 - Math.min(1, frozen.durationMs / frozen.cooldownMs);
+    }
+  }
+  notFrozen *=
+    1 -
+    gearAbilityFrozenUptime(G, options.playerAbilities, options.playerHitFrequency ?? 0, {
+      targetImmune: options.targetImmune,
+      targetResist: options.targetResist,
+      mapProc: options.mapProc,
+    });
+  return 1 - notFrozen;
 }
 
 /** Condition debuffs from utility skills eligible in the current rotation. */

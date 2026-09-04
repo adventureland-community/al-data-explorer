@@ -3,7 +3,8 @@ import { timelineAuraActiveAt, type TimelineAuraBook } from "./combatTimelineEve
 import { resolveChaseRepositionMs } from "./monsterCombatUptime";
 
 /**
- * Event-sim warp/escapist delay: live tangled aura caps charge speed (server calculate_common_stats).
+ * Event-sim warp/escapist delay: live tangled / frozen auras adjust charge speed
+ * (server calculate_monster_stats conditions + calculate_common_stats tangled).
  * Falls back to formulation average when woven stacks were not provided.
  */
 export function eventChaseRepositionMs(args: {
@@ -28,11 +29,12 @@ export function eventChaseRepositionMs(args: {
     );
   }
   const tangled = timelineAuraActiveAt(args.timelineAuras, "tangled", args.tMs, "target");
+  const frozen = timelineAuraActiveAt(args.timelineAuras, "frozen", args.tMs, "target");
   return resolveChaseRepositionMs(
     args.G,
     args.targetMonsterKey,
     args.wovenStacks,
     tangled ? 1 : 0,
-    chaseOpts,
+    { ...chaseOpts, frozenUptime: frozen ? 1 : 0 },
   );
 }

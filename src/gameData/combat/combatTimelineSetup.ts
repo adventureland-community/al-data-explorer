@@ -60,7 +60,7 @@ import {
   buildMonsterChaseUptimeInput,
   resolveMonsterChaseUptime,
 } from "./monsterCombatUptime";
-import { expectedTangledUptime } from "./timedSkillRotation";
+import { expectedTangledUptime, expectedFrozenUptime } from "./timedSkillRotation";
 import {
   fearAttackMultiplier,
   fearFromTargetPack,
@@ -543,6 +543,21 @@ export function buildCombatTimelineRun(
       assumeConsumables: options?.assumeConsumables,
       inventory: options?.inventory,
       gear,
+    }),
+    frozenUptime: expectedFrozenUptime(G, {
+      useSkillRotation: options?.useSkillRotation,
+      classKey: options?.classKey ?? "",
+      playerLevel: options?.playerLevel ?? 80,
+      mainhandWtype: options?.mainhandWtype,
+      playerMp: options?.playerMp,
+      playerAttackMpCost: options?.playerAttackMpCost,
+      mpReduction: options?.mpReduction,
+      assumeConsumables: options?.assumeConsumables,
+      inventory: options?.inventory,
+      gear,
+      playerAbilities: abilities,
+      playerHitFrequency: chaseHitFrequency,
+      targetImmune: Boolean(target.immune),
     }),
   });
   const escapistContext = buildEscapistContext(chaseInput);
