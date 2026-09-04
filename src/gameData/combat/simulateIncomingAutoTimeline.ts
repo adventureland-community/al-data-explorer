@@ -6,9 +6,13 @@ import {
   applyTimelineAura,
   createTimelineAuraBook,
   finalizeTimelineAuras,
+  noteTimelineAuraTick,
   pushTimelineEvent,
   pushTimelineResourceSample,
 } from "./combatTimelineEvents";
+import { applyBurnProc, tickBurnDoTs, type ActiveBurn } from "./conditionModel";
+import type { CustomGData } from "../../GDataContext";
+import type { HitTarget } from "./hitModifiers";
 import { mshieldAbsorbHit } from "./mshieldModel";
 import type { MonsterIncomingDebuffEventSim } from "./monsterIncomingDebuffEventSim";
 import type { PlayerIncomingEventSim } from "./playerIncomingEventSim";
@@ -18,6 +22,8 @@ export type IncomingTimelineAbilityHit = {
   label: string;
   damage: number;
   intervalMs: number;
+  /** Player condition applied on hit (e.g. burned). */
+  conditionKey?: string;
 };
 
 export type IncomingTimelineAuraSeed = {
@@ -32,6 +38,13 @@ export type IncomingTimelineMshieldOptions = {
   /** MP restored per second (potions). */
   mpRegenPerSec?: number;
   label?: string;
+};
+
+/** Burn DoT context for ability hits that apply G.conditions.burned. */
+export type IncomingTimelineBurnContext = {
+  G: CustomGData;
+  player: HitTarget & { hp?: number };
+  rng?: () => number;
 };
 
 /** Optional WowSims fight-clock recording for Incoming event sims. */
@@ -59,6 +72,8 @@ export type IncomingTimelineRecordOptions = {
   auraSeeds?: IncomingTimelineAuraSeed[];
   /** Absorb incoming through Mana Shield (MP drain + MP resource row). */
   mshield?: IncomingTimelineMshieldOptions;
+  /** Enables burned DoT stacks from ability hits with conditionKey burned. */
+  burnContext?: IncomingTimelineBurnContext;
 };
 
 /** Event-sim monster auto-attack DPS with dynamic incoming debuff windows. */
@@ -154,12 +169,17 @@ export function simulateIncomingAutoAttackTimeline(options: {
         label: h.label,
         damage: h.damage,
         intervalMs: h.intervalMs,
+        conditionKey: h.conditionKey,
         nextAt: 0,
       })) ?? [];
   let nextAbilityAt =
     abilityRows.length > 0
       ? Math.min(...abilityRows.map((r) => r.nextAt))
       : Number.POSITIVE_INFINITY;
+
+  const burnContext = recordTimeline?.burnContext;
+  let playerBurns: ActiveBurn[] = [];
+  const burnedLabel = burnContext?.G.conditions?.burned?.name ?? "Burned";
 
   const healRows =
     recordTimeline?.heals
@@ -270,6 +290,30 @@ export function simulateIncomingAutoAttackTimeline(options: {
     }
   };
 
+  /** Direct HP drain (burn ticks) — does not go through mana shield. */
+  const applyHeroHpDirect = (atMs: number, amount: number) => {
+    if (!recordTimeline || !(amount > 0) || deathAtMs != null) return;
+    hpDamageTotal += amount;
+    heroHp = Math.max(0, heroHp - amount);
+    sampleHeroHp(atMs);
+    if (heroHp <= 0) deathAtMs = atMs;
+  };
+
+  const advanceBurns = (fromMs: number, toMs: number) => {
+    const delta = toMs - fromMs;
+    if (!(delta > 0) || playerBurns.length === 0) return;
+    const tick = tickBurnDoTs(playerBurns, delta);
+    playerBurns = tick.burns;
+    if (tick.damage > 0) {
+      applyHeroHpDirect(toMs, tick.damage);
+      if (auraBook) {
+        const burnEnd = toMs + Math.max(delta, ...playerBurns.map((b) => b.msRemaining), 0);
+        applyTimelineAura(auraBook, "burned", burnedLabel, "player", toMs, burnEnd);
+        noteTimelineAuraTick(auraBook, "burned", toMs);
+      }
+    }
+  };
+
   if (playerHpSamples) sampleHeroHp(0);
   if (mpSamples) sampleMp(0);
   if (goldSamples) sampleGold(0);
@@ -352,6 +396,25 @@ export function simulateIncomingAutoAttackTimeline(options: {
           damage: row.damage,
         });
         applyHeroDamage(t, row.damage);
+        if (row.conditionKey === "burned" && burnContext && row.damage > 0) {
+          playerBurns = applyBurnProc(
+            playerBurns,
+            row.damage,
+            false,
+            { ...burnContext.player, hp: heroHp },
+            burnContext.G,
+            burnContext.rng ?? rng,
+          );
+          if (auraBook && playerBurns.length > 0) {
+            const burnEnd = t + Math.max(...playerBurns.map((b) => b.msRemaining), 0);
+            applyTimelineAura(auraBook, "burned", burnedLabel, "player", t, burnEnd);
+          }
+        } else if (row.conditionKey && auraBook) {
+          const label =
+            burnContext?.G.conditions?.[row.conditionKey as keyof typeof burnContext.G.conditions]
+              ?.name ?? row.conditionKey;
+          applyTimelineAura(auraBook, row.conditionKey, label, "player", t, t + 2000);
+        }
         row.nextAt = t + row.intervalMs;
       }
       nextAbilityAt = Number.POSITIVE_INFINITY;
@@ -406,6 +469,7 @@ export function simulateIncomingAutoAttackTimeline(options: {
       nextHpPotionAt,
       durationMs,
     );
+    advanceBurns(t, nextEvent);
     samplePoisoned(nextEvent);
     if (mshieldOpts) applyMpRegen(nextEvent);
     t = nextEvent;

@@ -188,6 +188,61 @@ describe("simulateIncomingAutoAttackTimeline recordTimeline", () => {
     expect(gold!.samples[0]?.value).toBe(100);
     expect(gold!.samples[gold!.samples.length - 1]?.value).toBeLessThan(100);
   });
+
+  it("ticks player burned DoTs from ability hits", () => {
+    const G = loadCombatTestG();
+    const withoutBurn = simulateIncomingAutoAttackTimeline({
+      durationMs: 4000,
+      hitDamage: 10,
+      baseFrequency: 0.25,
+      playerHitFrequency: 0,
+      debuffSim: createNoopMonsterIncomingDebuffEventSim(),
+      playerHitDamage: 0,
+      recordTimeline: {
+        playerHp: 2000,
+        abilityHits: [
+          { key: "mability:multi_burn", label: "Fireball", damage: 100, intervalMs: 2000 },
+        ],
+      },
+    });
+    const withBurn = simulateIncomingAutoAttackTimeline({
+      durationMs: 4000,
+      hitDamage: 10,
+      baseFrequency: 0.25,
+      playerHitFrequency: 0,
+      debuffSim: createNoopMonsterIncomingDebuffEventSim(),
+      playerHitDamage: 0,
+      recordTimeline: {
+        playerHp: 2000,
+        abilityHits: [
+          {
+            key: "mability:multi_burn",
+            label: "Fireball",
+            damage: 100,
+            intervalMs: 2000,
+            conditionKey: "burned",
+          },
+        ],
+        burnContext: {
+          G,
+          player: { firesistance: 0, hp: 2000 },
+          rng: () => 0,
+        },
+      },
+    });
+
+    const hpWithout = withoutBurn
+      .timelineLog!.resources.find((r) => r.key === "player_hp")!
+      .samples.slice(-1)[0]!.value;
+    const hpWith = withBurn
+      .timelineLog!.resources.find((r) => r.key === "player_hp")!
+      .samples.slice(-1)[0]!.value;
+    expect(hpWith).toBeLessThan(hpWithout);
+    expect(withBurn.timelineLog!.auras.some((a) => a.key === "burned")).toBe(true);
+    expect(withBurn.timelineMetrics!.hpDamageTotal).toBeGreaterThan(
+      withoutBurn.timelineMetrics!.hpDamageTotal,
+    );
+  });
 });
 
 describe("estimateIncomingDps timelineLog", () => {

@@ -13,6 +13,7 @@ import {
   createNoopMonsterIncomingDebuffEventSim,
 } from "./monsterIncomingDebuffEventSim";
 import { createPlayerIncomingEventSim } from "./playerIncomingEventSim";
+import { buildTimelineMonsterAbilityHitSchedules } from "./combatTimelineMonsterAbilityHits";
 import { simulateIncomingAutoAttackTimeline } from "./simulateIncomingAutoTimeline";
 import { outgoingReflectionHitFrequency, buildSustainLines, onHitSustain } from "./hitModifiers";
 import { incomingProccingHitFrequency } from "./incomingHitFrequency";
@@ -366,10 +367,6 @@ export function estimateIncomingDps(
       },
       monster,
     ).damage;
-    const earlyAbility =
-      abilities != null
-        ? estimateMonsterAbilityIncoming(abilities, simG, monster, effectivePlayer)
-        : null;
     const mshieldForLog =
       options.assumeMshield ??
       Boolean(options.useSkillRotation && paladinMshieldEligible(simG, options.classKey));
@@ -491,17 +488,18 @@ export function estimateIncomingDps(
         playerHp > 0
           ? {
               playerHp,
-              abilityHits: (earlyAbility?.hitSchedules ?? [])
-                .filter((h) => h.key && h.damage > 0 && h.intervalMs > 0)
-                .map((h) => {
-                  const line = earlyAbility?.abilityLines.find((l) => l.key === h.key);
-                  return {
-                    key: h.key!,
-                    label: line?.label ?? h.key!,
-                    damage: h.damage,
-                    intervalMs: h.intervalMs,
-                  };
-                }),
+              abilityHits: buildTimelineMonsterAbilityHitSchedules(
+                simG,
+                abilities,
+                monster,
+                effectivePlayer,
+              ).map((row) => ({
+                key: row.key,
+                label: row.label,
+                damage: row.damage,
+                intervalMs: row.cooldownMs,
+                conditionKey: row.conditionKey,
+              })),
               heals: timelineHeals,
               hpPotions: timelineHpPotions,
               lifestealPerHit: lifestealPerHit > 0 ? lifestealPerHit : undefined,
@@ -519,6 +517,11 @@ export function estimateIncomingDps(
                     }
                   : undefined,
               auraSeeds,
+              burnContext: {
+                G: simG,
+                player: effectivePlayer,
+                rng: options.rng,
+              },
               mshield:
                 mshieldForLog && playerMpForLog > 0
                   ? {
