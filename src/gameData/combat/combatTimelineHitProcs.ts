@@ -88,6 +88,7 @@ export function applyTimelineOnHitProcs(args: {
   sugarrushUntil: number;
   sugarrushDuration: number;
 }): { burns: ActiveBurn[]; extraAbilityDamage: number; sugarrushUntil: number } {
+  const burnsBefore = args.burns;
   const burns = tryRollBurnProcOnHit(
     args.burns,
     args.hitDamage,
@@ -97,6 +98,10 @@ export function applyTimelineOnHitProcs(args: {
     args.rng,
     mapProcMultipliers(args.G, args.mapKey),
   );
+  // Server complete_attack add_condition burned — track for purify strip + target aura.
+  if (burns !== burnsBefore && burns[0]) {
+    args.onTargetCondition("burned", burns[0].msRemaining);
+  }
   const procResult = rollEventHitProcs(args.hitDamage, args.abilities, args.rng, {
     forcePoison: args.forcePoison,
     G: args.G,
