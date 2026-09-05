@@ -131,7 +131,14 @@ export function buildCombatTimelineBreakdown(sim: CombatTimelineSimResult): DpsB
   } = totals;
   const { attackBeforeMitigationBase } = tickCtx;
 
-  const seconds = durationMs / 1000;
+  // Fight-window seconds: DPS / risk / sustain are contribution over the full sim length
+  // (WowSims-style). Damage only accrues while alive, so early rip understates these rates.
+  const fightSeconds = Math.max(durationMs / 1000, 1e-9);
+  // Alive seconds: TTK uses damage rate while the hero was still fighting.
+  const activeMs =
+    tickState.deathAtMs != null ? Math.min(tickState.deathAtMs, durationMs) : durationMs;
+  const activeSeconds = Math.max(activeMs / 1000, 1e-9);
+  const seconds = fightSeconds;
   const {
     autoDamage,
     abilityDamage,
@@ -466,11 +473,13 @@ export function buildCombatTimelineBreakdown(sim: CombatTimelineSimResult): DpsB
   const offensiveDps =
     scaledEventAutoDps + scaledEventAbilityDps + scaledEventSplashDps + eventReturnDps;
   const totalDps = offensiveDps - monsterHealDps + monsterDegenDps;
+  // Scale fight-window rates back to alive-window rates for TTK (damage only accrues while alive).
+  const aliveScale = fightSeconds / activeSeconds;
   const secondsToKill = estimateSecondsToKill(
     target.hp,
-    offensiveDps,
-    monsterHealDps,
-    monsterDegenDps,
+    offensiveDps * aliveScale,
+    monsterHealDps * aliveScale,
+    monsterDegenDps * aliveScale,
   );
   const secondsToDeath = tickState.deathAtMs != null ? tickState.deathAtMs / 1000 : null;
   const auraEndMs =

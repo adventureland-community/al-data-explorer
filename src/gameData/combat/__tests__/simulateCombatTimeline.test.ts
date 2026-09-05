@@ -100,16 +100,16 @@ describe("simulateCombatTimeline live HP", () => {
 
   it("poisonarrow applies G.skills.poisonarrow.condition in event sim", () => {
     const ranger = combatTestClass(G, "ranger");
-    const gear = { mainhand: matrixItemAtLevel("bow", 0) };
+    const bowGear = { mainhand: matrixItemAtLevel("bow", 0) };
     const rangerStats = resolveCombatStatsFromLoadout({
       characterClass: ranger,
       level: 80,
-      gear,
+      gear: bowGear,
       G,
     });
     const target = { ...baseEnt, hp: DEFAULT_COMBAT_TEST_HP };
 
-    const bd = estimateTotalDps(rangerStats, target, G, gear, {
+    const bd = estimateTotalDps(rangerStats, target, G, bowGear, {
       classKey: "ranger",
       mode: "event",
       durationMs: 10_000,
@@ -129,16 +129,16 @@ describe("simulateCombatTimeline live HP", () => {
 
   it("priest curse applies cursed in event sim", () => {
     const priest = combatTestClass(G, "priest");
-    const gear = { mainhand: matrixItemAtLevel("wand", 0) };
+    const wandGear = { mainhand: matrixItemAtLevel("wand", 0) };
     const priestStats = resolveCombatStatsFromLoadout({
       characterClass: priest,
       level: 80,
-      gear,
+      gear: wandGear,
       G,
     });
     const target = { ...baseEnt, hp: DEFAULT_COMBAT_TEST_HP };
 
-    const bd = estimateTotalDps(priestStats, target, G, gear, {
+    const bd = estimateTotalDps(priestStats, target, G, wandGear, {
       classKey: "priest",
       mode: "event",
       durationMs: 10_000,
@@ -154,16 +154,16 @@ describe("simulateCombatTimeline live HP", () => {
 
   it("warrior stomp applies stunned in event sim", () => {
     const warrior = combatTestClass(G, "warrior");
-    const gear = { mainhand: matrixItemAtLevel("basher", 0) };
+    const basherGear = { mainhand: matrixItemAtLevel("basher", 0) };
     const warriorStats = resolveCombatStatsFromLoadout({
       characterClass: warrior,
       level: 80,
-      gear,
+      gear: basherGear,
       G,
     });
     const target = { ...baseEnt, hp: DEFAULT_COMBAT_TEST_HP };
 
-    const bd = estimateTotalDps(warriorStats, target, G, gear, {
+    const bd = estimateTotalDps(warriorStats, target, G, basherGear, {
       classKey: "warrior",
       mode: "event",
       durationMs: 30_000,
@@ -179,17 +179,17 @@ describe("simulateCombatTimeline live HP", () => {
   });
 
   it("mage entangle applies tangled in event sim", () => {
-    const mage = combatTestClass(G, "mage");
-    const gear = { mainhand: matrixItemAtLevel("firestaff", 0) };
+    const entangleMage = combatTestClass(G, "mage");
+    const firestaffGear = { mainhand: matrixItemAtLevel("firestaff", 0) };
     const mageStats = resolveCombatStatsFromLoadout({
-      characterClass: mage,
+      characterClass: entangleMage,
       level: 80,
-      gear,
+      gear: firestaffGear,
       G,
     });
     const target = { ...baseEnt, hp: DEFAULT_COMBAT_TEST_HP };
 
-    const bd = estimateTotalDps(mageStats, target, G, gear, {
+    const bd = estimateTotalDps(mageStats, target, G, firestaffGear, {
       classKey: "mage",
       mode: "event",
       durationMs: 40_000,
@@ -260,5 +260,42 @@ describe("simulateCombatTimeline live HP", () => {
     const soloRisk = solo.riskLines?.find((l) => l.key === "dreturn")?.perSecond ?? 0;
     const mobRisk = mob.riskLines?.find((l) => l.key === "dreturn")?.perSecond ?? 0;
     expect(mobRisk).toBeGreaterThan(soloRisk);
+  });
+
+  it("TTK uses alive damage rate after unrecovered rip (fight-window DPS stays lower)", () => {
+    const fightMs = 60_000;
+    const lethal = {
+      ...baseEnt,
+      hp: DEFAULT_COMBAT_TEST_HP,
+      attack: 50_000,
+      frequency: 2,
+      damage_type: "physical" as const,
+    };
+    const ripped = estimateTotalDps(stats, lethal, G, gear, {
+      classKey: "mage",
+      mode: "event",
+      durationMs: fightMs,
+      playerLevel: 80,
+      useSkillRotation: false,
+      rng: () => 0.5,
+    });
+    expect(ripped.secondsToDeath).not.toBeNull();
+    expect(ripped.secondsToDeath!).toBeLessThan(fightMs / 1000);
+    expect(ripped.secondsToKill).not.toBeNull();
+
+    const aliveMs = Math.max(1, Math.ceil(ripped.secondsToDeath! * 1000));
+    const aliveWindow = estimateTotalDps(stats, { ...lethal, attack: 0, frequency: 0 }, G, gear, {
+      classKey: "mage",
+      mode: "event",
+      durationMs: aliveMs,
+      playerLevel: 80,
+      useSkillRotation: false,
+      rng: () => 0.5,
+    });
+    expect(aliveWindow.secondsToKill).not.toBeNull();
+    // TTK should track the short alive-window sim, not the inflated full-fight denominator.
+    expect(ripped.secondsToKill!).toBeCloseTo(aliveWindow.secondsToKill!, 0);
+    // Contribution DPS over the full window stays below the short alive-window DPS.
+    expect(ripped.totalDps).toBeLessThan(aliveWindow.totalDps * 0.95);
   });
 });
