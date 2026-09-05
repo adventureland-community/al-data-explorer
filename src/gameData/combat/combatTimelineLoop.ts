@@ -31,11 +31,15 @@ export function runCombatTimelineLoop(sim: CombatTimelineSimResult): void {
   const { durationMs } = sim.scalars;
   const chargeLabel = G.skills?.xpower?.name ?? G.skills?.power?.name ?? "Charge buff";
   const mshieldActive = resolveTimelineMshieldActive(G, options);
+  const secondChanceAttr0 = sim.abilities.secondchance?.attr0 ?? 0;
   const mshieldOpts = {
     mshieldActive,
     playerLevel: options?.playerLevel ?? 80,
     G,
     mpState: loop.mpState,
+    secondChanceAttr0,
+    secondChanceLabel: "Second Chance",
+    rng: loop.rng,
   };
   if (mshieldActive) {
     const label = G.conditions?.mshield?.name ?? "Mana Shield";

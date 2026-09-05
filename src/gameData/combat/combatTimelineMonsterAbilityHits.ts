@@ -1,7 +1,10 @@
 import type { CustomGData } from "../../GDataContext";
 import { applyBurnProc } from "./conditionModel";
 import { applyTimelineAura, pushTimelineEvent } from "./combatTimelineEvents";
-import { applyTimelineIncomingPlayerHit } from "./combatTimelineMshield";
+import {
+  applyTimelineIncomingPlayerHit,
+  type TimelineIncomingPlayerHitOpts,
+} from "./combatTimelineMshield";
 import type { CombatTimelineLoopSched } from "./combatTimelineSimResult";
 import type { TimelineTickState } from "./combatTimelineTickState";
 import { estimateHitDamage, type HitDamageTarget } from "./estimateHitDamage";
@@ -119,12 +122,7 @@ export function processDueTimelineMonsterAbilityHits(
       outputMultiplier: number;
       blocksAttacks: boolean;
     };
-    mshield?: {
-      mshieldActive?: boolean;
-      playerLevel?: number;
-      G?: CustomGData;
-      mpState?: { current: number; max: number };
-    };
+    mshield?: TimelineIncomingPlayerHitOpts;
   },
 ): void {
   const schedules = sched.monsterAbilityHitSchedules;

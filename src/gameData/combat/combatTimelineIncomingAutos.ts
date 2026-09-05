@@ -4,7 +4,10 @@ import { onHitSustain } from "./hitModifiers";
 import { playerReflectionReturnDps } from "./outgoingPlayerReflection";
 import type { CombatEntity } from "./types";
 import { applyTimelineAura, pushTimelineEvent } from "./combatTimelineEvents";
-import { applyTimelineIncomingPlayerHit } from "./combatTimelineMshield";
+import {
+  applyTimelineIncomingPlayerHit,
+  type TimelineIncomingPlayerHitOpts,
+} from "./combatTimelineMshield";
 import type { TimelineTickState } from "./combatTimelineTickState";
 import type { CustomGData } from "../../GDataContext";
 import type { MonsterIncomingDebuffMultipliers } from "./monsterIncomingDebuffEventSim";
@@ -114,12 +117,7 @@ export function processDueTimelineIncomingAutos(
   },
   totals?: { monsterHealTotal: number },
   maxHp?: number,
-  mshield?: {
-    mshieldActive: boolean;
-    playerLevel: number;
-    G: CustomGData;
-    mpState?: { current: number; max: number };
-  },
+  mshield?: TimelineIncomingPlayerHitOpts,
 ): number {
   const hasSwing = sched.monsterAutoHitDamage > 0 || sched.monsterAutoReturnDamage > 0;
   if (!(sched.monsterAutoFreq > 0) || (!hasSwing && !sched.liveIncomingSwingAt)) {

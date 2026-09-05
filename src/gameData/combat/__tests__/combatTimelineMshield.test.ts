@@ -43,4 +43,37 @@ describe("combatTimelineMshield", () => {
     expect(mpState.current).toBe(expected.mpAfter);
     expect(mpState.current).toBeGreaterThanOrEqual(MSHIELD_MP_RESERVE_SERVER);
   });
+
+  it("revives to max HP on lethal hit when secondchance procs", () => {
+    const tick = baseTimelineTickState({
+      playerHpMax: 1000,
+      playerHpRemaining: 100,
+      timelinePlayerHpMax: 1000,
+      timelineAuras: createTimelineAuraBook(),
+      timelineEvents: [],
+    });
+    applyTimelineIncomingPlayerHit(tick, 500, 1000, {
+      secondChanceAttr0: 100,
+      rng: () => 0,
+    });
+    expect(tick.playerHpRemaining).toBe(1000);
+    expect(tick.timelineEvents.some((e) => e.key === "secondchance")).toBe(true);
+    expect(tick.timelineAuras.open.secondchance?.side).toBe("player");
+  });
+
+  it("stays dead when secondchance roll fails", () => {
+    const tick = baseTimelineTickState({
+      playerHpMax: 1000,
+      playerHpRemaining: 50,
+      timelinePlayerHpMax: 1000,
+      timelineAuras: createTimelineAuraBook(),
+      timelineEvents: [],
+    });
+    applyTimelineIncomingPlayerHit(tick, 200, 500, {
+      secondChanceAttr0: 10,
+      rng: () => 0.5,
+    });
+    expect(tick.playerHpRemaining).toBe(0);
+    expect(tick.timelineEvents.some((e) => e.key === "secondchance")).toBe(false);
+  });
 });
