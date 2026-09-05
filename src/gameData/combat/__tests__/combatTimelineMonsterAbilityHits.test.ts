@@ -33,6 +33,20 @@ describe("combatTimelineMonsterAbilityHits", () => {
     expect(zap?.cooldownMs).toBe(1000);
   });
 
+  it("phases first ability hit like server spawn cooldown * random", () => {
+    const zapper = G.monsters.zapper0;
+    const monster = monsterToCombatEntityFromG(G, zapper);
+    const rows = buildTimelineMonsterAbilityHitSchedules(
+      G,
+      zapper.abilities,
+      monster,
+      player,
+      () => 0.25,
+    );
+    const zap = rows.find((r) => r.key === "mability:zap");
+    expect(zap?.nextAt).toBe(250);
+  });
+
   it("drains player HP and logs cast markers on due ability hits", () => {
     const zapper = G.monsters.zapper0;
     const monster = monsterToCombatEntityFromG(G, zapper);

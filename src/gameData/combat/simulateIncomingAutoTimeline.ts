@@ -29,6 +29,12 @@ export type IncomingTimelineAbilityHit = {
   label: string;
   damage: number;
   intervalMs: number;
+  /**
+   * First cast time (ms). Monster ability hits should pass
+   * `monsterAbilityFirstProcAtMs` (server spawn `cooldown * random`).
+   * Defaults to 0 when omitted (player heals/potions, or deterministic tests).
+   */
+  nextAt?: number;
   /** Player condition applied on hit (e.g. burned, frozen). */
   conditionKey?: string;
   /** Duration for condition aura bars (from G.conditions / ability stun). */
@@ -268,7 +274,8 @@ export function simulateIncomingAutoAttackTimeline(options: {
         conditionKey: h.conditionKey,
         conditionDurationMs: h.conditionDurationMs,
         remittigateAttacker: h.remittigateAttacker,
-        nextAt: 0,
+        // Preserve spawn-phased first cast from buildTimelineMonsterAbilityHitSchedules.
+        nextAt: h.nextAt ?? 0,
       })) ?? [];
   let nextAbilityAt =
     abilityRows.length > 0

@@ -59,6 +59,27 @@ describe("simulateIncomingAutoAttackTimeline recordTimeline", () => {
     expect(deathSample?.tMs).toBeLessThan(30_000);
   });
 
+  it("respects spawn-phased nextAt for first monster ability hit", () => {
+    const result = simulateIncomingAutoAttackTimeline({
+      durationMs: 5_000,
+      hitDamage: 0,
+      baseFrequency: 0,
+      playerHitFrequency: 0,
+      debuffSim: createNoopMonsterIncomingDebuffEventSim(),
+      playerHitDamage: 0,
+      recordTimeline: {
+        playerHp: 500,
+        abilityHits: [
+          { key: "mability:zap", label: "Zap", damage: 50, intervalMs: 1000, nextAt: 400 },
+        ],
+      },
+    });
+    const zapCasts =
+      result.timelineLog?.casts.filter((c) => c.key === "mability:zap").map((c) => c.tMs) ?? [];
+    expect(zapCasts[0]).toBe(400);
+    expect(zapCasts[1]).toBe(1400);
+  });
+
   it("absorbs Hero HP through mana shield and samples MP", () => {
     const without = simulateIncomingAutoAttackTimeline({
       durationMs: 3000,

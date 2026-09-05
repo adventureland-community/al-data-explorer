@@ -630,11 +630,13 @@ export function estimateIncomingDps(
                 abilities,
                 monster,
                 effectivePlayer,
+                options.rng ?? (() => 0),
               ).map((row) => ({
                 key: row.key,
                 label: row.label,
                 damage: row.damage,
                 intervalMs: row.cooldownMs,
+                nextAt: row.nextAt,
                 conditionKey: row.conditionKey,
                 conditionDurationMs: row.conditionDurationMs,
                 remittigateAttacker: row.remittigateAttacker,
