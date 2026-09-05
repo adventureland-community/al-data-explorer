@@ -59,11 +59,13 @@ export function createPlayerIncomingEventSim(
     context.targetMonsterKey,
     context.monsterAbilities,
     playerResist,
+    context.rng,
   );
   const poisonous = createPoisonousPlayerIncomingEventSim(
     G,
     context.targetMonsterKey,
     playerResist,
+    context.rng,
   );
   const monsterAbility: MonsterAbilityOutgoingEventSim | null =
     createMonsterAbilityOutgoingEventSim(G, context.monsterAbilities, {

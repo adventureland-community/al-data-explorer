@@ -626,6 +626,7 @@ export function buildCombatTimelineRun(
     monsterAttackFrequency,
     monster: combatTarget,
     player: source,
+    rng,
     assumeFieldgenDampening: options?.assumeFieldgenDampening,
   });
 

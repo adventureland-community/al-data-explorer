@@ -38,6 +38,7 @@ export function createPutridPlayerIncomingEventSim(
   targetMonsterKey: string | undefined,
   monsterAbilities?: Record<string, MonsterAbilityDef>,
   playerResist?: ConditionResistStats,
+  rng: () => number = Math.random,
 ): PutridPlayerIncomingEventSim | null {
   const state = createPutridOnHitState(targetMonsterKey, monsterAbilities);
   if (!state) return null;
@@ -59,7 +60,7 @@ export function createPutridPlayerIncomingEventSim(
 
   return {
     onPlayerProcHit(t) {
-      applyPutridOnProcHit(G, state, t, procCounts, playerResist);
+      applyPutridOnProcHit(G, state, t, procCounts, playerResist, rng);
     },
     incDmgAmpMultiplierAt(t) {
       return t < state.cursedUntil && cursedAmp > 0 ? incDmgAmpMult({ incdmgamp: cursedAmp }) : 1;

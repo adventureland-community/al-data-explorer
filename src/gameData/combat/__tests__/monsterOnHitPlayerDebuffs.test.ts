@@ -35,7 +35,7 @@ describe("monster on-hit player debuffs (putrid)", () => {
     const keys = collectMonsterOnHitPlayerConditionKeys(
       mergeMonsterAbilities("gpurplepro", G.monsters.gpurplepro.abilities),
     );
-    expect(keys).toEqual(["poisoned", "cursed"]);
+    expect(keys).toStrictEqual(["poisoned", "cursed"]);
   });
 
   it("reduces outgoing DPS vs gpurplepro from poisoned + cursed on-hit", () => {
@@ -81,7 +81,7 @@ describe("monster on-hit player debuffs (putrid)", () => {
     const keys = collectMonsterOnHitPlayerConditionKeys({
       putrid: { poison: true, curse: false },
     });
-    expect(keys).toEqual(["poisoned", "cursed"]);
+    expect(keys).toStrictEqual(["poisoned", "cursed"]);
   });
 
   it("putrid formulation counts proccing skill hits but not burst", () => {
@@ -103,7 +103,7 @@ describe("monster on-hit player debuffs (putrid)", () => {
   it("applyPutridOnProcHit refreshes poisoned and cursed windows", () => {
     const state = createPutridOnHitState("gpurplepro", G.monsters.gpurplepro.abilities);
     expect(state).not.toBeNull();
-    applyPutridOnProcHit(G, state!, 1000);
+    applyPutridOnProcHit(G, state!, 1000, undefined, undefined, () => 0);
     const poisonedDur = G.conditions.poisoned.duration ?? 5000;
     expect(state!.poisonedUntil).toBe(1000 + poisonedDur);
     expect(putridOutgoingMultipliersAt(G, state, 1500).frequencyMultiplier).toBeLessThan(1);
@@ -111,8 +111,29 @@ describe("monster on-hit player debuffs (putrid)", () => {
     expect(putridOutgoingMultipliersAt(G, state, 20_000).frequencyMultiplier).toBe(1);
   });
 
+  it("applyPutridOnProcHit skips poisoned when pnresistance blocks the land roll", () => {
+    const state = createPutridOnHitState("gpurplepro", G.monsters.gpurplepro.abilities);
+    expect(state).not.toBeNull();
+    applyPutridOnProcHit(G, state!, 1000, undefined, { pnresistance: 100 }, () => 0);
+    expect(state!.poisonedUntil).toBe(0);
+    expect(state!.cursedUntil).toBeGreaterThan(1000);
+  });
+
+  it("applyPutridOnProcHit shortens poisoned by pnresistance duration scale", () => {
+    const state = createPutridOnHitState("gpurplepro", G.monsters.gpurplepro.abilities);
+    expect(state).not.toBeNull();
+    const poisonedDur = G.conditions.poisoned.duration ?? 5000;
+    applyPutridOnProcHit(G, state!, 0, undefined, { pnresistance: 50 }, () => 0);
+    expect(state!.poisonedUntil).toBe(poisonedDur * 0.5);
+  });
+
   it("event sim applies putrid debuffs vs gpurplepro", () => {
-    const purple = monsterToCombatEntityFromG(G, G.monsters.gpurplepro);
+    const purple = {
+      ...monsterToCombatEntityFromG(G, G.monsters.gpurplepro),
+      // Isolate putrid on player hits — monster autos would rip the warrior first.
+      attack: 0,
+      frequency: 0,
+    };
     const vsPurple = estimateTotalDps(stats, purple, G, gear, {
       classKey: "warrior",
       playerLevel: 80,
@@ -121,7 +142,7 @@ describe("monster on-hit player debuffs (putrid)", () => {
       durationMs: 30_000,
       monsterAbilities: G.monsters.gpurplepro.abilities,
       targetMonsterKey: "gpurplepro",
-      rng: () => 0.5,
+      rng: () => 0,
     });
     expect(vsPurple.debuffLines?.some((l) => l.key === "poisoned")).toBe(true);
     expect(vsPurple.debuffLines?.some((l) => l.key === "cursed")).toBe(true);
@@ -133,7 +154,7 @@ describe("monster on-hit player debuffs (putrid)", () => {
       durationMs: 30_000,
       targetMonsterKey: "ent",
       monsterAbilities: G.monsters.gpurplepro.abilities,
-      rng: () => 0.5,
+      rng: () => 0,
     });
     expect(vsPurple.totalDps).toBeLessThan(baseline.totalDps);
   });
@@ -224,7 +245,13 @@ describe("monster on-hit player debuffs (putrid)", () => {
 
   it("putrid isPoisonedAt halves potion restores via potionsm", () => {
     expect(G.conditions.poisoned.potionsm).toBe(0.5);
-    const putrid = createPutridEventSim(G, "gpurplepro", G.monsters.gpurplepro.abilities);
+    const putrid = createPutridEventSim(
+      G,
+      "gpurplepro",
+      G.monsters.gpurplepro.abilities,
+      undefined,
+      () => 0,
+    );
     expect(putrid).not.toBeNull();
     putrid!.onProcHit(0, true);
     expect(putrid!.isPoisonedAt(100)).toBe(true);
@@ -290,35 +317,43 @@ describe("monster poisonous attack → player poisoned", () => {
 
   it("event sim poisonous attacks match formulation DPS ratio vs pppompom", () => {
     const simMs = 60_000;
-    const pomp = monsterToCombatEntityFromG(G, G.monsters.pppompom);
-    const formulation = estimateTotalDps(stats, pomp, G, gear, {
-      classKey: "warrior",
+    const pompFreq = G.monsters.pppompom.frequency ?? 1;
+    const pomp = {
+      ...monsterToCombatEntityFromG(G, G.monsters.pppompom),
+      // Keep hero alive so poisonous windows (not rip) drive the DPS ratio.
+      attack: 0,
+      frequency: 0,
+    };
+    const baseOpts = {
+      classKey: "warrior" as const,
       playerLevel: 80,
-      targetMonsterKey: "pppompom",
       durationMs: simMs,
+      // Preserve poisonous tick cadence without lethal autos.
+      monsterAttackFrequency: pompFreq,
+    };
+    const plainFormulation = estimateTotalDps(stats, pomp, G, gear, baseOpts);
+    const formulation = estimateTotalDps(stats, pomp, G, gear, {
+      ...baseOpts,
+      targetMonsterKey: "pppompom",
+    });
+    const plainEvent = estimateTotalDps(stats, pomp, G, gear, {
+      ...baseOpts,
+      mode: "event",
+      rng: () => 0,
     });
     const event = estimateTotalDps(stats, pomp, G, gear, {
-      classKey: "warrior",
-      playerLevel: 80,
+      ...baseOpts,
       mode: "event",
       targetMonsterKey: "pppompom",
-      durationMs: simMs,
-      rng: () => 0.5,
-    });
-    const ent = monsterToCombatEntityFromG(G, G.monsters.ent);
-    const vsEntEvent = estimateTotalDps(stats, ent, G, gear, {
-      classKey: "warrior",
-      playerLevel: 80,
-      mode: "event",
-      durationMs: simMs,
-      rng: () => 0.5,
+      rng: () => 0,
     });
     expect(event.debuffLines?.some((l) => l.key === "poisoned")).toBe(true);
     expect(event.debuffLines?.find((l) => l.key === "poisoned")?.detail).toMatch(
       /poisonous monster attacks/,
     );
-    expect(event.totalDps / vsEntEvent.totalDps).toBeCloseTo(
-      formulation.totalDps / vsEntEvent.totalDps,
+    expect(formulation.totalDps).toBeLessThan(plainFormulation.totalDps * 0.95);
+    expect(event.totalDps / plainEvent.totalDps).toBeCloseTo(
+      formulation.totalDps / plainFormulation.totalDps,
       1,
     );
   });

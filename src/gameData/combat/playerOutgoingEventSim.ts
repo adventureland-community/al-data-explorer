@@ -29,6 +29,8 @@ type PlayerOutgoingEventSimContext = {
   monsterAttackFrequency: number;
   monster?: CombatEntity;
   player?: HitDamageTarget & { hp?: number };
+  /** Event fight RNG — putrid/poisonous defense land rolls. */
+  rng?: () => number;
   /** Suppress warpstomp stun schedules (server fieldgen0 dampening). */
   assumeFieldgenDampening?: boolean;
 };
@@ -41,11 +43,19 @@ export function createPlayerOutgoingEventSim(
   G: CustomGData,
   context: PlayerOutgoingEventSimContext,
 ): PlayerOutgoingEventSim | null {
-  const putrid = createPutridEventSim(G, context.targetMonsterKey, context.monsterAbilities);
+  const putrid = createPutridEventSim(
+    G,
+    context.targetMonsterKey,
+    context.monsterAbilities,
+    context.player,
+    context.rng,
+  );
   const poisonous = createPoisonousAttackEventSim(
     G,
     context.targetMonsterKey,
     context.monsterAttackFrequency,
+    context.player,
+    context.rng,
   );
   const monsterAbility: MonsterAbilityOutgoingEventSim | null =
     createMonsterAbilityOutgoingEventSim(G, context.monsterAbilities, {

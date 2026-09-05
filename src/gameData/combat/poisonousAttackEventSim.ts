@@ -1,5 +1,5 @@
 import type { CustomGData } from "../../GDataContext";
-import { conditionDebuffLine } from "./gConditions";
+import { conditionDebuffLine, type ConditionResistStats } from "./gConditions";
 import {
   applyPoisonousMonsterHit,
   createPoisonousAttackState,
@@ -31,6 +31,8 @@ export function createPoisonousAttackEventSim(
   G: CustomGData,
   monsterKey: string | undefined,
   monsterAttackFrequency: number,
+  playerResist?: ConditionResistStats,
+  rng: () => number = Math.random,
 ): PoisonousAttackEventSim | null {
   const state = createPoisonousAttackState(G, monsterKey);
   if (!state || monsterAttackFrequency <= 0) return null;
@@ -42,7 +44,7 @@ export function createPoisonousAttackEventSim(
   return {
     tick(t) {
       while (t >= nextAttackAt) {
-        applyPoisonousMonsterHit(G, state, t, hitCounts);
+        applyPoisonousMonsterHit(G, state, t, hitCounts, playerResist, rng);
         nextAttackAt += cooldownMs;
       }
     },

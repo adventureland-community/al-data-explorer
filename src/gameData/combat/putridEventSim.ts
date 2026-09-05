@@ -1,5 +1,5 @@
 import type { CustomGData } from "../../GDataContext";
-import { conditionDebuffLine, conditionIncDmgAmp } from "./gConditions";
+import { conditionDebuffLine, conditionIncDmgAmp, type ConditionResistStats } from "./gConditions";
 import { incDmgAmpMult } from "./hitModifiers";
 import type { MonsterAbilityDef } from "./monsterAbilityIncoming";
 import {
@@ -42,6 +42,8 @@ export function createPutridEventSim(
   G: CustomGData,
   targetMonsterKey: string | undefined,
   monsterAbilities?: Record<string, MonsterAbilityDef>,
+  playerResist?: ConditionResistStats,
+  rng: () => number = Math.random,
 ): PutridEventSim | null {
   const state = createPutridOnHitState(targetMonsterKey, monsterAbilities);
   if (!state) return null;
@@ -52,7 +54,7 @@ export function createPutridEventSim(
   return {
     onProcHit(t, procs) {
       if (!procs) return;
-      applyPutridOnProcHit(G, state, t, procCounts);
+      applyPutridOnProcHit(G, state, t, procCounts, playerResist, rng);
     },
     frequencyMultiplier(t) {
       return putridOutgoingMultipliersAt(G, state, t).frequencyMultiplier;

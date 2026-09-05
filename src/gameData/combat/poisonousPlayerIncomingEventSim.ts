@@ -20,6 +20,7 @@ export function createPoisonousPlayerIncomingEventSim(
   G: CustomGData,
   monsterKey: string | undefined,
   playerResist?: ConditionResistStats,
+  rng: () => number = Math.random,
 ): PoisonousPlayerIncomingEventSim | null {
   const state = createPoisonousAttackState(G, monsterKey);
   if (!state) return null;
@@ -39,7 +40,7 @@ export function createPoisonousPlayerIncomingEventSim(
 
   return {
     onMonsterAttack(t) {
-      applyPoisonousMonsterHit(G, state, t, undefined, playerResist);
+      applyPoisonousMonsterHit(G, state, t, undefined, playerResist, rng);
       hitCount += 1;
     },
     accumulatePoisonedMs(fromMs, toMs) {

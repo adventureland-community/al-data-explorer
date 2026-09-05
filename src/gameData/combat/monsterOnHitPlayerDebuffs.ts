@@ -125,17 +125,24 @@ export function applyPutridOnProcHit(
   t: number,
   debuffProcCounts?: Record<string, number>,
   targetResist?: ConditionResistStats,
+  rng: () => number = Math.random,
 ): void {
-  // Server always applies both when target.a.putrid exists (see collectMonsterOnHitPlayerConditionKeys).
-  const poisonMs =
-    conditionDurationMs(G, "poisoned") * conditionDurationResistScale(G, "poisoned", targetResist);
+  // Cursed has no defense — always lands. Poisoned rolls pnresistance then duration scales.
   const curseMs =
     conditionDurationMs(G, "cursed") * conditionDurationResistScale(G, "cursed", targetResist);
-  state.poisonedUntil = Math.max(state.poisonedUntil, t + poisonMs);
   state.cursedUntil = Math.max(state.cursedUntil, t + curseMs);
   if (debuffProcCounts) {
-    debuffProcCounts.poisoned = (debuffProcCounts.poisoned ?? 0) + 1;
     debuffProcCounts.cursed = (debuffProcCounts.cursed ?? 0) + 1;
+  }
+
+  const landChance = conditionApplyChance(G, "poisoned", targetResist);
+  if (landChance <= 0 || rng() >= landChance) return;
+  const poisonMs =
+    conditionDurationMs(G, "poisoned") * conditionDurationResistScale(G, "poisoned", targetResist);
+  if (poisonMs <= 0) return;
+  state.poisonedUntil = Math.max(state.poisonedUntil, t + poisonMs);
+  if (debuffProcCounts) {
+    debuffProcCounts.poisoned = (debuffProcCounts.poisoned ?? 0) + 1;
   }
 }
 
@@ -159,9 +166,13 @@ export function applyPoisonousMonsterHit(
   t: number,
   hitCounts?: Record<string, number>,
   targetResist?: ConditionResistStats,
+  rng: () => number = Math.random,
 ): void {
+  const landChance = conditionApplyChance(G, "poisoned", targetResist);
+  if (landChance <= 0 || rng() >= landChance) return;
   const poisonMs =
     conditionDurationMs(G, "poisoned") * conditionDurationResistScale(G, "poisoned", targetResist);
+  if (poisonMs <= 0) return;
   state.poisonedUntil = Math.max(state.poisonedUntil, t + poisonMs);
   if (hitCounts) {
     hitCounts.poisoned = (hitCounts.poisoned ?? 0) + 1;
