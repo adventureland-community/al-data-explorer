@@ -74,4 +74,23 @@ describe("combatTimelineMonsterHeal", () => {
     processDueTimelineMonsterDegens(200, tick, { monsterDegenSchedules: schedules }, totals);
     expect(totals.monsterDegenTotal).toBe(SERVER_DEGEN_DAMAGE * 2);
   });
+
+  it("phases first heal like server spawn cooldown * random", () => {
+    const schedules = buildTimelineMonsterHealSchedules(
+      { self_healing: { heal: 400, cooldown: 4000 } },
+      () => 0.25,
+    );
+    expect(schedules[0]?.nextAt).toBe(1000);
+    const tick = baseTimelineTickState({
+      remainingHp: 500,
+      timelineTargetHpMax: 1000,
+      abilityTotals: {},
+    });
+    const totals = { monsterHealTotal: 0 };
+    processDueTimelineMonsterHeals(0, tick, { monsterHealSchedules: schedules }, totals, 1000);
+    expect(totals.monsterHealTotal).toBe(0);
+    processDueTimelineMonsterHeals(1000, tick, { monsterHealSchedules: schedules }, totals, 1000);
+    expect(totals.monsterHealTotal).toBe(400);
+    expect(schedules[0]?.nextAt).toBe(5000);
+  });
 });

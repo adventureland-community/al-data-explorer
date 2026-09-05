@@ -725,13 +725,14 @@ export function buildCombatTimelineRun(
     monsterAttackMultAt: isEventMode
       ? (tMs: number) => targetIncDmgAmp.multipliersAt(tMs)
       : undefined,
-    monsterHealSchedules: buildTimelineMonsterHealSchedules(mergedMonsterAbilities),
-    monsterDegenSchedules: buildTimelineMonsterDegenSchedules(mergedMonsterAbilities),
+    monsterHealSchedules: buildTimelineMonsterHealSchedules(mergedMonsterAbilities, rng),
+    monsterDegenSchedules: buildTimelineMonsterDegenSchedules(mergedMonsterAbilities, rng),
     monsterAbilityHitSchedules: buildTimelineMonsterAbilityHitSchedules(
       G,
       mergedMonsterAbilities,
       combatTarget,
       source,
+      rng,
     ),
   };
 

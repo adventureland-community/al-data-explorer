@@ -6,6 +6,12 @@ import type { TimelineTickState } from "./combatTimelineTickState";
 
 const MONSTER_SELF_HEAL_KEYS = ["self_healing", "heal", "healing"] as const;
 
+/** Server spawn: `ms = parseInt(cooldown * Math.random())` before first proc. */
+export function monsterAbilityFirstProcAtMs(cooldownMs: number, rng: () => number): number {
+  if (!(cooldownMs > 0)) return 0;
+  return Math.floor(cooldownMs * rng());
+}
+
 export type TimelineMonsterHealSchedule = {
   key: string;
   label: string;
@@ -17,6 +23,7 @@ export type TimelineMonsterHealSchedule = {
 /** Build cooldown schedules for monster self-heal abilities (server ability loop). */
 export function buildTimelineMonsterHealSchedules(
   abilities: Record<string, MonsterAbilityDef> | undefined,
+  rng: () => number = () => 0,
 ): TimelineMonsterHealSchedule[] {
   if (!abilities) return [];
   const rows: TimelineMonsterHealSchedule[] = [];
@@ -29,7 +36,7 @@ export function buildTimelineMonsterHealSchedules(
       label,
       heal: def.heal,
       cooldownMs: def.cooldown,
-      nextAt: 0,
+      nextAt: monsterAbilityFirstProcAtMs(def.cooldown, rng),
     });
   }
   return rows;
@@ -106,6 +113,7 @@ export type TimelineMonsterDegenSchedule = {
 /** Build cooldown schedule for monster degen (server fixed 60 self-damage). */
 export function buildTimelineMonsterDegenSchedules(
   abilities: Record<string, MonsterAbilityDef> | undefined,
+  rng: () => number = () => 0,
 ): TimelineMonsterDegenSchedule[] {
   if (!abilities?.degen) return [];
   const def = abilities.degen;
@@ -116,7 +124,7 @@ export function buildTimelineMonsterDegenSchedules(
       label: "Degen",
       damage: SERVER_DEGEN_DAMAGE,
       cooldownMs: def.cooldown,
-      nextAt: 0,
+      nextAt: monsterAbilityFirstProcAtMs(def.cooldown, rng),
     },
   ];
 }

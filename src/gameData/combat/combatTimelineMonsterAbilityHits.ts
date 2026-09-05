@@ -17,6 +17,7 @@ import {
 } from "./monsterAbilityIncoming";
 import type { CombatEntity } from "./types";
 import type { HitTarget } from "./hitModifiers";
+import { monsterAbilityFirstProcAtMs } from "./combatTimelineMonsterHeal";
 
 export type TimelineMonsterAbilityHitSchedule = {
   key: string;
@@ -41,6 +42,7 @@ export function buildTimelineMonsterAbilityHitSchedules(
   abilities: Record<string, MonsterAbilityDef> | undefined,
   monster: CombatEntity,
   player: HitDamageTarget & Pick<CombatEntity, "hp">,
+  rng: () => number = () => 0,
 ): TimelineMonsterAbilityHitSchedule[] {
   const { hitSchedules, abilityLines } = estimateMonsterAbilityIncoming(
     abilities,
@@ -73,7 +75,7 @@ export function buildTimelineMonsterAbilityHitSchedules(
       label: line?.label ?? abilityKey,
       damage: hit.damage,
       cooldownMs: hit.intervalMs,
-      nextAt: 0,
+      nextAt: monsterAbilityFirstProcAtMs(hit.intervalMs, rng),
       conditionKey: conditionKey && condDuration > 0 ? conditionKey : undefined,
       conditionDurationMs: condDuration > 0 ? condDuration : undefined,
       remittigateAttacker:
