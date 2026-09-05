@@ -90,6 +90,7 @@ import {
 import { collectMergedTimedSkills } from "./mergedTimedSkills";
 import { collectRotationProccingSkillLines } from "./rotationProccingHits";
 import { targetShowsFieldgenDampening } from "./projectileAttacks";
+import { mapProcMultipliers } from "./mapProcMultipliers";
 import type { CombatEntity } from "./types";
 import type { OutgoingCombatSource, TotalDpsOptions } from "./totalDpsTypes";
 
@@ -698,6 +699,19 @@ export function buildCombatTimelineRun(
       monsterAttackFrequency > 0 && (monsterAutoHitDamage > 0 || monsterAutoReturnDamage > 0)
         ? 0
         : Number.POSITIVE_INFINITY,
+    onHitBurn: (() => {
+      const burn = mergedMonsterAbilities?.burn;
+      const attr0 = burn?.attr0 ?? 0;
+      if (!burn || !(attr0 > 0) || !(source.hp ?? 0)) return undefined;
+      const burnMapMult = options?.mapKey ? mapProcMultipliers(G, options.mapKey).burn : 1;
+      return {
+        G,
+        player: source,
+        chancePercent: attr0 * burnMapMult,
+        unlimited: burn.unlimited,
+        rng,
+      };
+    })(),
     liveIncomingSwingAt:
       liveIncomingPlayerAt && monsterAttackFrequency > 0
         ? (tMs: number) =>

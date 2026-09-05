@@ -341,6 +341,7 @@ function skillToTimed(
   const aoeMult = isRangeAoeSkill(key) ? cleaveAoeTargetMultiplier(splashTargetCount) : 1;
 
   if (skill.damage && skill.damage > 0) {
+    const baseDamage = skill.damage;
     const stripCount =
       key === "purify" && ctx.G
         ? resolvePurifyStripCount(ctx.G, { ...ctx.simOptions, classKey: ctx.classKey })
@@ -357,7 +358,7 @@ function skillToTimed(
         const damageType = (skill.damage_type ?? "physical") as DamageType;
         // Event Timeline applies live purify strips after cast; formulation bakes modeled count.
         const liveStrip = key === "purify" && mode.kind === "event" ? 0 : stripCount;
-        let fixedAttack = skill.damage + liveStrip * 400;
+        let fixedAttack = baseDamage + liveStrip * 400;
         if (key === "snowball" && ctx.freezeAttr0 && ctx.freezeAttr0 > 0) {
           fixedAttack += 10 * ctx.freezeAttr0 * ctx.freezeAttr0;
         }

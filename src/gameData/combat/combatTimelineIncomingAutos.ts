@@ -8,8 +8,19 @@ import { applyTimelineIncomingPlayerHit } from "./combatTimelineMshield";
 import type { TimelineTickState } from "./combatTimelineTickState";
 import type { CustomGData } from "../../GDataContext";
 import type { MonsterIncomingDebuffMultipliers } from "./monsterIncomingDebuffEventSim";
+import { applyBurnProc } from "./conditionModel";
 
 export type TimelineIncomingReturnKey = "reflection_return" | "dreturn_return";
+
+/** Monster a.burn on landed autos → player burned (server commence/complete_attack). */
+export type TimelineIncomingOnHitBurn = {
+  G: CustomGData;
+  player: HitDamageTarget;
+  /** Proc chance % after map burn_multiplier (attr0 × map mult). */
+  chancePercent: number;
+  unlimited?: boolean;
+  rng: () => number;
+};
 
 const NO_MONSTER_ATTACK_MULT: MonsterIncomingDebuffMultipliers = {
   frequencyMultiplier: 1,
@@ -98,6 +109,8 @@ export function processDueTimelineIncomingAutos(
      * (matches Incoming `debuffSim.multipliersAt`).
      */
     monsterAttackMultAt?: (tMs: number) => MonsterIncomingDebuffMultipliers;
+    /** Monster a.burn proc on landed autos (mirrors Incoming burnContext.onHitBurn). */
+    onHitBurn?: TimelineIncomingOnHitBurn;
   },
   totals?: { monsterHealTotal: number },
   maxHp?: number,
@@ -132,6 +145,32 @@ export function processDueTimelineIncomingAutos(
     const playerHpBefore = tickState.playerHpRemaining ?? 0;
     if (swing.playerDamage > 0) {
       applyTimelineIncomingPlayerHit(tickState, swing.playerDamage, nextAt, mshield);
+    }
+    const { onHitBurn } = sched;
+    if (onHitBurn && swing.playerDamage > 0) {
+      const chance = Math.min(1, Math.max(0, onHitBurn.chancePercent) / 100);
+      if (chance > 0 && onHitBurn.rng() < chance) {
+        tickState.playerBurns = applyBurnProc(
+          tickState.playerBurns,
+          swing.playerDamage,
+          onHitBurn.unlimited,
+          { ...onHitBurn.player, hp: playerHpBefore },
+          onHitBurn.G,
+          onHitBurn.rng,
+        );
+        if (tickState.playerBurns.length > 0) {
+          const burnedLabel = onHitBurn.G.conditions?.burned?.name ?? "Burned";
+          const burnEnd = nextAt + Math.max(...tickState.playerBurns.map((b) => b.msRemaining), 0);
+          applyTimelineAura(
+            tickState.timelineAuras,
+            "burned",
+            burnedLabel,
+            "player",
+            nextAt,
+            burnEnd,
+          );
+        }
+      }
     }
     const effFreq = sched.monsterAutoFreq * mult.frequencyMultiplier;
     const intervalMs = effFreq > 0 ? 1000 / effFreq : 50;

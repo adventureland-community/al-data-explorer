@@ -5,6 +5,7 @@ import {
 } from "../combatTimelineIncomingAutos";
 import { playerReflectionReturnDps } from "../outgoingPlayerReflection";
 import { baseTimelineTickState } from "../testing/makeTimelineTickContext";
+import { loadCombatTestG } from "../testing/combatTestFixtures";
 import type { CombatEntity } from "../types";
 
 describe("combatTimelineIncomingAutos", () => {
@@ -91,6 +92,56 @@ describe("combatTimelineIncomingAutos", () => {
     expect(tick.abilityTotals.dreturn_return).toBe(100);
     expect(tick.timelineEvents.some((e) => e.key === "dreturn_return")).toBe(true);
     expect(next).toBe(2000);
+  });
+
+  it("procs monster a.burn into playerBurns on landed autos", () => {
+    const G = loadCombatTestG();
+    const tick = baseTimelineTickState({
+      playerHpMax: 10_000,
+      playerHpRemaining: 10_000,
+      timelinePlayerHpMax: 10_000,
+      remainingHp: 5000,
+    });
+    processDueTimelineIncomingAutos(0, tick, {
+      monsterAutoFreq: 1,
+      monsterAutoHitDamage: 200,
+      monsterAutoReturnDamage: 0,
+      nextMonsterAutoAt: 0,
+      onHitBurn: {
+        G,
+        player: { armor: 0, resistance: 0, hp: 10_000 },
+        chancePercent: 100,
+        unlimited: true,
+        rng: () => 0,
+      },
+    });
+    expect(tick.playerBurns.length).toBeGreaterThan(0);
+    expect(tick.playerBurns[0]?.intensity).toBeGreaterThan(0);
+    expect(tick.timelineAuras.open.burned?.side).toBe("player");
+  });
+
+  it("skips a.burn when proc roll fails", () => {
+    const G = loadCombatTestG();
+    const tick = baseTimelineTickState({
+      playerHpMax: 10_000,
+      playerHpRemaining: 10_000,
+      timelinePlayerHpMax: 10_000,
+      remainingHp: 5000,
+    });
+    processDueTimelineIncomingAutos(0, tick, {
+      monsterAutoFreq: 1,
+      monsterAutoHitDamage: 200,
+      monsterAutoReturnDamage: 0,
+      nextMonsterAutoAt: 0,
+      onHitBurn: {
+        G,
+        player: { armor: 0, resistance: 0, hp: 10_000 },
+        chancePercent: 10,
+        unlimited: true,
+        rng: () => 0.5,
+      },
+    });
+    expect(tick.playerBurns).toStrictEqual([]);
   });
 
   it("heals target HP from monster lifesteal on autos", () => {
