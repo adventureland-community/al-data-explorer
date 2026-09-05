@@ -57,6 +57,7 @@ describe("combatTimelineMshield", () => {
       rng: () => 0,
     });
     expect(tick.playerHpRemaining).toBe(1000);
+    expect(tick.deathAtMs).toBeNull();
     expect(tick.timelineEvents.some((e) => e.key === "secondchance")).toBe(true);
     expect(tick.timelineAuras.open.secondchance?.side).toBe("player");
   });
@@ -74,6 +75,19 @@ describe("combatTimelineMshield", () => {
       rng: () => 0.5,
     });
     expect(tick.playerHpRemaining).toBe(0);
+    expect(tick.deathAtMs).toBe(500);
     expect(tick.timelineEvents.some((e) => e.key === "secondchance")).toBe(false);
+  });
+
+  it("does not apply further hits after rip", () => {
+    const tick = baseTimelineTickState({
+      playerHpMax: 100,
+      playerHpRemaining: 0,
+      deathAtMs: 100,
+      timelinePlayerHpMax: 100,
+    });
+    const applied = applyTimelineIncomingPlayerHit(tick, 50, 200);
+    expect(applied).toBe(0);
+    expect(tick.playerHpRemaining).toBe(0);
   });
 });

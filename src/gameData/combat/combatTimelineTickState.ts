@@ -127,6 +127,11 @@ export type TimelineTickState = {
   /** Live player HP during the event fight (starts at max). */
   playerHpRemaining: number;
   playerHpMax: number;
+  /**
+   * First unrecovered lethal on the player (server rip).
+   * Null while alive / after secondchance revive.
+   */
+  deathAtMs: number | null;
 };
 
 /** APS from active class self-buff auras (server apply_stats frequency ÷100). */

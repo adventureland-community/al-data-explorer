@@ -76,7 +76,14 @@ describe("simulateCombatTimeline live HP", () => {
       gear: throwGear,
       G,
     });
-    const oneHpTarget = { ...baseEnt, hp: 1, "1hp": true as const };
+    const oneHpTarget = {
+      ...baseEnt,
+      hp: 1,
+      "1hp": true as const,
+      // Isolate throw→eburn; ent autos would rip merchant immediately.
+      attack: 0,
+      frequency: 0,
+    };
 
     const bd = estimateTotalDps(merchantStats, oneHpTarget, G, throwGear, {
       classKey: "merchant",

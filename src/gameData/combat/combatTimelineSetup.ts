@@ -501,6 +501,7 @@ export function buildCombatTimelineRun(
     timelinePlayerHpMax: source.hp ?? 0,
     playerHpRemaining: source.hp ?? 0,
     playerHpMax: source.hp ?? 0,
+    deathAtMs: null as number | null,
   };
 
   if (mpState) {

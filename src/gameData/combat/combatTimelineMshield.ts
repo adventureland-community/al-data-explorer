@@ -1,5 +1,5 @@
 import type { CustomGData } from "../../GDataContext";
-import { applyPlayerHpDelta } from "./combatTimelineHp";
+import { applyPlayerHpDelta, markTimelinePlayerDeathIfRipped } from "./combatTimelineHp";
 import { applyTimelineAura, pushTimelineEvent } from "./combatTimelineEvents";
 import type { TimelineTickState } from "./combatTimelineTickState";
 import { mshieldAbsorbHit, paladinMshieldEligible } from "./mshieldModel";
@@ -34,6 +34,7 @@ export function applyTimelineIncomingPlayerHit(
   tMs: number,
   opts?: TimelineIncomingPlayerHitOpts,
 ): number {
+  if (tickState.deathAtMs != null) return 0;
   if (!(rawDamage > 0)) return 0;
   let hpDamage = rawDamage;
   if (opts?.mshieldActive && opts.mpState && opts.G) {
@@ -68,5 +69,6 @@ export function applyTimelineIncomingPlayerHit(
       applyTimelineAura(tickState.timelineAuras, "secondchance", label, "player", tMs, tMs + 400);
     }
   }
+  markTimelinePlayerDeathIfRipped(tickState, tMs);
   return hpDamage;
 }

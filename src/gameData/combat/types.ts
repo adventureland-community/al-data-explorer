@@ -82,6 +82,11 @@ export type DpsBreakdown = {
    * Hits-to-kill ignores regen; prefer this when self_healing is present.
    */
   secondsToKill?: number | null;
+  /**
+   * Event Outgoing: measured time until unrecovered player lethal (null if survived the window).
+   * Mirrors Incoming secondsToDeath.
+   */
+  secondsToDeath?: number | null;
   /** Monster self_healing HPS opposing outgoing DPS (for UI). */
   monsterHealPerSecond?: number;
   /** Set when breakdown comes from event simulation. */

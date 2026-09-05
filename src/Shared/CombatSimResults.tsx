@@ -198,7 +198,9 @@ export function CombatSimResults({
         <Typography variant="caption" color="text.secondary">
           TOTAL DPS vs {targetName}
         </Typography>
-        {(breakdown.secondsToKill != null || breakdown.hitsToKill != null) && (
+        {(breakdown.secondsToKill != null ||
+          breakdown.hitsToKill != null ||
+          breakdown.secondsToDeath != null) && (
           <Typography variant="caption" display="block" color="text.secondary" sx={{ mt: 0.25 }}>
             {breakdown.secondsToKill != null
               ? `${
@@ -207,6 +209,11 @@ export function CombatSimResults({
               : null}
             {breakdown.secondsToKill != null && breakdown.hitsToKill != null ? " · " : null}
             {breakdown.hitsToKill != null ? `${breakdown.hitsToKill} hits` : null}
+            {breakdown.secondsToDeath != null
+              ? `${
+                  breakdown.secondsToKill != null || breakdown.hitsToKill != null ? " · " : ""
+                }TTD ${breakdown.secondsToDeath.toFixed(1)}s`
+              : null}
           </Typography>
         )}
       </Box>

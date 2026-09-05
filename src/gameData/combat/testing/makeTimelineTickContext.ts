@@ -156,6 +156,7 @@ export function baseTimelineTickState(
     timelinePlayerHpMax: 0,
     playerHpRemaining: 0,
     playerHpMax: 0,
+    deathAtMs: null,
     ...overrides,
   };
 }

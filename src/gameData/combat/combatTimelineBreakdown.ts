@@ -472,6 +472,9 @@ export function buildCombatTimelineBreakdown(sim: CombatTimelineSimResult): DpsB
     monsterHealDps,
     monsterDegenDps,
   );
+  const secondsToDeath = tickState.deathAtMs != null ? tickState.deathAtMs / 1000 : null;
+  const auraEndMs =
+    tickState.deathAtMs != null ? Math.min(tickState.deathAtMs, durationMs) : durationMs;
 
   return collapseInvincibleBreakdown(G, target, {
     hitDamage: scaledBaseHit,
@@ -488,13 +491,14 @@ export function buildCombatTimelineBreakdown(sim: CombatTimelineSimResult): DpsB
     monsterHealPerSecond: monsterHealDps > 0 ? monsterHealDps : undefined,
     hitsToKill,
     secondsToKill,
+    secondsToDeath,
     unsimulatedEffects: eventUnsimulated.length ? eventUnsimulated : undefined,
     simDurationMs: durationMs,
     simIterations: hits,
     timelineLog: {
       durationMs,
       casts: tickState.timelineEvents.slice(),
-      auras: finalizeTimelineAuras(tickState.timelineAuras, durationMs),
+      auras: finalizeTimelineAuras(tickState.timelineAuras, auraEndMs),
       resources: [
         ...(tickState.timelinePlayerHpMax > 0 && tickState.timelinePlayerHpSamples.length > 0
           ? [

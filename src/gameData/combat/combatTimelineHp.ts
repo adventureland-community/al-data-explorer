@@ -10,6 +10,17 @@ export function applyPlayerHpDelta(tickState: TimelineTickState, delta: number):
   );
 }
 
+/**
+ * Server player_rip_logic: first unrecovered lethal stamps deathAtMs.
+ * No-op if already ripped, no HP pool, or still alive.
+ */
+export function markTimelinePlayerDeathIfRipped(tickState: TimelineTickState, tMs: number): void {
+  if (tickState.deathAtMs != null) return;
+  if (!(tickState.playerHpMax > 0)) return;
+  if (tickState.playerHpRemaining > 0) return;
+  tickState.deathAtMs = tMs;
+}
+
 /** Sample target + player HP for Timeline/Replay resource lanes. */
 export function sampleTimelineHpPools(
   tickState: TimelineTickState,
