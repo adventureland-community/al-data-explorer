@@ -1,10 +1,12 @@
 import {
   combineGoldOffers,
+  combineWantOffers,
   listedTradesToOffers,
   preferStandOverEarthGold,
   splitMarketOffers,
   wantTradeSides,
   type GoldOfferRow,
+  type WantOfferRow,
 } from "../marketOfferRows";
 import { emptyBuySellPrices } from "../useMerchants";
 import type { BuySellItemPrices, MerchantTradeItem } from "../merchantTypes";
@@ -184,5 +186,33 @@ describe("marketOfferRows", () => {
     expect(merged.buyGold.some((r) => r.source === "earth")).toBe(true);
     expect(merged.outgoingWant.some((r) => r.source === "earth")).toBe(true);
     expect(merged.incomingWant.some((r) => r.source === "earth")).toBe(true);
+  });
+
+  it("combineWantOffers keeps per-slot quantity intact when merging identical slots and separates different ratios", () => {
+    const makeWant = (id: string, q: number, wantQ: number): WantOfferRow => ({
+      id,
+      merchantName: "buffett",
+      quantity: q,
+      slotCount: 1,
+      direction: "receiving",
+      source: "stand",
+      item: {
+        name: "ukey",
+        q,
+        want: { name: "mearring", q: wantQ },
+      } as MerchantTradeItem,
+    });
+
+    const combined = combineWantOffers([
+      makeWant("s1", 1, 1),
+      makeWant("s2", 1, 1),
+      makeWant("s3", 2, 1),
+    ]);
+
+    expect(combined).toHaveLength(2);
+    const oneToOne = combined.find((r) => r.quantity === 1);
+    const twoToOne = combined.find((r) => r.quantity === 2);
+    expect(oneToOne).toMatchObject({ quantity: 1, slotCount: 2 });
+    expect(twoToOne).toMatchObject({ quantity: 2, slotCount: 1 });
   });
 });

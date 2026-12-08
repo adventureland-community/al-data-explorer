@@ -82,10 +82,11 @@ function formatItemLabel(
 ) {
   const gItem = G?.items[item.name as ItemKey];
   const base = gItem ? getItemName(item.name as ItemKey, gItem) : item.name;
+  const qty = item.q != null && item.q > 1 ? `${item.q.toLocaleString()}× ` : "";
   const level = item.level != null && item.level > 0 ? ` +${item.level}` : "";
   const title = item.p ? `${item.p} ` : "";
   const data = item.data ? ` · ${item.data}` : "";
-  return `${title}${base}${level}${data}`;
+  return `${qty}${title}${base}${level}${data}`;
 }
 
 /** One side of a barter, visitor-facing (icon + name). */
@@ -98,6 +99,7 @@ function WantItemSide({
   return (
     <Box sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}>
       <ItemInstance
+        showQuantity
         itemInfo={
           {
             name: item.name as ItemKey,
@@ -358,34 +360,44 @@ function barterArrowCell(args: {
   );
 }
 
-function sideTitle(label: string, estimate: GoldEstimate | undefined, emptyHint: string) {
+function sideTitle(
+  label: string,
+  estimate: GoldEstimate | undefined,
+  emptyHint: string,
+  qty?: number,
+) {
   if (!estimate) return `${label} — (${emptyHint})`;
-  return `${label} ≈ ${estimate.gold.toLocaleString()} (${estimateSourceLabel(estimate.source)})`;
+  const sourceLabel = estimateSourceLabel(estimate.source);
+  if (qty != null && qty > 1) {
+    const unit = Math.round(estimate.gold / qty);
+    return `${label} ≈ ${estimate.gold.toLocaleString()} (${qty.toLocaleString()} × ${unit.toLocaleString()} ${sourceLabel})`;
+  }
+  return `${label} ≈ ${estimate.gold.toLocaleString()} (${sourceLabel})`;
 }
 
-function barterTitle(compare: BarterGoldCompare): string {
+function barterTitle(compare: BarterGoldCompare, giveQty?: number, receiveQty?: number): string {
   return [
-    `You get ≈ ${compare.give.gold.toLocaleString()} (${estimateSourceLabel(compare.give.source)})`,
-    `You give ≈ ${compare.receive.gold.toLocaleString()} (${estimateSourceLabel(
-      compare.receive.source,
-    )})`,
+    sideTitle("You get", compare.give, "no market quote", giveQty),
+    sideTitle("You give", compare.receive, "no market quote", receiveQty),
   ].join("\n");
 }
 
-function calcSidesTitle(calc: BarterCalcSides): string {
+function calcSidesTitle(calc: BarterCalcSides, giveQty?: number, receiveQty?: number): string {
   return [
-    sideTitle("You get", calc.give, "no upgrade/compound EV"),
-    sideTitle("You give", calc.receive, "no upgrade/compound EV"),
+    sideTitle("You get", calc.give, "no upgrade/compound EV", giveQty),
+    sideTitle("You give", calc.receive, "no upgrade/compound EV", receiveQty),
   ].join("\n");
 }
 
 function marketSidesTitle(
   give?: BarterGoldCompare["give"],
   receive?: BarterGoldCompare["receive"],
+  giveQty?: number,
+  receiveQty?: number,
 ) {
   return [
-    sideTitle("You get", give, "no market quote"),
-    sideTitle("You give", receive, "no market quote"),
+    sideTitle("You get", give, "no market quote", giveQty),
+    sideTitle("You give", receive, "no market quote", receiveQty),
   ].join("\n");
 }
 
@@ -420,6 +432,30 @@ export function WantOffersPanel({
     G,
     market: marketItems,
   });
+
+  const sortedEntries = useMemo(() => {
+    const entries = rows.map((row, index) => ({
+      row,
+      index,
+      sides: wantTradeSides(row, viewedItem),
+      market: marketSplits[index] ?? null,
+      calc: calcSplits[index] ?? null,
+    }));
+    entries.sort((a, b) => {
+      const ca = a.market?.compare;
+      const cb = b.market?.compare;
+      if (ca && !cb) return -1;
+      if (!ca && cb) return 1;
+      if (ca && cb) {
+        if (ca.pct != null && cb.pct != null && ca.pct !== cb.pct) {
+          return cb.pct - ca.pct;
+        }
+        if (ca.diff !== cb.diff) return cb.diff - ca.diff;
+      }
+      return a.index - b.index;
+    });
+    return entries;
+  }, [rows, viewedItem, marketSplits, calcSplits]);
 
   const dash = (
     <Typography variant="caption" color="text.secondary" component="span">
@@ -457,11 +493,8 @@ export function WantOffersPanel({
           </TableRow>
         </TableHead>
         <TableBody>
-          {rows.map((row, index) => {
+          {sortedEntries.map(({ row, sides, market, calc }) => {
             const merchant = merchants[row.merchantName];
-            const sides = wantTradeSides(row, viewedItem);
-            const market = marketSplits[index] ?? null;
-            const calc = calcSplits[index] ?? null;
             // Diff is market-only (both sides must quote). Calc stays in its own column.
             const diffCompare = market?.compare ?? null;
             const rowCalcPending = calcPending && calc == null;
@@ -495,20 +528,24 @@ export function WantOffersPanel({
                   rightGold: market?.give?.gold,
                   empty: dash,
                   title: market
-                    ? marketSidesTitle(market.give, market.receive)
+                    ? marketSidesTitle(market.give, market.receive, youGet?.q, youGive?.q)
                     : "No live market ask/bid",
                 })}
                 {barterArrowCell({
                   leftGold: calc?.receive?.gold,
                   rightGold: calc?.give?.gold,
                   empty: calcEmpty,
-                  title: calc ? calcSidesTitle(calc) : rowCalcPending ? "Calculating…" : undefined,
+                  title: calc
+                    ? calcSidesTitle(calc, youGet?.q, youGive?.q)
+                    : rowCalcPending
+                      ? "Calculating…"
+                      : undefined,
                 })}
                 {diffCompare ? (
                   <DiffCell
                     diff={diffCompare.diff}
                     pct={diffCompare.pct}
-                    title={barterTitle(diffCompare)}
+                    title={barterTitle(diffCompare, youGet?.q, youGive?.q)}
                   />
                 ) : (
                   <TableCell align="right" />
