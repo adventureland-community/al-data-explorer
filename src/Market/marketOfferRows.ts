@@ -79,11 +79,11 @@ export function wantTradeSides(
 
 function wantKey(want: MerchantWant | undefined): string {
   if (!want?.name) return "";
-  return `${want.name}|${want.level ?? 0}|${want.p ?? ""}|${want.data ?? ""}`;
+  return `${want.name}|${want.level ?? 0}|${want.q ?? 1}|${want.p ?? ""}|${want.data ?? ""}`;
 }
 
-function itemKey(item: MerchantTradeItem): string {
-  return `${item.name}|${item.level ?? 0}|${item.p ?? ""}|${item.data ?? ""}`;
+function itemKey(item: MerchantTradeItem, quantity?: number): string {
+  return `${item.name}|${item.level ?? 0}|${quantity ?? item.q ?? 1}|${item.p ?? ""}|${item.data ?? ""}`;
 }
 
 /** Same merchant + same gold price + same source → one row with summed qty. */
@@ -102,16 +102,18 @@ export function combineGoldOffers(rows: GoldOfferRow[]): GoldOfferRow[] {
   return Array.from(map.values());
 }
 
-/** Same merchant + same offered item + same want target + source → one row. */
+/** Same merchant + same offered item/qty + same want target/qty + source → one row. */
 export function combineWantOffers(rows: WantOfferRow[]): WantOfferRow[] {
   const map = new Map<string, WantOfferRow>();
   for (const row of rows) {
-    const key = `${row.source}|${row.merchantName}|${row.direction}|${itemKey(row.item)}|${wantKey(
-      row.item.want,
-    )}`;
+    const key = `${row.source}|${row.merchantName}|${row.direction}|${itemKey(
+      row.item,
+      row.quantity,
+    )}|${wantKey(row.item.want)}`;
     const existing = map.get(key);
     if (existing) {
-      existing.quantity += row.quantity;
+      // Keep per-slot `quantity` intact so the exchange ratio stays accurate;
+      // `slotCount` tracks how many identical barter slots are available.
       existing.slotCount += row.slotCount;
     } else {
       map.set(key, { ...row });
@@ -125,7 +127,9 @@ function goldIdentityKey(row: GoldOfferRow): string {
 }
 
 function wantIdentityKey(row: WantOfferRow): string {
-  return `${row.merchantName}|${row.direction}|${itemKey(row.item)}|${wantKey(row.item.want)}`;
+  return `${row.merchantName}|${row.direction}|${itemKey(row.item, row.quantity)}|${wantKey(
+    row.item.want,
+  )}`;
 }
 
 /**
