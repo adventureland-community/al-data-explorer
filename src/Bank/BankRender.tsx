@@ -31,22 +31,71 @@ import {
   formatBankItemLabel,
   getUniqueItemKey,
 } from "./bankItems";
-import { bankItemMatchesFilters, EMPTY_BANK_FILTERS, findItemLocations } from "./bankAnalysis";
-import { BankFilters, hasActiveBankFilters } from "./BankFilters";
+import { BankSearchBar } from "./BankSearchBar";
+import { findItemLocations } from "./bankAnalysis";
 import { BankInsightsSidebar } from "./BankInsightsSidebar";
 import { getBankData, BankDataProps } from "./getBankData";
+import { findMatchingListings, getOwnerTrades } from "./getTrades";
 import { BankPacksView, PackFocus } from "./BankPacksView";
 import { BankRefreshSummaryView } from "./BankRefreshSummaryView";
 import { downloadBankSnapshot, loadBankSnapshot, saveBankSnapshot } from "./bankSnapshot";
 import { GDataContext } from "../GDataContext";
 import { ItemInstance } from "../Shared/ItemInstance";
-import { Search } from "../Shared/Search";
 import { abbreviateNumber, msToTime } from "../Shared/utils";
 import { getItemName, getTitleName } from "../Shared/iteminfo-util";
+import { ListingNotes, TradeSideSummary } from "../Trades/TradeSideDisplay";
+import type { TradeListing } from "../Trades/tradeTypes";
 
 type BankRenderProps = {
   ownerId: string;
 };
+
+type BankSortMode = "category" | "quantity" | "stack";
+
+function aggregatedItemInfo(item: AggregatedBankItem) {
+  return {
+    name: item.name,
+    level: item.level,
+    q: item.q,
+    ...(item.p ? { p: item.p } : {}),
+    ...(item.data ? { data: item.data } : {}),
+  };
+}
+
+function compareAggregatedBankItems(
+  a: AggregatedBankItem,
+  b: AggregatedBankItem,
+  sortMode: BankSortMode,
+  sortedGroupKeys: string[],
+): number {
+  if (sortMode === "stack" && a.stack !== b.stack) {
+    return b.stack - a.stack;
+  }
+
+  if (sortMode === "quantity" && a.q !== b.q) {
+    return b.q - a.q;
+  }
+
+  if (a.category !== b.category) {
+    return sortedGroupKeys.indexOf(a.category) - sortedGroupKeys.indexOf(b.category);
+  }
+
+  if (a.type && b.type && a.type !== b.type) {
+    return a.type.localeCompare(b.type);
+  }
+
+  if (a.name && a.name !== b.name) {
+    return a.name.localeCompare(b.name);
+  }
+
+  // Group CX Jar (and other instance) variants by sealed data before level.
+  const dataCmp = (a.data ?? "").localeCompare(b.data ?? "");
+  if (dataCmp !== 0) {
+    return dataCmp;
+  }
+
+  return b.level - a.level;
+}
 
 const types: { [key in ItemType | "exchange" | "other"]?: string } = {
   helmet: "Helmets",
@@ -78,7 +127,31 @@ const types: { [key in ItemType | "exchange" | "other"]?: string } = {
   other: "Others",
 };
 
-function BankTableView({ items }: { items: AggregatedBankItem[] }) {
+function TradeBadges({ listings }: { listings: TradeListing[] }) {
+  if (!listings.length) return null;
+  return (
+    <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.5 }}>
+      {listings.map((listing) => (
+        <Box
+          key={`${listing.name}-${listing.level ?? ""}-${listing.p ?? ""}-${listing.note ?? ""}`}
+          sx={{ display: "flex", flexWrap: "wrap", gap: 0.5, alignItems: "flex-start" }}
+        >
+          {listing.wts && <TradeSideSummary label="WTS" side={listing.wts} listing={listing} />}
+          {listing.wtb && <TradeSideSummary label="WTB" side={listing.wtb} listing={listing} />}
+          <ListingNotes note={listing.note} />
+        </Box>
+      ))}
+    </Box>
+  );
+}
+
+function BankTableView({
+  items,
+  listingsByItemKey,
+}: {
+  items: AggregatedBankItem[];
+  listingsByItemKey: Record<string, TradeListing[]>;
+}) {
   const G = useContext(GDataContext);
 
   return (
@@ -94,6 +167,7 @@ function BankTableView({ items }: { items: AggregatedBankItem[] }) {
           <TableCell component="th">Name</TableCell>
           <TableCell component="th">Level</TableCell>
           <TableCell component="th">Stacks</TableCell>
+          <TableCell component="th">Trades</TableCell>
         </TableRow>
       </TableHead>
       <TableBody>
@@ -114,6 +188,8 @@ function BankTableView({ items }: { items: AggregatedBankItem[] }) {
           }
 
           const itemName = getItemName(itemKey, gItem);
+          const keyLine = itemInfo.data ? `${itemInfo.name} · ${itemInfo.data}` : itemInfo.name;
+          const listings = listingsByItemKey[getUniqueItemKey(itemInfo)] ?? [];
 
           return (
             <TableRow key={getUniqueItemKey(itemInfo)} hover>
@@ -123,20 +199,23 @@ function BankTableView({ items }: { items: AggregatedBankItem[] }) {
               </TableCell>
               <TableCell component="td">
                 <div style={{ display: "inline-block" }}>
-                  <ItemInstance itemInfo={itemInfo} linkToDetail />
+                  <ItemInstance itemInfo={aggregatedItemInfo(itemInfo)} linkToDetail />
                 </div>
                 <div style={{ marginLeft: "10px", display: "inline-block" }}>
                   <div>
                     {titleName}
                     {itemName}
                   </div>
-                  <div style={{ color: "grey" }}>{itemInfo.name}</div>
+                  <div style={{ color: "grey" }}>{keyLine}</div>
                 </div>
               </TableCell>
               <TableCell component="td">{itemInfo.level}</TableCell>
               <TableCell component="td">
                 {itemInfo.stack}
                 {optimalStackCountMessage}
+              </TableCell>
+              <TableCell component="td">
+                <TradeBadges listings={listings} />
               </TableCell>
             </TableRow>
           );
@@ -158,7 +237,7 @@ function BankGridViewItemRow({ items }: { items: AggregatedBankItem[] }) {
 
         return (
           <div key={getUniqueItemKey(itemInfo)}>
-            <ItemInstance showQuantity itemInfo={itemInfo} linkToDetail />
+            <ItemInstance showQuantity itemInfo={aggregatedItemInfo(itemInfo)} linkToDetail />
           </div>
         );
       })}
@@ -213,14 +292,14 @@ export function BankRender(props: BankRenderProps) {
   const { ownerId } = props;
 
   const [bankData, setBankData] = useState<BankDataProps>({});
+  const [tradeListings, setTradeListings] = useState<TradeListing[]>([]);
   const [loading, setLoading] = useState(false);
   const [refreshSummary, setRefreshSummary] = useState<BankRefreshSummary | undefined>(undefined);
   const [renderMode, setRenderMode] = useState<"list" | "grid" | "gridCompact" | "packs">(
     "gridCompact",
   );
-  const [sortMode, setSortMode] = useState<"category" | "quantity" | "stack">("category");
+  const [sortMode, setSortMode] = useState<BankSortMode>("category");
   const [search, setSearch] = useState("");
-  const [filters, setFilters] = useState(EMPTY_BANK_FILTERS);
   const [visitSummary, setVisitSummary] = useState<BankRefreshSummary | undefined>(undefined);
   const [changeFilter, setChangeFilter] = useState<"all" | "gear" | "quantity">("all");
   const [packFocus, setPackFocus] = useState<PackFocus | null>(null);
@@ -279,11 +358,11 @@ export function BankRender(props: BankRenderProps) {
 
   useEffect(() => {
     setSearch("");
-    setFilters(EMPTY_BANK_FILTERS);
     setRefreshSummary(undefined);
     setVisitSummary(undefined);
     setPackFocus(null);
     setChangeFilter("all");
+    setTradeListings([]);
     if (!ownerId) {
       setBankData({});
       return;
@@ -291,21 +370,24 @@ export function BankRender(props: BankRenderProps) {
 
     let cancelled = false;
     setLoading(true);
-    getBankData(ownerId).then((newBankData) => {
-      if (cancelled) return;
-      if (Object.keys(newBankData).length) {
-        const snapshot = loadBankSnapshot(ownerId);
-        if (snapshot?.bankData) {
-          const comparison = applySnapshotComparison(snapshot.bankData, newBankData);
-          if (comparison) setVisitSummary(comparison);
+    Promise.all([getBankData(ownerId), getOwnerTrades(ownerId)]).then(
+      ([newBankData, ownerTrades]) => {
+        if (cancelled) return;
+        if (Object.keys(newBankData).length) {
+          const snapshot = loadBankSnapshot(ownerId);
+          if (snapshot?.bankData) {
+            const comparison = applySnapshotComparison(snapshot.bankData, newBankData);
+            if (comparison) setVisitSummary(comparison);
+          }
+          setBankData({ ...newBankData });
+          saveBankSnapshot(ownerId, newBankData);
+        } else {
+          setBankData({});
         }
-        setBankData({ ...newBankData });
-        saveBankSnapshot(ownerId, newBankData);
-      } else {
-        setBankData({});
-      }
-      setLoading(false);
-    });
+        setTradeListings(ownerTrades.listings ?? []);
+        setLoading(false);
+      },
+    );
 
     return () => {
       cancelled = true;
@@ -313,13 +395,26 @@ export function BankRender(props: BankRenderProps) {
   }, [ownerId, applySnapshotComparison]);
 
   const aggregated = useMemo(() => aggregateBankData(bankData, G), [bankData, G]);
-  const filteredItems = useMemo(() => {
-    let result = filterAggregatedBankItems(aggregated.items, G, search);
-    if (hasActiveBankFilters(filters)) {
-      result = result.filter((item) => bankItemMatchesFilters(item, G, filters));
+
+  const listingsByItemKey = useMemo(() => {
+    const map: Record<string, TradeListing[]> = {};
+    for (const item of aggregated.items) {
+      const matches = findMatchingListings(tradeListings, {
+        name: item.name,
+        level: item.level,
+        p: item.p,
+      });
+      if (matches.length) {
+        map[getUniqueItemKey(item)] = matches;
+      }
     }
-    return result;
-  }, [aggregated.items, G, search, filters]);
+    return map;
+  }, [aggregated.items, tradeListings]);
+
+  const filteredItems = useMemo(
+    () => filterAggregatedBankItems(aggregated.items, G, search),
+    [aggregated.items, G, search],
+  );
   const filteredItemsByCategory = useMemo(
     () => filterItemsByCategory(aggregated.itemsByCategory, G, search),
     [aggregated.itemsByCategory, G, search],
@@ -328,31 +423,7 @@ export function BankRender(props: BankRenderProps) {
   const items = useMemo(() => {
     const sortedGroupKeys = [...new Set(Object.values(types))];
     const nextItems = [...filteredItems];
-
-    nextItems.sort((a, b) => {
-      if (sortMode === "stack" && a.stack !== b.stack) {
-        return b.stack - a.stack;
-      }
-
-      if (sortMode === "quantity" && a.q !== b.q) {
-        return b.q - a.q;
-      }
-
-      if (a.category !== b.category) {
-        return sortedGroupKeys.indexOf(a.category) - sortedGroupKeys.indexOf(b.category);
-      }
-
-      if (a.type && b.type && a.type !== b.type) {
-        return a.type.localeCompare(b.type);
-      }
-
-      if (a.name && a.name !== b.name) {
-        return a.name.localeCompare(b.name);
-      }
-
-      return b.level - a.level;
-    });
-
+    nextItems.sort((a, b) => compareAggregatedBankItems(a, b, sortMode, sortedGroupKeys));
     return nextItems;
   }, [filteredItems, sortMode]);
 
@@ -362,11 +433,13 @@ export function BankRender(props: BankRenderProps) {
     for (const category of sortedGroupKeys) {
       const categoryItems = filteredItemsByCategory[category];
       if (categoryItems?.length) {
-        sorted[category] = categoryItems;
+        sorted[category] = [...categoryItems].sort((a, b) =>
+          compareAggregatedBankItems(a, b, sortMode, sortedGroupKeys),
+        );
       }
     }
     return sorted;
-  }, [filteredItemsByCategory]);
+  }, [filteredItemsByCategory, sortMode]);
 
   const searchLocations = useMemo(() => {
     if (!search.trim()) return [];
@@ -406,7 +479,7 @@ export function BankRender(props: BankRenderProps) {
 
   const onSortModeChange = (_event: React.MouseEvent<HTMLElement>, value: string | null) => {
     if (value) {
-      setSortMode(value as "category" | "quantity" | "stack");
+      setSortMode(value as BankSortMode);
     }
   };
 
@@ -455,14 +528,7 @@ export function BankRender(props: BankRenderProps) {
             spacing={1.5}
             alignItems={{ sm: "center" }}
           >
-            <Search
-              doSearch={setSearch}
-              placeholder="Search by name, key, category, or type"
-              variant="outlined"
-              size="small"
-              fullWidth
-              sx={{ flex: 1 }}
-            />
+            <BankSearchBar items={aggregated.items} search={search} onSearch={setSearch} />
             <Button
               variant="outlined"
               size="small"
@@ -474,8 +540,6 @@ export function BankRender(props: BankRenderProps) {
               Refresh
             </Button>
           </Stack>
-
-          <BankFilters items={aggregated.items} filters={filters} onChange={setFilters} />
 
           {searchLocations.length > 0 && (
             <Stack direction="row" flexWrap="wrap" gap={0.5}>
@@ -505,7 +569,7 @@ export function BankRender(props: BankRenderProps) {
                 {usedSlots} / {totalSlots}
               </Box>{" "}
               slots ({totalSlots - usedSlots} free)
-              {(search.trim() || hasActiveBankFilters(filters)) && ` · ${items.length} shown`}
+              {search.trim() && ` · ${items.length} shown`}
               {lastUpdated ? (
                 <>
                   {" · "}
@@ -569,7 +633,9 @@ export function BankRender(props: BankRenderProps) {
               itemsByCategory={sortedFilteredItemsByCategory}
             />
           )}
-          {renderMode === "list" && <BankTableView items={items} />}
+          {renderMode === "list" && (
+            <BankTableView items={items} listingsByItemKey={listingsByItemKey} />
+          )}
           {renderMode === "packs" && (
             <BankPacksView bankData={bankData} search={search} focus={packFocus} />
           )}

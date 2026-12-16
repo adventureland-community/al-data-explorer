@@ -1,6 +1,9 @@
 import {
   buildDropsByItem,
+  collectOpenTableOpeners,
+  collectOpenTableTargets,
   parseDropEntry,
+  parseHomeServerDropTable,
   parseMonsterDropTable,
   resolveDisplayChance,
   tableTotalWeight,
@@ -12,12 +15,16 @@ import { DropSource } from "./types";
 export type { DropChanceKind };
 export {
   buildDropsByItem,
+  collectOpenTableOpeners,
+  collectOpenTableTargets,
   parseDropEntry,
+  parseHomeServerDropTable,
   parseMonsterDropTable,
   resolveDisplayChance,
   tableTotalWeight,
   toAcquisitionDropSources,
 };
+export type { OpenTableOpener } from "./dropTable";
 
 /** @deprecated Prefer toAcquisitionDropSources — same Drop Table acquisition projection. */
 export function extractDropRates(drops: Record<string, unknown>): DropSource[] {
@@ -28,10 +35,11 @@ export function extractDropRates(drops: Record<string, unknown>): DropSource[] {
 export function dropSourceSortKey(sourceType: string, sourceKey: string): number {
   const debugTables = new Set(["glitch", "lglitch", "test", "dev"]);
   if (sourceType === "monster") return 0;
-  if (sourceType === "map") return 1;
-  if (sourceType === "gold") return 2;
+  if (sourceType === "monster_home") return 1;
+  if (sourceType === "map") return 2;
+  if (sourceType === "gold") return 3;
   if (sourceType === "table" && debugTables.has(sourceKey)) return 9;
-  if (sourceType === "table") return 3;
+  if (sourceType === "table") return 4;
   return 5;
 }
 
@@ -42,6 +50,36 @@ export function sortDropSources(drops: DropSource[]): DropSource[] {
     if (rankA !== rankB) return rankA - rankB;
     return (b.probability ?? 0) - (a.probability ?? 0);
   });
+}
+
+/** Pretty `G.titles[key].title` when present (e.g. lucky → Lucky); else the raw key. */
+export function formatDropTitleLabel(
+  title: string,
+  titles?: Record<string, { title?: string } | undefined> | null,
+): string {
+  if (!title) return "";
+  const pretty = titles?.[title]?.title;
+  return typeof pretty === "string" && pretty.length > 0 ? pretty : title;
+}
+
+/**
+ * Drop payload caption: jar cosmetic `data`, and/or gear title (`item.p`).
+ * Empty when the row has neither.
+ */
+export function formatDropPayloadCaption(
+  args: {
+    itemKey: string;
+    title: string;
+    data?: string;
+  },
+  titles?: Record<string, { title?: string } | undefined> | null,
+): string {
+  const bits: string[] = [];
+  const data = args.data?.trim() || "";
+  const title = args.title?.trim() || "";
+  if (data) bits.push(`Contains ${data}`);
+  if (title) bits.push(formatDropTitleLabel(title, titles));
+  return bits.join(" · ");
 }
 
 /** Format like in-game: chance ≥ 1 is guaranteed rolls ("N / 1"), else a percent or "1 in N". */
@@ -80,7 +118,10 @@ export function formatMergedDropOdds(probs: number[]): string {
 export function mergeDropSources(drops: DropSource[]): Array<DropSource & { oddsLabel: string }> {
   const groups = new Map<string, DropSource[]>();
   for (const drop of drops) {
-    const id = `${drop.sourceType}\0${drop.sourceKey}\0${drop.itemKey}`;
+    // Include title/data so distinct jar cosmetics (and titled gear) stay separate.
+    const id = `${drop.sourceType}\0${drop.sourceKey}\0${drop.itemKey}\0${drop.title}\0${
+      drop.data
+    }\0${drop.quantity ?? ""}`;
     const list = groups.get(id) ?? [];
     list.push(drop);
     groups.set(id, list);
@@ -108,34 +149,90 @@ export function prepareDropSourcesForDisplay(
   return mergeDropSources(sortDropSources(drops));
 }
 
+function formatParsedDropRows(rows: DropSource[]): string {
+  return rows
+    .map((row) => {
+      const name = row.nestedTable || row.itemKey;
+      if (!name) return "";
+      const payloadBits = [row.title, row.data].filter(Boolean);
+      const payload = payloadBits.length ? ` · ${payloadBits.join(" · ")}` : "";
+      const label = `${name}${payload}`;
+      if (row.probability == null) return label;
+      return `${label} (${formatDropProbability(row.probability)})`;
+    })
+    .filter(Boolean)
+    .join(", ");
+}
+
 /** Format monster drop list for Monsters table display. */
 export function formatMonsterDropsDisplay(drops: unknown): string {
   if (!Array.isArray(drops)) {
     return typeof drops === "object" ? JSON.stringify(drops) : String(drops ?? "");
   }
-  return parseMonsterDropTable("", drops)
-    .map((row) => {
-      const name = row.nestedTable || row.itemKey;
-      if (!name) return "";
-      if (row.probability == null) return name;
-      return `${name} (${formatDropProbability(row.probability)})`;
-    })
-    .filter(Boolean)
-    .join(", ");
+  return formatParsedDropRows(parseMonsterDropTable("", drops));
+}
+
+/** Format home-server bonus drops (`G.drops.monsters_home_server[type]`). */
+export function formatHomeServerDropsDisplay(drops: unknown): string {
+  if (!Array.isArray(drops) || drops.length === 0) return "";
+  return formatParsedDropRows(parseHomeServerDropTable("", drops));
+}
+
+export type MonsterDropDisplayParts = {
+  regular: string;
+  home: string;
+  /** Plain text for search / sort (includes "homeserver" when home loot exists). */
+  searchText: string;
+};
+
+/** Split regular vs home-server bonus drops for monster browse cells. */
+export function getMonsterDropDisplayParts(
+  monsterKey: string,
+  drops: {
+    monsters?: Record<string, unknown>;
+    monsters_home_server?: Record<string, unknown>;
+  },
+): MonsterDropDisplayParts {
+  const regular = formatMonsterDropsDisplay(drops.monsters?.[monsterKey]);
+  const home = formatHomeServerDropsDisplay(drops.monsters_home_server?.[monsterKey]);
+  const searchText = home ? [regular, `homeserver ${home}`].filter(Boolean).join("; ") : regular;
+  return { regular, home, searchText };
+}
+
+/**
+ * Regular monster drops plus optional home-server bonus section for browse cells.
+ * Prefer `getMonsterDropDisplayParts` when rendering a Homeserver badge.
+ */
+export function formatMonsterDropsWithHome(
+  monsterKey: string,
+  drops: {
+    monsters?: Record<string, unknown>;
+    monsters_home_server?: Record<string, unknown>;
+  },
+): string {
+  return getMonsterDropDisplayParts(monsterKey, drops).searchText;
+}
+
+/** Drop Simulator deep link for a named loot / exchange table. */
+export function dropsTableDeepLink(tableKey: string): string {
+  return `/drops?mode=exchange&table=${encodeURIComponent(tableKey)}`;
 }
 
 export function getDropSourceLink(
   drop: DropSource,
   items?: Record<string, unknown>,
 ): string | undefined {
-  if (drop.sourceType === "monster") {
-    return `/monsters?monster=${encodeURIComponent(drop.sourceKey)}`;
+  if (drop.sourceType === "monster" || drop.sourceType === "monster_home") {
+    return `/monsters/${encodeURIComponent(drop.sourceKey)}`;
   }
   if (drop.sourceType === "map") {
-    return `/world#map=${encodeURIComponent(drop.sourceKey)}`;
+    return `/maps/${encodeURIComponent(drop.sourceKey)}`;
   }
-  if (drop.sourceType === "table" && items?.[drop.sourceKey]) {
-    return `/items/${encodeURIComponent(drop.sourceKey)}`;
+  if (drop.sourceType === "table") {
+    if (items?.[drop.sourceKey]) {
+      return `/items/${encodeURIComponent(drop.sourceKey)}`;
+    }
+    return dropsTableDeepLink(drop.sourceKey);
   }
   return undefined;
 }

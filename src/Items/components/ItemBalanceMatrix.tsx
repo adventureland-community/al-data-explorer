@@ -43,6 +43,7 @@ import { getItemEffects } from "../../gameData/itemEffects";
 import { getItemClassList } from "../../gameData/itemMeta";
 import { sortItemKeysByTier } from "../../gameData/itemFilters";
 import { DEFAULT_POTION_SIM } from "../../gameData/combat/potionsAndElixirs";
+import { formatCompactNumberDisplay } from "../../gameData/prettyNumbers";
 import { STAT_DISPLAY_LABELS } from "../../gameData/statLabels";
 import { GDataContext, GItems } from "../../GDataContext";
 import { SelectedCharacterClass } from "../../GearPlanner/types";
@@ -54,7 +55,7 @@ import { CombatContextBar, CombatContextValue, useCombatContextClasses } from ".
 
 const ITEM_COL_WIDTH = 248;
 /** Floor so equal level columns still scroll on narrow viewports. */
-const LEVEL_COL_MIN = 88;
+const LEVEL_COL_MIN = 112;
 
 const STICKY_CELL_SX = {
   position: "sticky" as const,
@@ -79,11 +80,6 @@ const LEVEL_CELL_SX = {
   overflow: "hidden",
   py: 1,
 };
-
-function formatDelta(delta: number): string {
-  if (delta > 0) return `+${delta}`;
-  return String(delta);
-}
 
 function keysPresentOrDiffering(stats: LevelStats, baseline?: LevelStats): CompareStatKey[] {
   if (!baseline) {
@@ -156,6 +152,16 @@ function LevelStatCell({
     return key;
   };
 
+  const titleFor = (key: CompareStatKey): string => {
+    const label = labelFor(key);
+    const pretty = STAT_DISPLAY_LABELS[key];
+    // attr0→ability must stay distinct from frequency (ellipsis used to turn "freeze" into "fre.").
+    if (key === "attr0" && ability)
+      return pretty ? `${ability} (${key}, ${pretty})` : `${ability} (${key})`;
+    if (pretty && pretty !== label) return `${label} (${pretty})`;
+    return pretty ?? label;
+  };
+
   return (
     <Box
       sx={{
@@ -179,26 +185,39 @@ function LevelStatCell({
         if (showDelta) {
           deltaColor = delta > 0 ? "success.light" : "error.light";
         }
+        const valueDisplay = formatCompactNumberDisplay(value ?? 0);
+        const deltaDisplay = showDelta ? formatCompactNumberDisplay(delta, { signed: true }) : null;
+        const isAbilityLabel = key === "attr0" && Boolean(ability);
         return (
           <Box key={key} sx={{ display: "contents" }}>
             <Box
               component="span"
-              title={STAT_DISPLAY_LABELS[key] ?? key}
+              title={titleFor(key)}
               sx={{
                 color: "text.secondary",
                 textAlign: "left",
-                overflow: "hidden",
-                textOverflow: "ellipsis",
-                whiteSpace: "nowrap",
+                // Ability names must not ellipsize into fake abbreviations (freeze → fre.).
+                ...(isAbilityLabel
+                  ? { overflow: "visible", whiteSpace: "normal", wordBreak: "break-word" }
+                  : {
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      whiteSpace: "nowrap",
+                    }),
               }}
             >
               {labelFor(key)}
             </Box>
-            <Box component="span" sx={{ textAlign: "right", whiteSpace: "nowrap", pl: 0.5 }}>
-              {value ?? 0}
+            <Box
+              component="span"
+              title={valueDisplay.title}
+              sx={{ textAlign: "right", whiteSpace: "nowrap", pl: 0.5 }}
+            >
+              {valueDisplay.text}
             </Box>
             <Box
               component="span"
+              title={deltaDisplay?.title}
               sx={{
                 textAlign: "right",
                 whiteSpace: "nowrap",
@@ -207,7 +226,7 @@ function LevelStatCell({
                 color: deltaColor,
               }}
             >
-              {showDelta ? formatDelta(delta) : "\u00a0"}
+              {deltaDisplay ? deltaDisplay.text : "\u00a0"}
             </Box>
           </Box>
         );

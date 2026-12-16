@@ -37,6 +37,7 @@ type ItemExtras = {
   charge?: number;
   cooldown?: number;
   duration?: number;
+  gold_reward?: number;
   s?: number;
   credit?: string;
   debuff?: boolean;
@@ -79,17 +80,6 @@ function formatMs(ms: number): string {
   if (ms >= 1000 && ms % 1000 === 0) return `${ms / 1000}s`;
   return `${ms}ms`;
 }
-
-/** Known class / map-only bonus keys on items (mirrors render_item). */
-const CLASS_BONUS_KEYS = [
-  "mage",
-  "merchant",
-  "paladin",
-  "priest",
-  "ranger",
-  "rogue",
-  "warrior",
-] as const;
 
 /**
  * Catalog chips: rarity / acquisition / progression flags players care about.
@@ -188,7 +178,8 @@ export function metaLookupsFromG(G: {
 
 /**
  * Non-combat catalog facts for the detail header (type/tier plus duration,
- * keys, stacks, offerings, map/class-only bonuses, etc.).
+ * keys, stacks, offerings, etc.). Class/map-only bonuses live in
+ * `itemContextBonusRows` / the context modifiers panel.
  */
 export function getItemFacts(gItem: GItem, lookups?: ItemMetaLookups): ItemFact[] {
   const item = asExtras(gItem);
@@ -227,6 +218,13 @@ export function getItemFacts(gItem: GItem, lookups?: ItemMetaLookups): ItemFact[
   if (item.offering != null && Number.isFinite(item.offering)) {
     facts.push({ key: "offering", label: "Offering", value: String(item.offering) });
   }
+  if (item.gold_reward != null && Number.isFinite(item.gold_reward)) {
+    facts.push({
+      key: "gold_reward",
+      label: "Victor gold",
+      value: item.gold_reward.toLocaleString(),
+    });
+  }
   if (item.cash != null && Number.isFinite(item.cash)) {
     facts.push({
       key: "cash",
@@ -258,7 +256,7 @@ export function getItemFacts(gItem: GItem, lookups?: ItemMetaLookups): ItemFact[
       key: "opens",
       label: "Opens",
       value: mapName,
-      href: mapExists ? `/world#map=${encodeURIComponent(item.opens)}&mode=map` : undefined,
+      href: mapExists ? `/maps/${encodeURIComponent(item.opens)}` : undefined,
     });
   }
   if (item.unlocks) {
@@ -268,41 +266,8 @@ export function getItemFacts(gItem: GItem, lookups?: ItemMetaLookups): ItemFact[
       key: "unlocks",
       label: "Unlocks",
       value: mapName,
-      href: mapExists ? `/world#map=${encodeURIComponent(item.unlocks)}&mode=map` : undefined,
+      href: mapExists ? `/maps/${encodeURIComponent(item.unlocks)}` : undefined,
     });
-  }
-
-  for (const classKey of CLASS_BONUS_KEYS) {
-    const bonus = (gItem as unknown as Record<string, unknown>)[classKey];
-    if (!bonus || typeof bonus !== "object") continue;
-    const parts = Object.entries(bonus as Record<string, unknown>)
-      .filter(([k]) => k !== "upgrade" && k !== "compound")
-      .map(([k, v]) => `${k} ${String(v)}`);
-    if (parts.length === 0) continue;
-    facts.push({
-      key: `class-bonus-${classKey}`,
-      label: `${titleCase(classKey)} only`,
-      value: parts.join(", "),
-    });
-  }
-
-  // Map-only bonuses (e.g. winterland) — any key that looks like a map in lookups.
-  if (lookups?.maps) {
-    for (const [mapKey, mapDef] of Object.entries(lookups.maps)) {
-      if (!mapDef || mapDef.ignore) continue;
-      const bonus = (gItem as unknown as Record<string, unknown>)[mapKey];
-      if (!bonus || typeof bonus !== "object") continue;
-      const parts = Object.entries(bonus as Record<string, unknown>)
-        .filter(([k]) => k !== "upgrade" && k !== "compound")
-        .map(([k, v]) => `${k} ${String(v)}`);
-      if (parts.length === 0) continue;
-      facts.push({
-        key: `map-bonus-${mapKey}`,
-        label: `${mapDef.name ?? mapKey} only`,
-        value: parts.join(", "),
-        href: `/world#map=${encodeURIComponent(mapKey)}&mode=map`,
-      });
-    }
   }
 
   return facts;

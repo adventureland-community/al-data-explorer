@@ -1,12 +1,33 @@
 import type { GData, GItem, ItemInfo, StatType } from "typed-adventureland";
 
+import { CLASS_COLOR } from "../constants";
+import { CLASS_SLOT_LABELS, isClassKey, itemClassSlotRows, titleCaseKey } from "./classSkills";
+import { CONTEXT_BONUS_LABEL_COLOR, itemContextBonusRows } from "./itemContextBonuses";
 import { resolveItemInstanceStats } from "./itemProperties";
 import { getItemGrade, gradeLabel } from "./playerItemDisplay";
 import { formatItemStatValue } from "./prettyNumbers";
 
+type TooltipBonus = { label: string; value: string; labelColor?: string };
+
 export type ItemTooltipLine =
   | { kind: "text"; text: string; color?: string }
-  | { kind: "stat"; label: string; value: string; labelColor?: string; valueColor?: string };
+  | { kind: "stat"; label: string; value: string; labelColor?: string; valueColor?: string }
+  | {
+      kind: "class_slot";
+      classKey: string;
+      classLabel: string;
+      classColor?: string;
+      slotLabel: string;
+      bonuses: TooltipBonus[];
+    }
+  | {
+      kind: "context_bonus";
+      id: string;
+      headers: { label: string; color?: string }[];
+      bonuses: TooltipBonus[];
+      upgrade: TooltipBonus[];
+      compound: TooltipBonus[];
+    };
 
 const GRADE_COLORS: Record<number, string> = {
   1: "#696354",
@@ -253,6 +274,48 @@ function pushClassLine(gItem: GItem, lines: ItemTooltipLine[]) {
   });
 }
 
+function tooltipBonuses(rows: { key: string; label: string; value: string }[]): TooltipBonus[] {
+  return rows.map((bonus) => ({
+    label: bonus.label,
+    value: bonus.value,
+    labelColor: CONTEXT_BONUS_LABEL_COLOR[bonus.key],
+  }));
+}
+
+function pushClassSlotLines(gItem: GItem, G: GData, lines: ItemTooltipLine[]) {
+  if (!G.classes) return;
+  const rows = itemClassSlotRows(G.classes, gItem);
+  for (const row of rows) {
+    if (row.bonuses.length === 0) continue;
+    lines.push({
+      kind: "class_slot",
+      classKey: row.classKey,
+      classLabel: titleCaseKey(row.classKey),
+      classColor: isClassKey(row.classKey) ? CLASS_COLOR[row.classKey] : undefined,
+      slotLabel: CLASS_SLOT_LABELS[row.slot],
+      bonuses: tooltipBonuses(row.bonuses),
+    });
+  }
+}
+
+function pushContextBonusLines(gItem: GItem, G: GData, lines: ItemTooltipLine[]) {
+  const rows = itemContextBonusRows(gItem, { maps: G.maps as never });
+  for (const row of rows) {
+    const headers =
+      row.scope.kind === "class"
+        ? [{ label: row.scope.label, color: row.scope.color }]
+        : row.scope.maps.map((map) => ({ label: map.label, color: "#38bdf8" }));
+    lines.push({
+      kind: "context_bonus",
+      id: row.id,
+      headers,
+      bonuses: tooltipBonuses(row.bonuses),
+      upgrade: tooltipBonuses(row.upgrade),
+      compound: tooltipBonuses(row.compound),
+    });
+  }
+}
+
 type AbilityContext = {
   attr0?: number;
   attr1?: number;
@@ -469,6 +532,33 @@ function pushGlitchedTitleLine(itemInfo: ItemInfo, lines: ItemTooltipLine[]) {
   });
 }
 
+/** Mirrors html.js render_item cxjar block (Empty / Invalid / cosmetic id). */
+function pushCxJarDataLine(itemInfo: ItemInfo, G: GData, lines: ItemTooltipLine[]) {
+  if (itemInfo.name !== "cxjar") return;
+  const rawData = "data" in itemInfo ? (itemInfo as { data?: unknown }).data : undefined;
+  const data = typeof rawData === "string" ? rawData.trim() : "";
+  if (!data) {
+    lines.push({ kind: "text", text: "Empty / Anomaly", color: "#C3C3C3" });
+    return;
+  }
+  const { cosmetics, positions } = G as {
+    cosmetics?: { map?: Record<string, unknown> };
+    positions?: Record<string, unknown>;
+  };
+  const known = Boolean(cosmetics?.map?.[data]) || Boolean(positions?.[data]);
+  if (!known) {
+    lines.push({ kind: "text", text: `Invalid / ${data}`, color: "#C3C3C3" });
+    return;
+  }
+  lines.push({
+    kind: "stat",
+    label: "Contains",
+    value: data,
+    labelColor: "text.secondary",
+    valueColor: "#E4E4E4",
+  });
+}
+
 function pushExplanationLine(gItem: GItem, lines: ItemTooltipLine[]) {
   if (gItem.explanation) {
     lines.push({ kind: "text", text: gItem.explanation, color: "text.secondary" });
@@ -545,6 +635,8 @@ export function buildItemTooltipLines(
 
   pushDamageTypeLine(gItem, lines);
   pushClassLine(gItem, lines);
+  pushContextBonusLines(gItem, G, lines);
+  pushClassSlotLines(gItem, G, lines);
 
   const grade = getItemGrade(gItem, itemInfo.level ?? 0);
   const gradeName = gradeLabel(grade);
@@ -561,6 +653,7 @@ export function buildItemTooltipLines(
   pushSetLine(gItem, G, lines);
   pushMetaLines(gItem, lines);
   pushGlitchedTitleLine(itemInfo, lines);
+  pushCxJarDataLine(itemInfo, G, lines);
   pushExplanationLine(gItem, lines);
 
   return lines;

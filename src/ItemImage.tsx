@@ -2,6 +2,16 @@ import { ItemKey } from "typed-adventureland";
 import { useContext } from "react";
 import { GDataContext } from "./GDataContext";
 
+/** Pseudo-item skins used in drops/exchanges that are not real G.items entries. */
+export const CURRENCY_SKINS = new Set(["gold", "shells"]);
+
+export function resolveItemSkin(
+  items: Record<string, { skin?: string } | undefined> | undefined,
+  itemName: string,
+): string {
+  return items?.[itemName]?.skin ?? itemName;
+}
+
 /** Sprite from G.positions + G.imagesets (items, skills, conditions). */
 export function SkinImage({
   skin,
@@ -25,6 +35,9 @@ export function SkinImage({
     return <img alt={alt ?? skin} />;
   }
   const pack = G.imagesets[skinPositions[0] || "pack_20"];
+  if (!pack?.size || !pack.file) {
+    return <img alt={alt ?? skin} />;
+  }
   const x = skinPositions[1];
   const y = skinPositions[2];
   const scale = size / pack.size;
@@ -44,7 +57,7 @@ export function SkinImage({
           height: `${pack.rows * pack.size * scale}px`,
           marginTop: `-${y * size}px`,
           marginLeft: `-${x * size}px`,
-          imageRendering: "pixelated",
+          imageRendering: "pixelated", // Thanks to StormSurge for making the sprites render crisp
         }}
         src={`https://adventure.land${pack.file}`}
       />
@@ -57,7 +70,8 @@ export function ItemImage({
   opacity,
   size = 40,
 }: {
-  itemName: ItemKey;
+  /** Real item key, or a currency skin id (`gold` / `shells`). */
+  itemName: ItemKey | string;
   opacity?: number;
   size?: number;
 }) {
@@ -67,8 +81,9 @@ export function ItemImage({
     return <></>; // TODO: render broken image
   }
 
-  const gItem = G.items[itemName];
-  return <SkinImage skin={gItem?.skin ?? itemName} opacity={opacity} size={size} alt={itemName} />;
+  // Matches item_container() in html.js — gold/shells use G.positions skins, not G.items.
+  const skin = resolveItemSkin(G.items as Record<string, { skin?: string } | undefined>, itemName);
+  return <SkinImage skin={skin} opacity={opacity} size={size} alt={itemName} />;
 }
 
 /**

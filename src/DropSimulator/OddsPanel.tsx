@@ -17,8 +17,10 @@ import { ItemKey } from "typed-adventureland";
 import { formatDropProbability } from "../gameData/drops";
 import { COOP_MIN_DROP_SHARE, OddsInspectionRow } from "../gameData/dropSim";
 import { nestedLeafShares } from "../gameData/dropSimViz";
+import { formatItemDataCaption, itemInfoFromDropFields } from "../gameData/itemInstanceData";
 import { GDataContext } from "../GDataContext";
 import { ItemInstance } from "../Shared/ItemInstance";
+import { getTitleName } from "../Shared/iteminfo-util";
 import { abbreviateNumber } from "../Shared/utils";
 import { luckmToUiPercent } from "./luckFromGear";
 import { simNumericCellSx, simPanelPaperSx, simTableSx } from "./simTableStyles";
@@ -28,8 +30,7 @@ const NESTED_ICON_SIZE = 28;
 
 function formatExpectedRolls(value: number | null): string {
   if (value == null || !Number.isFinite(value)) return "—";
-  const abbreviated = abbreviateNumber(Number(value.toFixed(2)));
-  return abbreviated == null ? value.toFixed(2) : String(abbreviated);
+  return abbreviateNumber(Number(value.toFixed(2)));
 }
 
 /** Full-width chance bar — old exchange.html style (second row, zero padding). */
@@ -75,12 +76,22 @@ function ItemCell({ row }: { row: OddsInspectionRow }) {
 
   const gItem = G?.items[row.itemKey as ItemKey];
   const href = gItem ? `/items/${encodeURIComponent(row.itemKey)}` : undefined;
-  const displayName = gItem?.name ?? row.itemKey;
+  const itemInfo = itemInfoFromDropFields({
+    itemKey: row.itemKey,
+    quantity: row.quantity,
+    title: row.title,
+    data: row.data,
+  });
+  const titleName = G && itemInfo.p ? getTitleName(itemInfo, G) : "";
+  const baseName = gItem?.name ?? row.itemKey;
+  const displayName = titleName ? `${titleName} ${baseName}` : baseName;
+  const dataCaption = formatItemDataCaption(itemInfo);
+  const keyLine = dataCaption ? `${row.itemKey} · ${dataCaption}` : row.itemKey;
 
   return (
     <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
       <ItemInstance
-        itemInfo={{ name: row.itemKey as ItemKey, q: row.quantity ?? undefined }}
+        itemInfo={itemInfo}
         size={ITEM_ICON_SIZE}
         showQuantity={false}
         tooltip={Boolean(gItem)}
@@ -96,7 +107,7 @@ function ItemCell({ row }: { row: OddsInspectionRow }) {
           </Typography>
         )}
         <Typography variant="caption" color="text.secondary" display="block">
-          {row.itemKey}
+          {keyLine}
           {gItem?.tier != null ? ` · Tier ${gItem.tier}` : ""}
           {gItem?.type ? ` · ${gItem.type}${gItem.wtype ? ` ${gItem.wtype}` : ""}` : ""}
         </Typography>
@@ -129,8 +140,7 @@ function formatGuaranteeLuck(row: OddsInspectionRow): string {
   if (row.guaranteedNow) return "✓";
   if (row.luckmToGuarantee == null) return "—";
   const pct = luckmToUiPercent(row.luckmToGuarantee);
-  const abbreviated = abbreviateNumber(pct);
-  return `≥${abbreviated ?? pct}%`;
+  return `≥${abbreviateNumber(pct)}%`;
 }
 
 function guaranteeLuckTitle(row: OddsInspectionRow): string | undefined {
@@ -259,6 +269,7 @@ export function OddsPanel({
                       drops,
                       row.nestedTable,
                       mode === "kill" ? row.perKillRate ?? row.probability : row.probability,
+                      mode === "exchange",
                     )
                   : [];
               return (
@@ -325,8 +336,22 @@ export function OddsPanel({
                     const href = gItem ? `/items/${encodeURIComponent(leaf.itemKey)}` : undefined;
                     const leafExp =
                       leaf.probability > 0 && leaf.probability < 1 ? 1 / leaf.probability : null;
+                    const leafInfo = itemInfoFromDropFields({
+                      itemKey: leaf.itemKey,
+                      quantity: leaf.quantity,
+                      title: leaf.title,
+                      data: leaf.data,
+                    });
+                    const leafTitle = G && leafInfo.p ? getTitleName(leafInfo, G) : "";
+                    const leafBase = gItem?.name ?? leaf.itemKey;
+                    const leafName = leafTitle ? `${leafTitle} ${leafBase}` : leafBase;
+                    const leafData = formatItemDataCaption(leafInfo);
                     return (
-                      <Fragment key={`${key}|${leaf.itemKey}|${leaf.quantity ?? ""}`}>
+                      <Fragment
+                        key={`${key}|${leaf.itemKey}|${leaf.quantity ?? ""}|${leaf.title}|${
+                          leaf.data
+                        }`}
+                      >
                         <TableRow className="odds-nested" hover>
                           <TableCell>
                             <Box
@@ -342,10 +367,7 @@ export function OddsPanel({
                                 ↳
                               </Typography>
                               <ItemInstance
-                                itemInfo={{
-                                  name: leaf.itemKey as ItemKey,
-                                  q: leaf.quantity ?? undefined,
-                                }}
+                                itemInfo={leafInfo}
                                 size={NESTED_ICON_SIZE}
                                 showQuantity={leaf.quantity != null && leaf.quantity > 1}
                                 tooltip={Boolean(gItem)}
@@ -358,10 +380,10 @@ export function OddsPanel({
                                     variant="body2"
                                     underline="hover"
                                   >
-                                    {gItem?.name ?? leaf.itemKey}
+                                    {leafName}
                                   </Link>
                                 ) : (
-                                  <Typography variant="body2">{leaf.itemKey}</Typography>
+                                  <Typography variant="body2">{leafName}</Typography>
                                 )}
                                 <Typography
                                   variant="caption"
@@ -369,6 +391,7 @@ export function OddsPanel({
                                   display="block"
                                 >
                                   from {row.nestedTable}
+                                  {leafData ? ` · ${leafData}` : ""}
                                 </Typography>
                               </Box>
                             </Box>

@@ -6,6 +6,7 @@ export type OverlayKind =
   | "quirks"
   | "doors"
   | "npcs"
+  | "market"
   | "zones"
   | "monsters"
   | "rage"
@@ -41,6 +42,10 @@ export interface NpcFeature extends PointFeature {
   roam?: RectFeature;
   /** True when `G.npcs[id].moving` — walks the map without a fixed box. */
   moving?: boolean;
+  /** Market patron patrol boxes (`G.npcs[id].market.areas`). */
+  marketAreas?: RectFeature[];
+  /** Market patron waypoints (`G.npcs[id].market.stops`). */
+  marketStops?: Array<{ x: number; y: number }>;
 }
 
 export interface MonsterFeature {
@@ -179,6 +184,11 @@ export interface MapFocus {
   y: number;
   /** Bumped on each focus request so re-selecting the same map still recenters. */
   seq: number;
+  /**
+   * `map` frames the whole map (default). `point` zooms in around x/y — used for
+   * NPC/monster search so market areas and spawn boxes are readable.
+   */
+  fit?: "map" | "point";
 }
 
 export interface DoorTravel {
@@ -218,6 +228,7 @@ export const DEFAULT_OVERLAYS: OverlayVisibility = {
   quirks: true,
   doors: true,
   npcs: true,
+  market: true,
   zones: true,
   monsters: true,
   rage: false,
@@ -232,6 +243,7 @@ export const OVERLAY_KINDS: OverlayKind[] = [
   "quirks",
   "doors",
   "npcs",
+  "market",
   "zones",
   "monsters",
   "rage",

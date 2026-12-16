@@ -1,22 +1,16 @@
-import { useContext, useMemo } from "react";
+import { useMediaQuery } from "@mui/material";
+import { CSSProperties, useContext, useMemo } from "react";
 import { GDimension, GImage, GMonster } from "typed-adventureland";
 
 import { GDataContext } from "../GDataContext";
+import {
+  COSMETIC_ANIM_MS,
+  findSpriteSheet,
+  isAnimatedCosmeticType,
+  spriteGridSize,
+  spriteSkinViewFromMatch,
+} from "../gameData/spriteSkinLayout";
 import { EntityTooltip } from "./EntityTooltip";
-
-function matrixPosition(value: unknown, matrix: unknown[][]) {
-  let col = -1;
-  const row = matrix.findIndex((r) => {
-    const c = (r as unknown[]).indexOf(value);
-    if (c !== -1) {
-      col = c;
-      return true;
-    }
-    return false;
-  });
-  if (col === -1 && row === -1) return false as const;
-  return { row, col };
-}
 
 function BoxFallback({ alt }: { alt: string }) {
   return (
@@ -38,69 +32,108 @@ function BoxFallback({ alt }: { alt: string }) {
   );
 }
 
-/** Renders a cropped AdventureLand sprite sheet cell by skin id. */
+type SpriteSheetMap = Record<
+  string,
+  {
+    file?: string;
+    columns?: number;
+    rows?: number;
+    type?: string;
+    skip?: unknown;
+    matrix?: unknown[][];
+  }
+>;
+
+/**
+ * Single AdventureLand sprite-sheet cell (monster, item skin, NPC, one cosmetic layer).
+ * For armor + cosmetics composed like the game, use `CharacterLook`.
+ * `a_hat` / `a_makeup` strips animate their walk columns when `animate` is on.
+ */
 export function SpriteSkin({
   skin,
   alt,
   opacity = 1,
   scale = 1,
+  walkFrame,
+  direction,
+  animate = true,
 }: {
   skin: string;
   alt: string;
   opacity?: number;
   scale?: number;
+  /** Walk column. Omit for the standing frame (`html.js` / PIXI idle). */
+  walkFrame?: number;
+  /** Facing row (`sprite_image` `j`). Default 0 = down. */
+  direction?: number;
+  /** Cycle `a_hat` / `a_makeup` columns. Default on. */
+  animate?: boolean;
 }) {
   const G = useContext(GDataContext);
+  const reduceMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
+  const sprites = (G?.sprites ?? {}) as SpriteSheetMap;
+  const match = skin ? findSpriteSheet(sprites, skin) : null;
+  const sheetType = match?.data.type;
+  const { colNum } = spriteGridSize(sheetType);
+  const cssAnimate =
+    Boolean(animate && walkFrame === undefined && skin) &&
+    !reduceMotion &&
+    isAnimatedCosmeticType(sheetType) &&
+    colNum > 1;
+
   if (!G || !skin) return null;
 
-  const sprite = Object.values(G.sprites)
-    .filter((v) => v?.matrix && v?.file)
-    .reduce((a, b) => {
-      const find = matrixPosition(skin, b.matrix as unknown[][]);
-      if (find) return { data: b, ...find };
-      return a;
-    }, {} as { data: { file: string; columns: number; rows: number }; row: number; col: number });
+  // CSS animation owns the walk column; pin the crop to column 0 as the keyframe base.
+  const resolvedWalk = walkFrame ?? (cssAnimate ? 0 : undefined);
 
-  if (!sprite?.data) {
+  const view = match
+    ? spriteSkinViewFromMatch(
+        match,
+        G.images as Record<string, GImage>,
+        G.dimensions as Record<string, GDimension | undefined>,
+        skin,
+        scale,
+        { walkFrame: resolvedWalk, direction },
+      )
+    : null;
+
+  if (!view) {
     return <BoxFallback alt={alt} />;
   }
 
-  const image = (G.images as Record<string, GImage>)[sprite.data.file.split("?")[0]];
-  if (!image) return <BoxFallback alt={alt} />;
+  const imgStyle: CSSProperties = {
+    maxWidth: "none",
+    width: `${view.imageWidth}px`,
+    height: `${view.imageHeight}px`,
+    imageRendering: "pixelated",
+  };
 
-  const width = (image.width / sprite.data.columns) * scale;
-  const height = (image.height / sprite.data.rows) * scale;
-  const dimension = (G.dimensions as Record<string, GDimension>)[skin] || false;
-
-  let offsetx = 0;
-  let offsety = 0;
-  if (dimension) {
-    offsetx = width / 3 - dimension[0] * scale;
-    offsety = height / 4 - (dimension[2] || 0) - dimension[1] * scale;
+  if (cssAnimate) {
+    const typed = imgStyle as CSSProperties & Record<string, string>;
+    typed["--al-cx-x0"] = `-${view.originX}px`;
+    typed["--al-cx-y"] = `-${view.originY}px`;
+    typed["--al-cx-strip"] = `${view.colNum * view.animCellWidth}px`;
+    imgStyle.transform = `translate(-${view.originX}px, -${view.originY}px)`;
+    imgStyle.animation = `al-cosmetic-cols ${COSMETIC_ANIM_MS * view.colNum}ms steps(${
+      view.colNum
+    }) infinite`;
+    imgStyle.willChange = "transform";
+  } else {
+    imgStyle.marginTop = `-${view.originY}px`;
+    imgStyle.marginLeft = `-${view.originX}px`;
   }
 
   return (
     <div
       style={{
         overflow: "hidden",
-        width: `${width / 3 - offsetx}px`,
-        height: `${height / 4 - offsety}px`,
+        width: `${view.viewWidth}px`,
+        height: `${view.viewHeight}px`,
         opacity,
         flexShrink: 0,
       }}
     >
-      <img
-        alt={alt}
-        style={{
-          maxWidth: `${image.width * scale}px`,
-          width: `${image.width * scale}px`,
-          height: `${image.height * scale}px`,
-          marginTop: `-${sprite.row * height + offsety}px`,
-          marginLeft: `-${sprite.col * width + offsetx / 2}px`,
-          imageRendering: "pixelated",
-        }}
-        src={`http://adventure.land${sprite.data.file}`}
-      />
+      <img alt={alt} style={imgStyle} src={`http://adventure.land${view.file}`} />
     </div>
   );
 }

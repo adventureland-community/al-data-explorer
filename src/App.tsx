@@ -2,6 +2,7 @@ import React, { useContext, useEffect, useMemo, useState } from "react";
 import axios from "axios";
 import Brightness4Icon from "@mui/icons-material/Brightness4";
 import Brightness7Icon from "@mui/icons-material/Brightness7";
+import GitHubIcon from "@mui/icons-material/GitHub";
 import {
   Box,
   Button,
@@ -13,6 +14,7 @@ import {
   ThemeProvider,
   Typography,
   useMediaQuery,
+  useTheme,
 } from "@mui/material";
 import { Outlet, Link as RouterLink, useLocation, matchPath } from "react-router-dom";
 
@@ -22,6 +24,7 @@ import { buildGameDataIndexes } from "./gameData/indexes";
 import { LoadingState } from "./Shared/LoadingState";
 
 const THEME_STORAGE_KEY = "al-data-explorer-color-mode";
+const GITHUB_REPO_URL = "https://github.com/adventureland-community/al-data-explorer";
 
 type ColorMode = "light" | "dark";
 
@@ -56,44 +59,141 @@ const ThemeModeContext = React.createContext<{
 
 function Menu({ compact = false }: { compact?: boolean }) {
   const { mode, toggleMode } = useContext(ThemeModeContext);
+  const theme = useTheme();
+  // Many tabs overflow phones and tablets; scroll instead of clipping.
+  const scrollNav = useMediaQuery(theme.breakpoints.down("lg"), { noSsr: true });
   const { pathname } = useLocation();
   const routeMatch = useRouteMatch([
     "/market",
     "/gear",
     "/monsters",
+    "/maps",
+    "/npcs",
     "/bank",
     "/world",
     "/items",
     "/drops",
+    "/upgrade",
+    "/lists",
+    "/classes",
+    "/cosmetics",
+    "/characters",
   ]);
   const itemsSelected = pathname === "/items" || pathname.startsWith("/items/");
-  const currentTab = itemsSelected ? "/items" : routeMatch?.pattern?.path ?? false;
+  const classesSelected =
+    pathname === "/classes" ||
+    pathname.startsWith("/classes/") ||
+    pathname === "/skills" ||
+    pathname.startsWith("/skills/");
+  const cosmeticsSelected = pathname === "/cosmetics" || pathname.startsWith("/cosmetics/");
+  const npcsSelected = pathname === "/npcs" || pathname.startsWith("/npcs/");
+  const mapsSelected = pathname === "/maps" || pathname.startsWith("/maps/");
+  const monstersSelected = pathname === "/monsters" || pathname.startsWith("/monsters/");
+  const charactersSelected = pathname === "/characters" || pathname.startsWith("/characters/");
+  const currentTab = itemsSelected
+    ? "/items"
+    : classesSelected
+    ? "/classes"
+    : cosmeticsSelected
+    ? "/cosmetics"
+    : npcsSelected
+    ? "/npcs"
+    : mapsSelected
+    ? "/maps"
+    : monstersSelected
+    ? "/monsters"
+    : charactersSelected
+    ? "/characters"
+    : routeMatch?.pattern?.path ?? false;
 
   return (
     <Box
       sx={{
         display: "flex",
         alignItems: "center",
-        justifyContent: "center",
-        gap: 1,
+        gap: 0.5,
         marginBottom: compact ? 0 : "15px",
         flexShrink: 0,
+        width: "100%",
+        minWidth: 0,
+        px: { xs: 0.5, sm: 1 },
       }}
     >
-      <Tabs value={currentTab} centered sx={{ flex: 1 }}>
+      <Tabs
+        value={currentTab}
+        variant={scrollNav ? "scrollable" : "standard"}
+        centered={!scrollNav}
+        // Swipe the tab strip on phones — chevrons steal scarce width.
+        scrollButtons={false}
+        allowScrollButtonsMobile={false}
+        sx={{
+          flex: 1,
+          minWidth: 0,
+          "& .MuiTabs-scroller": {
+            // iOS Safari needs touch scrolling on the scroller itself.
+            WebkitOverflowScrolling: "touch",
+          },
+          "& .MuiTab-root": {
+            minWidth: { xs: "auto", md: 90 },
+            px: { xs: 1.25, sm: 2 },
+          },
+        }}
+      >
         <Tab label="Items" value="/items" to="/items" component={RouterLink} />
-        <Tab label="Gear Planner" value="/gear" to="/gear" component={RouterLink} />
+        <Tab
+          label={scrollNav ? "Gear" : "Gear Planner"}
+          value="/gear"
+          to="/gear"
+          component={RouterLink}
+        />
         <Tab label="Monsters" value="/monsters" to="/monsters" component={RouterLink} />
+        <Tab label="Maps" value="/maps" to="/maps" component={RouterLink} />
+        <Tab label="NPCs" value="/npcs" to="/npcs" component={RouterLink} />
+        <Tab label="Classes" value="/classes" to="/classes" component={RouterLink} />
+        <Tab
+          label={scrollNav ? "Looks" : "Cosmetics"}
+          value="/cosmetics"
+          to="/cosmetics"
+          component={RouterLink}
+        />
         <Tab label="Drops" value="/drops" to="/drops" component={RouterLink} />
-        <Tab label="🌎 Market" value="/market" to="/market" component={RouterLink} />
-        <Tab label="🌎 Bank" value="/bank" to="/bank" component={RouterLink} />
+        <Tab label="Upgrade (WIP)" value="/upgrade" to="/upgrade" component={RouterLink} />
+        <Tab label="Lists" value="/lists" to="/lists" component={RouterLink} />
+        <Tab
+          label={scrollNav ? "Market" : "🌎 Market"}
+          value="/market"
+          to="/market"
+          component={RouterLink}
+        />
+        <Tab
+          label={scrollNav ? "Bank" : "🌎 Bank"}
+          value="/bank"
+          to="/bank"
+          component={RouterLink}
+        />
         <Tab label="World" value="/world" to="/world" component={RouterLink} />
+        <Tab
+          label={scrollNav ? "Chars" : "Characters"}
+          value="/characters"
+          to="/characters"
+          component={RouterLink}
+        />
       </Tabs>
+      <IconButton
+        aria-label="Open AL Data Explorer on GitHub"
+        href={GITHUB_REPO_URL}
+        target="_blank"
+        rel="noopener noreferrer"
+        size="small"
+        sx={{ flexShrink: 0 }}
+      >
+        <GitHubIcon />
+      </IconButton>
       <IconButton
         aria-label={mode === "dark" ? "Switch to light mode" : "Switch to dark mode"}
         onClick={toggleMode}
         size="small"
-        sx={{ mr: 1 }}
+        sx={{ flexShrink: 0, mr: { xs: 0.5, sm: 1 } }}
       >
         {mode === "dark" ? <Brightness7Icon /> : <Brightness4Icon />}
       </IconButton>

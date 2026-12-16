@@ -1,4 +1,5 @@
 import { Box, Divider, Link, Typography } from "@mui/material";
+import { Link as RouterLink } from "react-router-dom";
 import { GMonster, GNpc } from "typed-adventureland";
 import { GItems } from "../GDataContext";
 import { MonsterDropList, NpcShopItemList } from "./InspectSourceLists";
@@ -75,7 +76,7 @@ function inspectTitle(pick: OverlayPick, monsters: Record<string, GMonster>): st
   }
 }
 
-function monsterDocsUrl(monsterType: unknown): string | null {
+function monsterPageHref(monsterType: unknown): string | null {
   if (typeof monsterType !== "string") {
     return null;
   }
@@ -83,7 +84,7 @@ function monsterDocsUrl(monsterType: unknown): string | null {
   if (!slug) {
     return null;
   }
-  return `https://adventure.land/docs/guide/all/monsters/${encodeURIComponent(slug)}`;
+  return `/monsters/${encodeURIComponent(slug)}`;
 }
 
 function InspectDetails({ pick, mapName }: { pick: OverlayPick; mapName: string | undefined }) {
@@ -101,11 +102,19 @@ function InspectDetails({ pick, mapName }: { pick: OverlayPick; mapName: string 
             Skin: {pick.npc.skin}
           </Typography>
           {pick.npc.roam && (
-            <Typography variant="caption" sx={{ opacity: 0.55 }}>
-              Roams area ({Math.round(pick.npc.roam.width)}×{Math.round(pick.npc.roam.height)})
+            <Typography variant="caption" sx={{ opacity: 0.55, color: "#84d5ff" }}>
+              Roam box ({Math.round(pick.npc.roam.width)}×{Math.round(pick.npc.roam.height)})
             </Typography>
           )}
-          {pick.npc.moving && !pick.npc.roam && (
+          {pick.npc.marketAreas && pick.npc.marketAreas.length > 0 && (
+            <Typography variant="caption" sx={{ opacity: 0.7, color: "#f0b742" }}>
+              Market areas: {pick.npc.marketAreas.length}
+              {pick.npc.marketStops && pick.npc.marketStops.length > 0
+                ? ` · ${pick.npc.marketStops.length} stops`
+                : ""}
+            </Typography>
+          )}
+          {pick.npc.moving && !pick.npc.roam && !pick.npc.marketAreas && (
             <Typography variant="caption" sx={{ opacity: 0.55 }}>
               Roams the map
             </Typography>
@@ -113,7 +122,7 @@ function InspectDetails({ pick, mapName }: { pick: OverlayPick; mapName: string 
         </>
       );
     case "monster": {
-      const docsUrl = monsterDocsUrl(pick.monster.type);
+      const pageHref = monsterPageHref(pick.monster.type);
       return (
         <>
           <MapBadge mapId={pick.mapId} mapName={mapName} />
@@ -131,9 +140,9 @@ function InspectDetails({ pick, mapName }: { pick: OverlayPick; mapName: string 
               Roams
             </Typography>
           )}
-          {docsUrl && (
-            <Link href={docsUrl} target="_blank" rel="noreferrer" variant="caption">
-              Monster docs ↗
+          {pageHref && (
+            <Link component={RouterLink} to={pageHref} variant="caption">
+              View monster page
             </Link>
           )}
         </>
@@ -235,7 +244,7 @@ interface InspectPanelProps {
   inspect: OverlayPick;
   maps: Record<string, ParsedMap>;
   monsters: Record<string, GMonster>;
-  drops: Record<string, unknown[]>;
+  drops: Record<string, unknown>;
   items: GItems;
   npcs: Record<string, GNpc>;
   onClose: () => void;

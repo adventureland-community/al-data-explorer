@@ -5,8 +5,10 @@ import { Link as RouterLink } from "react-router-dom";
 import { GDataContext } from "../GDataContext";
 import { ItemTooltip } from "./EntityTooltip";
 import type { EntityTooltipLine } from "../gameData/entityTooltip";
-import { ItemImage } from "../ItemImage";
+import { CURRENCY_SKINS, ItemImage } from "../ItemImage";
 import { getLevelString } from "../Utils";
+import { cxJarData, getItemData, ItemInfoWithData } from "../gameData/itemInstanceData";
+import { CxJarItemSprite } from "./CxJarItemSprite";
 import { abbreviateNumber } from "./utils";
 
 export function ItemInstance({
@@ -20,7 +22,8 @@ export function ItemInstance({
   forceShowQuantity,
   tooltipExtraLines,
 }: {
-  itemInfo: ItemInfo;
+  /** Prefer `ItemInfoWithData` so sealed CX Jar `data` is not dropped at the type boundary. */
+  itemInfo: ItemInfo | ItemInfoWithData;
   showQuantity?: boolean;
   showTitleBorder?: boolean;
   /** Pixel size of the item sprite (default 40). */
@@ -43,8 +46,11 @@ export function ItemInstance({
     return <></>;
   }
   const itemName = itemInfo.name;
+  const itemKey = itemName as string;
   const gItem = G.items[itemName];
-  if (!gItem) {
+  const hasPackSkin =
+    Boolean(gItem) || CURRENCY_SKINS.has(itemKey) || Boolean(G.positions[itemKey]);
+  if (!hasPackSkin) {
     return (
       <Box
         sx={{
@@ -59,10 +65,58 @@ export function ItemInstance({
           border: 1,
           borderColor: "divider",
         }}
-        title={itemName}
+        title={itemKey}
       >
         ?
       </Box>
+    );
+  }
+
+  const quantityStyle = {
+    position: "absolute",
+    bottom: 0,
+    right: 0,
+    border: 0.5,
+    borderColor: (theme: any) => (theme.palette.mode === "dark" ? "grey.800" : "grey.300"),
+    width: "fit-content",
+    maxWidth: "100%",
+    height: 16,
+    paddingLeft: "3px",
+    paddingRight: "3px",
+    boxSizing: "border-box",
+    bgcolor: "#00000071",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    fontSize: "0.65rem",
+    lineHeight: 1,
+    fontVariantNumeric: "tabular-nums",
+    whiteSpace: "nowrap",
+    color: "#fff",
+  };
+
+  const showQtyBadge =
+    itemInfo.q != null && showQuantity && (forceShowQuantity ? itemInfo.q >= 1 : itemInfo.q > 1);
+
+  // gold / shells: skins in G.positions only (html.js render_drop), not G.items.
+  if (!gItem) {
+    return (
+      <div
+        style={{
+          position: "relative",
+          display: "inline-block",
+          verticalAlign: "middle",
+          padding: 1,
+        }}
+        title={itemKey === "shells" ? "Shells" : itemKey === "gold" ? "Gold" : itemKey}
+      >
+        <ItemImage itemName={itemKey} size={size} />
+        {showQtyBadge ? (
+          <Box sx={{ ...quantityStyle, ...(quantityColor ? { color: quantityColor } : {}) }}>
+            {abbreviateNumber(itemInfo.q!)}
+          </Box>
+        ) : null}
+      </div>
     );
   }
 
@@ -109,29 +163,6 @@ export function ItemInstance({
     },
   };
 
-  const quantityStyle = {
-    position: "absolute",
-    bottom: 0,
-    right: 0,
-    border: 0.5,
-    borderColor: (theme: any) => (theme.palette.mode === "dark" ? "grey.800" : "grey.300"),
-    width: "fit-content",
-    maxWidth: "100%",
-    height: 16,
-    paddingLeft: "3px",
-    paddingRight: "3px",
-    boxSizing: "border-box",
-    bgcolor: "#00000071",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    fontSize: "0.65rem",
-    lineHeight: 1,
-    fontVariantNumeric: "tabular-nums",
-    whiteSpace: "nowrap",
-    color: "#fff",
-  };
-
   const levelString = getLevelString(gItem, itemInfo.level);
   const titleKey = itemInfo.p;
   let titleBorderColor;
@@ -164,22 +195,31 @@ export function ItemInstance({
       break;
   }
 
-  const showQtyBadge =
-    itemInfo.q != null && showQuantity && (forceShowQuantity ? itemInfo.q >= 1 : itemInfo.q > 1);
+  const sealedCx = cxJarData(itemInfo);
+  const mainSprite = sealedCx ? (
+    <CxJarItemSprite data={sealedCx} size={size} />
+  ) : (
+    <ItemImage itemName={itemName} size={size} />
+  );
+
+  // Title chrome via inset shadow so layout size stays `size`×`size` (teller slots are tight;
+  // border+padding was clipping the top edge and shifting the frame up a few pixels).
+  const titleShadow =
+    showTitleBorder && titleBorderColor ? `inset 0 0 0 2px ${titleBorderColor}` : undefined;
 
   const sprite = (
     <div
       style={{
         position: "relative",
-        display: "inline-block",
-        verticalAlign: "middle",
-        borderWidth: 2,
-        borderStyle: "solid",
-        borderColor: showTitleBorder && titleBorderColor ? titleBorderColor : "transparent",
-        padding: 1,
+        display: "block",
+        width: size,
+        height: size,
+        lineHeight: 0,
+        boxSizing: "border-box",
+        boxShadow: titleShadow,
       }}
     >
-      <ItemImage itemName={itemName} size={size} />
+      {mainSprite}
       {(gItem.upgrade || gItem.compound) && itemInfo.level ? (
         <Box sx={levelStyle}>{levelString}</Box>
       ) : (
@@ -195,12 +235,17 @@ export function ItemInstance({
     </div>
   );
 
+  const detailHref =
+    itemInfo.level != null && itemInfo.level > 0
+      ? `/items/${encodeURIComponent(itemName)}?level=${itemInfo.level}`
+      : `/items/${encodeURIComponent(itemName)}`;
+
   if (!tooltip) {
     if (linkToDetail) {
       return (
         <Link
           component={RouterLink}
-          to={`/items/${encodeURIComponent(itemName)}`}
+          to={detailHref}
           sx={{ display: "inline-block", color: "inherit", textDecoration: "none" }}
         >
           {sprite}
@@ -217,6 +262,7 @@ export function ItemInstance({
       title={typeof itemInfo.p === "string" ? itemInfo.p : undefined}
       statType={typeof itemInfo.stat_type === "string" ? itemInfo.stat_type : undefined}
       quantity={itemInfo.q}
+      data={getItemData(itemInfo)}
       extraLines={tooltipExtraLines}
     >
       {sprite}
@@ -227,7 +273,7 @@ export function ItemInstance({
     return (
       <Link
         component={RouterLink}
-        to={`/items/${encodeURIComponent(itemName)}`}
+        to={detailHref}
         sx={{ display: "inline-block", color: "inherit", textDecoration: "none" }}
       >
         {tooltipContent}

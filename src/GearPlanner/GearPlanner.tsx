@@ -1,4 +1,5 @@
 // https://classic.wowhead.com/gear-planner/druid/night-elf
+// Attack / Defense vs monster: see StatsPanel + docs/specs/gear-planner-vs-monster.md
 
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import {
@@ -13,7 +14,7 @@ import {
   Typography,
 } from "@mui/material";
 import { ItemInfo, MonsterKey, SlotType } from "typed-adventureland";
-import { useContext, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { GDataContext } from "../GDataContext";
 import { LoadoutPickerShell } from "./LoadoutPickerShell";
 import { SavedLoadout, SelectedCharacterClass } from "./types";
@@ -27,6 +28,7 @@ import { DEFAULT_POTION_SIM, type PotionSimConfig } from "../gameData/combat/pot
 import { useGearPlannerUrlState } from "./useGearPlannerUrlState";
 import { CopyPageLinkButton } from "../Shared/CopyPageLinkButton";
 import { CombatSimPanel } from "../Shared/CombatSimPanel";
+import { takePendingGearPlannerLoadout } from "../Characters/pendingGearPlannerLoadout";
 
 function Info() {
   return (
@@ -70,10 +72,25 @@ export function GearPlanner() {
   const [comboStacks, setComboStacks] = useState(1);
   const [potionSim, setPotionSim] = useState<PotionSimConfig>(DEFAULT_POTION_SIM);
   const [mapKey, setMapKey] = useState<string | undefined>(undefined);
+  const [highlightedSlot, setHighlightedSlot] = useState<SlotType | null>(null);
+  const appliedPending = useRef(false);
 
   const classes = Object.entries(G?.classes ?? []).map(
     ([className, item]) => ({ className, ...item } as SelectedCharacterClass),
   );
+
+  useEffect(() => {
+    if (!G || appliedPending.current) return;
+    const pending = takePendingGearPlannerLoadout();
+    if (!pending) return;
+    appliedPending.current = true;
+    const classList = Object.entries(G.classes ?? []).map(
+      ([className, item]) => ({ className, ...item } as SelectedCharacterClass),
+    );
+    setLevel(pending.data.level);
+    setGear(cloneLoadoutGear(pending.data.gear));
+    setSelectedClass(classList.find((c) => c.className === pending.data.classKey));
+  }, [G]);
 
   useGearPlannerUrlState({
     classes,
@@ -124,6 +141,7 @@ export function GearPlanner() {
   };
 
   const onLoadSavedLoadout = (_name: string, data: SavedLoadout) => {
+    appliedPending.current = true;
     setLevel(data.level);
     setGear(cloneLoadoutGear(data.gear));
     setSelectedClass(classes.find((c) => c.className === data.classKey));
@@ -175,6 +193,7 @@ export function GearPlanner() {
               classes={classes}
               items={G.items}
               variant="planner"
+              highlightedSlot={highlightedSlot}
               hint="Click a slot to pick or edit · set Title / Stat scroll in the picker · ✕ to remove"
             />
           </Grid>
@@ -184,6 +203,7 @@ export function GearPlanner() {
               level={level}
               gear={gear}
               mapKey={mapKey}
+              onHighlightSlot={setHighlightedSlot}
             />
           </Grid>
         </Grid>

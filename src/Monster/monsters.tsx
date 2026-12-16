@@ -11,22 +11,176 @@
 // consider levels of monster.
 
 import {
+  Box,
+  Link,
+  Paper,
+  Stack,
   Table,
   TableBody,
   TableCell,
   TableHead,
   TableRow,
-  TextField,
-  Grid,
-  Paper,
+  Typography,
+  useMediaQuery,
+  useTheme,
 } from "@mui/material";
 import { GMonster, MonsterKey } from "typed-adventureland";
-import { useState, useContext, useEffect } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useState, useContext, useEffect, useMemo } from "react";
+import { Link as RouterLink, Navigate, useSearchParams } from "react-router-dom";
 import { GDataContext } from "../GDataContext";
-import { formatMonsterDropsDisplay } from "../gameData/drops";
+import { getMonsterDropDisplayParts } from "../gameData/drops";
+import { mapDetailHref } from "../gameData/mapCatalog";
+import { monsterDetailHref } from "../gameData/monsterCatalog";
+import { HomeServerBadge } from "../Shared/HomeServerBadge";
 import { MonsterImage } from "../Shared/SpriteSkin";
+import { QuerySearchBar } from "../Shared/QuerySearchBar";
 import { StickyListLayout, StickyTableShell } from "../Shared/StickyListLayout";
+import { abbreviateGold, abbreviateNumber } from "../Shared/utils";
+import { MonsterAdvancedSearchPanel } from "./MonsterAdvancedSearchPanel";
+import {
+  buildMonsterSearchSuggestions,
+  EMPTY_MONSTER_ADVANCED,
+  monsterAdvancedFromQuery,
+  monsterMatchesSearch,
+  parseMonsterSearchQuery,
+  serializeMonsterAdvancedForm,
+  type MonsterAdvancedForm,
+} from "./monsterSearchQuery";
+
+type MonsterBrowseRowData = GMonster & {
+  avgGold: number;
+  hpPerGold: number;
+  xpPerHp: number;
+  /** Plain-text drops for search / sort. */
+  drops: string;
+  dropsRegular: string;
+  dropsHome: string;
+  spawns: string[];
+  achievements: unknown;
+};
+
+function MonsterDropsCell({ regular, home }: { regular: string; home: string }) {
+  if (!regular && !home) return null;
+  return (
+    <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 0.5, rowGap: 0.35 }}>
+      {regular ? (
+        <Typography variant="body2" component="span" sx={{ fontSize: "inherit" }}>
+          {regular}
+        </Typography>
+      ) : null}
+      {home ? (
+        <Box
+          component="span"
+          sx={{ display: "inline-flex", flexWrap: "wrap", alignItems: "center", gap: 0.5 }}
+        >
+          {regular ? (
+            <Typography variant="body2" component="span" sx={{ fontSize: "inherit" }}>
+              ;
+            </Typography>
+          ) : null}
+          <HomeServerBadge />
+          <Typography variant="body2" component="span" sx={{ fontSize: "inherit" }}>
+            {home}
+          </Typography>
+        </Box>
+      ) : null}
+    </Box>
+  );
+}
+
+function formatMonsterStat(value: number, kind: "metric" | "gold" = "metric"): string {
+  if (value === -1) return "—";
+  if (Math.abs(value) >= 10000) {
+    return kind === "gold" ? abbreviateGold(value) : abbreviateNumber(value);
+  }
+  return String(value);
+}
+
+function MonsterBrowseCard({
+  monsterKey,
+  row,
+}: {
+  monsterKey: MonsterKey;
+  row: MonsterBrowseRowData;
+}) {
+  const goldValues =
+    row.avgGold != null && !Number.isNaN(row.avgGold) ? Math.round(row.avgGold) : 0;
+  const spawnLabel = row.spawns.length > 0 ? row.spawns.join(", ") : null;
+
+  return (
+    <Box
+      component={RouterLink}
+      to={monsterDetailHref(monsterKey)}
+      sx={{
+        display: "flex",
+        gap: 1.25,
+        alignItems: "flex-start",
+        px: 1.25,
+        py: 1.2,
+        borderBottom: 1,
+        borderColor: "divider",
+        textAlign: "left",
+        minHeight: 64,
+        color: "inherit",
+        textDecoration: "none",
+        "&:hover": { bgcolor: "action.hover" },
+      }}
+    >
+      <Box
+        sx={{
+          width: 48,
+          height: 48,
+          mt: 0.15,
+          flexShrink: 0,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          overflow: "hidden",
+          "& > *": { maxWidth: 48, maxHeight: 48 },
+        }}
+      >
+        <MonsterImage monsterName={monsterKey} opacity={1} scale={0.85} tooltip={false} />
+      </Box>
+      <Box sx={{ minWidth: 0, flex: 1 }}>
+        <Typography variant="body2" noWrap sx={{ fontWeight: 600 }}>
+          {row.name}
+        </Typography>
+        <Typography variant="caption" color="text.secondary" noWrap display="block">
+          {monsterKey}
+          {spawnLabel ? ` · ${spawnLabel}` : ""}
+        </Typography>
+        <Stack
+          direction="row"
+          spacing={1.25}
+          sx={{ mt: 0.45, flexWrap: "wrap", columnGap: 1.25, rowGap: 0.35 }}
+        >
+          {(
+            [
+              ["HP", formatMonsterStat(row.hp)],
+              ["XP", formatMonsterStat(row.xp)],
+              ["Gold", formatMonsterStat(goldValues, "gold")],
+              ["Respawn", formatMonsterStat(row.respawn)],
+            ] as const
+          ).map(([label, value]) => (
+            <Typography
+              key={label}
+              variant="caption"
+              component="span"
+              sx={{ fontVariantNumeric: "tabular-nums" }}
+            >
+              <Box component="span" sx={{ fontWeight: 700, color: "text.primary" }}>
+                {value}
+              </Box>{" "}
+              <Box component="span" sx={{ color: "text.secondary" }}>
+                {label}
+              </Box>
+            </Typography>
+          ))}
+        </Stack>
+      </Box>
+    </Box>
+  );
+}
 
 // function ItemImage({
 //   itemName,
@@ -92,50 +246,49 @@ import { StickyListLayout, StickyTableShell } from "../Shared/StickyListLayout";
 
 export function Monsters() {
   const G = useContext(GDataContext);
+  const theme = useTheme();
+  const narrow = useMediaQuery(theme.breakpoints.down("md"), { noSsr: true });
   const [searchParams] = useSearchParams();
 
-  // Add a state variable for the search terms
   const [sortConfig, setSortConfig] = useState({
     key: "",
     direction: "",
   });
 
-  // Add state for filters
-  const [filters, setFilters] = useState({
-    monsterName: searchParams.get("monster") ?? "",
-    hpMin: "",
-    hpMax: "",
-    respawnMin: "",
-    respawnMax: "",
-    itemName: searchParams.get("item") ?? "",
-    achievement: "",
-  });
-
-  useEffect(() => {
+  const initialFromUrl = useMemo(() => {
+    const parts: string[] = [];
     const monster = searchParams.get("monster");
     const item = searchParams.get("item");
-    if (monster != null || item != null) {
-      setFilters((prev) => ({
-        ...prev,
-        ...(monster != null ? { monsterName: monster } : {}),
-        ...(item != null ? { itemName: item } : {}),
-      }));
-    }
+    if (monster) parts.push(monster);
+    if (item) parts.push(`drop:${item}`);
+    return parts.join(" ");
   }, [searchParams]);
+
+  const [search, setSearch] = useState(initialFromUrl);
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState<MonsterAdvancedForm>(EMPTY_MONSTER_ADVANCED);
+
+  useEffect(() => {
+    setSearch(initialFromUrl);
+  }, [initialFromUrl]);
+
+  useEffect(() => {
+    if (!open) return;
+    setForm(monsterAdvancedFromQuery(parseMonsterSearchQuery(search)));
+  }, [open, search]);
+
+  const suggestions = useMemo(() => (draft: string) => buildMonsterSearchSuggestions(draft), []);
 
   const handleSort = (key: string) => {
     setSortConfig((prevSortConfig) => {
       if (prevSortConfig.key === key) {
-        // If clicking on the same column, toggle the direction
         return { key, direction: prevSortConfig.direction === "asc" ? "desc" : "asc" };
       }
-      // If clicking on a different column, set the new key and default to ascending order
       return { key, direction: "asc" };
     });
   };
 
   useEffect(() => {
-    // Set the initial sorting configuration to sort by HP in ascending order
     setSortConfig({
       key: "hp",
       direction: "asc",
@@ -146,32 +299,30 @@ export function Monsters() {
     return <>WAITING!</>;
   }
 
+  // Legacy deep links (`?monster=wolf`) go to the detail page.
+  const monsterParam = searchParams.get("monster");
+  if (
+    monsterParam &&
+    !searchParams.get("item") &&
+    (G.monsters as Record<string, unknown>)[monsterParam]
+  ) {
+    return <Navigate to={monsterDetailHref(monsterParam)} replace />;
+  }
+
   const getMonsterSpawnsForKey = (monsterKey: string) =>
     G.indexes.spawnsByMonster.get(monsterKey as MonsterKey) ?? [];
 
   // TODO: do the heavy row calculations here and map a new object with min and max gold for example.
-  const rows: [
-    MonsterKey,
-    GMonster & {
-      avgGold: number;
-      hpPerGold: number;
-      xpPerHp: number;
-      drops: any;
-      spawns: string[];
-      achievements: any; // Add achievements to the row type
-    },
-  ][] = Object.entries(G.monsters)
+  const rows: [MonsterKey, MonsterBrowseRowData][] = Object.entries(G.monsters)
     .map(([monsterKey, monster]) => {
       const base_gold = G.base_gold[monsterKey as keyof typeof G.base_gold] as number[];
       const goldValues = base_gold ? Object.values(base_gold) : ([] as number[]);
       const minGold = Math.min(...goldValues) as number;
       const maxGold = Math.max(...goldValues) as number;
-      // Get the drops for this monster
-      const drops = G.drops.monsters[monsterKey];
       // Get the spawn locations of the monster
       const spawns = getMonsterSpawnsForKey(monsterKey);
 
-      const formattedDrops = formatMonsterDropsDisplay(drops);
+      const dropParts = getMonsterDropDisplayParts(monsterKey, G.drops ?? {});
       let avgGold = (minGold + maxGold) / 2;
       if (isNaN(avgGold)) {
         avgGold = 0;
@@ -196,7 +347,9 @@ export function Monsters() {
           avgGold,
           hpPerGold,
           xpPerHp,
-          drops: formattedDrops,
+          drops: dropParts.searchText,
+          dropsRegular: dropParts.regular,
+          dropsHome: dropParts.home,
           spawns,
           achievements: monster.achievements || [], // Add achievements to the row
         },
@@ -246,293 +399,208 @@ export function Monsters() {
       const result = aNumericValue - bNumericValue;
 
       return result * numericDirection;
-    }) as [
-    MonsterKey,
-    GMonster & {
-      avgGold: number;
-      hpPerGold: number;
-      xpPerHp: number;
-      drops: any;
-      spawns: string[];
-      achievements: any; // Add achievements to the row type
-    },
-  ][];
+    }) as [MonsterKey, MonsterBrowseRowData][];
 
-  // Filter the rows based on the selected filters
-  const filteredRows = rows.filter(([, monster]) => {
-    const matchesMonsterName = monster.name
-      .toLowerCase()
-      .includes(filters.monsterName.toLowerCase());
+  // Filter the rows based on the query search
+  const filteredRows = rows.filter(([key, monster]) => monsterMatchesSearch(key, monster, search));
 
-    // Convert filters.hpMin, filters.hpMax, respawnMin, respawnMax, and achievement to numbers for comparison
-    const hpMinFilter = filters.hpMin ? Number(filters.hpMin) : -Infinity;
-    const hpMaxFilter = filters.hpMax ? Number(filters.hpMax) : Infinity;
-    const respawnMinFilter = filters.respawnMin ? Number(filters.respawnMin) : -Infinity;
-    const respawnMaxFilter = filters.respawnMax ? Number(filters.respawnMax) : Infinity;
-    const matchesAchievement = monster.achievements
-      ? monster.achievements.some((achievement: any) =>
-          achievement[2].toLowerCase().includes(filters.achievement.toLowerCase()),
-        )
-      : filters.achievement === "";
+  const filteredRowsWithFilters = filteredRows;
 
-    const matchesHpMin = monster.hp >= hpMinFilter;
-    const matchesHp = monster.hp < hpMaxFilter;
-    const matchesRespawnMin = monster.respawn >= respawnMinFilter;
-    const matchesRespawn = monster.respawn <= respawnMaxFilter;
-    const matchesItem = monster.drops
-      ? monster.drops.toLowerCase().includes(filters.itemName.toLowerCase())
-      : filters.itemName === "";
+  const advancedContent = (
+    <MonsterAdvancedSearchPanel
+      form={form}
+      onChange={setForm}
+      onApply={() => {
+        setSearch(serializeMonsterAdvancedForm(form));
+        setOpen(false);
+      }}
+      onClear={() => {
+        setForm(EMPTY_MONSTER_ADVANCED);
+        setSearch("");
+        setOpen(false);
+      }}
+    />
+  );
 
-    return (
-      matchesMonsterName &&
-      matchesHpMin &&
-      matchesHp &&
-      matchesRespawnMin &&
-      matchesRespawn &&
-      matchesItem &&
-      matchesAchievement
-    );
-  });
-
-  // Ensure filteredRowsWithFilters is defined
-  const filteredRowsWithFilters = filteredRows as [
-    MonsterKey,
-    GMonster & {
-      avgGold: number;
-      hpPerGold: number;
-      xpPerHp: number;
-      drops: any;
-      spawns: string[];
-      achievements: any; // Add achievements to the row type
-    },
-  ][];
-
-  // G.drops.monsters.goo
-  // monsters does not contain gold, where does that come from?
-  // sub table with spawn locations?
   return (
     <StickyListLayout
       filters={
-        <Paper sx={{ p: 2 }}>
-          <Grid container spacing={2}>
-            <Grid item xs={2}>
-              <TextField
-                fullWidth
-                label="Monster"
-                variant="outlined"
-                size="small"
-                value={filters.monsterName}
-                onChange={(e) => setFilters({ ...filters, monsterName: e.target.value })}
-              />
-            </Grid>
-            <Grid item xs={2}>
-              <TextField
-                fullWidth
-                label="Item Drop"
-                variant="outlined"
-                size="small"
-                value={filters.itemName}
-                onChange={(e) => setFilters({ ...filters, itemName: e.target.value })}
-              />
-            </Grid>
-            <Grid item xs={2}>
-              <TextField
-                fullWidth
-                label="Achievement"
-                variant="outlined"
-                size="small"
-                value={filters.achievement}
-                onChange={(e) => setFilters({ ...filters, achievement: e.target.value })}
-              />
-            </Grid>
-            <Grid item xs={1}>
-              <TextField
-                fullWidth
-                label="HP MIN"
-                type="number"
-                variant="outlined"
-                size="small"
-                value={filters.hpMin}
-                onChange={(e) => {
-                  const { value } = e.target;
-                  setFilters({ ...filters, hpMin: value === "" ? "" : String(Number(value)) });
-                }}
-              />
-            </Grid>
-            <Grid item xs={1}>
-              <TextField
-                fullWidth
-                label="HP MAX"
-                type="number"
-                variant="outlined"
-                size="small"
-                value={filters.hpMax}
-                onChange={(e) => {
-                  const { value } = e.target;
-                  setFilters({ ...filters, hpMax: value === "" ? "" : String(Number(value)) });
-                }}
-              />
-            </Grid>
-            <Grid item xs={1}>
-              <TextField
-                fullWidth
-                label="Respawn MIN"
-                type="number"
-                variant="outlined"
-                size="small"
-                value={filters.respawnMin}
-                onChange={(e) => {
-                  const { value } = e.target;
-                  setFilters({ ...filters, respawnMin: value === "" ? "" : String(Number(value)) });
-                }}
-              />
-            </Grid>
-            <Grid item xs={1}>
-              <TextField
-                fullWidth
-                label="Respawn MAX"
-                type="number"
-                variant="outlined"
-                size="small"
-                value={filters.respawnMax}
-                onChange={(e) => {
-                  const { value } = e.target;
-                  setFilters({ ...filters, respawnMax: value === "" ? "" : String(Number(value)) });
-                }}
-              />
-            </Grid>
-          </Grid>
+        <Paper sx={{ p: { xs: 1.25, sm: 2 } }}>
+          <QuerySearchBar
+            context="monster"
+            value={search}
+            onChange={setSearch}
+            suggestions={suggestions}
+            advanced={{
+              open,
+              onToggle: () => setOpen((v) => !v),
+              onClose: () => setOpen(false),
+              content: advancedContent,
+              active: Boolean(search.trim()),
+            }}
+          />
         </Paper>
       }
     >
-      <StickyTableShell>
-        <Table stickyHeader size="small">
-          <TableHead>
-            <TableRow>
-              <TableCell onClick={() => handleSort("monsterkey")} style={{ cursor: "pointer" }}>
-                MKey
-              </TableCell>
-              <TableCell>Monster</TableCell>
-              <TableCell onClick={() => handleSort("hp")} style={{ cursor: "pointer" }}>
-                HP
-              </TableCell>
-              <TableCell onClick={() => handleSort("avgGold")} style={{ cursor: "pointer" }}>
-                GOLD
-              </TableCell>
-              <TableCell onClick={() => handleSort("hpPerGold")} style={{ cursor: "pointer" }}>
-                HP/GOLD
-              </TableCell>
-              <TableCell onClick={() => handleSort("xp")} style={{ cursor: "pointer" }}>
-                XP
-              </TableCell>
-              <TableCell onClick={() => handleSort("xpPerHp")} style={{ cursor: "pointer" }}>
-                XP/HP
-              </TableCell>
-              <TableCell onClick={() => handleSort("respawn")} style={{ cursor: "pointer" }}>
-                Respawn
-              </TableCell>
-              <TableCell onClick={() => handleSort("armor")} style={{ cursor: "pointer" }}>
-                Armor
-              </TableCell>
-              <TableCell onClick={() => handleSort("resistance")} style={{ cursor: "pointer" }}>
-                Resistance
-              </TableCell>
-              <TableCell onClick={() => handleSort("evasion")} style={{ cursor: "pointer" }}>
-                Evasion
-              </TableCell>
-              <TableCell onClick={() => handleSort("reflection")} style={{ cursor: "pointer" }}>
-                Reflection
-              </TableCell>
-              <TableCell onClick={() => handleSort("drop")} style={{ cursor: "pointer" }}>
-                Drop
-              </TableCell>
-              <TableCell onClick={() => handleSort("spawns")} style={{ cursor: "pointer" }}>
-                Spawns
-              </TableCell>
-              <TableCell onClick={() => handleSort("achievements")} style={{ cursor: "pointer" }}>
-                Achievements
-              </TableCell>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {filteredRowsWithFilters.map(
-              ([monsterKey, row]: [
-                MonsterKey,
-                GMonster & {
-                  avgGold: number;
-                  hpPerGold: number;
-                  xpPerHp: number;
-                  drops: any;
-                  spawns: string[];
-                  achievements: any;
+      {narrow ? (
+        <Paper
+          sx={{
+            flex: 1,
+            minHeight: 0,
+            overflow: "auto",
+            WebkitOverflowScrolling: "touch",
+          }}
+        >
+          {filteredRowsWithFilters.map(([monsterKey, row]) => (
+            <MonsterBrowseCard key={monsterKey} monsterKey={monsterKey} row={row} />
+          ))}
+        </Paper>
+      ) : (
+        <StickyTableShell>
+          <Table stickyHeader size="small">
+            <TableHead>
+              <TableRow>
+                <TableCell onClick={() => handleSort("monsterkey")} style={{ cursor: "pointer" }}>
+                  MKey
+                </TableCell>
+                <TableCell>Monster</TableCell>
+                <TableCell onClick={() => handleSort("hp")} style={{ cursor: "pointer" }}>
+                  HP
+                </TableCell>
+                <TableCell onClick={() => handleSort("avgGold")} style={{ cursor: "pointer" }}>
+                  GOLD
+                </TableCell>
+                <TableCell onClick={() => handleSort("hpPerGold")} style={{ cursor: "pointer" }}>
+                  HP/GOLD
+                </TableCell>
+                <TableCell onClick={() => handleSort("xp")} style={{ cursor: "pointer" }}>
+                  XP
+                </TableCell>
+                <TableCell onClick={() => handleSort("xpPerHp")} style={{ cursor: "pointer" }}>
+                  XP/HP
+                </TableCell>
+                <TableCell onClick={() => handleSort("respawn")} style={{ cursor: "pointer" }}>
+                  Respawn
+                </TableCell>
+                <TableCell onClick={() => handleSort("armor")} style={{ cursor: "pointer" }}>
+                  Armor
+                </TableCell>
+                <TableCell onClick={() => handleSort("resistance")} style={{ cursor: "pointer" }}>
+                  Resistance
+                </TableCell>
+                <TableCell onClick={() => handleSort("evasion")} style={{ cursor: "pointer" }}>
+                  Evasion
+                </TableCell>
+                <TableCell onClick={() => handleSort("reflection")} style={{ cursor: "pointer" }}>
+                  Reflection
+                </TableCell>
+                <TableCell onClick={() => handleSort("drop")} style={{ cursor: "pointer" }}>
+                  Drop
+                </TableCell>
+                <TableCell onClick={() => handleSort("spawns")} style={{ cursor: "pointer" }}>
+                  Spawns
+                </TableCell>
+                <TableCell onClick={() => handleSort("achievements")} style={{ cursor: "pointer" }}>
+                  Achievements
+                </TableCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {filteredRowsWithFilters.map(
+                ([monsterKey, row]: [MonsterKey, MonsterBrowseRowData]) => {
+                  const base_gold = G.base_gold[monsterKey as keyof typeof G.base_gold];
+                  const goldPerMapString = base_gold
+                    ? Object.entries(base_gold)
+                        .map(([map, gold]) => `${map}:${gold}`)
+                        .join("\n")
+                    : "";
+
+                  const goldValues = base_gold ? Object.values(base_gold) : ([] as number[]);
+                  const minGold = Math.min(...goldValues);
+                  const maxGold = Math.max(...goldValues);
+
+                  let avgGold = (minGold + maxGold) / 2;
+
+                  if (isNaN(avgGold)) {
+                    avgGold = 0;
+                  }
+
+                  let hpPerAvgGold = 0;
+                  if (!isNaN(avgGold) && avgGold !== 0) {
+                    hpPerAvgGold = Number((row.hp / avgGold).toFixed(2));
+                  }
+
+                  const achievementsList = row.achievements
+                    ? row.achievements
+                        .map((achievement: any) => `${achievement[2]}: ${achievement[3]}`)
+                        .join(", ")
+                    : "None";
+
+                  // GMonster.spawns is a different field; browse rows carry map keys as string[].
+                  const spawnMaps = row.spawns as unknown as string[];
+
+                  return (
+                    <TableRow key={monsterKey} hover>
+                      <TableCell>
+                        <Link
+                          component={RouterLink}
+                          to={monsterDetailHref(monsterKey)}
+                          variant="body2"
+                        >
+                          {monsterKey}
+                        </Link>
+                      </TableCell>
+                      <TableCell>
+                        <div style={{ display: "flex", alignItems: "center" }}>
+                          <MonsterImage monsterName={monsterKey} opacity={1} scale={1} />
+                          <Link
+                            component={RouterLink}
+                            to={monsterDetailHref(monsterKey)}
+                            variant="body2"
+                            sx={{ marginLeft: "8px" }}
+                          >
+                            {row.name}
+                          </Link>
+                        </div>
+                      </TableCell>
+                      <TableCell>{row.hp}</TableCell>
+                      <TableCell title={goldPerMapString}>{avgGold}</TableCell>
+                      <TableCell>{hpPerAvgGold}</TableCell>
+                      <TableCell>{row.xp}</TableCell>
+                      <TableCell>{(row.xp / row.hp).toFixed(2)}</TableCell>
+                      <TableCell>{row.respawn}</TableCell>
+                      <TableCell>{row.armor}</TableCell>
+                      <TableCell>{row.resistance}</TableCell>
+                      <TableCell>{row.evasion}</TableCell>
+                      <TableCell>{row.reflection}</TableCell>
+                      <TableCell>
+                        <MonsterDropsCell regular={row.dropsRegular} home={row.dropsHome} />
+                      </TableCell>
+                      <TableCell>
+                        {spawnMaps.length === 0
+                          ? "—"
+                          : spawnMaps.map((spawnMapKey, index) => (
+                              <span key={spawnMapKey}>
+                                {index > 0 ? ", " : null}
+                                <Link
+                                  component={RouterLink}
+                                  to={mapDetailHref(spawnMapKey)}
+                                  variant="body2"
+                                >
+                                  {spawnMapKey}
+                                </Link>
+                              </span>
+                            ))}
+                      </TableCell>
+                      <TableCell>{achievementsList}</TableCell>
+                    </TableRow>
+                  );
                 },
-              ]) => {
-                const base_gold = G.base_gold[monsterKey as keyof typeof G.base_gold];
-                const goldPerMapString = base_gold
-                  ? Object.entries(base_gold)
-                      .map(([map, gold]) => `${map}:${gold}`)
-                      .join("\n")
-                  : "";
-
-                const goldValues = base_gold ? Object.values(base_gold) : ([] as number[]);
-                const minGold = Math.min(...goldValues);
-                const maxGold = Math.max(...goldValues);
-
-                let avgGold = (minGold + maxGold) / 2;
-
-                if (isNaN(avgGold)) {
-                  avgGold = 0;
-                }
-
-                let hpPerAvgGold = 0;
-                if (!isNaN(avgGold) && avgGold !== 0) {
-                  hpPerAvgGold = Number((row.hp / avgGold).toFixed(2));
-                }
-
-                const achievementsList = row.achievements
-                  ? row.achievements
-                      .map((achievement: any) => `${achievement[2]}: ${achievement[3]}`)
-                      .join(", ")
-                  : "None";
-
-                return (
-                  <TableRow key={monsterKey} hover>
-                    <TableCell>
-                      <a
-                        href={`https://adventure.land/docs/guide/all/monsters/${monsterKey.toLowerCase()}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        style={{ textDecoration: "underline", color: "inherit" }}
-                      >
-                        {monsterKey}
-                      </a>
-                    </TableCell>
-                    <TableCell>
-                      <div style={{ display: "flex", alignItems: "center" }}>
-                        <MonsterImage monsterName={monsterKey} opacity={1} scale={1} />
-                        <span style={{ marginLeft: "8px" }}>{row.name}</span>
-                      </div>
-                    </TableCell>
-                    <TableCell>{row.hp}</TableCell>
-                    <TableCell title={goldPerMapString}>{avgGold}</TableCell>
-                    <TableCell>{hpPerAvgGold}</TableCell>
-                    <TableCell>{row.xp}</TableCell>
-                    <TableCell>{(row.xp / row.hp).toFixed(2)}</TableCell>
-                    <TableCell>{row.respawn}</TableCell>
-                    <TableCell>{row.armor}</TableCell>
-                    <TableCell>{row.resistance}</TableCell>
-                    <TableCell>{row.evasion}</TableCell>
-                    <TableCell>{row.reflection}</TableCell>
-                    <TableCell>{row.drops}</TableCell>
-                    <TableCell>{row.spawns.join(", ")}</TableCell>
-                    <TableCell>{achievementsList}</TableCell>
-                  </TableRow>
-                );
-              },
-            )}
-          </TableBody>
-        </Table>
-      </StickyTableShell>
+              )}
+            </TableBody>
+          </Table>
+        </StickyTableShell>
+      )}
     </StickyListLayout>
   );
 }

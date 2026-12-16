@@ -7,11 +7,31 @@ type DropTuple = [number, string, ...unknown[]];
 /** Named exchange / loot tables roll weight / sum(weights). Monster/map rolls are absolute. */
 export type DropChanceKind = "absolute" | "weighted";
 
+export type ParseDropOptions = {
+  /**
+   * Keep `drop[4]` as gear `title` (`item.p`). Server only applies it in `exchange()`.
+   * Default: true when `sourceType === "table"`, false for kill/chest paths.
+   */
+  applyTitleProperty?: boolean;
+};
+
 function toInt(value: unknown): number | null {
   if (typeof value === "number" && Number.isFinite(value)) {
     return Math.round(value);
   }
   return null;
+}
+
+/**
+ * Official `G.drops` uses `cx` as shorthand; the server grants `cxjar` with
+ * `ItemInfo.data` = the cosmetic id.
+ */
+function normalizeDropItemKey(itemKey: string): string {
+  return itemKey === "cx" ? "cxjar" : itemKey;
+}
+
+function isJarItemKey(itemKey: string): boolean {
+  return itemKey === "cxjar" || itemKey === "emotionjar";
 }
 
 /** Sum of numeric weights in a named exchange / nested open table. */
@@ -42,13 +62,20 @@ export function resolveDisplayChance(
   return raw / total;
 }
 
+/**
+ * Server grant layout: `[weight, item, qtyOrCxId?, jarData?, titleProperty?]`.
+ * - `drop[4]` → `item.p` only in `exchange()` (not `drop_item_logic` / `chest_exchange`).
+ * - `drop[3]` → jar `data` for cxjar/emotionjar.
+ * - `cx`/`cxbundle` use `drop[2]` as the cosmetic/bundle id → `data`.
+ */
 function parseDropTuple(
   sourceType: DropSourceType,
   sourceKey: string,
   tuple: DropTuple,
   probability: number | null,
+  applyTitleProperty: boolean,
 ): DropSource[] {
-  const [, second, third, fourth] = tuple;
+  const [, second, third, fourth, fifth] = tuple;
   if (second === "open" && typeof third === "string") {
     return [
       {
@@ -58,18 +85,40 @@ function parseDropTuple(
         probability,
         quantity: null,
         title: "",
+        data: "",
         nestedTable: third,
       },
     ];
   }
+
+  const rawKey = typeof second === "string" ? second : "";
+  const itemKey = normalizeDropItemKey(rawKey);
+  let quantity = toInt(third);
+  let data = "";
+  let title = "";
+
+  if (rawKey === "cx" || rawKey === "cxbundle") {
+    quantity = null;
+    if (typeof third === "string") data = third;
+    if (typeof fifth === "string") title = fifth;
+  } else if (isJarItemKey(itemKey)) {
+    if (typeof fourth === "string") data = fourth;
+    if (typeof fifth === "string") title = fifth;
+  } else if (typeof fifth === "string") {
+    title = fifth;
+  }
+
+  if (!applyTitleProperty) title = "";
+
   return [
     {
       sourceType,
       sourceKey,
-      itemKey: second,
+      itemKey,
       probability,
-      quantity: toInt(third),
-      title: typeof fourth === "string" ? fourth : typeof third === "string" ? third : "",
+      quantity,
+      title,
+      data,
       nestedTable: "",
     },
   ];
@@ -82,7 +131,9 @@ export function parseDropEntry(
   entry: unknown,
   chanceKind: DropChanceKind = "absolute",
   tableTotal?: number,
+  options?: ParseDropOptions,
 ): DropSource[] {
+  const applyTitleProperty = options?.applyTitleProperty ?? sourceType === "table";
   if (typeof entry === "string") {
     return [
       {
@@ -92,6 +143,7 @@ export function parseDropEntry(
         probability: null,
         quantity: null,
         title: "",
+        data: "",
         nestedTable: "",
       },
     ];
@@ -99,7 +151,13 @@ export function parseDropEntry(
   if (Array.isArray(entry) && entry.length >= 2 && typeof entry[0] === "number") {
     const raw = entry[0] as number;
     const probability = resolveDisplayChance(raw, chanceKind, tableTotal);
-    return parseDropTuple(sourceType, sourceKey, entry as DropTuple, probability);
+    return parseDropTuple(
+      sourceType,
+      sourceKey,
+      entry as DropTuple,
+      probability,
+      applyTitleProperty,
+    );
   }
   return [];
 }
@@ -107,6 +165,9 @@ export function parseDropEntry(
 /**
  * Acquisition projection: expand nested `open` into leaf item odds
  * (openChance × weight/Σ). Drop Simulation keeps `open` deferred until roll.
+ *
+ * Monster/map opens use `chest_exchange` (no `drop[4]` titles). Table→table opens
+ * stay on the exchange path and keep titles.
  */
 export function expandOpenForAcquisition(
   sourceType: DropSourceType,
@@ -119,9 +180,12 @@ export function expandOpenForAcquisition(
   if (!Array.isArray(nested)) return [];
   const total = tableTotalWeight(nested);
   if (total <= 0) return [];
+  const applyTitleProperty = sourceType === "table";
   const rows: DropSource[] = [];
   for (const entry of nested) {
-    const parsed = parseDropEntry("table", nestedTable, entry, "weighted", total);
+    const parsed = parseDropEntry("table", nestedTable, entry, "weighted", total, {
+      applyTitleProperty,
+    });
     for (const row of parsed) {
       if (!row.itemKey || row.probability == null) continue;
       rows.push({
@@ -131,11 +195,88 @@ export function expandOpenForAcquisition(
         probability: openChance * row.probability,
         quantity: row.quantity,
         title: row.title,
+        data: row.data,
         nestedTable: "",
       });
     }
   }
   return rows;
+}
+
+/** Who rolls `[chance, "open", table]` on a map or monster drop list. */
+export type OpenTableOpener = {
+  sourceType: "map" | "monster";
+  sourceKey: string;
+  /** Absolute chance to open the nested table from this source. */
+  openChance: number | null;
+};
+
+/**
+ * Named tables referenced via `[chance, "open", table]` on maps/monsters.
+ * Used to explain auto-opened loot tables (e.g. `statbelt`) in acquisition UI.
+ */
+export function collectOpenTableOpeners(
+  drops: Record<string, unknown>,
+): Map<string, OpenTableOpener[]> {
+  const byTable = new Map<string, OpenTableOpener[]>();
+  const scan = (bucket: Record<string, unknown[]> | undefined, sourceType: "map" | "monster") => {
+    if (!bucket) return;
+    for (const [sourceKey, entries] of Object.entries(bucket)) {
+      if (!Array.isArray(entries)) continue;
+      for (const entry of entries) {
+        for (const row of parseDropEntry(sourceType, sourceKey, entry, "absolute")) {
+          if (!row.nestedTable) continue;
+          const list = byTable.get(row.nestedTable) ?? [];
+          list.push({
+            sourceType,
+            sourceKey,
+            openChance: row.probability,
+          });
+          byTable.set(row.nestedTable, list);
+        }
+      }
+    }
+  };
+  scan(drops.maps as Record<string, unknown[]> | undefined, "map");
+  scan(drops.monsters as Record<string, unknown[]> | undefined, "monster");
+  // Home-server opens still deep-link as the monster (same spawn / inspect page).
+  scan(drops.monsters_home_server as Record<string, unknown[]> | undefined, "monster");
+  return byTable;
+}
+
+/** @deprecated Prefer collectOpenTableOpeners — same open targets as keys. */
+export function collectOpenTableTargets(drops: Record<string, unknown>): Set<string> {
+  return new Set(collectOpenTableOpeners(drops).keys());
+}
+
+function appendMonsterStyleBucket(
+  rows: DropSource[],
+  bucket: Record<string, unknown[]> | undefined,
+  sourceType: "monster" | "monster_home",
+  drops: Record<string, unknown>,
+): void {
+  if (!bucket) return;
+  for (const [monsterKey, entries] of Object.entries(bucket)) {
+    if (!Array.isArray(entries)) continue;
+    for (const entry of entries) {
+      const parsed = parseDropEntry(sourceType, monsterKey, entry, "absolute");
+      for (const row of parsed) {
+        if (row.nestedTable && row.probability != null) {
+          rows.push(
+            ...expandOpenForAcquisition(
+              sourceType,
+              monsterKey,
+              row.probability,
+              row.nestedTable,
+              drops,
+            ),
+          );
+        } else {
+          rows.push(row);
+        }
+      }
+    }
+  }
 }
 
 /** Item Acquisition view of all Drop Tables (opens expanded to leaves). */
@@ -152,6 +293,7 @@ export function toAcquisitionDropSources(drops: Record<string, unknown>): DropSo
         probability: value,
         quantity: null,
         title: "",
+        data: "",
         nestedTable: "",
       });
     }
@@ -176,30 +318,18 @@ export function toAcquisitionDropSources(drops: Record<string, unknown>): DropSo
     }
   }
 
-  const monsters = drops.monsters as Record<string, unknown[]> | undefined;
-  if (monsters) {
-    for (const [monsterKey, entries] of Object.entries(monsters)) {
-      if (!Array.isArray(entries)) continue;
-      for (const entry of entries) {
-        const parsed = parseDropEntry("monster", monsterKey, entry, "absolute");
-        for (const row of parsed) {
-          if (row.nestedTable && row.probability != null) {
-            rows.push(
-              ...expandOpenForAcquisition(
-                "monster",
-                monsterKey,
-                row.probability,
-                row.nestedTable,
-                drops,
-              ),
-            );
-          } else {
-            rows.push(row);
-          }
-        }
-      }
-    }
-  }
+  appendMonsterStyleBucket(
+    rows,
+    drops.monsters as Record<string, unknown[]> | undefined,
+    "monster",
+    drops,
+  );
+  appendMonsterStyleBucket(
+    rows,
+    drops.monsters_home_server as Record<string, unknown[]> | undefined,
+    "monster_home",
+    drops,
+  );
 
   for (const [tableKey, value] of Object.entries(drops)) {
     if (
@@ -247,6 +377,22 @@ export function parseMonsterDropTable(
   const result: DropSource[] = [];
   for (let i = 1; i < raw.length; i += 1) {
     result.push(...parseDropEntry("monster", monsterKey, raw[i], "absolute"));
+  }
+  return result;
+}
+
+/**
+ * `G.drops.monsters_home_server[type]` has no gold/meta slot — every entry is a real drop.
+ * Only rolls when the player is on their home server.
+ */
+export function parseHomeServerDropTable(
+  monsterKey: string,
+  raw: unknown[] | undefined,
+): DropSource[] {
+  if (!raw || raw.length === 0) return [];
+  const result: DropSource[] = [];
+  for (const entry of raw) {
+    result.push(...parseDropEntry("monster_home", monsterKey, entry, "absolute"));
   }
   return result;
 }

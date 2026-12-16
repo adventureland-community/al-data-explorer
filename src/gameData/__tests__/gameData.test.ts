@@ -1,14 +1,19 @@
 import {
   extractDropRates,
   formatDropProbability,
+  formatHomeServerDropsDisplay,
   formatMonsterDropsDisplay,
+  formatMonsterDropsWithHome,
   getMapDisplayName,
+  getMonsterDropDisplayParts,
   mergeDropSources,
+  parseHomeServerDropTable,
   parseMonsterDropTable,
 } from "../drops";
 import { getSetBonusTiers } from "../itemSets";
-import { itemMatchesSearch, matchesItemSearch } from "../itemFilters";
+import { itemMatchesSearch, matchesItemSearch, resolveItemKeyFromQuery } from "../itemFilters";
 import { getRelatedItemGroups } from "../related-items";
+import type { GItems } from "../types";
 
 describe("drops", () => {
   it("parses monster drop table tuples", () => {
@@ -21,6 +26,7 @@ describe("drops", () => {
         probability: 0.5,
         quantity: null,
         title: "",
+        data: "",
         nestedTable: "",
       },
       {
@@ -30,6 +36,7 @@ describe("drops", () => {
         probability: null,
         quantity: null,
         title: "",
+        data: "",
         nestedTable: "",
       },
     ]);
@@ -38,6 +45,87 @@ describe("drops", () => {
   it("formats monster drops via the shared parser", () => {
     expect(formatMonsterDropsDisplay([100, [0.5, "leather"], "gold"])).toBe(
       "leather (50.00%), gold",
+    );
+  });
+
+  it("parses home-server tables without skipping the first entry", () => {
+    const parsed = parseHomeServerDropTable("mrgreen", [
+      [0.01, "fallen"],
+      [1, "candy0", 7],
+    ]);
+    expect(parsed).toStrictEqual([
+      {
+        sourceType: "monster_home",
+        sourceKey: "mrgreen",
+        itemKey: "fallen",
+        probability: 0.01,
+        quantity: null,
+        title: "",
+        data: "",
+        nestedTable: "",
+      },
+      {
+        sourceType: "monster_home",
+        sourceKey: "mrgreen",
+        itemKey: "candy0",
+        probability: 1,
+        quantity: 7,
+        title: "",
+        data: "",
+        nestedTable: "",
+      },
+    ]);
+    expect(
+      formatHomeServerDropsDisplay([
+        [0.01, "fallen"],
+        [1, "candy0", 7],
+      ]),
+    ).toBe("fallen (1.00%), candy0 (1 / 1)");
+  });
+
+  it("splits home-server bonus drops for monster browse formatting", () => {
+    const parts = getMonsterDropDisplayParts("mrgreen", {
+      monsters: { mrgreen: [100, [0.001, "base"]] },
+      monsters_home_server: { mrgreen: [[0.01, "fallen"]] },
+    });
+    expect(parts.regular).toBe("base (0.1000%)");
+    expect(parts.home).toBe("fallen (1.00%)");
+    expect(parts.searchText).toBe("base (0.1000%); homeserver fallen (1.00%)");
+    expect(
+      formatMonsterDropsWithHome("mrgreen", {
+        monsters: { mrgreen: [100, [0.001, "base"]] },
+        monsters_home_server: { mrgreen: [[0.01, "fallen"]] },
+      }),
+    ).toBe(parts.searchText);
+  });
+
+  it("includes monsters_home_server rows in acquisition extraction", () => {
+    const rows = extractDropRates({
+      monsters: { mrgreen: [[0.001, "base"]] },
+      monsters_home_server: {
+        mrgreen: [
+          [0.01, "fallen"],
+          [1, "candy0", 7],
+        ],
+      },
+    });
+    const home = rows.filter((r) => r.sourceType === "monster_home");
+    expect(home).toStrictEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          sourceType: "monster_home",
+          sourceKey: "mrgreen",
+          itemKey: "fallen",
+          probability: 0.01,
+        }),
+        expect.objectContaining({
+          sourceType: "monster_home",
+          sourceKey: "mrgreen",
+          itemKey: "candy0",
+          probability: 1,
+          quantity: 7,
+        }),
+      ]),
     );
   });
 
@@ -65,6 +153,7 @@ describe("drops", () => {
         probability: 50,
         quantity: null,
         title: "",
+        data: "",
         nestedTable: "",
       },
       {
@@ -74,6 +163,7 @@ describe("drops", () => {
         probability: 40,
         quantity: null,
         title: "",
+        data: "",
         nestedTable: "",
       },
       {
@@ -83,6 +173,7 @@ describe("drops", () => {
         probability: 0.015625,
         quantity: null,
         title: "",
+        data: "",
         nestedTable: "",
       },
     ]);
@@ -101,11 +192,41 @@ describe("drops", () => {
         [1, "helmet"],
       ],
     });
-    const seashell = rows.find((r) => r.itemKey === "seashell");
-    expect(seashell).toMatchObject({
+    const fromMonster = rows.find((r) => r.itemKey === "seashell" && r.sourceType === "monster");
+    expect(fromMonster).toMatchObject({
       sourceType: "monster",
       sourceKey: "goo",
       probability: 0.25,
+    });
+    // Nested table still listed (within-table weight) so UI can explain auto-open.
+    const fromTable = rows.find((r) => r.itemKey === "seashell" && r.sourceType === "table");
+    expect(fromTable).toMatchObject({
+      sourceType: "table",
+      sourceKey: "shells",
+      probability: 0.5,
+    });
+  });
+
+  it("keeps open loot tables like statbelt alongside expanded map odds", () => {
+    const rows = extractDropRates({
+      maps: {
+        spookytown: [[0.0007, "open", "statbelt"]],
+      },
+      statbelt: [
+        [1, "intbelt"],
+        [1, "strbelt"],
+        [1, "dexbelt"],
+      ],
+    });
+    const dexbelt = rows.filter((r) => r.itemKey === "dexbelt");
+    expect(dexbelt).toHaveLength(2);
+    expect(dexbelt.find((r) => r.sourceType === "map")).toMatchObject({
+      sourceKey: "spookytown",
+      probability: 0.0007 / 3,
+    });
+    expect(dexbelt.find((r) => r.sourceType === "table")).toMatchObject({
+      sourceKey: "statbelt",
+      probability: 1 / 3,
     });
   });
 
@@ -124,6 +245,63 @@ describe("drops", () => {
     expect(common?.probability).toBeCloseTo(1 / total, 10);
     expect(rare?.probability).toBeCloseTo(0.1 / total, 10);
     expect(formatDropProbability(common?.probability)).not.toBe("1 / 1");
+  });
+
+  it("maps official G.drops `cx` shorthand to cxjar with cosmetic data", () => {
+    // Server drop_item_logic: name=="cx" → name="cxjar", data = cosmetic id.
+    const rows = extractDropRates({
+      cosmo0: [
+        [0.5, "cx", "marmor10a"],
+        [1, "cxjar", 1, "breyes"],
+        [1, "emotionjar", 1, "smile"],
+      ],
+    });
+    const fromCx = rows.find((r) => r.data === "marmor10a");
+    expect(fromCx).toMatchObject({
+      itemKey: "cxjar",
+      sourceType: "table",
+      sourceKey: "cosmo0",
+      title: "",
+      data: "marmor10a",
+    });
+    expect(rows.find((r) => r.itemKey === "emotionjar")).toMatchObject({
+      data: "smile",
+      title: "",
+    });
+    expect(rows.every((r) => r.itemKey !== "cx")).toBe(true);
+    expect(rows.filter((r) => r.itemKey === "cxjar")).toHaveLength(2);
+  });
+
+  it("parses drop[4] item titles on exchange tables only", () => {
+    // Server exchange: if (drop[4]) add_item_property(item, drop[4]).
+    // Kill chests do not — even if the tuple has a 5th field.
+    const rows = extractDropRates({
+      greenenvelope: [
+        [0.1, "cdragon", null, null, "lucky"],
+        [1, "oxhelmet", null, null, "lucky"],
+        [1, "cdragon"],
+      ],
+      monsters: {
+        goo: [100, [0.01, "cdragon", null, null, "lucky"]],
+      },
+    });
+    const luckyArmor = rows.find(
+      (r) => r.sourceKey === "greenenvelope" && r.itemKey === "cdragon" && r.title === "lucky",
+    );
+    const plainArmor = rows.find(
+      (r) => r.sourceKey === "greenenvelope" && r.itemKey === "cdragon" && r.title === "",
+    );
+    const luckyHelm = rows.find((r) => r.itemKey === "oxhelmet");
+    const monsterLucky = rows.find((r) => r.sourceType === "monster" && r.itemKey === "cdragon");
+    expect(luckyArmor).toMatchObject({
+      sourceKey: "greenenvelope",
+      quantity: null,
+      title: "lucky",
+      data: "",
+    });
+    expect(plainArmor).toMatchObject({ title: "", data: "" });
+    expect(luckyHelm).toMatchObject({ title: "lucky" });
+    expect(monsterLucky).toMatchObject({ title: "", data: "" });
   });
 });
 
@@ -176,6 +354,25 @@ describe("itemFilters", () => {
     expect(itemMatchesSearch("firestaff", staff, "weapon")).toBe(true);
     expect(itemMatchesSearch("firestaff", staff, "bow")).toBe(false);
     expect(matchesItemSearch("firestaff", staff, "staff")).toBe(true);
+  });
+
+  it("resolves item key or display name queries", () => {
+    const items = {
+      firestaff: { name: "Fiery Staff" },
+      canopener: { name: "The Can Opener" },
+      staff: { name: "Staff" },
+    } as unknown as GItems;
+
+    expect(resolveItemKeyFromQuery("firestaff", items)).toBe("firestaff");
+    expect(resolveItemKeyFromQuery("FireStaff", items)).toBe("firestaff");
+    expect(resolveItemKeyFromQuery("Fiery Staff", items)).toBe("firestaff");
+    expect(resolveItemKeyFromQuery("the can opener", items)).toBe("canopener");
+    expect(resolveItemKeyFromQuery("can opener", items)).toBe("canopener");
+    expect(resolveItemKeyFromQuery("staff", items)).toBe("staff");
+    expect(resolveItemKeyFromQuery("fiery", items)).toBe("firestaff");
+    expect(resolveItemKeyFromQuery("zzz", items)).toBeUndefined();
+    expect(resolveItemKeyFromQuery("staffy", items)).toBeUndefined();
+    expect(resolveItemKeyFromQuery("", items)).toBeUndefined();
   });
 });
 

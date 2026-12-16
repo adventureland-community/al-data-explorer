@@ -15,13 +15,16 @@ import {
   Typography,
 } from "@mui/material";
 import { Link as RouterLink, useParams, useSearchParams } from "react-router-dom";
-import { useContext, useMemo } from "react";
+import { Fragment, useContext, useMemo } from "react";
 import { GCraft, ItemKey } from "typed-adventureland";
 
+import { listCxJarVariants } from "../gameData/cxJarVariants";
+import { HomeServerBadge } from "../Shared/HomeServerBadge";
 import { GDismantle } from "../gameData/dismantle";
 import { craftRowKey, formatCraftCost, parseCraftRow } from "../gameData/craftRecipe";
 import type { CraftRecipeRow } from "../gameData/craftRecipe";
 import type { ItemEffectView } from "../gameData/itemEffects";
+import { parseCraftOutput } from "../gameData/itemInstanceData";
 import {
   getItemBadges,
   getItemFacts,
@@ -30,6 +33,8 @@ import {
   type ItemBadge,
   type ItemFact,
 } from "../gameData/itemMeta";
+import { itemClassSlotRows } from "../gameData/classSkills";
+import { itemContextBonusRows } from "../gameData/itemContextBonuses";
 import {
   buildPlayerStatRows,
   gradeLabel,
@@ -39,14 +44,20 @@ import {
 import { effectLookupsFromG } from "../gameData/itemEffects";
 import { CustomGData, GDataContext } from "../GDataContext";
 import { ItemImage } from "../ItemImage";
+import { CxJarContentSprite } from "../Shared/CxJarItemSprite";
 import { ItemInstance } from "../Shared/ItemInstance";
 import { RecipeItemTile } from "../Shared/RecipeItemTile";
 import { LoadingState } from "../Shared/LoadingState";
 import { SpriteSkin } from "../Shared/SpriteSkin";
 import { getMaxLevel } from "../Utils";
+import { ItemClassSlotMods } from "./components/ItemClassSlotMods";
+import { ItemContextBonuses } from "./components/ItemContextBonuses";
 import { ItemSetCard } from "./components/ItemSetCard";
 import { ItemSourcesPanel } from "./components/ItemSourcesPanel";
+import { ItemUpgradeCard } from "./components/ItemUpgradeCard";
+import { ItemUsesPanel } from "./components/ItemUsesPanel";
 import { RelatedItemsCard } from "./components/RelatedItemsCard";
+import { AddToListButtons } from "../lists/AddToListButtons";
 
 function StatsTable({ rows }: { rows: ReturnType<typeof buildPlayerStatRows> }) {
   if (rows.length === 0) {
@@ -165,9 +176,21 @@ function ItemEffectBlock({ effects }: { effects: ItemEffectView[] }) {
           <Stack key={effect.key} direction="row" spacing={1} alignItems="flex-start">
             <EffectIcon effect={effect} />
             <Box sx={{ minWidth: 0, pt: 0.25 }}>
-              <Typography variant="body2" sx={{ fontWeight: 600, lineHeight: 1.3 }}>
-                {effect.title}
-              </Typography>
+              {effect.href ? (
+                <Link
+                  component={RouterLink}
+                  to={effect.href}
+                  underline="hover"
+                  variant="body2"
+                  sx={{ fontWeight: 600, lineHeight: 1.3, color: "inherit" }}
+                >
+                  {effect.title}
+                </Link>
+              ) : (
+                <Typography variant="body2" sx={{ fontWeight: 600, lineHeight: 1.3 }}>
+                  {effect.title}
+                </Typography>
+              )}
               {effect.summary && effect.summary !== effect.title && (
                 <Typography
                   variant="caption"
@@ -194,6 +217,14 @@ function ItemEffectBlock({ effects }: { effects: ItemEffectView[] }) {
   );
 }
 
+const recipeOpSx = {
+  alignSelf: "center",
+  fontSize: "1.25rem",
+  lineHeight: 1,
+  px: 0.25,
+  userSelect: "none",
+} as const;
+
 function IngredientTiles({ items, rows }: { items: CustomGData["items"]; rows: CraftRecipeRow[] }) {
   return (
     <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1.5, mt: 1 }}>
@@ -201,63 +232,192 @@ function IngredientTiles({ items, rows }: { items: CustomGData["items"]; rows: C
         const parsed = parseCraftRow(row);
         const name = items[parsed.itemKey]?.name ?? parsed.itemKey;
         return (
-          <RecipeItemTile
+          <Box
             key={craftRowKey(parsed)}
-            itemKey={parsed.itemKey}
-            level={parsed.level}
-            quantity={parsed.quantity}
-            showQuantity={parsed.quantity > 1}
-            footer={
-              <>
-                <Typography
-                  variant="caption"
-                  display="block"
-                  noWrap
-                  sx={{ maxWidth: 100 }}
-                  title={name}
-                >
-                  {name}
-                </Typography>
-                <Typography variant="caption" color="text.secondary" display="block">
-                  ×{parsed.quantity}
-                </Typography>
-              </>
-            }
-          />
+            sx={{
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              minWidth: 72,
+              maxWidth: 160,
+            }}
+          >
+            <RecipeItemTile
+              itemKey={parsed.itemKey}
+              level={parsed.level}
+              title={parsed.title}
+              quantity={parsed.quantity}
+              showQuantity={parsed.quantity > 1}
+            />
+            <Typography
+              variant="caption"
+              display="block"
+              sx={{ textAlign: "center", lineHeight: 1.25, mt: 0.25, px: 0.25 }}
+            >
+              {name}
+            </Typography>
+            <Typography variant="caption" color="text.secondary" display="block">
+              ×{parsed.quantity}
+            </Typography>
+          </Box>
         );
       })}
     </Box>
   );
 }
 
-function CraftRecipeCard({
-  itemKey,
-  craft,
-  items,
-}: {
-  itemKey: ItemKey;
-  craft: GCraft;
-  items: CustomGData["items"];
-}) {
+function CraftRecipeCard({ itemKey, craft }: { itemKey: ItemKey; craft: GCraft }) {
+  const output = parseCraftOutput(craft as { output?: unknown }, itemKey);
+  const rows = craft.items ?? [];
+  const cost = craft.cost != null && craft.cost > 0 ? craft.cost : null;
+
   return (
     <Paper sx={{ p: 2 }}>
       <Typography variant="h6" gutterBottom>
         Craft recipe
       </Typography>
-      {craft.cost != null && craft.cost > 0 && (
-        <Typography variant="body2" gutterBottom>
-          Craft cost: {formatCraftCost(craft.cost)}
-        </Typography>
-      )}
       {craft.quest && (
         <Typography variant="body2" color="text.secondary" gutterBottom>
           Quest NPC: {craft.quest}
         </Typography>
       )}
-      <IngredientTiles items={items} rows={craft.items ?? []} />
-      <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1 }}>
-        Output: {items[itemKey]?.name ?? itemKey}
+      <Stack
+        direction="row"
+        alignItems="center"
+        flexWrap="wrap"
+        sx={{ gap: 0.75, mt: 0.5, py: 0.5, overflow: "visible" }}
+      >
+        <RecipeItemTile
+          itemKey={output.name as ItemKey}
+          data={output.data}
+          quantity={output.q}
+          showQuantity={output.q != null && output.q > 1}
+          linkToDetail={output.name !== itemKey}
+        />
+        <Typography aria-hidden color="success.light" sx={recipeOpSx}>
+          ≤
+        </Typography>
+        {rows.map((row, index) => {
+          const parsed = parseCraftRow(row);
+          const key = craftRowKey(parsed);
+          return (
+            <Fragment key={key}>
+              {index > 0 ? (
+                <Typography aria-hidden color="text.secondary" sx={recipeOpSx}>
+                  +
+                </Typography>
+              ) : null}
+              <RecipeItemTile
+                itemKey={parsed.itemKey}
+                level={parsed.level}
+                title={parsed.title}
+                quantity={parsed.quantity}
+                showQuantity={parsed.quantity > 1}
+              />
+            </Fragment>
+          );
+        })}
+        {cost != null ? (
+          <>
+            {rows.length > 0 ? (
+              <Typography aria-hidden color="text.secondary" sx={recipeOpSx}>
+                +
+              </Typography>
+            ) : null}
+            <Typography
+              sx={{
+                color: "#fde047",
+                fontWeight: 600,
+                fontVariantNumeric: "tabular-nums",
+                fontSize: "1rem",
+                lineHeight: 1.2,
+                whiteSpace: "nowrap",
+              }}
+            >
+              {formatCraftCost(cost)}
+            </Typography>
+          </>
+        ) : null}
+      </Stack>
+    </Paper>
+  );
+}
+
+function CxJarVariantsCard({ G }: { G: CustomGData }) {
+  const variants = useMemo(() => listCxJarVariants(G), [G]);
+  if (variants.length === 0) return null;
+
+  return (
+    <Paper sx={{ p: 2, mb: 2 }}>
+      <Typography variant="h6" gutterBottom>
+        Jar contents
       </Typography>
+      <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+        Each CX Jar stores a cosmetic in <code>ItemInfo.data</code>. Activate the jar to unlock it.
+      </Typography>
+      <Box
+        sx={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fill, minmax(140px, 1fr))",
+          gap: 1.25,
+        }}
+      >
+        {variants.map((variant) => {
+          const source = variant.sources[0];
+          const sourceLabel =
+            source?.kind === "drop"
+              ? `${source.label} · ${source.oddsLabel}`
+              : source?.kind === "token"
+              ? source.costLabel
+              : source?.kind === "craft"
+              ? source.label
+              : undefined;
+          const homeServer = source?.kind === "drop" && source.homeServer;
+          return (
+            <Box
+              key={variant.data}
+              component={RouterLink}
+              to={`/cosmetics?q=${encodeURIComponent(variant.data)}`}
+              sx={{
+                textDecoration: "none",
+                color: "inherit",
+                p: 1,
+                border: 1,
+                borderColor: "divider",
+                borderRadius: 1,
+                minWidth: 0,
+              }}
+            >
+              <CxJarContentSprite data={variant.data} size={40} />
+              <Typography
+                variant="caption"
+                display="block"
+                noWrap
+                sx={{ mt: 0.5 }}
+                title={variant.data}
+              >
+                {variant.data}
+              </Typography>
+              {sourceLabel ? (
+                <Typography
+                  variant="caption"
+                  color="text.secondary"
+                  display="block"
+                  noWrap
+                  title={sourceLabel}
+                >
+                  {sourceLabel}
+                </Typography>
+              ) : null}
+              {homeServer ? (
+                <Box sx={{ mt: 0.35 }}>
+                  <HomeServerBadge />
+                </Box>
+              ) : null}
+            </Box>
+          );
+        })}
+      </Box>
     </Paper>
   );
 }
@@ -345,6 +505,14 @@ export function ItemDetail() {
     [effectLookups, gItem, key, level],
   );
   const statRows = useMemo(() => (gItem ? buildPlayerStatRows(gItem, level) : []), [gItem, level]);
+  const classSlotRows = useMemo(
+    () => (gItem && G ? itemClassSlotRows(G.classes, gItem) : []),
+    [G, gItem],
+  );
+  const contextBonusRows = useMemo(
+    () => (gItem && G ? itemContextBonusRows(gItem, { maps: G.maps }) : []),
+    [G, gItem],
+  );
 
   if (!G || !itemKey) {
     return <LoadingState />;
@@ -489,6 +657,15 @@ export function ItemDetail() {
               )}
             </Stack>
 
+            <AddToListButtons
+              gItem={gItem}
+              draft={{
+                itemKey: key,
+                ...(maxLevel != null && maxLevel > 0 ? { level } : {}),
+                qty: 1,
+              }}
+            />
+
             {metaRows.length > 0 && <FactsTable rows={metaRows} />}
 
             {(explanation || notes.length > 0) && (
@@ -574,11 +751,16 @@ export function ItemDetail() {
         </Box>
       </Paper>
 
+      {level > 0 && (gItem.upgrade || gItem.compound) ? (
+        <ItemUpgradeCard itemKey={key} gItem={gItem} level={level} G={G} />
+      ) : null}
+
       <Grid container spacing={2}>
         <Grid item xs={12} md={5}>
+          <ItemUsesPanel itemKey={key} G={G} />
           {craft && (
             <Box sx={{ mb: 2 }}>
-              <CraftRecipeCard itemKey={key} craft={craft} items={G.items} />
+              <CraftRecipeCard itemKey={key} craft={craft} />
             </Box>
           )}
           {dismantle && (
@@ -592,6 +774,16 @@ export function ItemDetail() {
               <ItemLinkTiles title="From dismantling" outputs={usedInDismantle} G={G} />
             </Box>
           )}
+          {contextBonusRows.length > 0 && (
+            <Box sx={{ mb: 2 }}>
+              <ItemContextBonuses rows={contextBonusRows} />
+            </Box>
+          )}
+          {classSlotRows.some((row) => row.bonuses.length > 0) && (
+            <Box sx={{ mb: 2 }}>
+              <ItemClassSlotMods rows={classSlotRows} />
+            </Box>
+          )}
           {setKey && setDef && (
             <Box sx={{ mt: 2 }}>
               <ItemSetCard itemKey={key} setKey={setKey} set={setDef} G={G} />
@@ -602,6 +794,7 @@ export function ItemDetail() {
           </Box>
         </Grid>
         <Grid item xs={12} md={7}>
+          {key === "cxjar" ? <CxJarVariantsCard G={G} /> : null}
           <ItemSourcesPanel itemKey={key} G={G} />
         </Grid>
       </Grid>

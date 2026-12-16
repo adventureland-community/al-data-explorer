@@ -18,15 +18,37 @@ const sections = [
     description: "Browse monsters, drops, achievements, and search or sort the list.",
   },
   {
+    title: "Maps",
+    path: "/maps",
+    description: "Map details: NPCs, monsters, doors, travel, and map drop tables.",
+  },
+  {
+    title: "Classes",
+    path: "/classes",
+    description: "Explore character classes, base stats, weapon bonuses, and every G skill.",
+  },
+  {
     title: "Drop Simulator",
     path: "/drops",
     description:
       "Simulate exchange loot tables and monster kills, with coop and 1hp what-if controls.",
   },
   {
+    title: "Upgrade Calculator",
+    path: "/upgrade",
+    description: "Plan upgrade and compound paths — cheapest expected gold or fewest base copies.",
+  },
+  {
+    title: "Lists",
+    path: "/lists",
+    description:
+      "Named wishlists and shopping lists — capture wants, promote to buy-now, share a snapshot link.",
+  },
+  {
     title: "Market",
     path: "/market",
-    description: "See what merchants are buying and selling across Adventure Land.",
+    description:
+      "Merchant stand gold and item-for-item offers, plus Earth /trades WTS/WTB from ALData.",
   },
   {
     title: "Bank",
@@ -37,6 +59,12 @@ const sections = [
     title: "World",
     path: "/world",
     description: "Explore a map top-down like the game, or view every map at once in 3D.",
+  },
+  {
+    title: "Characters",
+    path: "/characters",
+    description:
+      "Browse live characters by class and level, inspect equipped gear, and see common items.",
   },
 ];
 
