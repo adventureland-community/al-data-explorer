@@ -514,6 +514,7 @@ export function CombatSimPanel({
   const [eventDurationMs, setEventDurationMs] = useState(30_000);
   const [eventSeed, setEventSeed] = useState(0);
   const [tab, setTab] = useState<"settings" | "results" | "incoming">("settings");
+  const [statWeightsOpen, setStatWeightsOpen] = useState(false);
   const [internalMshieldOverride, setInternalMshieldOverride] = useState<boolean | undefined>(
     undefined,
   );
@@ -777,7 +778,7 @@ export function CombatSimPanel({
   ]);
 
   const incoming = useMemo(() => {
-    if (!combatStats || !characterClass) return null;
+    if (!combatStats || !characterClass || tab !== "incoming") return null;
     let playerHitFrequency = combatStats.frequency ?? 0;
     const playerAbilities = collectGearAbilities(gear, G, characterClass.className);
     if (assumeChargeBuffs) {
@@ -861,10 +862,11 @@ export function CombatSimPanel({
     monsterGrow,
     eventDurationMs,
     splashTargetCount,
+    tab,
   ]);
 
   const statWeights = useMemo(() => {
-    if (!characterClass || compact) return [];
+    if (!characterClass || compact || !statWeightsOpen) return [];
     return estimateStatWeights({
       characterClass,
       level,
@@ -873,7 +875,7 @@ export function CombatSimPanel({
       target: targetEntity,
       classKey: characterClass.className,
     }).slice(0, 8);
-  }, [characterClass, compact, gear, G, level, targetEntity]);
+  }, [characterClass, compact, gear, G, level, statWeightsOpen, targetEntity]);
 
   const runEventSim = () => {
     setEventSeed((s) => s + 1);
@@ -1133,8 +1135,14 @@ export function CombatSimPanel({
               </Typography>
             )}
             {tab === "incoming" && incomingPanel}
-            {statWeights.length > 0 && tab === "settings" && (
-              <Accordion disableGutters elevation={0} sx={{ bgcolor: "transparent" }}>
+            {characterClass && !compact && tab === "settings" && (
+              <Accordion
+                disableGutters
+                elevation={0}
+                expanded={statWeightsOpen}
+                onChange={(_, expanded) => setStatWeightsOpen(expanded)}
+                sx={{ bgcolor: "transparent" }}
+              >
                 <AccordionSummary expandIcon={<ExpandMoreIcon />} sx={{ minHeight: 36, px: 0 }}>
                   <Typography variant="caption" color="text.secondary">
                     Stat weights (DPS per +10)
