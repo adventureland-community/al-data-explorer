@@ -11,6 +11,8 @@ import {
   Grid,
   Slider,
   Stack,
+  Tab,
+  Tabs,
   Typography,
 } from "@mui/material";
 import { ItemInfo, MonsterKey, SlotType } from "typed-adventureland";
@@ -73,6 +75,7 @@ export function GearPlanner() {
   const [potionSim, setPotionSim] = useState<PotionSimConfig>(DEFAULT_POTION_SIM);
   const [mapKey, setMapKey] = useState<string | undefined>(undefined);
   const [highlightedSlot, setHighlightedSlot] = useState<SlotType | null>(null);
+  const [plannerTab, setPlannerTab] = useState<"overview" | "sim">("overview");
   const appliedPending = useRef(false);
 
   const classes = Object.entries(G?.classes ?? []).map(
@@ -198,49 +201,63 @@ export function GearPlanner() {
             />
           </Grid>
           <Grid item xs={12} md={8} lg={9}>
-            <StatsPanel
-              selectedCharacterClass={selectedClass}
-              level={level}
-              gear={gear}
-              mapKey={mapKey}
-              onHighlightSlot={setHighlightedSlot}
-            />
+            <Tabs
+              value={plannerTab}
+              onChange={(_, v) => setPlannerTab(v)}
+              sx={{ mb: 1.5, borderBottom: 1, borderColor: "divider" }}
+            >
+              <Tab value="overview" label="Stats & Vs Monster" />
+              <Tab value="sim" label="Advanced Combat Sim" />
+            </Tabs>
+            {plannerTab === "overview" ? (
+              <StatsPanel
+                selectedCharacterClass={selectedClass}
+                level={level}
+                gear={gear}
+                mapKey={mapKey}
+                targetMonster={targetMonster}
+                onTargetMonsterChange={setTargetMonster}
+                onOpenAdvancedSim={() => setPlannerTab("sim")}
+                onHighlightSlot={setHighlightedSlot}
+              />
+            ) : (
+              <CombatSimPanel
+                G={G}
+                characterClass={selectedClass}
+                level={level}
+                gear={gear}
+                targetMonster={targetMonster}
+                onTargetMonsterChange={setTargetMonster}
+                splashTargetCount={splashTargetCount}
+                onSplashTargetCountChange={setSplashTargetCount}
+                assumeChargeBuffs={assumeChargeBuffs}
+                onAssumeChargeBuffsChange={setAssumeChargeBuffs}
+                useSkillRotation={useSkillRotation}
+                onUseSkillRotationChange={setUseSkillRotation}
+                assumeMarked={assumeMarked}
+                onAssumeMarkedChange={setAssumeMarked}
+                assumeFieldgenDampening={assumeFieldgenDampening}
+                onAssumeFieldgenDampeningChange={setAssumeFieldgenDampening}
+                assumeConsumables={assumeConsumables}
+                onAssumeConsumablesChange={setAssumeConsumables}
+                skillInventory={skillInventory}
+                onSkillInventoryChange={setSkillInventory}
+                throwItem={throwItem}
+                onThrowItemChange={setThrowItem}
+                targetStripConditionCount={targetStripConditionCount}
+                onTargetStripConditionCountChange={setTargetStripConditionCount}
+                playerGold={playerGold}
+                onPlayerGoldChange={setPlayerGold}
+                comboStacks={comboStacks}
+                onComboStacksChange={setComboStacks}
+                potionSim={potionSim}
+                onPotionSimChange={setPotionSim}
+                mapKey={mapKey}
+                onMapKeyChange={setMapKey}
+              />
+            )}
           </Grid>
         </Grid>
-        <CombatSimPanel
-          G={G}
-          characterClass={selectedClass}
-          level={level}
-          gear={gear}
-          targetMonster={targetMonster}
-          onTargetMonsterChange={setTargetMonster}
-          splashTargetCount={splashTargetCount}
-          onSplashTargetCountChange={setSplashTargetCount}
-          assumeChargeBuffs={assumeChargeBuffs}
-          onAssumeChargeBuffsChange={setAssumeChargeBuffs}
-          useSkillRotation={useSkillRotation}
-          onUseSkillRotationChange={setUseSkillRotation}
-          assumeMarked={assumeMarked}
-          onAssumeMarkedChange={setAssumeMarked}
-          assumeFieldgenDampening={assumeFieldgenDampening}
-          onAssumeFieldgenDampeningChange={setAssumeFieldgenDampening}
-          assumeConsumables={assumeConsumables}
-          onAssumeConsumablesChange={setAssumeConsumables}
-          skillInventory={skillInventory}
-          onSkillInventoryChange={setSkillInventory}
-          throwItem={throwItem}
-          onThrowItemChange={setThrowItem}
-          targetStripConditionCount={targetStripConditionCount}
-          onTargetStripConditionCountChange={setTargetStripConditionCount}
-          playerGold={playerGold}
-          onPlayerGoldChange={setPlayerGold}
-          comboStacks={comboStacks}
-          onComboStacksChange={setComboStacks}
-          potionSim={potionSim}
-          onPotionSimChange={setPotionSim}
-          mapKey={mapKey}
-          onMapKeyChange={setMapKey}
-        />
         <Info />
       </Stack>
     </Container>

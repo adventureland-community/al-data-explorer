@@ -193,6 +193,7 @@ describe("CombatSimPanel monster ability debuffs", () => {
           level={80}
           gear={gear}
           targetMonster="gpurplepro"
+          assumePlayerInvincible
         />
       </GDataContext.Provider>,
     );
@@ -333,6 +334,7 @@ describe("CombatSimPanel harpy warp_on_hit", () => {
           gear={gear}
           targetMonster="harpy"
           useSkillRotation={false}
+          assumePlayerInvincible
         />
       </GDataContext.Provider>,
     );

@@ -511,7 +511,6 @@ export function CombatSimPanel({
   const setCruiseSpeed = onCruiseSpeedChange ?? setInternalCruiseSpeed;
   const procMaps = useMemo(() => mapsWithProcMultipliers(G), [G]);
 
-  const [simMode, setSimMode] = useState<"formulation" | "event">("event");
   const [eventDurationMs, setEventDurationMs] = useState(30_000);
   const [eventSeed, setEventSeed] = useState(0);
   const [tab, setTab] = useState<"settings" | "results" | "incoming">("settings");
@@ -690,94 +689,8 @@ export function CombatSimPanel({
     return splashRadiusFromIntensity(maxIntensity);
   }, [characterClass, combatStats, gear, G]);
 
-  const formulationBreakdown = useMemo(() => {
-    if (!characterClass || simMode !== "formulation") return null;
-    const bd = computeBreakdown({
-      characterClass,
-      level,
-      gear,
-      G,
-      targetEntity,
-      simMode: "formulation",
-      splashTargetCount,
-      assumeChargeBuffs,
-      useSkillRotation,
-      assumeMarked,
-      assumeFieldgenDampening,
-      assumeNightSchedule,
-      assumeConsumables,
-      potionSim,
-      assumeWithdrawal,
-      assumeHardshell,
-      assumeReflection,
-      assumeMerchantStand,
-      assumeInvis,
-      assumeDash,
-      assumePlayerInvincible,
-      assumeMonsterRbuff,
-      assumeMshield,
-      skillInventory,
-      throwItem,
-      targetStripConditionCount,
-      playerGold,
-      cruiseSpeed,
-      comboStacks,
-      konamiSkin,
-      konamiTargetLock: effectiveKonamiTargetLock,
-      monsterAbilities: monster.abilities as Record<string, MonsterAbilityDef> | undefined,
-      targetMonsterKey: targetMonster,
-      mapKey,
-      splashSecondaryTargets,
-      durationMs: eventDurationMs,
-      monsterLevel,
-      monsterGrow,
-    });
-    const spawnLines = monsterSpawnConditionLines(G, monster);
-    if (!bd || spawnLines.length === 0) return bd;
-    return { ...bd, debuffLines: [...(bd.debuffLines ?? []), ...spawnLines] };
-  }, [
-    characterClass,
-    gear,
-    G,
-    level,
-    simMode,
-    splashTargetCount,
-    assumeChargeBuffs,
-    useSkillRotation,
-    assumeMarked,
-    assumeFieldgenDampening,
-    assumeNightSchedule,
-    assumeConsumables,
-    potionSim,
-    assumeWithdrawal,
-    assumeHardshell,
-    assumeReflection,
-    assumeMerchantStand,
-    assumeInvis,
-    assumeDash,
-    assumePlayerInvincible,
-    assumeMonsterRbuff,
-    assumeMshield,
-    skillInventory,
-    throwItem,
-    targetStripConditionCount,
-    playerGold,
-    cruiseSpeed,
-    comboStacks,
-    konamiSkin,
-    effectiveKonamiTargetLock,
-    targetEntity,
-    targetMonster,
-    mapKey,
-    monster,
-    splashSecondaryTargets,
-    eventDurationMs,
-    monsterLevel,
-    monsterGrow,
-  ]);
-
-  const eventBreakdown = useMemo(() => {
-    if (!characterClass || simMode !== "event") return null;
+  const breakdown = useMemo(() => {
+    if (!characterClass) return null;
     const bd = computeBreakdown({
       characterClass,
       level,
@@ -827,7 +740,6 @@ export function CombatSimPanel({
     gear,
     G,
     level,
-    simMode,
     splashTargetCount,
     assumeChargeBuffs,
     useSkillRotation,
@@ -920,9 +832,9 @@ export function CombatSimPanel({
         assumeNightSchedule,
         monsterLevel,
         monsterGrow,
-        mode: simMode,
-        durationMs: simMode === "event" ? eventDurationMs : undefined,
-        rng: simMode === "event" ? () => 0.5 : undefined,
+        mode: "event",
+        durationMs: eventDurationMs,
+        rng: () => 0.5,
         splashTargetCount,
       },
     );
@@ -947,7 +859,6 @@ export function CombatSimPanel({
     playerGold,
     monsterLevel,
     monsterGrow,
-    simMode,
     eventDurationMs,
     splashTargetCount,
   ]);
@@ -963,8 +874,6 @@ export function CombatSimPanel({
       classKey: characterClass.className,
     }).slice(0, 8);
   }, [characterClass, compact, gear, G, level, targetEntity]);
-
-  const breakdown = simMode === "event" ? eventBreakdown : formulationBreakdown;
 
   const runEventSim = () => {
     setEventSeed((s) => s + 1);
@@ -1033,36 +942,20 @@ export function CombatSimPanel({
                 gap: 1.25,
                 gridTemplateColumns: {
                   xs: "1fr",
-                  sm: "minmax(160px, 220px) minmax(140px, 1fr) auto",
+                  sm: "auto 1fr auto",
                 },
                 alignItems: "center",
               }}
             >
-              <FormControl size="small">
-                <InputLabel id="combat-mode-label">Mode</InputLabel>
-                <Select
-                  labelId="combat-mode-label"
-                  value={simMode}
-                  label="Mode"
-                  onChange={(e) => {
-                    setSimMode(e.target.value as "formulation" | "event");
-                  }}
-                >
-                  <MenuItem value="formulation">Quick estimate</MenuItem>
-                  <MenuItem value="event">Event sim ({eventDurationMs / 1000}s)</MenuItem>
-                </Select>
-              </FormControl>
-              {simMode === "event" && (
-                <Button
-                  variant="contained"
-                  size="small"
-                  startIcon={<AutoFixHighIcon />}
-                  onClick={runEventSim}
-                  sx={{ justifySelf: { sm: "start" } }}
-                >
-                  Re-simulate
-                </Button>
-              )}
+              <Button
+                variant="contained"
+                size="small"
+                startIcon={<AutoFixHighIcon />}
+                onClick={runEventSim}
+                sx={{ justifySelf: { sm: "start" } }}
+              >
+                Re-simulate ({eventDurationMs / 1000}s)
+              </Button>
               {breakdown && (
                 <Box sx={{ gridColumn: { xs: "1", sm: "3" }, minWidth: 140 }}>
                   <HeroDps
@@ -1096,96 +989,92 @@ export function CombatSimPanel({
                 encounterSlot={
                   <Stack spacing={1.25} sx={{ mb: 1 }}>
                     <MonsterTargetPicker G={G} value={targetMonster} onChange={setTargetMonster} />
-                    <Box
-                      sx={{
-                        display: "grid",
-                        gap: 1.25,
-                        gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" },
-                      }}
-                    >
-                      <TextField
-                        size="small"
-                        type="number"
-                        label="Monster level"
-                        value={monsterLevel}
-                        inputProps={{ min: 1, max: 100, step: 1 }}
-                        onChange={(e) => {
-                          const n = Number(e.target.value);
-                          setMonsterLevel(Number.isFinite(n) && n >= 1 ? Math.floor(n) : 1);
-                        }}
-                        helperText="Server caps combat scaling at level 12"
-                      />
-                      {procMaps.length > 0 && (
-                        <FormControl size="small" fullWidth>
-                          <InputLabel id="combat-sim-map-label">Map (proc rates)</InputLabel>
-                          <Select
-                            labelId="combat-sim-map-label"
-                            label="Map (proc rates)"
-                            value={mapKey ?? ""}
-                            onChange={(e) => {
-                              const v = e.target.value as string;
-                              setMapKey(v || undefined);
+                    <Accordion disableGutters elevation={0} sx={{ bgcolor: "transparent" }}>
+                      <AccordionSummary expandIcon={<ExpandMoreIcon />} sx={{ minHeight: 34, px: 0 }}>
+                        <Typography variant="caption" color="text.secondary">
+                          Advanced encounter &amp; server rules
+                        </Typography>
+                      </AccordionSummary>
+                      <AccordionDetails sx={{ px: 0, pt: 0.5 }}>
+                        <Stack spacing={1.25}>
+                          <Box
+                            sx={{
+                              display: "grid",
+                              gap: 1.25,
+                              gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" },
                             }}
                           >
-                            <MenuItem value="">
-                              <em>Default (1× freeze/poison/burn)</em>
-                            </MenuItem>
-                            {procMaps.map((row) => (
-                              <MenuItem key={row.key} value={row.key}>
-                                {row.name} · freeze {row.multipliers.freeze}× · burn{" "}
-                                {row.multipliers.burn}×
-                                {row.multipliers.poison !== 1
-                                  ? ` · poison ${row.multipliers.poison}×`
-                                  : ""}
-                              </MenuItem>
-                            ))}
-                          </Select>
-                        </FormControl>
-                      )}
-                    </Box>
-                    <FormControlLabel
-                      control={
-                        <Switch
-                          size="small"
-                          checked={monsterGrow}
-                          onChange={(_, checked) => setMonsterGrow(checked)}
-                        />
-                      }
-                      label="Grow-pack scaling"
-                    />
-                    <FormControlLabel
-                      control={
-                        <Switch
-                          size="small"
-                          checked={assumeNightSchedule}
-                          onChange={(_, checked) => setAssumeNightSchedule(checked)}
-                        />
-                      }
-                      label="Night schedule (monster speed ×0.7)"
-                    />
+                            <TextField
+                              size="small"
+                              type="number"
+                              label="Monster level"
+                              value={monsterLevel}
+                              inputProps={{ min: 1, max: 100, step: 1 }}
+                              onChange={(e) => {
+                                const n = Number(e.target.value);
+                                setMonsterLevel(
+                                  Number.isFinite(n) && n >= 1 ? Math.floor(n) : 1,
+                                );
+                              }}
+                              helperText="Server caps combat scaling at level 12"
+                            />
+                            {procMaps.length > 0 && (
+                              <FormControl size="small" fullWidth>
+                                <InputLabel id="combat-sim-map-label">Map (proc rates)</InputLabel>
+                                <Select
+                                  labelId="combat-sim-map-label"
+                                  label="Map (proc rates)"
+                                  value={mapKey ?? ""}
+                                  onChange={(e) => {
+                                    const v = e.target.value as string;
+                                    setMapKey(v || undefined);
+                                  }}
+                                >
+                                  <MenuItem value="">
+                                    <em>Default (1× freeze/poison/burn)</em>
+                                  </MenuItem>
+                                  {procMaps.map((row) => (
+                                    <MenuItem key={row.key} value={row.key}>
+                                      {row.name} · freeze {row.multipliers.freeze}× · burn{" "}
+                                      {row.multipliers.burn}×
+                                      {row.multipliers.poison !== 1
+                                        ? ` · poison ${row.multipliers.poison}×`
+                                        : ""}
+                                    </MenuItem>
+                                  ))}
+                                </Select>
+                              </FormControl>
+                            )}
+                          </Box>
+                          <FormControlLabel
+                            control={
+                              <Switch
+                                size="small"
+                                checked={monsterGrow}
+                                onChange={(_, checked) => setMonsterGrow(checked)}
+                              />
+                            }
+                            label="Grow-pack scaling"
+                          />
+                          <FormControlLabel
+                            control={
+                              <Switch
+                                size="small"
+                                checked={assumeNightSchedule}
+                                onChange={(_, checked) => setAssumeNightSchedule(checked)}
+                              />
+                            }
+                            label="Night schedule (monster speed ×0.7)"
+                          />
+                        </Stack>
+                      </AccordionDetails>
+                    </Accordion>
                   </Stack>
                 }
                 otherSlot={
                   <Stack spacing={1}>
-                    <FormControl size="small" fullWidth>
-                      <InputLabel id="combat-settings-mode-label">Mode</InputLabel>
-                      <Select
-                        labelId="combat-settings-mode-label"
-                        value={simMode}
-                        label="Mode"
-                        onChange={(e) => {
-                          setSimMode(e.target.value as "formulation" | "event");
-                        }}
-                      >
-                        <MenuItem value="formulation">Quick estimate</MenuItem>
-                        <MenuItem value="event">Event sim ({eventDurationMs / 1000}s)</MenuItem>
-                      </Select>
-                    </FormControl>
                     <Typography variant="caption" color="text.secondary" display="block">
-                      Fight duration: {eventDurationMs / 1000}s
-                      {simMode === "formulation"
-                        ? " · used when you switch to Event sim"
-                        : " · Event sim iteration length"}
+                      Fight duration: {eventDurationMs / 1000}s · Event sim iteration length
                     </Typography>
                     <Slider
                       size="small"
@@ -1200,28 +1089,37 @@ export function CombatSimPanel({
                         setEventDurationMs((v as number) * 1000);
                       }}
                     />
-                    <TextField
-                      size="small"
-                      fullWidth
-                      type="number"
-                      label="Cruise speed cap"
-                      helperText="Server cruise() upper bound · empty = uncapped (200000)"
-                      value={cruiseSpeed ?? ""}
-                      inputProps={{ min: 5, step: 1 }}
-                      onChange={(e) => {
-                        const raw = e.target.value.trim();
-                        if (!raw) {
-                          setCruiseSpeed(undefined);
-                          return;
-                        }
-                        const n = Number(raw);
-                        if (!Number.isFinite(n) || n <= 0) {
-                          setCruiseSpeed(undefined);
-                          return;
-                        }
-                        setCruiseSpeed(Math.round(n));
-                      }}
-                    />
+                    <Accordion disableGutters elevation={0} sx={{ bgcolor: "transparent" }}>
+                      <AccordionSummary expandIcon={<ExpandMoreIcon />} sx={{ minHeight: 34, px: 0 }}>
+                        <Typography variant="caption" color="text.secondary">
+                          Advanced server caps
+                        </Typography>
+                      </AccordionSummary>
+                      <AccordionDetails sx={{ px: 0, pt: 0.5 }}>
+                        <TextField
+                          size="small"
+                          fullWidth
+                          type="number"
+                          label="Cruise speed cap"
+                          helperText="Server cruise() upper bound · empty = uncapped (200000)"
+                          value={cruiseSpeed ?? ""}
+                          inputProps={{ min: 5, step: 1 }}
+                          onChange={(e) => {
+                            const raw = e.target.value.trim();
+                            if (!raw) {
+                              setCruiseSpeed(undefined);
+                              return;
+                            }
+                            const n = Number(raw);
+                            if (!Number.isFinite(n) || n <= 0) {
+                              setCruiseSpeed(undefined);
+                              return;
+                            }
+                            setCruiseSpeed(Math.round(n));
+                          }}
+                        />
+                      </AccordionDetails>
+                    </Accordion>
                   </Stack>
                 }
               />
@@ -1258,8 +1156,7 @@ export function CombatSimPanel({
               <ShieldIcon sx={{ fontSize: 16, color: "text.secondary", mt: 0.2 }} />
               <Typography variant="caption" color="text.secondary">
                 Settings is Encounter / Consumables / Buffs / Other / Rotation. Results is Damage
-                through Replay. Quick mode uses expected crit; Event sim rolls the fight duration
-                you set under Other.
+                through Replay, rolled over the Event sim fight duration you set under Other.
               </Typography>
             </Box>
           </Stack>

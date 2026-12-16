@@ -26,6 +26,11 @@ import { Link, useSearchParams } from "react-router-dom";
 import { ATTRIBUTES } from "../constants";
 import { GDataContext, CustomGData, MainStatType } from "../GDataContext";
 import { getItemEffects } from "../gameData/itemEffects";
+import {
+  estimateTotalDps,
+  monsterToCombatEntityFromG,
+  resolveCombatStatsFromLoadout,
+} from "../gameData/combat";
 import { computeLoadoutStats, contributionsForStat } from "../gameData/loadoutStats";
 import { formatCharacterStatValue } from "../gameData/prettyNumbers";
 import { SimEntityAutocomplete } from "../DropSimulator/SimEntityAutocomplete";
@@ -405,6 +410,9 @@ export function StatsPanel({
   level,
   gear,
   mapKey: _mapKey,
+  targetMonster: controlledTargetMonster,
+  onTargetMonsterChange,
+  onOpenAdvancedSim,
   compareStats,
   compareSide,
   onHighlightSlot,
@@ -414,13 +422,18 @@ export function StatsPanel({
   gear: { [slot in SlotType]?: ItemInfo };
   /** Combat sim map (winterland speed ×0.95, iceskates extras, …). */
   mapKey?: string;
+  targetMonster?: MonsterKey;
+  onTargetMonsterChange?: (key: MonsterKey) => void;
+  onOpenAdvancedSim?: () => void;
   /** When set with compareSide, highlight higher/lower vs the other loadout. */
   compareStats?: { [T in StatType]?: number };
   compareSide?: "left" | "right";
   onHighlightSlot?: (slot: SlotType | null) => void;
 }) {
   const [searchParams, setSearchParams] = useSearchParams();
-  const [targetMonster, setTargetMonster] = useState<MonsterKey>("ent");
+  const [internalTargetMonster, setInternalTargetMonster] = useState<MonsterKey>("ent");
+  const targetMonster = controlledTargetMonster ?? internalTargetMonster;
+  const setTargetMonster = onTargetMonsterChange ?? setInternalTargetMonster;
   const [favorites, setFavorites] = useState<MonsterKey[]>(() => loadMonsterFavorites());
   const [hitPath, setHitPath] = useState<HitPath>("basic");
   const [skillPierce, setSkillPierce] = useState(0);
@@ -613,6 +626,28 @@ export function StatsPanel({
   };
 
   const monsterName = G.monsters[targetMonster].name ?? targetMonster;
+
+  const eventSimSummary = useMemo(() => {
+    if (!selectedCharacterClass) return null;
+    const combatStats = resolveCombatStatsFromLoadout({
+      characterClass: selectedCharacterClass,
+      level,
+      gear,
+      G,
+    });
+    const targetEntity = monsterToCombatEntityFromG(G, targetMonster);
+    return estimateTotalDps(combatStats, targetEntity, G, gear, {
+      mode: "event",
+      durationMs: 30_000,
+      rng: () => 0.5,
+      classKey: selectedCharacterClass.className,
+      playerLevel: level,
+      playerMp: combatStats.mp,
+      playerAttackMpCost: combatStats.mp_cost,
+      useSkillRotation: true,
+      targetMonsterKey: targetMonster,
+    });
+  }, [G, gear, level, selectedCharacterClass, targetMonster]);
 
   const renderStatRow = (stat: StatType) => {
     const clickable = isInsightStat(stat);
@@ -831,6 +866,76 @@ export function StatsPanel({
             <Typography variant="body2" sx={{ mt: 1 }}>
               <Link to={`/drops?monster=${encodeURIComponent(targetMonster)}`}>Drop Simulator</Link>
             </Typography>
+            {eventSimSummary && (
+              <Box
+                sx={{
+                  mt: 1.5,
+                  p: 1.25,
+                  borderRadius: 1,
+                  border: 1,
+                  borderColor: "divider",
+                  bgcolor: "action.hover",
+                }}
+              >
+                <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={1}>
+                  <Typography variant="caption" color="text.secondary" fontWeight={600}>
+                    EVENT SIM (30s)
+                  </Typography>
+                  {onOpenAdvancedSim && (
+                    <Typography
+                      component="button"
+                      type="button"
+                      variant="caption"
+                      onClick={onOpenAdvancedSim}
+                      sx={{
+                        border: 0,
+                        p: 0,
+                        bgcolor: "transparent",
+                        color: "primary.main",
+                        cursor: "pointer",
+                        fontWeight: 600,
+                        "&:hover": { textDecoration: "underline" },
+                      }}
+                    >
+                      Advanced Sim →
+                    </Typography>
+                  )}
+                </Stack>
+                <Stack direction="row" spacing={2} sx={{ mt: 0.5 }} flexWrap="wrap">
+                  <Box>
+                    <Typography variant="caption" color="text.secondary" display="block">
+                      Sim DPS
+                    </Typography>
+                    <Typography variant="subtitle2" fontWeight={700}>
+                      {Math.round(eventSimSummary.totalDps).toLocaleString()}
+                    </Typography>
+                  </Box>
+                  {eventSimSummary.secondsToKill != null &&
+                    Number.isFinite(eventSimSummary.secondsToKill) && (
+                      <Box>
+                        <Typography variant="caption" color="text.secondary" display="block">
+                          TTK
+                        </Typography>
+                        <Typography variant="subtitle2" fontWeight={700}>
+                          {eventSimSummary.secondsToKill < 60
+                            ? `${eventSimSummary.secondsToKill.toFixed(1)}s`
+                            : msToTime(eventSimSummary.secondsToKill * 1000)}
+                        </Typography>
+                      </Box>
+                    )}
+                  {eventSimSummary.secondsToDeath != null && (
+                    <Box>
+                      <Typography variant="caption" color="error.main" display="block">
+                        RIP at
+                      </Typography>
+                      <Typography variant="subtitle2" fontWeight={700} color="error.main">
+                        {eventSimSummary.secondsToDeath.toFixed(1)}s
+                      </Typography>
+                    </Box>
+                  )}
+                </Stack>
+              </Box>
+            )}
             {chips.length > 0 && (
               <Stack direction="row" flexWrap="wrap" gap={0.75} sx={{ mt: 1.5 }}>
                 {chips.map((chip) => (
