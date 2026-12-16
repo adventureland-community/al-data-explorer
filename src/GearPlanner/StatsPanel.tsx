@@ -635,7 +635,7 @@ export function StatsPanel({
       gear,
       G,
     });
-    const targetEntity = monsterToCombatEntityFromG(G, targetMonster);
+    const targetEntity = monsterToCombatEntityFromG(G, G.monsters[targetMonster]);
     return estimateTotalDps(combatStats, targetEntity, G, gear, {
       mode: "event",
       durationMs: 30_000,
