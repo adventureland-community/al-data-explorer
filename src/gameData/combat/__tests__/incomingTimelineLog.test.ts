@@ -355,6 +355,7 @@ describe("simulateIncomingAutoAttackTimeline recordTimeline", () => {
     const resisted = createPlayerIncomingEventSim(G, {
       targetMonsterKey: "bscorpion",
       player: { pnresistance: 50 },
+      rng: () => 0.01,
     });
     expect(plain).not.toBeNull();
     expect(resisted).not.toBeNull();

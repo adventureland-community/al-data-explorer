@@ -44,6 +44,7 @@ export function runCombatTimelineLoop(sim: CombatTimelineSimResult): void {
     secondChanceAttr0,
     secondChanceLabel: "Second Chance",
     rng: loop.rng,
+    assumePlayerInvincible: options?.assumePlayerInvincible,
   };
   if (mshieldActive) {
     const label = G.conditions?.mshield?.name ?? "Mana Shield";
@@ -52,7 +53,7 @@ export function runCombatTimelineLoop(sim: CombatTimelineSimResult): void {
 
   while (loop.t < durationMs) {
     // Catch-all rip after dreturn/reflection/self-damage earlier in the fight.
-    markTimelinePlayerDeathIfRipped(tickState, loop.t);
+    markTimelinePlayerDeathIfRipped(tickState, loop.t, options?.assumePlayerInvincible);
     const alive = tickState.deathAtMs == null;
 
     if (alive) {
@@ -143,7 +144,7 @@ export function runCombatTimelineLoop(sim: CombatTimelineSimResult): void {
       tickCtx.forcePoison = loop.poisonousSchedule != null && loop.t < loop.poisonousUntil;
       processTimelineSkillCasts(loop.t, tickState, tickCtx);
       processDueTimelineAutoAttacks(loop.t, tickState, tickCtx);
-      markTimelinePlayerDeathIfRipped(tickState, loop.t);
+      markTimelinePlayerDeathIfRipped(tickState, loop.t, options?.assumePlayerInvincible);
     }
 
     if (loop.mpState && alive) {
@@ -186,7 +187,7 @@ export function runCombatTimelineLoop(sim: CombatTimelineSimResult): void {
       tickState.playerBurns = playerBurnTick.burns;
       if (playerBurnTick.damage > 0) {
         applyPlayerHpDelta(tickState, -playerBurnTick.damage);
-        markTimelinePlayerDeathIfRipped(tickState, loop.t);
+        markTimelinePlayerDeathIfRipped(tickState, loop.t, options?.assumePlayerInvincible);
         const burnedLabel = G.conditions?.burned?.name ?? "Burned";
         const burnEnd =
           loop.t + Math.max(stepMs, ...tickState.playerBurns.map((b) => b.msRemaining), 0);

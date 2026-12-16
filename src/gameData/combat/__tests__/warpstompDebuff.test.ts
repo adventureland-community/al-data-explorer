@@ -86,6 +86,7 @@ describe("warpstomp stunned debuff", () => {
       durationMs: simMs,
       monsterAbilities: G.monsters.gpurplepro.abilities,
       targetMonsterKey: "gpurplepro",
+      assumePlayerInvincible: true,
       rng: () => 0.5,
     });
     const vsEntEvent = estimateTotalDps(stats, ent, G, gear, {
@@ -93,6 +94,7 @@ describe("warpstomp stunned debuff", () => {
       playerLevel: 80,
       mode: "event",
       durationMs: simMs,
+      assumePlayerInvincible: true,
       rng: () => 0.5,
     });
     expect(event.debuffLines?.some((l) => l.key === "stunned")).toBe(true);

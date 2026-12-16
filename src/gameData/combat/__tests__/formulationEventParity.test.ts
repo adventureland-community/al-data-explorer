@@ -45,6 +45,7 @@ describe("formulation vs event sim parity", () => {
     const event = estimateTotalDps(stats, armadillo, G, gear, {
       ...base,
       mode: "event",
+      assumePlayerInvincible: true,
       rng,
     });
     expect(event.totalDps / formulation.totalDps).toBeCloseTo(1, 1);
@@ -74,6 +75,7 @@ describe("formulation vs event sim parity", () => {
     const event = estimateTotalDps(stats, ent, G, gear, {
       ...base,
       mode: "event",
+      assumePlayerInvincible: true,
       rng: seededRng(0xbeef),
     });
     expect(formulation.abilityLines?.some((l) => l.key === "fear")).toBe(true);
@@ -113,6 +115,7 @@ describe("formulation vs event sim parity", () => {
     const event = estimateTotalDps(stats, tiger, G, gear, {
       ...base,
       mode: "event",
+      assumePlayerInvincible: true,
       rng: seededRng(0xcafe),
     });
     expect(formulation.hitDamage).toBe(0);
@@ -143,6 +146,7 @@ describe("formulation vs event sim parity", () => {
     const event = estimateTotalDps(stats, ent, G, gear, {
       ...base,
       mode: "event",
+      assumePlayerInvincible: true,
       rng: seededRng(0xface),
     });
     expect(formulation.splashDps ?? 0).toBeGreaterThan(0);
@@ -178,6 +182,7 @@ describe("formulation vs event sim parity", () => {
     const event = estimateTotalDps(stats, ent, G, gear, {
       ...base,
       mode: "event",
+      assumePlayerInvincible: true,
       rng: seededRng(0xc0ffee),
     });
     expect(formulation.splashDps ?? 0).toBeGreaterThan(autosOnly.splashDps ?? 0);
@@ -215,6 +220,7 @@ describe("formulation vs event sim parity", () => {
     const event = estimateTotalDps(stats, dodgeTarget, G, gear, {
       ...longBase,
       mode: "event",
+      assumePlayerInvincible: true,
       rng: seededRng(0xabad),
     });
     expect((event.splashDps ?? 0) / (formulation.splashDps ?? 1)).toBeCloseTo(1, 1);
@@ -244,6 +250,7 @@ describe("formulation vs event sim parity", () => {
     const event = estimateTotalDps(stats, ent, G, gear, {
       ...base,
       mode: "event",
+      assumePlayerInvincible: true,
       rng: seededRng(0xc0ba),
     });
     console.log("DEBUG_CLEAVE", {
@@ -295,6 +302,7 @@ describe("formulation vs event sim parity", () => {
     const event = estimateTotalDps(stats, ent, G, gear, {
       ...base,
       mode: "event",
+      assumePlayerInvincible: true,
       rng: seededRng(0xda01),
     });
     expect(formulation.totalDps).toBeGreaterThan(0);
@@ -336,6 +344,7 @@ describe("formulation vs event sim parity", () => {
     const event = estimateTotalDps(stats, harpy, G, gear, {
       ...base,
       mode: "event",
+      assumePlayerInvincible: true,
       rng: seededRng(0xc0ffee),
     });
     expect(formulation.abilityLines?.some((l) => l.key === "mability:warp_on_hit")).toBe(true);
@@ -376,6 +385,7 @@ describe("formulation vs event sim parity", () => {
       playerMp: baseStats.mp,
       playerAttackMpCost: baseStats.mp_cost,
       mode: "event" as const,
+      assumePlayerInvincible: true,
       rng: () => 0,
     };
     const withWarp = estimateTotalDps(baseStats, harpy, G, gear, base);
@@ -443,6 +453,7 @@ describe("formulation vs event sim parity", () => {
     const event = estimateTotalDps(stunStats, harpy, G, gear, {
       ...base,
       mode: "event",
+      assumePlayerInvincible: true,
       rng: seededRng(0xbadc0de),
     });
     expect(formulation.totalDps).toBeGreaterThan(
@@ -485,6 +496,7 @@ describe("formulation vs event sim parity", () => {
     const event = estimateTotalDps(stats, tinyp, G, gear, {
       ...base,
       mode: "event",
+      assumePlayerInvincible: true,
       rng: seededRng(0xfae17),
     });
     expect(formulation.abilityLines?.some((l) => l.key === "monster:escapist")).toBe(true);
@@ -518,6 +530,7 @@ describe("formulation vs event sim parity", () => {
       classKey: "warrior",
       targetMonsterKey: "tinyp",
       mode: "event",
+      assumePlayerInvincible: true,
       rng: seededRng(0xfeed),
     });
     const eventDampened = estimateTotalDps(stats, tinyp, G, gear, {
@@ -525,6 +538,7 @@ describe("formulation vs event sim parity", () => {
       targetMonsterKey: "tinyp",
       assumeFieldgenDampening: true,
       mode: "event",
+      assumePlayerInvincible: true,
       rng: seededRng(0xfeed),
     });
     expect(dampened.debuffLines?.some((l) => l.key === "dampened")).toBe(true);
@@ -562,6 +576,7 @@ describe("formulation vs event sim parity", () => {
     const event = estimateTotalDps(stats, ent, G, gear, {
       ...base,
       mode: "event",
+      assumePlayerInvincible: true,
       rng: seededRng(0x91500),
     });
     const formPoison = formulation.debuffLines?.find((line) => line.key === "poisoned");
@@ -602,6 +617,7 @@ describe("formulation vs event sim parity", () => {
     const event = estimateTotalDps(critStats, armored, G, gear, {
       ...base,
       mode: "event",
+      assumePlayerInvincible: true,
       rng: seededRng(0x600d),
     });
     expect(formulation.totalDps).toBeGreaterThan(0);
@@ -647,6 +663,7 @@ describe("formulation vs event sim parity", () => {
       const eventRun = estimateTotalDps(stats, ent, G, gear, {
         ...base,
         mode: "event",
+      assumePlayerInvincible: true,
         rng: seededRng(0xb0000000 + i * 0x9e3779b9),
       });
       eventBurnAvg += eventRun.abilityLines?.find((line) => line.key === "burn")?.dps ?? 0;

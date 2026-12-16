@@ -181,6 +181,7 @@ describe("merchant throw", () => {
       playerMp: stats.mp,
       playerAttackMpCost: stats.mp_cost,
       throwItem: "dagger",
+      assumePlayerInvincible: true,
       rng: () => 0.5,
     });
     const formThrow = formulation.abilityLines?.find((l) => l.key === "skill:throw")?.dps ?? 0;
@@ -217,6 +218,7 @@ describe("merchant throw", () => {
       playerMp: stats.mp,
       playerAttackMpCost: stats.mp_cost,
       throwItem: "essenceoffire",
+      assumePlayerInvincible: true,
       rng: () => 0.5,
     });
     const formThrow = formulation.abilityLines?.find((l) => l.key === "skill:throw")?.dps ?? 0;
@@ -254,6 +256,7 @@ describe("merchant throw", () => {
       playerMp: stats.mp,
       playerAttackMpCost: stats.mp_cost,
       throwItem: "essenceoflife",
+      assumePlayerInvincible: true,
       rng: () => 0.5,
     });
     const throwLine = formulation.abilityLines?.find((l) => l.key === "skill:throw");

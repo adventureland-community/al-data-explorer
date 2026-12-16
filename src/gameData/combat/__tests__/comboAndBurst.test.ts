@@ -98,6 +98,7 @@ describe("combo in estimateTotalDps", () => {
       playerMp: palStats.mp,
       playerAttackMpCost: palStats.mp_cost,
       durationMs: 60_000,
+      assumePlayerInvincible: true,
     };
     const solo = estimateTotalDps(palStats, ent, G, palGear, { ...base, comboStacks: 1 });
     const mob = estimateTotalDps(palStats, ent, G, palGear, { ...base, comboStacks: 5 });

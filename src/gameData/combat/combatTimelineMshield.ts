@@ -21,6 +21,7 @@ export type TimelineIncomingPlayerHitOpts = {
   secondChanceAttr0?: number;
   secondChanceLabel?: string;
   rng?: () => number;
+  assumePlayerInvincible?: boolean;
 };
 
 /**
@@ -35,6 +36,7 @@ export function applyTimelineIncomingPlayerHit(
   opts?: TimelineIncomingPlayerHitOpts,
 ): number {
   if (tickState.deathAtMs != null) return 0;
+  if (opts?.assumePlayerInvincible) return 0;
   if (!(rawDamage > 0)) return 0;
   let hpDamage = rawDamage;
   if (opts?.mshieldActive && opts.mpState && opts.G) {
