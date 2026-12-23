@@ -269,7 +269,7 @@ export type TimelineTickContext = {
   };
   /** Precomputed in-flight projectile impact swap (complete_attack pierce + sugarrush). */
   impactSwap?: {
-    scope: "all" | "cleave" | "skills";
+    scope: "all" | "skills" | string;
     source: CombatEntity;
     abilities: GearAbilities;
     label: string;

@@ -7,9 +7,9 @@ import type { PlayerAuraResolveContext } from "./incomingPlayerModifiers";
 export type TotalDpsMode = "formulation" | "event";
 
 export type GearSwapTrigger =
-  | { kind: "condition_active"; condition: "sugarrush" }
-  | { kind: "projectile_impact"; scope: "all" | "cleave" | "skills" }
-  | { kind: "skill_cast"; skill: "cleave" };
+  | { kind: "condition_active"; condition: string }
+  | { kind: "projectile_impact"; scope: "all" | "skills" | string }
+  | { kind: "skill_cast"; skill: string };
 
 export type GearSwapRule = {
   id: string;

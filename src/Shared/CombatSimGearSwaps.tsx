@@ -26,7 +26,11 @@ import type { GearSwapTrigger } from "../gameData/combat/totalDpsTypes";
 
 export type GearSwapDraft = {
   id: string;
-  triggerKind: "sugarrush_active" | "cleave_impact" | "all_impact";
+  triggerKind: "projectile_impact" | "condition_active";
+  /** For projectile_impact: "all" | "skills" | <skillKey> */
+  impactScope: string;
+  /** For condition_active: condition key (e.g. "sugarrush") */
+  conditionKey: string;
   targetMode: "weapon" | "saved_loadout";
   weaponKey: string;
   weaponLevel: number;
@@ -55,13 +59,10 @@ function readSavedLoadouts(): SavedLoadoutEntry[] {
 }
 
 export function triggerFromDraft(draft: GearSwapDraft): GearSwapTrigger {
-  if (draft.triggerKind === "cleave_impact") {
-    return { kind: "projectile_impact", scope: "cleave" };
+  if (draft.triggerKind === "projectile_impact") {
+    return { kind: "projectile_impact", scope: draft.impactScope || "all" };
   }
-  if (draft.triggerKind === "all_impact") {
-    return { kind: "projectile_impact", scope: "all" };
-  }
-  return { kind: "condition_active", condition: "sugarrush" };
+  return { kind: "condition_active", condition: draft.conditionKey || "sugarrush" };
 }
 
 export function resolveDraftGear(
@@ -114,12 +115,28 @@ export function CombatSimGearSwaps({
       .sort((a, b) => a.name.localeCompare(b.name));
   }, [G.items, characterClass]);
 
+  const classSkillOptions = useMemo(() => {
+    if (!characterClass) return [];
+    const cls = characterClass.className;
+    return Object.entries(G.skills ?? {})
+      .filter(([, def]) => {
+        if (!def) return false;
+        const classes = (def as { class?: string[] }).class;
+        if (!classes || !classes.includes(cls)) return false;
+        return Boolean((def as { damage_type?: string; procs?: boolean }).damage_type || (def as { procs?: boolean }).procs);
+      })
+      .map(([key, def]) => ({ key, name: def.name ?? key }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [G.skills, characterClass]);
+
   const addRule = () => {
     onChange([
       ...drafts,
       {
         id: `swap-${Date.now()}-${drafts.length}`,
-        triggerKind: "cleave_impact",
+        triggerKind: "projectile_impact",
+        impactScope: "all",
+        conditionKey: "sugarrush",
         targetMode: "weapon",
         weaponKey: "",
         weaponLevel: 7,
@@ -147,8 +164,8 @@ export function CombatSimGearSwaps({
       <AccordionDetails sx={{ px: 0, pt: 0.5 }}>
         <Stack spacing={1}>
           <Typography variant="caption" color="text.secondary">
-            Model in-flight projectile swaps (Sugar Rush procs, pierce at impact) or conditional
-            loadouts while Sugar Rush is active.
+            Model in-flight projectile swaps (impact-time pierce / Sugar Rush procs) or conditional
+            gear while a buff is active.
           </Typography>
           {drafts.map((draft) => (
             <Box
@@ -162,12 +179,12 @@ export function CombatSimGearSwaps({
               }}
             >
               <Stack spacing={1}>
-                <Stack direction="row" spacing={1} alignItems="center">
-                  <FormControl size="small" sx={{ flex: 1 }}>
-                    <InputLabel id={`swap-trigger-${draft.id}`}>Trigger</InputLabel>
+                <Stack direction={{ xs: "column", sm: "row" }} spacing={1} alignItems="center">
+                  <FormControl size="small" sx={{ flex: 1, width: "100%" }}>
+                    <InputLabel id={`swap-trigger-${draft.id}`}>When</InputLabel>
                     <Select
                       labelId={`swap-trigger-${draft.id}`}
-                      label="Trigger"
+                      label="When"
                       value={draft.triggerKind}
                       onChange={(e) =>
                         updateRule(draft.id, {
@@ -175,11 +192,54 @@ export function CombatSimGearSwaps({
                         })
                       }
                     >
-                      <MenuItem value="cleave_impact">On Cleave impact (in-flight)</MenuItem>
-                      <MenuItem value="all_impact">On all projectile impacts (in-flight)</MenuItem>
-                      <MenuItem value="sugarrush_active">While Sugar Rush is active</MenuItem>
+                      <MenuItem value="projectile_impact">On projectile impact (in-flight)</MenuItem>
+                      <MenuItem value="condition_active">While condition is active</MenuItem>
                     </Select>
                   </FormControl>
+                  {draft.triggerKind === "projectile_impact" ? (
+                    <FormControl size="small" sx={{ minWidth: 150, width: { xs: "100%", sm: "auto" } }}>
+                      <InputLabel id={`swap-scope-${draft.id}`}>Hits</InputLabel>
+                      <Select
+                        labelId={`swap-scope-${draft.id}`}
+                        label="Hits"
+                        value={draft.impactScope}
+                        onChange={(e) =>
+                          updateRule(draft.id, { impactScope: e.target.value as string })
+                        }
+                      >
+                        <MenuItem value="all">All hits (autos + skills)</MenuItem>
+                        <MenuItem value="skills">All skill hits</MenuItem>
+                        {classSkillOptions.map((s) => (
+                          <MenuItem key={s.key} value={s.key}>
+                            {s.name}
+                          </MenuItem>
+                        ))}
+                      </Select>
+                    </FormControl>
+                  ) : (
+                    <FormControl size="small" sx={{ minWidth: 150, width: { xs: "100%", sm: "auto" } }}>
+                      <InputLabel id={`swap-cond-${draft.id}`}>Condition</InputLabel>
+                      <Select
+                        labelId={`swap-cond-${draft.id}`}
+                        label="Condition"
+                        value={draft.conditionKey}
+                        onChange={(e) =>
+                          updateRule(draft.id, { conditionKey: e.target.value as string })
+                        }
+                      >
+                        <MenuItem value="sugarrush">Sugar Rush</MenuItem>
+                      </Select>
+                    </FormControl>
+                  )}
+                  <IconButton
+                    size="small"
+                    aria-label="Remove swap rule"
+                    onClick={() => removeRule(draft.id)}
+                  >
+                    <DeleteOutlineIcon fontSize="small" />
+                  </IconButton>
+                </Stack>
+                <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
                   {savedLoadouts.length > 0 && (
                     <FormControl size="small" sx={{ minWidth: 130 }}>
                       <InputLabel id={`swap-mode-${draft.id}`}>Swap to</InputLabel>
@@ -198,15 +258,6 @@ export function CombatSimGearSwaps({
                       </Select>
                     </FormControl>
                   )}
-                  <IconButton
-                    size="small"
-                    aria-label="Remove swap rule"
-                    onClick={() => removeRule(draft.id)}
-                  >
-                    <DeleteOutlineIcon fontSize="small" />
-                  </IconButton>
-                </Stack>
-                <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
                   {draft.targetMode === "saved_loadout" ? (
                     <FormControl size="small" sx={{ flex: 1 }}>
                       <InputLabel id={`swap-loadout-${draft.id}`}>Saved loadout</InputLabel>
@@ -269,7 +320,7 @@ export function CombatSimGearSwaps({
                       />
                     </>
                   )}
-                  {draft.triggerKind === "sugarrush_active" && (
+                  {draft.triggerKind === "condition_active" && (
                     <TextField
                       size="small"
                       type="number"

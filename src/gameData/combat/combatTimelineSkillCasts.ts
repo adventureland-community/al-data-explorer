@@ -469,8 +469,8 @@ export function processTimelineSkillCasts(
         ctx.impactSwap &&
         (ctx.impactSwap.scope === "all" ||
           ctx.impactSwap.scope === "skills" ||
-          (ctx.impactSwap.scope === "cleave" &&
-            (skill.key === "cleave" || skill.key === "skill:cleave")));
+          skill.key === ctx.impactSwap.scope ||
+          skill.key === `skill:${ctx.impactSwap.scope}`);
       if (impactMatches && dmg > 0 && ctx.mitigationMult > 0) {
         const impactMit = mitigationMultiplier(
           {
