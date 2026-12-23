@@ -1,4 +1,5 @@
 import { FORMULATION_SKILL_HIT } from "./completeAttackDamage";
+import { mitigationMultiplier } from "./damageMultiplier";
 import { applyFixedConditionDot, recordSkillConditionProc } from "./conditionModel";
 import { applyTimelineOnHitProcs, targetAtHp } from "./combatTimelineHitProcs";
 import type { TimelineTickContext, TimelineTickState } from "./combatTimelineTickState";
@@ -464,6 +465,27 @@ export function processTimelineSkillCasts(
         "onHit",
         ctx.onTargetCondition,
       );
+      const impactMatches =
+        ctx.impactSwap &&
+        (ctx.impactSwap.scope === "all" ||
+          ctx.impactSwap.scope === "skills" ||
+          (ctx.impactSwap.scope === "cleave" &&
+            (skill.key === "cleave" || skill.key === "skill:cleave")));
+      if (impactMatches && dmg > 0 && ctx.mitigationMult > 0) {
+        const impactMit = mitigationMultiplier(
+          {
+            ...ctx.source,
+            apiercing: ctx.impactSwap!.source.apiercing,
+            rpiercing: ctx.impactSwap!.source.rpiercing,
+          },
+          ctx.target,
+        );
+        dmg = (dmg * impactMit) / ctx.mitigationMult;
+      }
+      const impactAbilities =
+        impactMatches && ctx.impactSwap!.abilities.sugarrush
+          ? { ...ctx.abilities, sugarrush: ctx.impactSwap!.abilities.sugarrush }
+          : ctx.abilities;
       if (skill.procs) {
         const procOutcome = applyTimelineOnHitProcs({
           hitDamage: dmg,
@@ -473,7 +495,7 @@ export function processTimelineSkillCasts(
           burnAbility: ctx.burnAbility,
           G: ctx.G,
           source: ctx.source,
-          abilities: ctx.abilities,
+          abilities: impactAbilities,
           rng: ctx.rng,
           forcePoison: ctx.forcePoison,
           mapKey: ctx.options?.mapKey,

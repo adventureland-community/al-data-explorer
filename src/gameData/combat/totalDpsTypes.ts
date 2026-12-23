@@ -6,12 +6,19 @@ import type { PlayerAuraResolveContext } from "./incomingPlayerModifiers";
 
 export type TotalDpsMode = "formulation" | "event";
 
-export type SugarrushWeaponSwapConfig = {
-  /** Pre-resolved combat stats when swapped to the DPS weapon set. */
+export type GearSwapTrigger =
+  | { kind: "condition_active"; condition: "sugarrush" }
+  | { kind: "projectile_impact"; scope: "all" | "cleave" | "skills" }
+  | { kind: "skill_cast"; skill: "cleave" };
+
+export type GearSwapRule = {
+  id: string;
+  trigger: GearSwapTrigger;
+  /** Pre-resolved combat stats for the swapped loadout. */
   source: CombatEntity;
-  /** Swapped gear (for collecting swap weapon abilities like burn/blast/explosion). */
+  /** Swapped gear (for abilities like sugarrush, burn, etc.). */
   gear: { [slot in SlotType]?: ItemInfo };
-  /** Label for timeline aura/events (e.g. "Fireblade +7"). */
+  /** Display label for timeline auras/events (e.g. "Fireblade +9" or "Pierce Set"). */
   label?: string;
   /** Optional swap reaction/ping delay in ms (default 0). */
   swapDelayMs?: number;
@@ -19,8 +26,8 @@ export type SugarrushWeaponSwapConfig = {
 
 export type TotalDpsOptions = CombatSimOptions & {
   mode?: TotalDpsMode;
-  /** Conditional weapon swap while Sugar Rush is active (event sim). */
-  sugarrushWeaponSwap?: SugarrushWeaponSwapConfig;
+  /** Conditional gear swap rules (event sim). */
+  gearSwapRules?: GearSwapRule[];
   /** Event sim applies monster cooldown debuffs dynamically — skip static uptime bake. */
   skipMonsterAbilityDebuffs?: boolean;
   classKey?: string;

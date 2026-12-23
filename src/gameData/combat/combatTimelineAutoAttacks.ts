@@ -1,4 +1,5 @@
 import { applyKonamiDamageGate } from "./konamiCombat";
+import { mitigationMultiplier } from "./damageMultiplier";
 import { resolveAutoHitDamage } from "./completeAttackDamage";
 import { nextAutoAttackAt } from "./combatTimelineSchedule";
 import { applyTimelineOnHitProcs, targetAtHp } from "./combatTimelineHitProcs";
@@ -65,8 +66,23 @@ export function processDueTimelineAutoAttacks(
     const activeAttackBase = isSwapped
       ? swap!.attackBeforeMitigationBase
       : ctx.attackBeforeMitigationBase;
-    const activeMitigationMult = isSwapped ? swap!.mitigationMult : ctx.mitigationMult;
-    const activeAbilities = isSwapped ? swap!.abilities : ctx.abilities;
+    const impactSwapAll = ctx.impactSwap?.scope === "all" ? ctx.impactSwap : undefined;
+    const baseMitigationMult = isSwapped ? swap!.mitigationMult : ctx.mitigationMult;
+    const activeMitigationMult = impactSwapAll
+      ? mitigationMultiplier(
+          {
+            ...activeSource,
+            apiercing: impactSwapAll.source.apiercing,
+            rpiercing: impactSwapAll.source.rpiercing,
+          },
+          ctx.target,
+        )
+      : baseMitigationMult;
+    const baseAbilities = isSwapped ? swap!.abilities : ctx.abilities;
+    const activeAbilities =
+      impactSwapAll?.abilities.sugarrush && !baseAbilities.sugarrush
+        ? { ...baseAbilities, sugarrush: impactSwapAll.abilities.sugarrush }
+        : baseAbilities;
 
     const variance = 0.9 + ctx.rng() * 0.2;
     const comboMultThisHit = resolveHitComboMult(ctx, tickState, attackT, true);

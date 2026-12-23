@@ -23,7 +23,7 @@ import {
   Switch,
   Slider,
 } from "@mui/material";
-import { ItemInfo, ItemKey, MonsterKey, SlotType } from "typed-adventureland";
+import { ItemInfo, MonsterKey, SlotType } from "typed-adventureland";
 import { useMemo, useState } from "react";
 
 import { CustomGData } from "../GDataContext";
@@ -52,6 +52,13 @@ import { formatCharacterStatValue } from "../gameData/prettyNumbers";
 import { LoadoutClassDef } from "../gameData/loadoutStats";
 import { SelectedCharacterClass } from "../GearPlanner/types";
 import { MonsterTargetPicker } from "./MonsterTargetPicker";
+import {
+  CombatSimGearSwaps,
+  resolveDraftGear,
+  triggerFromDraft,
+  type GearSwapDraft,
+} from "./CombatSimGearSwaps";
+import type { GearSwapRule } from "../gameData/combat/totalDpsTypes";
 import { CombatSimIncoming } from "./CombatSimIncoming";
 import { CombatSimOutgoingControls } from "./CombatSimOutgoingControls";
 import { useCombatSimOutgoingState } from "./useCombatSimOutgoingState";
@@ -277,7 +284,7 @@ function computeBreakdown(args: {
   targetMonsterKey?: MonsterKey;
   mapKey?: string;
   splashSecondaryTargets?: SplashSecondaryTarget[];
-  sugarrushWeaponSwap?: import("../gameData/combat/totalDpsTypes").SugarrushWeaponSwapConfig;
+  gearSwapRules?: GearSwapRule[];
   durationMs?: number;
   monsterLevel?: number;
   monsterGrow?: boolean;
@@ -320,7 +327,7 @@ function computeBreakdown(args: {
     targetMonsterKey,
     mapKey,
     splashSecondaryTargets,
-    sugarrushWeaponSwap,
+    gearSwapRules,
     durationMs,
     monsterLevel,
     monsterGrow,
@@ -416,7 +423,7 @@ function computeBreakdown(args: {
           targetMonsterKey,
           mapKey,
           playerAuraResolveContext: { characterClass, level, gear },
-          sugarrushWeaponSwap,
+          gearSwapRules,
           rng,
         }
       : {
@@ -518,9 +525,7 @@ export function CombatSimPanel({
   const [eventSeed, setEventSeed] = useState(0);
   const [tab, setTab] = useState<"settings" | "results" | "incoming">("settings");
   const [statWeightsOpen, setStatWeightsOpen] = useState(false);
-  const [sugarSwapItemKey, setSugarSwapItemKey] = useState<string>("");
-  const [sugarSwapLevel, setSugarSwapLevel] = useState<number>(7);
-  const [sugarSwapDelayMs, setSugarSwapDelayMs] = useState<number>(100);
+  const [gearSwapDrafts, setGearSwapDrafts] = useState<GearSwapDraft[]>([]);
   const [internalMshieldOverride, setInternalMshieldOverride] = useState<boolean | undefined>(
     undefined,
   );
@@ -696,57 +701,30 @@ export function CombatSimPanel({
     return splashRadiusFromIntensity(maxIntensity);
   }, [characterClass, combatStats, gear, G]);
 
-  const hasSugarrushGear = useMemo(() => {
-    if (!characterClass) return false;
-    return Boolean(collectGearAbilities(gear, G, characterClass.className).sugarrush);
-  }, [characterClass, gear, G]);
-
-  const swapWeaponOptions = useMemo(() => {
-    if (!hasSugarrushGear || !characterClass) return [];
-    const cls = characterClass.className;
-    return Object.entries(G.items)
-      .filter(([, def]) => {
-        if (!def || def.type !== "weapon") return false;
-        const classes = (def as { class?: string[] }).class;
-        if (classes && classes.length > 0 && !classes.includes(cls)) return false;
-        return true;
-      })
-      .map(([key, def]) => ({ key, name: def.name ?? key }))
-      .sort((a, b) => a.name.localeCompare(b.name));
-  }, [G.items, characterClass, hasSugarrushGear]);
-
-  const sugarrushWeaponSwap = useMemo(() => {
-    if (!hasSugarrushGear || !characterClass || !sugarSwapItemKey) return undefined;
-    const swapDef = G.items[sugarSwapItemKey as ItemKey];
-    if (!swapDef) return undefined;
-    const swapGear: { [slot in SlotType]?: ItemInfo } = {
-      ...gear,
-      mainhand: { name: sugarSwapItemKey as ItemKey, level: sugarSwapLevel },
-    };
-    const swapSource = resolveCombatStatsFromLoadout({
-      characterClass,
-      level,
-      gear: swapGear,
-      G,
-      mapKey,
-    });
-    return {
-      source: swapSource,
-      gear: swapGear,
-      label: `${swapDef.name ?? sugarSwapItemKey} +${sugarSwapLevel}`,
-      swapDelayMs: sugarSwapDelayMs,
-    };
-  }, [
-    G,
-    characterClass,
-    gear,
-    hasSugarrushGear,
-    level,
-    mapKey,
-    sugarSwapDelayMs,
-    sugarSwapItemKey,
-    sugarSwapLevel,
-  ]);
+  const gearSwapRules = useMemo<GearSwapRule[] | undefined>(() => {
+    if (!characterClass || gearSwapDrafts.length === 0) return undefined;
+    const resolved: GearSwapRule[] = [];
+    for (const draft of gearSwapDrafts) {
+      const target = resolveDraftGear(draft, gear, G);
+      if (!target) continue;
+      const swapSource = resolveCombatStatsFromLoadout({
+        characterClass,
+        level,
+        gear: target.gear,
+        G,
+        mapKey,
+      });
+      resolved.push({
+        id: draft.id,
+        trigger: triggerFromDraft(draft),
+        source: swapSource,
+        gear: target.gear,
+        label: target.label,
+        swapDelayMs: draft.swapDelayMs,
+      });
+    }
+    return resolved.length > 0 ? resolved : undefined;
+  }, [G, characterClass, gear, gearSwapDrafts, level, mapKey]);
 
   const breakdown = useMemo(() => {
     if (!characterClass) return null;
@@ -786,7 +764,7 @@ export function CombatSimPanel({
       targetMonsterKey: targetMonster,
       mapKey,
       splashSecondaryTargets,
-      sugarrushWeaponSwap,
+      gearSwapRules,
       durationMs: eventDurationMs,
       monsterLevel,
       monsterGrow,
@@ -833,7 +811,7 @@ export function CombatSimPanel({
     eventDurationMs,
     monsterLevel,
     monsterGrow,
-    sugarrushWeaponSwap,
+    gearSwapRules,
     eventSeed,
   ]);
 
@@ -1051,75 +1029,12 @@ export function CombatSimPanel({
                 encounterSlot={
                   <Stack spacing={1.25} sx={{ mb: 1 }}>
                     <MonsterTargetPicker G={G} value={targetMonster} onChange={setTargetMonster} />
-                    {hasSugarrushGear && (
-                      <Box
-                        sx={{
-                          p: 1,
-                          borderRadius: 1,
-                          border: 1,
-                          borderColor: "divider",
-                          bgcolor: "action.hover",
-                        }}
-                      >
-                        <Typography
-                          variant="caption"
-                          color="text.secondary"
-                          fontWeight={600}
-                          display="block"
-                          sx={{ mb: 0.75 }}
-                        >
-                          Sugar Rush weapon swap (while active)
-                        </Typography>
-                        <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
-                          <FormControl size="small" sx={{ flex: 2 }}>
-                            <InputLabel id="sugar-swap-weapon-label">Swap mainhand</InputLabel>
-                            <Select
-                              labelId="sugar-swap-weapon-label"
-                              label="Swap mainhand"
-                              value={sugarSwapItemKey}
-                              onChange={(e) => setSugarSwapItemKey(e.target.value as string)}
-                            >
-                              <MenuItem value="">
-                                <em>None (keep current weapon)</em>
-                              </MenuItem>
-                              {swapWeaponOptions.map((opt) => (
-                                <MenuItem key={opt.key} value={opt.key}>
-                                  {opt.name}
-                                </MenuItem>
-                              ))}
-                            </Select>
-                          </FormControl>
-                          <TextField
-                            size="small"
-                            type="number"
-                            label="Level"
-                            value={sugarSwapLevel}
-                            disabled={!sugarSwapItemKey}
-                            inputProps={{ min: 0, max: 12, step: 1 }}
-                            onChange={(e) => {
-                              const n = Number(e.target.value);
-                              setSugarSwapLevel(
-                                Number.isFinite(n) ? Math.max(0, Math.min(12, Math.floor(n))) : 0,
-                              );
-                            }}
-                            sx={{ width: { xs: "100%", sm: 84 } }}
-                          />
-                          <TextField
-                            size="small"
-                            type="number"
-                            label="Delay (ms)"
-                            value={sugarSwapDelayMs}
-                            disabled={!sugarSwapItemKey}
-                            inputProps={{ min: 0, max: 2000, step: 50 }}
-                            onChange={(e) => {
-                              const n = Number(e.target.value);
-                              setSugarSwapDelayMs(Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0);
-                            }}
-                            sx={{ width: { xs: "100%", sm: 105 } }}
-                          />
-                        </Stack>
-                      </Box>
-                    )}
+                    <CombatSimGearSwaps
+                      G={G}
+                      characterClass={characterClass}
+                      drafts={gearSwapDrafts}
+                      onChange={setGearSwapDrafts}
+                    />
                     <Accordion disableGutters elevation={0} sx={{ bgcolor: "transparent" }}>
                       <AccordionSummary expandIcon={<ExpandMoreIcon />} sx={{ minHeight: 34, px: 0 }}>
                         <Typography variant="caption" color="text.secondary">

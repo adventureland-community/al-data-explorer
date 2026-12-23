@@ -267,6 +267,13 @@ export type TimelineTickContext = {
     label: string;
     swapDelayMs: number;
   };
+  /** Precomputed in-flight projectile impact swap (complete_attack pierce + sugarrush). */
+  impactSwap?: {
+    scope: "all" | "cleave" | "skills";
+    source: CombatEntity;
+    abilities: GearAbilities;
+    label: string;
+  };
   /** Armor/resistance multiplier only (complete_attack mitigation step). */
   mitigationMult: number;
   /** Player vs target FOR multiplier (complete_attack dmg_mult). */

@@ -776,22 +776,35 @@ export function buildCombatTimelineRun(
       skillBlockMultiplier: 1,
     };
 
-  const sugarrushSwapProfile = options?.sugarrushWeaponSwap
+  const sugarrushRule = options?.gearSwapRules?.find(
+    (r) => r.trigger.kind === "condition_active" && r.trigger.condition === "sugarrush",
+  );
+  const sugarrushSwapProfile = sugarrushRule
     ? (() => {
-        const swap = options.sugarrushWeaponSwap;
-        const swapAbilities = collectGearAbilities(swap.gear, G, options.classKey);
-        const swapBaseFreq = Math.max(0, swap.source.frequency ?? 0);
+        const swapAbilities = collectGearAbilities(sugarrushRule.gear, G, options?.classKey);
+        const swapBaseFreq = Math.max(0, sugarrushRule.source.frequency ?? 0);
         return {
-          source: swap.source,
-          attackBeforeMitigationBase: swap.source.attack ?? 0,
-          mitigationMult: mitigationMultiplier(swap.source, target),
+          source: sugarrushRule.source,
+          attackBeforeMitigationBase: sugarrushRule.source.attack ?? 0,
+          mitigationMult: mitigationMultiplier(sugarrushRule.source, target),
           abilities: swapAbilities,
           attackFreq: swapBaseFreq,
-          label: swap.label ?? "Weapon swap",
-          swapDelayMs: Math.max(0, swap.swapDelayMs ?? 0),
+          label: sugarrushRule.label ?? "Weapon swap",
+          swapDelayMs: Math.max(0, sugarrushRule.swapDelayMs ?? 0),
         };
       })()
     : undefined;
+
+  const impactRule = options?.gearSwapRules?.find((r) => r.trigger.kind === "projectile_impact");
+  const impactSwapProfile =
+    impactRule && impactRule.trigger.kind === "projectile_impact"
+      ? {
+          scope: impactRule.trigger.scope,
+          source: impactRule.source,
+          abilities: collectGearAbilities(impactRule.gear, G, options?.classKey),
+          label: impactRule.label ?? "Impact swap",
+        }
+      : undefined;
 
   const isSugarrushSwapActive = (time: number) =>
     Boolean(
@@ -889,6 +902,7 @@ export function buildCombatTimelineRun(
     attackMpCostAt,
     currentFreq,
     sugarrushSwap: sugarrushSwapProfile,
+    impactSwap: impactSwapProfile,
     selfBuffOutputMultAt,
     selfBuffFearScaleAt,
     killBuffEvent,
