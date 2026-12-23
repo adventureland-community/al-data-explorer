@@ -80,9 +80,6 @@ export function rogueStackMaxFromG(G?: { skills?: { stack?: { max?: number } } }
   return typeof max === "number" && max > 0 ? max : ROGUE_STACK_MAX_DEFAULT;
 }
 
-/** @deprecated Prefer rogueStackMaxFromG(G); kept for call sites without G. */
-export const ROGUE_STACK_MAX = ROGUE_STACK_MAX_DEFAULT;
-
 export function rogueStackBonusAtHit(hitIndex: number, stackMax = ROGUE_STACK_MAX_DEFAULT): number {
   if (hitIndex <= 0) return 0;
   return Math.min(stackMax, hitIndex);

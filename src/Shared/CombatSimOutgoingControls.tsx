@@ -492,7 +492,7 @@ export function CombatSimOutgoingControls({
       <CombatSimSettingsGroup title="Other">
         {otherSlot ?? (
           <Typography variant="caption" color="text.secondary">
-            Fight duration and sim mode live in the header above Settings.
+            Fight duration lives under Other.
           </Typography>
         )}
       </CombatSimSettingsGroup>

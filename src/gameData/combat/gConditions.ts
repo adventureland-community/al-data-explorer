@@ -859,22 +859,3 @@ export function playerOutgoingDebuffFromSchedules(
 
   return { frequencyMultiplier, attackMultiplier, skillBlockMultiplier, lines };
 }
-
-/**
- * @deprecated Use monsterIncomingDebuffImpact
- */
-export function monsterFrequencyFactorFromPlayerDebuffs(
-  G: CustomGData,
-  abilities: Record<string, GearAbility>,
-  playerHitFrequency: number,
-): {
-  factor: number;
-  outputFactor: number;
-  lines: { key: string; label: string; detail: string }[];
-} {
-  return monsterIncomingDebuffImpact({
-    G,
-    playerAbilities: abilities,
-    playerHitFrequency,
-  });
-}

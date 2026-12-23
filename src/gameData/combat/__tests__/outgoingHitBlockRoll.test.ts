@@ -1,14 +1,12 @@
 import {
   landedMultiTargetSkillHits,
-  outgoingHitBlocked,
   resolveMultiTargetSkillHits,
   rollAvoidanceLanded,
   rollOutgoingHitOutcome,
   rollReflectionSelfDamage,
-  rollSplashSecondaryLanded,
 } from "../outgoingHitBlockRoll";
 
-describe("outgoingHitBlocked", () => {
+describe("rollOutgoingHitOutcome (blocking gates)", () => {
   const baseCtx = {
     evasionChance: 50,
     reflectionChance: 50,
@@ -18,37 +16,37 @@ describe("outgoingHitBlocked", () => {
   };
 
   it("blocks magical hits on reflection proc", () => {
-    expect(outgoingHitBlocked(baseCtx, "magical")).toBe(true);
+    expect(!rollOutgoingHitOutcome(baseCtx, "magical").landed).toBe(true);
   });
 
   it("blocks physical hits on evasion proc", () => {
-    expect(outgoingHitBlocked(baseCtx, "physical")).toBe(true);
+    expect(!rollOutgoingHitOutcome(baseCtx, "physical").landed).toBe(true);
   });
 
   it("skips reflection for physical damage", () => {
     expect(
-      outgoingHitBlocked(
+      !rollOutgoingHitOutcome(
         { ...baseCtx, evasionChance: 0, missChance: 0, avoidChance: 0 },
         "physical",
-      ),
+      ).landed,
     ).toBe(false);
   });
 
   it("skips evasion for magical damage", () => {
     expect(
-      outgoingHitBlocked(
+      !rollOutgoingHitOutcome(
         { ...baseCtx, reflectionChance: 0, missChance: 0, avoidChance: 0 },
         "magical",
-      ),
+      ).landed,
     ).toBe(false);
   });
 
   it("blocks on miss or avoidance for any damage type", () => {
     expect(
-      outgoingHitBlocked(
+      !rollOutgoingHitOutcome(
         { ...baseCtx, reflectionChance: 0, evasionChance: 0, rng: () => 0.1 },
         "pure",
-      ),
+      ).landed,
     ).toBe(true);
   });
 });
@@ -158,10 +156,10 @@ describe("rollAvoidanceLanded", () => {
   });
 });
 
-describe("rollSplashSecondaryLanded", () => {
+describe("rollAvoidanceLanded (splash secondary gate)", () => {
   it("only rolls avoidance (not evasion or reflection)", () => {
     expect(
-      rollSplashSecondaryLanded({
+      rollAvoidanceLanded({
         avoidChance: 0,
         rng: () => 0,
       }),
@@ -170,13 +168,13 @@ describe("rollSplashSecondaryLanded", () => {
 
   it("blocks when avoidance procs", () => {
     expect(
-      rollSplashSecondaryLanded({
+      rollAvoidanceLanded({
         avoidChance: 50,
         rng: () => 0.1,
       }),
     ).toBe(false);
     expect(
-      rollSplashSecondaryLanded({
+      rollAvoidanceLanded({
         avoidChance: 50,
         rng: () => 0.9,
       }),

@@ -23,8 +23,33 @@ const DIRECT_STATS: (keyof CombatEntity)[] = [
   "critdamage",
 ];
 
+function makeSeededRng(): () => number {
+  let state = 1;
+  return () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    return state / 0x100000000;
+  };
+}
+
+function evalStatWeightDps(
+  stats: CombatEntity,
+  target: Pick<CombatEntity, "armor" | "resistance" | "hp">,
+  G: CustomGData,
+  gear: { [slot in SlotType]?: ItemInfo },
+  classKey: string | undefined,
+): number {
+  return estimateTotalDps(stats, target, G, gear, {
+    mode: "event",
+    durationMs: 20_000,
+    assumePlayerInvincible: true,
+    useSkillRotation: false,
+    classKey,
+    rng: makeSeededRng(),
+  }).totalDps;
+}
+
 /**
- * Pawn-style marginal DPS weights via finite differences.
+ * Pawn-style marginal DPS weights via finite differences on the Event Sim.
  * Main stats bump class sheet values; direct stats bump resolved combat entity.
  */
 export function estimateStatWeights(args: {
@@ -37,10 +62,11 @@ export function estimateStatWeights(args: {
 }): StatWeightLine[] {
   const { characterClass, level, gear, G, target, classKey } = args;
   const baseStats = resolveCombatStatsFromLoadout({ characterClass, level, gear, G });
-  const baseDps = estimateTotalDps(baseStats, target, G, gear, { classKey }).totalDps;
+  const baseDps = evalStatWeightDps(baseStats, target, G, gear, classKey);
 
   const lines: StatWeightLine[] = [];
 
+  const mainDelta = 10;
   for (const stat of MAIN_STATS) {
     const current = baseStats[stat] ?? 0;
     const bumped = resolveCombatStatsFromLoadout({
@@ -48,16 +74,17 @@ export function estimateStatWeights(args: {
       level,
       gear,
       G,
-      statOverrides: { [stat]: current + 1 },
+      statOverrides: { [stat]: current + mainDelta },
     });
-    const dps = estimateTotalDps(bumped, target, G, gear, { classKey }).totalDps;
+    const dps = evalStatWeightDps(bumped, target, G, gear, classKey);
     const gain = dps - baseDps;
     if (Math.abs(gain) > 0.001) {
+      const perPoint = gain / mainDelta;
       lines.push({
         stat,
         label: stat,
-        dpsPerPoint: gain,
-        dpsPer10: gain * 10,
+        dpsPerPoint: perPoint,
+        dpsPer10: perPoint * 10,
       });
     }
   }
@@ -65,19 +92,20 @@ export function estimateStatWeights(args: {
   for (const stat of DIRECT_STATS) {
     const current = (baseStats as CombatEntity)[stat as keyof CombatEntity];
     if (typeof current !== "number") continue;
+    const delta = stat === "frequency" ? 0.1 : 10;
     const bumpedEntity = {
       ...baseStats,
-      [stat]: current + (stat === "frequency" ? 0.01 : stat === "crit" ? 1 : 1),
+      [stat]: current + delta,
     };
-    const dps = estimateTotalDps(bumpedEntity, target, G, gear, { classKey }).totalDps;
+    const dps = evalStatWeightDps(bumpedEntity, target, G, gear, classKey);
     const gain = dps - baseDps;
     if (Math.abs(gain) > 0.001) {
-      const delta = stat === "frequency" ? 0.01 : 1;
+      const perPoint = gain / delta;
       lines.push({
         stat,
         label: stat,
-        dpsPerPoint: gain / delta,
-        dpsPer10: (gain / delta) * 10,
+        dpsPerPoint: perPoint,
+        dpsPer10: perPoint * 10,
       });
     }
   }

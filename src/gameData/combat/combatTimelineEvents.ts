@@ -278,16 +278,6 @@ export function buildTimelineLanes(log: CombatTimelineLog): TimelineLane[] {
   return lanes;
 }
 
-/** @deprecated Prefer buildTimelineLanes(CombatTimelineLog). */
-export function buildTimelineLanesFromCasts(events: CombatTimelineEvent[]): TimelineCastLane[] {
-  return buildTimelineLanes({
-    durationMs: 0,
-    casts: events,
-    auras: [],
-    resources: [],
-  }).filter((l): l is TimelineCastLane => l.kind === "cast");
-}
-
 /** Step-hold a resource series at fight time (Replay HUD / playhead). */
 export function sampleResourceAt(series: TimelineResourceSeries | undefined, tMs: number): number {
   if (!series || series.samples.length === 0) return 0;

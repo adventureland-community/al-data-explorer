@@ -19,18 +19,6 @@ export function abilityProcRate(ability: GearAbility): number {
   return abilityProcRateOnMap(ability);
 }
 
-/** @deprecated Use burnTotalDamageFromProc from conditionModel. */
-export function abilityBonusOnProc(
-  ability: GearAbility,
-  hitDamage: number,
-  G?: import("../../GDataContext").CustomGData,
-): number {
-  if (ability.key === "burn") {
-    return burnTotalDamageFromProc(hitDamage, { unlimited: ability.unlimited, G });
-  }
-  return 0;
-}
-
 export type ProcRollResult = {
   total: number;
   byKey: Record<string, number>;

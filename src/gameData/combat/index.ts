@@ -8,7 +8,6 @@ export type {
 export { applyItemStats, type PlayerStatBucket } from "./applyItemStats";
 export { damageMultiplier, mitigationMultiplier } from "./damageMultiplier";
 export { estimateHitDamage, pureFirstAttackDamage } from "./estimateHitDamage";
-export { estimateAutoAttackDps, theoDps } from "./estimateAutoAttackDps";
 export { estimateIncomingDps, type IncomingDpsBreakdown } from "./estimateIncomingDps";
 export {
   collectGearAbilities,
@@ -17,7 +16,6 @@ export {
   estimateAbilityDps,
 } from "./estimateAbilityDps";
 export {
-  abilityBonusOnProc,
   abilityProcRate,
   applyBurnProc,
   blendedPoisonProcRate,
@@ -275,7 +273,6 @@ export {
 export { markedFromSkillRotation, withAssumedTargetDebuffs } from "./targetDebuffs";
 export {
   estimateTotalDps,
-  simulateAutoAttackTimeline,
   simulateCombatTimeline,
   type TotalDpsMode,
   type TotalDpsOptions,
@@ -362,7 +359,6 @@ export {
   estimatePartyhealHpPerSecond,
   estimateLevelTierHealHpPerSecond,
   resolveLevelTierHealBase,
-  resolveSelfhealBaseAttack,
 } from "./selfhealSustain";
 export {
   conditionDebuffLine,
@@ -391,7 +387,6 @@ export {
   conditionOutputFactor,
   monsterIncomingDebuffImpact,
   playerOutgoingDebuffFromSchedules,
-  monsterFrequencyFactorFromPlayerDebuffs,
   poisonedPotionMultiplier,
   poisonedHealMultiplier,
   playerPoisonedFrequencyMultiplier,

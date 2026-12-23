@@ -199,7 +199,6 @@ export function GearPlanner() {
       gear,
       G,
       targetEntity,
-      simMode: "event",
       splashTargetCount,
       assumeChargeBuffs,
       useSkillRotation,

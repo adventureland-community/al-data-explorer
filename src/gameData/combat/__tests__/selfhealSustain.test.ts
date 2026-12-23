@@ -8,8 +8,8 @@ import {
   estimateSelfhealHpPerSecond,
   monsterToCombatEntity,
   resolveCombatStatsFromLoadout,
-  resolveSelfhealBaseAttack,
 } from "../index";
+import { resolveLevelTierHealBase } from "../selfhealSustain";
 import { matrixItemAtLevel } from "../resolveCombatStats";
 import { SERVER_HEAL_MULTIPLIER } from "../healAttack";
 import { damageMultiplier } from "../damageMultiplier";
@@ -23,10 +23,10 @@ describe("paladin selfheal", () => {
   const G = data;
 
   it("reads heal tiers from G.skills.selfheal.levels", () => {
-    expect(resolveSelfhealBaseAttack(G, 1)).toBe(400);
-    expect(resolveSelfhealBaseAttack(G, 60)).toBe(600);
-    expect(resolveSelfhealBaseAttack(G, 72)).toBe(720);
-    expect(resolveSelfhealBaseAttack(G, 80)).toBe(800);
+    expect(resolveLevelTierHealBase(G, "selfheal", 1)).toBe(400);
+    expect(resolveLevelTierHealBase(G, "selfheal", 60)).toBe(600);
+    expect(resolveLevelTierHealBase(G, "selfheal", 72)).toBe(720);
+    expect(resolveLevelTierHealBase(G, "selfheal", 80)).toBe(800);
   });
 
   it("applies heal_multiplier like server self-target heal (no armor mit)", () => {

@@ -29,11 +29,6 @@ export function resolveLevelTierHealBase(
   return 400;
 }
 
-/** @deprecated Prefer resolveLevelTierHealBase(G, "selfheal", level). */
-export function resolveSelfhealBaseAttack(G: CustomGData, playerLevel: number): number {
-  return resolveLevelTierHealBase(G, "selfheal", playerLevel);
-}
-
 /** One heal cast after heal_multiplier (+ armor mitigation only when not self-target). */
 export function estimateLevelTierHealPerCast(
   G: CustomGData,

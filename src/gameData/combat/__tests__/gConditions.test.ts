@@ -8,7 +8,6 @@ import {
   estimateMonsterDisabledUptime,
   estimateConditionUptime,
   monsterIncomingDebuffImpact,
-  monsterFrequencyFactorFromPlayerDebuffs,
   poisonedPotionMultiplier,
   poisonedHealMultiplier,
   playerPoisonedFrequencyMultiplier,
@@ -60,11 +59,15 @@ describe("gConditions", () => {
     expect(estimateConditionUptime(0.05, 2, 5000)).toBeCloseTo(0.5, 5);
   });
 
-  it("monsterFrequencyFactorFromPlayerDebuffs slows monster attacks from poison gear", () => {
+  it("monsterIncomingDebuffImpact slows monster attacks from poison gear", () => {
     const abilities: Record<string, GearAbility> = {
       poison: { key: "poison", attr0: 100, unlimited: false },
     };
-    const result = monsterFrequencyFactorFromPlayerDebuffs(G, abilities, 2);
+    const result = monsterIncomingDebuffImpact({
+      G,
+      playerAbilities: abilities,
+      playerHitFrequency: 2,
+    });
     expect(result.factor).toBeLessThan(1);
     expect(result.lines.some((l) => l.key === "poisoned")).toBe(true);
   });

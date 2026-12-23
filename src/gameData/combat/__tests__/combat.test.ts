@@ -4,7 +4,6 @@ import { ItemKey } from "typed-adventureland";
 
 import {
   avoidanceHitFactor,
-  estimateAutoAttackDps,
   estimateTotalDps,
   matrixItemAtLevel,
   monsterToCombatEntity,
@@ -79,8 +78,32 @@ describe("estimateAutoAttackDps", () => {
       gear: { mainhand: matrixItemAtLevel("harbringer", 8) },
       G,
     });
-    const crookDps = estimateAutoAttackDps(crookStats, ent).totalDps;
-    const harbDps = estimateAutoAttackDps(harbStats, ent).totalDps;
+    const crookDps = estimateTotalDps(
+      crookStats,
+      ent,
+      G,
+      { mainhand: matrixItemAtLevel("worldrootcrook", 0) },
+      {
+        mode: "event",
+        durationMs: 20_000,
+        assumePlayerInvincible: true,
+        useSkillRotation: false,
+        rng: () => 0.5,
+      },
+    ).totalDps;
+    const harbDps = estimateTotalDps(
+      harbStats,
+      ent,
+      G,
+      { mainhand: matrixItemAtLevel("harbringer", 8) },
+      {
+        mode: "event",
+        durationMs: 20_000,
+        assumePlayerInvincible: true,
+        useSkillRotation: false,
+        rng: () => 0.5,
+      },
+    ).totalDps;
     expect(crookDps).toBeGreaterThan(0);
     expect(harbDps).toBeGreaterThan(0);
     // Worldroot trades raw weapon attack for int/rpiercing — net DPS should be competitive.

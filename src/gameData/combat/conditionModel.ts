@@ -3,10 +3,10 @@ import type { CustomGData } from "../../GDataContext";
 import {
   abilityProcConditionKey,
   burnDurationMs,
+  BURN_DURATION_MS_SERVER,
   burnTickIntervalMs,
   chargeBuffAttackMpCostDelta as chargeBuffAttackMpCostDeltaFromG,
   chargeBuffFrequencyFromG,
-  BURN_DURATION_MS_SERVER,
   conditionApplyChance,
   conditionDebuffLine,
   conditionDurationResistScale,
@@ -21,19 +21,15 @@ import type { HitDamageTarget } from "./estimateHitDamage";
 import { gConditionEntry, gSkill } from "./gIndexTypes";
 import { resolveSkillDebuffCondition } from "./skillDebuffCondition";
 
-/** @deprecated Use burnTickIntervalMs(G) — default matches G.conditions.burned.interval. */
-export const BURN_TICK_MS = 210;
-/** @deprecated Use burnDurationMs(G) — server uses 5000ms when G has no duration. */
-export const BURN_DURATION_MS = BURN_DURATION_MS_SERVER;
+const BURN_TICK_MS = 210;
+const BURN_DURATION_MS = BURN_DURATION_MS_SERVER;
 /** Server G.conditions.sugarrush.duration */
 export const SUGARRUSH_DURATION_MS = 10_000;
 /** Server G.conditions.sugarrush.frequency → APS (`apply_stats` ÷100). */
 export const SUGARRUSH_FREQUENCY_BONUS = 2.4;
 
-/** @deprecated Use chargeBuffFrequencyFromG(G, abilities). G units before ÷100. */
-export const POWER_BUFF = { frequency: 360, durationMs: 4000 };
-/** @deprecated Use chargeBuffFrequencyFromG(G, abilities). G units before ÷100. */
-export const XPOWER_BUFF = { frequency: 480, durationMs: 6000 };
+const POWER_BUFF = { frequency: 360, durationMs: 4000 };
+const XPOWER_BUFF = { frequency: 480, durationMs: 6000 };
 
 export function chargeBuffFrequencyBonus(
   abilities: Record<string, { key: string }>,

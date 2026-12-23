@@ -116,7 +116,7 @@ import type { CombatEntity, DpsBreakdown } from "./types";
 import type { OutgoingCombatSource, TotalDpsOptions } from "./totalDpsTypes";
 
 export type { TotalDpsMode, TotalDpsOptions } from "./totalDpsTypes";
-export { simulateCombatTimeline, simulateAutoAttackTimeline } from "./simulateCombatTimeline";
+export { simulateCombatTimeline } from "./simulateCombatTimeline";
 
 function sourceWithMonsterPlayerDebuffs(
   source: CombatEntity,

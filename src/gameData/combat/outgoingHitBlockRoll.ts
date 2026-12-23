@@ -68,16 +68,6 @@ export function rollOutgoingHitOutcome(
   return { landed: true, reflectionSelfDamage: 0 };
 }
 
-/** @deprecated Use rollAvoidanceLanded — splash secondaries use the same avoidance gate. */
-export function rollSplashSecondaryLanded(ctx: Pick<HitGateCtx, "rng" | "avoidChance">): boolean {
-  return rollAvoidanceLanded(ctx);
-}
-
-/** @deprecated Prefer rollOutgoingHitOutcome when reflection self-damage matters. */
-export function outgoingHitBlocked(ctx: HitGateCtx, damageType: string | undefined): boolean {
-  return !rollOutgoingHitOutcome(ctx, damageType).landed;
-}
-
 export type MultiTargetSkillHitOutcome = {
   landedHits: number;
   reflectionSelfDamageTotal: number;

@@ -261,7 +261,6 @@ export function computeBreakdown(args: {
   gear: { [slot in SlotType]?: ItemInfo };
   G: CustomGData;
   targetEntity: ReturnType<typeof monsterToCombatEntityFromG>;
-  simMode: "formulation" | "event";
   splashTargetCount: number;
   assumeChargeBuffs: boolean;
   useSkillRotation: boolean;
@@ -304,7 +303,6 @@ export function computeBreakdown(args: {
     gear,
     G,
     targetEntity,
-    simMode,
     splashTargetCount,
     assumeChargeBuffs,
     useSkillRotation,
@@ -416,35 +414,21 @@ export function computeBreakdown(args: {
     monsterLevel,
     monsterGrow,
   };
-  const simOpts =
-    simMode === "event"
-      ? {
-          mode: "event" as const,
-          durationMs: durationMs ?? 30_000,
-          classKey: characterClass.className,
-          splashTargetCount,
-          assumeChargeBuffs,
-          assumePlayerInvincible,
-          ...skillOpts,
-          monsterAbilities,
-          targetMonsterKey,
-          mapKey,
-          playerAuraResolveContext: { characterClass, level, gear },
-          gearSwapRules,
-          rng,
-        }
-      : {
-          mode: "formulation" as const,
-          classKey: characterClass.className,
-          splashTargetCount,
-          assumeChargeBuffs,
-          assumePlayerInvincible,
-          ...skillOpts,
-          monsterAbilities,
-          targetMonsterKey,
-          mapKey,
-          playerAuraResolveContext: { characterClass, level, gear },
-        };
+  const simOpts = {
+    mode: "event" as const,
+    durationMs: durationMs ?? 30_000,
+    classKey: characterClass.className,
+    splashTargetCount,
+    assumeChargeBuffs,
+    assumePlayerInvincible,
+    ...skillOpts,
+    monsterAbilities,
+    targetMonsterKey,
+    mapKey,
+    playerAuraResolveContext: { characterClass, level, gear },
+    gearSwapRules,
+    rng,
+  };
   return estimateTotalDps(stats, targetEntity, G, gear, simOpts);
 }
 
@@ -753,7 +737,6 @@ export function CombatSimPanel({
       gear,
       G,
       targetEntity,
-      simMode: "event",
       splashTargetCount,
       assumeChargeBuffs,
       useSkillRotation,
@@ -1238,25 +1221,5 @@ export function CombatSimPanel({
         )}
       </Stack>
     </Paper>
-  );
-}
-
-/** @deprecated Use CombatSimPanel tabs (Incoming) instead. */
-export function IncomingDamagePanel(props: CombatSimPanelProps) {
-  const [target, setTarget] = useState<MonsterKey>("ent");
-  return (
-    <Accordion disableGutters elevation={0} sx={{ mt: 2, bgcolor: "background.default" }}>
-      <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-        <Typography variant="subtitle2">Legacy incoming panel</Typography>
-      </AccordionSummary>
-      <AccordionDetails>
-        <CombatSimPanel
-          {...props}
-          compact
-          targetMonster={target}
-          onTargetMonsterChange={setTarget}
-        />
-      </AccordionDetails>
-    </Accordion>
   );
 }
