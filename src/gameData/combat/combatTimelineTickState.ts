@@ -257,8 +257,9 @@ export type TimelineTickContext = {
   mpState?: { current: number; max: number };
   oneHp: boolean;
   hitMult: number;
-  /** Precomputed swap profile active while Sugar Rush is up (when configured). */
+  /** Precomputed swap profile active while a player condition is up (when configured). */
   sugarrushSwap?: {
+    condition: string;
     source: CombatEntity;
     attackBeforeMitigationBase: number;
     mitigationMult: number;

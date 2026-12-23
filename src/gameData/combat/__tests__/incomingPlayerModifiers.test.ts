@@ -232,9 +232,9 @@ describe("incoming DPS with class buffs", () => {
       gear,
       G,
     });
-    const monster = { attack: 800, frequency: 1.5, damage_type: "physical" as const };
-    const plain = estimateIncomingDps(monster, stats);
-    const sheltered = estimateIncomingDps(monster, stats, {
+    const testMonster = { attack: 800, frequency: 1.5, damage_type: "physical" as const };
+    const plain = estimateIncomingDps(testMonster, stats);
+    const sheltered = estimateIncomingDps(testMonster, stats, {
       G,
       useSkillRotation: true,
       playerLevel: 80,
@@ -256,13 +256,13 @@ describe("incoming DPS with class buffs", () => {
       G,
     });
     const angel = data.monsters.a8;
-    const monster = {
+    const testMonster = {
       attack: angel.attack,
       frequency: angel.frequency,
       damage_type: "physical" as const,
     };
-    const plain = estimateIncomingDps(monster, stats);
-    const cursed = estimateIncomingDps(monster, stats, {
+    const plain = estimateIncomingDps(testMonster, stats);
+    const cursed = estimateIncomingDps(testMonster, stats, {
       G,
       abilities: angel.abilities,
       playerStats: stats,

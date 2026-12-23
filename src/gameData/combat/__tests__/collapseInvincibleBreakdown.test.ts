@@ -24,7 +24,7 @@ describe("collapseInvincibleBreakdown", () => {
     );
     expect(bd.hitDamage).toBe(0);
     expect(bd.totalDps).toBe(105);
-    expect(bd.abilityLines?.map((l) => l.key)).toEqual(["skill:burst", "burn"]);
+    expect(bd.abilityLines?.map((l) => l.key)).toStrictEqual(["skill:burst", "burn"]);
     expect(bd.debuffLines?.some((l) => l.key === "invincible")).toBe(true);
   });
 });

@@ -83,7 +83,9 @@ function wantKey(want: MerchantWant | undefined): string {
 }
 
 function itemKey(item: MerchantTradeItem, quantity?: number): string {
-  return `${item.name}|${item.level ?? 0}|${quantity ?? item.q ?? 1}|${item.p ?? ""}|${item.data ?? ""}`;
+  return `${item.name}|${item.level ?? 0}|${quantity ?? item.q ?? 1}|${item.p ?? ""}|${
+    item.data ?? ""
+  }`;
 }
 
 /** Same merchant + same gold price + same source → one row with summed qty. */

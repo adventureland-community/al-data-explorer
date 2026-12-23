@@ -3,7 +3,6 @@ import { join } from "path";
 
 import {
   listCombatPotions,
-  listCombatElixirs,
   potionDefByKey,
   potionRestoreOverMs,
   potionRestorePerSecond,
@@ -33,7 +32,7 @@ describe("potionsAndElixirs", () => {
   });
 
   it("resolvePotionSimConfig maps legacy assumeMpPotions", () => {
-    expect(resolvePotionSimConfig({ assumeMpPotions: true })).toEqual({
+    expect(resolvePotionSimConfig({ assumeMpPotions: true })).toStrictEqual({
       enabled: true,
       mpPotion: SHORTCUT_MP_POTION_KEY,
       hpPotion: null,
@@ -71,7 +70,6 @@ describe("potionsAndElixirs", () => {
 
   it("poisoned slows player attack frequency from G.conditions.poisoned", () => {
     const data = JSON.parse(readFileSync(join(process.cwd(), "public/data.json"), "utf8"));
-    const G = data;
     const ranger = { className: "ranger", ...data.classes.ranger };
     const ent = monsterToCombatEntity(data.monsters.ent);
     const gear = { mainhand: matrixItemAtLevel("bow", 0) };
@@ -79,10 +77,10 @@ describe("potionsAndElixirs", () => {
       characterClass: ranger,
       level: 80,
       gear,
-      G,
+      G: data,
     });
-    const clean = estimateTotalDps(stats, ent, G, gear, { classKey: "ranger" });
-    const poisoned = estimateTotalDps(stats, ent, G, gear, {
+    const clean = estimateTotalDps(stats, ent, data, gear, { classKey: "ranger" });
+    const poisoned = estimateTotalDps(stats, ent, data, gear, {
       classKey: "ranger",
       potionSim: { enabled: false, mpPotion: null, hpPotion: null, poisoned: true },
     });
@@ -96,7 +94,7 @@ describe("combatSimUrl potion params", () => {
     const parsed = parseCombatSimParams(
       new URLSearchParams("simPots=1&simMpPot=mpot0&simHpPot=hp"),
     );
-    expect(parsed.potionSim).toEqual({
+    expect(parsed.potionSim).toStrictEqual({
       enabled: true,
       mpPotion: "mpot0",
       hpPotion: SHORTCUT_HP_POTION_KEY,

@@ -53,7 +53,7 @@ export function useGearPlannerUrlState(args: {
   const skipNextSync = useRef(false);
 
   useEffect(() => {
-    if (hydrated.current) return;
+    if (hydrated.current || args.classes.length === 0) return;
     const parsed = parseGearPlannerSearchParams(searchParams);
     skipNextSync.current = true;
     if (parsed) {
@@ -85,8 +85,8 @@ export function useGearPlannerUrlState(args: {
       if (parsed.mapKey != null) args.setMapKey(parsed.mapKey);
     }
     hydrated.current = true;
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- hydrate once from URL on mount
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- hydrate once after G.classes loads
+  }, [args.classes.length]);
 
   useEffect(() => {
     if (!hydrated.current) return;

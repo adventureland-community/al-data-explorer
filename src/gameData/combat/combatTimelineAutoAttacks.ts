@@ -59,8 +59,11 @@ export function processDueTimelineAutoAttacks(
     const swap = ctx.sugarrushSwap;
     const isSwapped = Boolean(
       swap &&
-        attackT < tickState.sugarrushUntil &&
-        attackT >= (tickState.sugarrushStartedAt ?? 0) + swap.swapDelayMs,
+        (swap.condition === "sugarrush"
+          ? attackT < tickState.sugarrushUntil &&
+            attackT >= (tickState.sugarrushStartedAt ?? 0) + swap.swapDelayMs
+          : attackT < (tickState.selfBuffFreqUntil[swap.condition] ?? 0) ||
+            attackT < (tickState.selfBuffOutputUntil[swap.condition] ?? 0)),
     );
     const activeSource = isSwapped ? swap!.source : ctx.source;
     const activeAttackBase = isSwapped

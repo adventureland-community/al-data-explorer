@@ -23,7 +23,11 @@ describe("eventSimOverlayLines", () => {
         { key: "combo", label: "Mobbing combo", dps: 0, detail: "info" },
       ],
     );
-    expect(merged.map((l) => l.key)).toEqual(["skill:mfrenzy", "skill:mfrenzy:overlay", "combo"]);
+    expect(merged.map((l) => l.key)).toStrictEqual([
+      "skill:mfrenzy",
+      "skill:mfrenzy:overlay",
+      "combo",
+    ]);
     expect(merged[0].dps).toBe(42);
     expect(merged[1].dps).toBe(99);
   });

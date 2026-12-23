@@ -26,11 +26,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { ATTRIBUTES } from "../constants";
 import { GDataContext, CustomGData, MainStatType } from "../GDataContext";
 import { getItemEffects } from "../gameData/itemEffects";
-import {
-  estimateTotalDps,
-  monsterToCombatEntityFromG,
-  resolveCombatStatsFromLoadout,
-} from "../gameData/combat";
+import type { DpsBreakdown } from "../gameData/combat/types";
 import { computeLoadoutStats, contributionsForStat } from "../gameData/loadoutStats";
 import { formatCharacterStatValue } from "../gameData/prettyNumbers";
 import { SimEntityAutocomplete } from "../DropSimulator/SimEntityAutocomplete";
@@ -409,9 +405,9 @@ export function StatsPanel({
   selectedCharacterClass,
   level,
   gear,
-  mapKey: _mapKey,
   targetMonster: controlledTargetMonster,
   onTargetMonsterChange,
+  eventSimSummary,
   onOpenAdvancedSim,
   compareStats,
   compareSide,
@@ -420,10 +416,10 @@ export function StatsPanel({
   selectedCharacterClass?: SelectedCharacterClass;
   level: number;
   gear: { [slot in SlotType]?: ItemInfo };
-  /** Combat sim map (winterland speed ×0.95, iceskates extras, …). */
-  mapKey?: string;
   targetMonster?: MonsterKey;
   onTargetMonsterChange?: (key: MonsterKey) => void;
+  /** Shared Event Sim summary computed by GearPlanner so both tabs stay in sync. */
+  eventSimSummary?: DpsBreakdown | null;
   onOpenAdvancedSim?: () => void;
   /** When set with compareSide, highlight higher/lower vs the other loadout. */
   compareStats?: { [T in StatType]?: number };
@@ -432,6 +428,7 @@ export function StatsPanel({
 }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const [internalTargetMonster, setInternalTargetMonster] = useState<MonsterKey>("ent");
+  const isControlledMonster = controlledTargetMonster !== undefined;
   const targetMonster = controlledTargetMonster ?? internalTargetMonster;
   const setTargetMonster = onTargetMonsterChange ?? setInternalTargetMonster;
   const [favorites, setFavorites] = useState<MonsterKey[]>(() => loadMonsterFavorites());
@@ -443,14 +440,14 @@ export function StatsPanel({
   const G = useContext(GDataContext);
 
   useEffect(() => {
-    if (!G || monsterPrefsInit.current) return;
+    if (!G || isControlledMonster || monsterPrefsInit.current) return;
     monsterPrefsInit.current = true;
     const urlMonster = searchParams.get("monster");
     if (urlMonster && G.monsters[urlMonster as MonsterKey]) {
-      setTargetMonster(urlMonster as MonsterKey);
+      setInternalTargetMonster(urlMonster as MonsterKey);
     } else {
       const last = loadLastMonster();
-      if (last && G.monsters[last]) setTargetMonster(last);
+      if (last && G.monsters[last]) setInternalTargetMonster(last);
     }
     // Drop legacy compare param if present.
     if (searchParams.has("compareMonster")) {
@@ -463,10 +460,10 @@ export function StatsPanel({
         { replace: true },
       );
     }
-  }, [G, searchParams, setSearchParams]);
+  }, [G, isControlledMonster, searchParams, setSearchParams]);
 
   useEffect(() => {
-    if (!G || !monsterPrefsInit.current) return;
+    if (!G || isControlledMonster || !monsterPrefsInit.current) return;
     saveLastMonster(targetMonster);
     setSearchParams(
       (prev) => {
@@ -477,7 +474,7 @@ export function StatsPanel({
       },
       { replace: true },
     );
-  }, [G, targetMonster, setSearchParams]);
+  }, [G, isControlledMonster, targetMonster, setSearchParams]);
 
   const monsterOptions = useMemo(
     () => (G ? Object.keys(G.monsters).sort((a, b) => a.localeCompare(b)) : []),
@@ -626,28 +623,6 @@ export function StatsPanel({
   };
 
   const monsterName = G.monsters[targetMonster].name ?? targetMonster;
-
-  const eventSimSummary = useMemo(() => {
-    if (!selectedCharacterClass) return null;
-    const combatStats = resolveCombatStatsFromLoadout({
-      characterClass: selectedCharacterClass,
-      level,
-      gear,
-      G,
-    });
-    const targetEntity = monsterToCombatEntityFromG(G, G.monsters[targetMonster]);
-    return estimateTotalDps(combatStats, targetEntity, G, gear, {
-      mode: "event",
-      durationMs: 30_000,
-      rng: () => 0.5,
-      classKey: selectedCharacterClass.className,
-      playerLevel: level,
-      playerMp: combatStats.mp,
-      playerAttackMpCost: combatStats.mp_cost,
-      useSkillRotation: true,
-      targetMonsterKey: targetMonster,
-    });
-  }, [G, gear, level, selectedCharacterClass, targetMonster]);
 
   const renderStatRow = (stat: StatType) => {
     const clickable = isInsightStat(stat);
@@ -877,7 +852,12 @@ export function StatsPanel({
                   bgcolor: "action.hover",
                 }}
               >
-                <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={1}>
+                <Stack
+                  direction="row"
+                  alignItems="center"
+                  justifyContent="space-between"
+                  spacing={1}
+                >
                   <Typography variant="caption" color="text.secondary" fontWeight={600}>
                     EVENT SIM (30s)
                   </Typography>

@@ -15,22 +15,22 @@ describe("mapProcMultipliers", () => {
   const G = JSON.parse(readFileSync(join(process.cwd(), "public/data.json"), "utf8"));
 
   it("reads winterland and desertland multipliers from G.maps", () => {
-    expect(mapProcMultipliers(G, "winterland")).toEqual({
+    expect(mapProcMultipliers(G, "winterland")).toStrictEqual({
       freeze: 1.5,
       poison: 1,
       burn: 0.6,
     });
-    expect(mapProcMultipliers(G, "desertland")).toEqual({
+    expect(mapProcMultipliers(G, "desertland")).toStrictEqual({
       freeze: 0.4,
       poison: 1,
       burn: 1.6,
     });
-    expect(mapProcMultipliers(G)).toEqual({ freeze: 1, poison: 1, burn: 1 });
+    expect(mapProcMultipliers(G)).toStrictEqual({ freeze: 1, poison: 1, burn: 1 });
   });
 
   it("lists only maps with non-default multipliers", () => {
     const rows = mapsWithProcMultipliers(G);
-    expect(rows.map((r) => r.key).sort()).toEqual(["desertland", "winterland"]);
+    expect(rows.map((r) => r.key).sort()).toStrictEqual(["desertland", "winterland"]);
   });
 
   it("scales burn proc chance by map burn_multiplier", () => {

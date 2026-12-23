@@ -5,7 +5,7 @@ import {
   resolvePurifyStripCount,
 } from "../index";
 import { matrixItemAtLevel } from "../resolveCombatStats";
-import { combatTestClass, loadCombatTestG } from "../testing/combatTestFixtures";
+import { loadCombatTestG } from "../testing/combatTestFixtures";
 
 describe("purify strip count", () => {
   const G = loadCombatTestG();
@@ -46,7 +46,6 @@ describe("purify strip count", () => {
   });
 
   it("raises paladin purify DPS when marked is assumed", () => {
-    const paladin = combatTestClass(G, "paladin");
     const gear = { mainhand: matrixItemAtLevel("mace", 0) };
     const stats = {
       attack: 500,

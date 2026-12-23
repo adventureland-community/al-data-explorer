@@ -4,7 +4,10 @@ import type { CustomGData } from "../../GDataContext";
 import { conditionIncDmgAmp } from "./gConditions";
 import { estimatePoisonousBuffUptime } from "./classBuffDps";
 import { collectMonsterSpawnConditionKeys } from "./monsterConditions";
-import { collectHostileDebuffSchedules, collectUtilitySkillDebuffs } from "./timedSkillRotation";
+import {
+  collectHostileDebuffSchedules,
+  collectUtilitySkillDebuffs,
+} from "./hostileDebuffSchedules";
 import type { CombatEntity, CombatSimOptions } from "./types";
 import { gSkill, type ConditionKey, type MonsterKey } from "./gIndexTypes";
 import type { SkillUtilityDebuffSchedule } from "./gConditions";
@@ -47,6 +50,13 @@ function hostileDebuffScheduleOptions(
     gear: options.gear,
     skipConditions,
   };
+}
+
+/** Apply assumed target debuffs (hunter's mark, etc.) for outgoing DPS. */
+export function markedFromSkillRotation(
+  options?: Pick<CombatSimOptions, "useSkillRotation"> & { classKey?: string },
+): boolean {
+  return Boolean(options?.useSkillRotation && options.classKey === "ranger");
 }
 
 /** Condition keys modeled as present on the target (spawn buffs, marked, rotation debuffs). */
@@ -149,13 +159,6 @@ export function collectSkillConditionDebuffs(
     out.push({ key: condKey, label, detail: `${explanation} (skill rotation)` });
   }
   return out;
-}
-
-/** Apply assumed target debuffs (hunter's mark, etc.) for outgoing DPS. */
-export function markedFromSkillRotation(
-  options?: Pick<CombatSimOptions, "useSkillRotation"> & { classKey?: string },
-): boolean {
-  return Boolean(options?.useSkillRotation && options.classKey === "ranger");
 }
 
 /** +% damage taken from marked, curse, and other debuff conditions in rotation (uptime-weighted). */

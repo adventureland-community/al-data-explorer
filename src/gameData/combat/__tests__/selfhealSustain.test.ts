@@ -76,9 +76,8 @@ describe("paladin selfheal", () => {
 
     expect(withHeal.sustainLines?.some((l) => l.key === "skill:selfheal")).toBe(true);
     expect(without.sustainLines?.some((l) => l.key === "skill:selfheal")).toBeFalsy();
-    if (without.secondsToDeath != null && withHeal.secondsToDeath != null) {
-      expect(withHeal.secondsToDeath).toBeGreaterThan(without.secondsToDeath);
-    }
+    const hasBothTtd1 = without.secondsToDeath != null && withHeal.secondsToDeath != null;
+    expect(hasBothTtd1 ? withHeal.secondsToDeath! > without.secondsToDeath! : true).toBe(true);
   });
 });
 
@@ -126,8 +125,7 @@ describe("priest partyheal", () => {
 
     expect(withHeal.sustainLines?.some((l) => l.key === "skill:partyheal")).toBe(true);
     expect(without.sustainLines?.some((l) => l.key === "skill:partyheal")).toBeFalsy();
-    if (without.secondsToDeath != null && withHeal.secondsToDeath != null) {
-      expect(withHeal.secondsToDeath).toBeGreaterThan(without.secondsToDeath);
-    }
+    const hasBothTtd2 = without.secondsToDeath != null && withHeal.secondsToDeath != null;
+    expect(hasBothTtd2 ? withHeal.secondsToDeath! > without.secondsToDeath! : true).toBe(true);
   });
 });

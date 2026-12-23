@@ -1,11 +1,4 @@
-import {
-  Box,
-  Checkbox,
-  FormControlLabel,
-  Stack,
-  TextField,
-  Typography,
-} from "@mui/material";
+import { Box, Checkbox, FormControlLabel, Stack, TextField, Typography } from "@mui/material";
 
 export type SplashDefenseRow = {
   armor: number;

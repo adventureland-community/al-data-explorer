@@ -24,7 +24,7 @@ import {
   Slider,
 } from "@mui/material";
 import { ItemInfo, MonsterKey, SlotType } from "typed-adventureland";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { CustomGData } from "../GDataContext";
 import { CombatSimResults } from "./CombatSimResults";
@@ -128,6 +128,13 @@ export type CombatSimPanelProps = {
    */
   cruiseSpeed?: number;
   onCruiseSpeedChange?: (speed: number | undefined) => void;
+  /** Optional initial sub-tab (default "settings" for standalone usage/tests). */
+  initialTab?: "settings" | "results" | "incoming";
+  /** Optional bump key to force switching to initialTab when parent triggers navigation. */
+  initialTabNonce?: number;
+  /** Optional controlled gear swap rules lifted into GearPlanner. */
+  gearSwapDrafts?: GearSwapDraft[];
+  onGearSwapDraftsChange?: (next: GearSwapDraft[]) => void;
 };
 
 export type CombatSimPanelCompactProps = CombatSimPanelProps & {
@@ -240,7 +247,7 @@ function DpsResults({
 }
 
 /** Deterministic RNG for auto-run Event sim; Re-simulate bumps the seed. */
-function makeCombatSimRng(seed: number): () => number {
+export function makeCombatSimRng(seed: number): () => number {
   let state = seed >>> 0 || 1;
   return () => {
     state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
@@ -248,7 +255,7 @@ function makeCombatSimRng(seed: number): () => number {
   };
 }
 
-function computeBreakdown(args: {
+export function computeBreakdown(args: {
   characterClass: SelectedCharacterClass | LoadoutClassDef;
   level: number;
   gear: { [slot in SlotType]?: ItemInfo };
@@ -495,6 +502,10 @@ export function CombatSimPanel({
   onAssumeNightScheduleChange,
   cruiseSpeed: cruiseProp,
   onCruiseSpeedChange,
+  initialTab = "settings",
+  initialTabNonce,
+  gearSwapDrafts: gearSwapDraftsProp,
+  onGearSwapDraftsChange,
 }: CombatSimPanelCompactProps) {
   const [internalTarget, setInternalTarget] = useState<MonsterKey>("ent");
   const targetMonster = targetMonsterProp ?? internalTarget;
@@ -523,9 +534,17 @@ export function CombatSimPanel({
 
   const [eventDurationMs, setEventDurationMs] = useState(30_000);
   const [eventSeed, setEventSeed] = useState(0);
-  const [tab, setTab] = useState<"settings" | "results" | "incoming">("settings");
+  const [tab, setTab] = useState<"settings" | "results" | "incoming">(initialTab);
   const [statWeightsOpen, setStatWeightsOpen] = useState(false);
-  const [gearSwapDrafts, setGearSwapDrafts] = useState<GearSwapDraft[]>([]);
+  const [internalGearSwapDrafts, setInternalGearSwapDrafts] = useState<GearSwapDraft[]>([]);
+  const gearSwapDrafts = gearSwapDraftsProp ?? internalGearSwapDrafts;
+  const setGearSwapDrafts = onGearSwapDraftsChange ?? setInternalGearSwapDrafts;
+
+  useEffect(() => {
+    if (initialTabNonce != null) {
+      setTab(initialTab);
+    }
+  }, [initialTab, initialTabNonce]);
   const [internalMshieldOverride, setInternalMshieldOverride] = useState<boolean | undefined>(
     undefined,
   );
@@ -1036,7 +1055,10 @@ export function CombatSimPanel({
                       onChange={setGearSwapDrafts}
                     />
                     <Accordion disableGutters elevation={0} sx={{ bgcolor: "transparent" }}>
-                      <AccordionSummary expandIcon={<ExpandMoreIcon />} sx={{ minHeight: 34, px: 0 }}>
+                      <AccordionSummary
+                        expandIcon={<ExpandMoreIcon />}
+                        sx={{ minHeight: 34, px: 0 }}
+                      >
                         <Typography variant="caption" color="text.secondary">
                           Advanced encounter &amp; server rules
                         </Typography>
@@ -1058,9 +1080,7 @@ export function CombatSimPanel({
                               inputProps={{ min: 1, max: 100, step: 1 }}
                               onChange={(e) => {
                                 const n = Number(e.target.value);
-                                setMonsterLevel(
-                                  Number.isFinite(n) && n >= 1 ? Math.floor(n) : 1,
-                                );
+                                setMonsterLevel(Number.isFinite(n) && n >= 1 ? Math.floor(n) : 1);
                               }}
                               helperText="Server caps combat scaling at level 12"
                             />
@@ -1136,7 +1156,10 @@ export function CombatSimPanel({
                       }}
                     />
                     <Accordion disableGutters elevation={0} sx={{ bgcolor: "transparent" }}>
-                      <AccordionSummary expandIcon={<ExpandMoreIcon />} sx={{ minHeight: 34, px: 0 }}>
+                      <AccordionSummary
+                        expandIcon={<ExpandMoreIcon />}
+                        sx={{ minHeight: 34, px: 0 }}
+                      >
                         <Typography variant="caption" color="text.secondary">
                           Advanced server caps
                         </Typography>

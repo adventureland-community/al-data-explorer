@@ -284,14 +284,20 @@ describe("simulateCombatTimeline live HP", () => {
     expect(ripped.secondsToKill).not.toBeNull();
 
     const aliveMs = Math.max(1, Math.ceil(ripped.secondsToDeath! * 1000));
-    const aliveWindow = estimateTotalDps(stats, { ...lethal, attack: 0, frequency: 0 }, G, gear, {
-      classKey: "mage",
-      mode: "event",
-      durationMs: aliveMs,
-      playerLevel: 80,
-      useSkillRotation: false,
-      rng: () => 0.5,
-    });
+    const aliveWindow = estimateTotalDps(
+      stats,
+      { ...lethal, attack: 0, frequency: 0 } as Parameters<typeof estimateTotalDps>[1],
+      G,
+      gear,
+      {
+        classKey: "mage",
+        mode: "event",
+        durationMs: aliveMs,
+        playerLevel: 80,
+        useSkillRotation: false,
+        rng: () => 0.5,
+      },
+    );
     expect(aliveWindow.secondsToKill).not.toBeNull();
     // TTK should track the short alive-window sim, not the inflated full-fight denominator.
     expect(ripped.secondsToKill!).toBeCloseTo(aliveWindow.secondsToKill!, 0);

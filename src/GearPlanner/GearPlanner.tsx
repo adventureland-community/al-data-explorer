@@ -1,22 +1,25 @@
 // https://classic.wowhead.com/gear-planner/druid/night-elf
 // Attack / Defense vs monster: see StatsPanel + docs/specs/gear-planner-vs-monster.md
 
+import DeleteIcon from "@mui/icons-material/Delete";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import {
   Accordion,
   AccordionDetails,
   AccordionSummary,
   Box,
-  Container,
-  Grid,
   Slider,
   Stack,
   Tab,
+  Table,
+  TableBody,
+  TableCell,
+  TableRow,
   Tabs,
   Typography,
 } from "@mui/material";
 import { ItemInfo, MonsterKey, SlotType } from "typed-adventureland";
-import { useContext, useEffect, useRef, useState } from "react";
+import React, { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { GDataContext } from "../GDataContext";
 import { LoadoutPickerShell } from "./LoadoutPickerShell";
 import { SavedLoadout, SelectedCharacterClass } from "./types";
@@ -26,11 +29,31 @@ import { ImportLinkButton } from "./ImportLinkButton";
 import { ShareLinkButton } from "./ShareLinkButton";
 import { StatsPanel } from "./StatsPanel";
 import { cloneLoadoutGear } from "../gameData/loadoutStats";
-import { DEFAULT_POTION_SIM, type PotionSimConfig } from "../gameData/combat/potionsAndElixirs";
+import {
+  SHORTCUT_HP_POTION_KEY,
+  SHORTCUT_MP_POTION_KEY,
+  type PotionSimConfig,
+} from "../gameData/combat/potionsAndElixirs";
+import { monsterToCombatEntityFromG, resolveCombatStatsFromLoadout } from "../gameData/combat";
+import type { GearSwapRule } from "../gameData/combat/totalDpsTypes";
+import type { MonsterAbilityDef } from "../gameData/combat/monsterAbilityIncoming";
 import { useGearPlannerUrlState } from "./useGearPlannerUrlState";
 import { CopyPageLinkButton } from "../Shared/CopyPageLinkButton";
-import { CombatSimPanel } from "../Shared/CombatSimPanel";
+import { CombatSimPanel, computeBreakdown, makeCombatSimRng } from "../Shared/CombatSimPanel";
+import {
+  resolveDraftGear,
+  triggerFromDraft,
+  type GearSwapDraft,
+} from "../Shared/CombatSimGearSwaps";
+import { ItemInstanceLabel } from "../Shared/ItemInstanceLabel";
 import { takePendingGearPlannerLoadout } from "../Characters/pendingGearPlannerLoadout";
+
+const DEFAULT_PLANNER_POTION_SIM: PotionSimConfig = {
+  enabled: true,
+  mpPotion: SHORTCUT_MP_POTION_KEY,
+  hpPotion: SHORTCUT_HP_POTION_KEY,
+  poisoned: false,
+};
 
 function Info() {
   return (
@@ -42,8 +65,8 @@ function Info() {
       </AccordionSummary>
       <AccordionDetails>
         <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-          Pick a class and slots, set title / stat scroll in the picker, then read combined stats
-          and combat DPS below.
+          Pick a class and slots, set title / stat scroll in the picker, then read combined stats,
+          vs-monster mitigation, and Event Sim DPS.
         </Typography>
         <Typography variant="caption" color="text.secondary" display="block">
           Still planned: better tooltips, equip compare on pick, tracktrix, loadout compare.
@@ -72,14 +95,21 @@ export function GearPlanner() {
   const [targetStripConditionCount, setTargetStripConditionCount] = useState(0);
   const [playerGold, setPlayerGold] = useState(0);
   const [comboStacks, setComboStacks] = useState(1);
-  const [potionSim, setPotionSim] = useState<PotionSimConfig>(DEFAULT_POTION_SIM);
+  const [potionSim, setPotionSim] = useState<PotionSimConfig>(DEFAULT_PLANNER_POTION_SIM);
   const [mapKey, setMapKey] = useState<string | undefined>(undefined);
+  const [gearSwapDrafts, setGearSwapDrafts] = useState<GearSwapDraft[]>([]);
   const [highlightedSlot, setHighlightedSlot] = useState<SlotType | null>(null);
   const [plannerTab, setPlannerTab] = useState<"overview" | "sim">("overview");
+  const [simInitialTab, setSimInitialTab] = useState<"settings" | "results">("results");
+  const [simTabNonce, setSimTabNonce] = useState(0);
   const appliedPending = useRef(false);
 
-  const classes = Object.entries(G?.classes ?? []).map(
-    ([className, item]) => ({ className, ...item } as SelectedCharacterClass),
+  const classes = useMemo(
+    () =>
+      Object.entries(G?.classes ?? []).map(
+        ([className, item]) => ({ className, ...item } as SelectedCharacterClass),
+      ),
+    [G],
   );
 
   useEffect(() => {
@@ -87,13 +117,10 @@ export function GearPlanner() {
     const pending = takePendingGearPlannerLoadout();
     if (!pending) return;
     appliedPending.current = true;
-    const classList = Object.entries(G.classes ?? []).map(
-      ([className, item]) => ({ className, ...item } as SelectedCharacterClass),
-    );
     setLevel(pending.data.level);
     setGear(cloneLoadoutGear(pending.data.gear));
-    setSelectedClass(classList.find((c) => c.className === pending.data.classKey));
-  }, [G]);
+    setSelectedClass(classes.find((c) => c.className === pending.data.classKey));
+  }, [G, classes]);
 
   useGearPlannerUrlState({
     classes,
@@ -133,6 +160,96 @@ export function GearPlanner() {
     setMapKey,
   });
 
+  // Compute shared Event Sim summary when on the overview tab so numbers always match
+  // Advanced Combat Sim without double-computing while CombatSimPanel is mounted.
+  const overviewEventSim = useMemo(() => {
+    if (!G || !selectedClass || plannerTab !== "overview") return null;
+    const monster = G.monsters[targetMonster];
+    if (!monster) return null;
+    const targetEntity = monsterToCombatEntityFromG(G, monster, { mapKey });
+    let gearSwapRules: GearSwapRule[] | undefined;
+    if (gearSwapDrafts.length > 0) {
+      const resolved: GearSwapRule[] = [];
+      for (const draft of gearSwapDrafts) {
+        const target = resolveDraftGear(draft, gear, G);
+        if (!target) continue;
+        const swapSource = resolveCombatStatsFromLoadout({
+          characterClass: selectedClass,
+          level,
+          gear: target.gear,
+          G,
+          mapKey,
+        });
+        resolved.push({
+          id: draft.id,
+          trigger: triggerFromDraft(draft),
+          source: swapSource,
+          gear: target.gear,
+          label: target.label,
+          swapDelayMs: draft.swapDelayMs,
+        });
+      }
+      if (resolved.length > 0) gearSwapRules = resolved;
+    }
+    return computeBreakdown({
+      characterClass: selectedClass,
+      level,
+      gear,
+      G,
+      targetEntity,
+      simMode: "event",
+      splashTargetCount,
+      assumeChargeBuffs,
+      useSkillRotation,
+      assumeMarked,
+      assumeFieldgenDampening,
+      assumeNightSchedule: false,
+      assumeConsumables,
+      potionSim,
+      assumeWithdrawal: false,
+      assumeHardshell: false,
+      assumeReflection: false,
+      assumeMerchantStand: false,
+      assumeInvis: false,
+      assumeDash: false,
+      assumePlayerInvincible: false,
+      assumeMonsterRbuff: false,
+      skillInventory,
+      throwItem,
+      targetStripConditionCount,
+      playerGold,
+      comboStacks,
+      konamiSkin: false,
+      monsterAbilities: monster.abilities as Record<string, MonsterAbilityDef> | undefined,
+      targetMonsterKey: targetMonster,
+      mapKey,
+      gearSwapRules,
+      durationMs: 30_000,
+      rng: makeCombatSimRng(0),
+    });
+  }, [
+    G,
+    assumeChargeBuffs,
+    assumeConsumables,
+    assumeFieldgenDampening,
+    assumeMarked,
+    comboStacks,
+    gear,
+    gearSwapDrafts,
+    level,
+    mapKey,
+    plannerTab,
+    playerGold,
+    potionSim,
+    selectedClass,
+    skillInventory,
+    splashTargetCount,
+    targetMonster,
+    targetStripConditionCount,
+    throwItem,
+    useSkillRotation,
+  ]);
+
   if (!G) {
     return <>WAITING!</>;
   }
@@ -143,6 +260,14 @@ export function GearPlanner() {
     }
   };
 
+  const onRemoveGear = (slot: SlotType) => {
+    setGear((prev) => {
+      const next = { ...prev };
+      delete next[slot];
+      return next;
+    });
+  };
+
   const onLoadSavedLoadout = (_name: string, data: SavedLoadout) => {
     appliedPending.current = true;
     setLevel(data.level);
@@ -150,9 +275,66 @@ export function GearPlanner() {
     setSelectedClass(classes.find((c) => c.className === data.classKey));
   };
 
+  const onOpenAdvancedSim = () => {
+    setSimInitialTab("results");
+    setSimTabNonce((n) => n + 1);
+    setPlannerTab("sim");
+  };
+
   return (
-    <Container maxWidth="xl" sx={{ py: 2 }}>
-      <Stack spacing={2}>
+    <Box
+      sx={{
+        width: "100%",
+        maxWidth: 1920,
+        mx: "auto",
+        px: { xs: 1.5, sm: 2, lg: 3, xl: 4 },
+        pb: 3,
+        display: "grid",
+        gap: { xs: 2, md: 2.5 },
+        alignItems: "start",
+        gridTemplateColumns: {
+          xs: "1fr",
+          md: "minmax(260px, 340px) minmax(0, 1fr)",
+        },
+        gridTemplateAreas:
+          plannerTab === "overview"
+            ? {
+                xs: `
+                  "controls"
+                  "tabs"
+                  "doll"
+                  "sheet"
+                  "vs"
+                  "equipped"
+                  "info"
+                `,
+                md: `
+                  "controls controls"
+                  "tabs tabs"
+                  "doll sheet"
+                  "vs vs"
+                  "equipped equipped"
+                  "info info"
+                `,
+              }
+            : {
+                xs: `
+                  "controls"
+                  "tabs"
+                  "doll"
+                  "sim"
+                  "info"
+                `,
+                md: `
+                  "controls controls"
+                  "tabs tabs"
+                  "doll sim"
+                  "info info"
+                `,
+              },
+      }}
+    >
+      <Box sx={{ gridArea: "controls" }}>
         <Stack
           direction={{ xs: "column", sm: "row" }}
           spacing={2}
@@ -185,81 +367,120 @@ export function GearPlanner() {
             <CopyPageLinkButton label="Copy link" />
           </Stack>
         </Stack>
-        <Grid container spacing={2} alignItems="flex-start">
-          <Grid item xs={12} md={4} lg={3}>
-            <LoadoutPickerShell
-              gear={gear}
-              onGearChange={setGear}
-              selectedClass={selectedClass}
-              onSelectClass={setSelectedClass}
-              onClearClass={() => setSelectedClass(undefined)}
-              classes={classes}
-              items={G.items}
-              variant="planner"
-              highlightedSlot={highlightedSlot}
-              hint="Click a slot to pick or edit · set Title / Stat scroll in the picker · ✕ to remove"
-            />
-          </Grid>
-          <Grid item xs={12} md={8} lg={9}>
-            <Tabs
-              value={plannerTab}
-              onChange={(_, v) => setPlannerTab(v)}
-              sx={{ mb: 1.5, borderBottom: 1, borderColor: "divider" }}
-            >
-              <Tab value="overview" label="Stats & Vs Monster" />
-              <Tab value="sim" label="Advanced Combat Sim" />
-            </Tabs>
-            {plannerTab === "overview" ? (
-              <StatsPanel
-                selectedCharacterClass={selectedClass}
-                level={level}
-                gear={gear}
-                mapKey={mapKey}
-                targetMonster={targetMonster}
-                onTargetMonsterChange={setTargetMonster}
-                onOpenAdvancedSim={() => setPlannerTab("sim")}
-                onHighlightSlot={setHighlightedSlot}
-              />
-            ) : (
-              <CombatSimPanel
-                G={G}
-                characterClass={selectedClass}
-                level={level}
-                gear={gear}
-                targetMonster={targetMonster}
-                onTargetMonsterChange={setTargetMonster}
-                splashTargetCount={splashTargetCount}
-                onSplashTargetCountChange={setSplashTargetCount}
-                assumeChargeBuffs={assumeChargeBuffs}
-                onAssumeChargeBuffsChange={setAssumeChargeBuffs}
-                useSkillRotation={useSkillRotation}
-                onUseSkillRotationChange={setUseSkillRotation}
-                assumeMarked={assumeMarked}
-                onAssumeMarkedChange={setAssumeMarked}
-                assumeFieldgenDampening={assumeFieldgenDampening}
-                onAssumeFieldgenDampeningChange={setAssumeFieldgenDampening}
-                assumeConsumables={assumeConsumables}
-                onAssumeConsumablesChange={setAssumeConsumables}
-                skillInventory={skillInventory}
-                onSkillInventoryChange={setSkillInventory}
-                throwItem={throwItem}
-                onThrowItemChange={setThrowItem}
-                targetStripConditionCount={targetStripConditionCount}
-                onTargetStripConditionCountChange={setTargetStripConditionCount}
-                playerGold={playerGold}
-                onPlayerGoldChange={setPlayerGold}
-                comboStacks={comboStacks}
-                onComboStacksChange={setComboStacks}
-                potionSim={potionSim}
-                onPotionSimChange={setPotionSim}
-                mapKey={mapKey}
-                onMapKeyChange={setMapKey}
-              />
-            )}
-          </Grid>
-        </Grid>
+      </Box>
+
+      <Box sx={{ gridArea: "tabs", borderBottom: 1, borderColor: "divider" }}>
+        <Tabs value={plannerTab} onChange={(_, v) => setPlannerTab(v)}>
+          <Tab value="overview" label="Stats & Vs Monster" />
+          <Tab value="sim" label="Advanced Combat Sim" />
+        </Tabs>
+      </Box>
+
+      <Box
+        sx={{
+          gridArea: "doll",
+          overflowX: "auto",
+          WebkitOverflowScrolling: "touch",
+          pb: 0.5,
+        }}
+      >
+        <LoadoutPickerShell
+          gear={gear}
+          onGearChange={setGear}
+          selectedClass={selectedClass}
+          onSelectClass={setSelectedClass}
+          onClearClass={() => setSelectedClass(undefined)}
+          classes={classes}
+          items={G.items}
+          variant="planner"
+          highlightedSlot={highlightedSlot}
+          hint="Click a slot to pick or edit · set Title / Stat scroll in the picker · ✕ to remove"
+        />
+      </Box>
+
+      {plannerTab === "overview" ? (
+        <>
+          <StatsPanel
+            selectedCharacterClass={selectedClass}
+            level={level}
+            gear={gear}
+            targetMonster={targetMonster}
+            onTargetMonsterChange={setTargetMonster}
+            eventSimSummary={overviewEventSim}
+            onOpenAdvancedSim={onOpenAdvancedSim}
+            onHighlightSlot={setHighlightedSlot}
+          />
+          <Box sx={{ gridArea: "equipped" }}>
+            <Table size="small" aria-label="Equipped items">
+              <TableBody>
+                {Object.entries(gear).map(([slot, itemInfo]) => {
+                  if (!itemInfo) {
+                    return <React.Fragment key={`list${slot}`} />;
+                  }
+                  return (
+                    <TableRow hover key={`list${slot}`}>
+                      <TableCell width={25}>
+                        <DeleteIcon
+                          style={{ cursor: "pointer" }}
+                          onClick={() => onRemoveGear(slot as SlotType)}
+                        />
+                      </TableCell>
+                      <TableCell>
+                        <ItemInstanceLabel itemInfo={itemInfo} includeLevel linkToDetail={false} />
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </Box>
+        </>
+      ) : (
+        <Box sx={{ gridArea: "sim", minWidth: 0 }}>
+          <CombatSimPanel
+            G={G}
+            characterClass={selectedClass}
+            level={level}
+            gear={gear}
+            targetMonster={targetMonster}
+            onTargetMonsterChange={setTargetMonster}
+            splashTargetCount={splashTargetCount}
+            onSplashTargetCountChange={setSplashTargetCount}
+            assumeChargeBuffs={assumeChargeBuffs}
+            onAssumeChargeBuffsChange={setAssumeChargeBuffs}
+            useSkillRotation={useSkillRotation}
+            onUseSkillRotationChange={setUseSkillRotation}
+            assumeMarked={assumeMarked}
+            onAssumeMarkedChange={setAssumeMarked}
+            assumeFieldgenDampening={assumeFieldgenDampening}
+            onAssumeFieldgenDampeningChange={setAssumeFieldgenDampening}
+            assumeConsumables={assumeConsumables}
+            onAssumeConsumablesChange={setAssumeConsumables}
+            skillInventory={skillInventory}
+            onSkillInventoryChange={setSkillInventory}
+            throwItem={throwItem}
+            onThrowItemChange={setThrowItem}
+            targetStripConditionCount={targetStripConditionCount}
+            onTargetStripConditionCountChange={setTargetStripConditionCount}
+            playerGold={playerGold}
+            onPlayerGoldChange={setPlayerGold}
+            comboStacks={comboStacks}
+            onComboStacksChange={setComboStacks}
+            potionSim={potionSim}
+            onPotionSimChange={setPotionSim}
+            mapKey={mapKey}
+            onMapKeyChange={setMapKey}
+            initialTab={simInitialTab}
+            initialTabNonce={simTabNonce}
+            gearSwapDrafts={gearSwapDrafts}
+            onGearSwapDraftsChange={setGearSwapDrafts}
+          />
+        </Box>
+      )}
+
+      <Box sx={{ gridArea: "info" }}>
         <Info />
-      </Stack>
-    </Container>
+      </Box>
+    </Box>
   );
 }

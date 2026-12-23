@@ -349,7 +349,7 @@ describe("estimateIncomingDps", () => {
   it("player stun stat reduces incoming monster DPS", () => {
     const G = loadCombatTestG();
     const monster = { attack: 500, frequency: 2, damage_type: "physical" as const };
-    const player = {
+    const testPlayer = {
       attack: 100,
       frequency: 2,
       damage_type: "physical" as const,
@@ -357,8 +357,8 @@ describe("estimateIncomingDps", () => {
       hp: 1000,
       stun: 100,
     };
-    const plain = estimateIncomingDps(monster, player);
-    const stunned = estimateIncomingDps(monster, player, {
+    const plain = estimateIncomingDps(monster, testPlayer);
+    const stunned = estimateIncomingDps(monster, testPlayer, {
       G,
       playerHitFrequency: 2,
       playerStun: 100,
@@ -372,7 +372,7 @@ describe("estimateIncomingDps", () => {
     const G = loadCombatTestG();
     expect(combatTestMonsterEntityPlain(G, "mrgreen").phresistance).toBe(100);
     const mrgreen = combatTestMonsterEntityPlain(G, "mrgreen");
-    const player = {
+    const testPlayer = {
       attack: 100,
       frequency: 2,
       damage_type: "physical" as const,
@@ -380,12 +380,12 @@ describe("estimateIncomingDps", () => {
       hp: 1000,
       stun: 100,
     };
-    const withoutStun = estimateIncomingDps(mrgreen, player, {
+    const withoutStun = estimateIncomingDps(mrgreen, testPlayer, {
       G,
       playerHitFrequency: 2,
       playerDamageType: "physical",
     });
-    const withStun = estimateIncomingDps(mrgreen, player, {
+    const withStun = estimateIncomingDps(mrgreen, testPlayer, {
       G,
       playerHitFrequency: 2,
       playerStun: 100,
@@ -398,15 +398,15 @@ describe("estimateIncomingDps", () => {
   it("warrior stomp skill rotation reduces incoming monster DPS", () => {
     const G = loadCombatTestG();
     const monster = { attack: 500, frequency: 2, damage_type: "physical" as const };
-    const player = {
+    const testPlayer = {
       attack: 200,
       frequency: 1.5,
       damage_type: "physical" as const,
       armor: 300,
       hp: 2000,
     };
-    const plain = estimateIncomingDps(monster, player);
-    const withStomp = estimateIncomingDps(monster, player, {
+    const plain = estimateIncomingDps(monster, testPlayer);
+    const withStomp = estimateIncomingDps(monster, testPlayer, {
       G,
       playerHitFrequency: 1.5,
       useSkillRotation: true,

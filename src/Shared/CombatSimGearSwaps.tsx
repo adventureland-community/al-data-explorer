@@ -123,7 +123,10 @@ export function CombatSimGearSwaps({
         if (!def) return false;
         const classes = (def as { class?: string[] }).class;
         if (!classes || !classes.includes(cls)) return false;
-        return Boolean((def as { damage_type?: string; procs?: boolean }).damage_type || (def as { procs?: boolean }).procs);
+        return Boolean(
+          (def as { damage_type?: string; procs?: boolean }).damage_type ||
+            (def as { procs?: boolean }).procs,
+        );
       })
       .map(([key, def]) => ({ key, name: def.name ?? key }))
       .sort((a, b) => a.name.localeCompare(b.name));
@@ -192,12 +195,17 @@ export function CombatSimGearSwaps({
                         })
                       }
                     >
-                      <MenuItem value="projectile_impact">On projectile impact (in-flight)</MenuItem>
+                      <MenuItem value="projectile_impact">
+                        On projectile impact (in-flight)
+                      </MenuItem>
                       <MenuItem value="condition_active">While condition is active</MenuItem>
                     </Select>
                   </FormControl>
                   {draft.triggerKind === "projectile_impact" ? (
-                    <FormControl size="small" sx={{ minWidth: 150, width: { xs: "100%", sm: "auto" } }}>
+                    <FormControl
+                      size="small"
+                      sx={{ minWidth: 150, width: { xs: "100%", sm: "auto" } }}
+                    >
                       <InputLabel id={`swap-scope-${draft.id}`}>Hits</InputLabel>
                       <Select
                         labelId={`swap-scope-${draft.id}`}
@@ -217,7 +225,10 @@ export function CombatSimGearSwaps({
                       </Select>
                     </FormControl>
                   ) : (
-                    <FormControl size="small" sx={{ minWidth: 150, width: { xs: "100%", sm: "auto" } }}>
+                    <FormControl
+                      size="small"
+                      sx={{ minWidth: 150, width: { xs: "100%", sm: "auto" } }}
+                    >
                       <InputLabel id={`swap-cond-${draft.id}`}>Condition</InputLabel>
                       <Select
                         labelId={`swap-cond-${draft.id}`}
@@ -228,6 +239,11 @@ export function CombatSimGearSwaps({
                         }
                       >
                         <MenuItem value="sugarrush">Sugar Rush</MenuItem>
+                        <MenuItem value="warcry">Warcry</MenuItem>
+                        <MenuItem value="darkblessing">Dark Blessing</MenuItem>
+                        <MenuItem value="invis">Invisible</MenuItem>
+                        <MenuItem value="hardshell">Hard Shell</MenuItem>
+                        <MenuItem value="energized">Energized</MenuItem>
                       </Select>
                     </FormControl>
                   )}

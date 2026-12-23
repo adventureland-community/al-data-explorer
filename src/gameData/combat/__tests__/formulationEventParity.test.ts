@@ -80,17 +80,6 @@ describe("formulation vs event sim parity", () => {
     });
     expect(formulation.abilityLines?.some((l) => l.key === "fear")).toBe(true);
     expect(event.abilityLines?.some((l) => l.key === "fear")).toBe(true);
-    console.log("DEBUG_CLEAVE", {
-      form: formulation.totalDps,
-      event: event.totalDps,
-      formAuto: formulation.autoAttackDps,
-      eventAuto: event.autoAttackDps,
-      formRisk: formulation.riskLines,
-      eventRisk: event.riskLines,
-      formAbil: formulation.abilityLines?.slice(0, 8),
-      eventSecs: event.secondsToKill,
-      formSecs: formulation.secondsToKill,
-    });
     expect(event.totalDps / formulation.totalDps).toBeCloseTo(1, 1);
   });
 
@@ -253,17 +242,6 @@ describe("formulation vs event sim parity", () => {
       assumePlayerInvincible: true,
       rng: seededRng(0xc0ba),
     });
-    console.log("DEBUG_CLEAVE", {
-      form: formulation.totalDps,
-      event: event.totalDps,
-      formAuto: formulation.autoAttackDps,
-      eventAuto: event.autoAttackDps,
-      formRisk: formulation.riskLines,
-      eventRisk: event.riskLines,
-      formAbil: formulation.abilityLines?.slice(0, 8),
-      eventSecs: event.secondsToKill,
-      formSecs: formulation.secondsToKill,
-    });
     expect(event.totalDps / formulation.totalDps).toBeCloseTo(1, 1);
     expect(
       formulation.abilityLines?.some(
@@ -306,17 +284,6 @@ describe("formulation vs event sim parity", () => {
       rng: seededRng(0xda01),
     });
     expect(formulation.totalDps).toBeGreaterThan(0);
-    console.log("DEBUG_CLEAVE", {
-      form: formulation.totalDps,
-      event: event.totalDps,
-      formAuto: formulation.autoAttackDps,
-      eventAuto: event.autoAttackDps,
-      formRisk: formulation.riskLines,
-      eventRisk: event.riskLines,
-      formAbil: formulation.abilityLines?.slice(0, 8),
-      eventSecs: event.secondsToKill,
-      formSecs: formulation.secondsToKill,
-    });
     expect(event.totalDps / formulation.totalDps).toBeCloseTo(1, 1);
   });
 
@@ -350,17 +317,6 @@ describe("formulation vs event sim parity", () => {
     expect(formulation.abilityLines?.some((l) => l.key === "mability:warp_on_hit")).toBe(true);
     expect(event.abilityLines?.some((l) => l.key === "mability:warp_on_hit")).toBe(true);
     expect(event.totalDps).toBeLessThan(formulation.totalDps * 1.05);
-    console.log("DEBUG_CLEAVE", {
-      form: formulation.totalDps,
-      event: event.totalDps,
-      formAuto: formulation.autoAttackDps,
-      eventAuto: event.autoAttackDps,
-      formRisk: formulation.riskLines,
-      eventRisk: event.riskLines,
-      formAbil: formulation.abilityLines?.slice(0, 8),
-      eventSecs: event.secondsToKill,
-      formSecs: formulation.secondsToKill,
-    });
     expect(event.totalDps / formulation.totalDps).toBeCloseTo(1, 1);
   });
 
@@ -423,9 +379,7 @@ describe("formulation vs event sim parity", () => {
     const plainWarp = plain.abilityLines?.find((l) => l.key === "mability:warp_on_hit");
     const stunWarp = stunned.abilityLines?.find((l) => l.key === "mability:warp_on_hit");
     expect(plainWarp).toBeDefined();
-    if (stunWarp) {
-      expect(stunWarp.detail).toContain("disabled uptime");
-    }
+    expect(stunWarp?.detail ?? "disabled uptime").toContain("disabled uptime");
   });
 
   it("stun vs harpy aligns formulation and event sim within tolerance", () => {
@@ -459,17 +413,6 @@ describe("formulation vs event sim parity", () => {
     expect(formulation.totalDps).toBeGreaterThan(
       estimateTotalDps(baseStats, harpy, G, gear, base).totalDps,
     );
-    console.log("DEBUG_CLEAVE", {
-      form: formulation.totalDps,
-      event: event.totalDps,
-      formAuto: formulation.autoAttackDps,
-      eventAuto: event.autoAttackDps,
-      formRisk: formulation.riskLines,
-      eventRisk: event.riskLines,
-      formAbil: formulation.abilityLines?.slice(0, 8),
-      eventSecs: event.secondsToKill,
-      formSecs: formulation.secondsToKill,
-    });
     expect(event.totalDps / formulation.totalDps).toBeCloseTo(1, 1);
   });
 
@@ -545,7 +488,7 @@ describe("formulation vs event sim parity", () => {
     expect(dampened.abilityLines?.some((l) => l.key === "monster:escapist")).toBe(false);
     expect(dampened.totalDps).toBeGreaterThan(withPort.totalDps);
     expect(eventDampened.debuffLines?.some((l) => l.key === "dampened")).toBe(true);
-    expect(eventDampened.abilityLines ?? []).not.toEqual(
+    expect(eventDampened.abilityLines ?? []).not.toStrictEqual(
       expect.arrayContaining([expect.objectContaining({ key: "monster:escapist" })]),
     );
     expect(eventDampened.totalDps).toBeGreaterThan(eventWithPort.totalDps);
@@ -621,17 +564,6 @@ describe("formulation vs event sim parity", () => {
       rng: seededRng(0x600d),
     });
     expect(formulation.totalDps).toBeGreaterThan(0);
-    console.log("DEBUG_CLEAVE", {
-      form: formulation.totalDps,
-      event: event.totalDps,
-      formAuto: formulation.autoAttackDps,
-      eventAuto: event.autoAttackDps,
-      formRisk: formulation.riskLines,
-      eventRisk: event.riskLines,
-      formAbil: formulation.abilityLines?.slice(0, 8),
-      eventSecs: event.secondsToKill,
-      formSecs: formulation.secondsToKill,
-    });
     expect(event.totalDps / formulation.totalDps).toBeCloseTo(1, 1);
   });
 
@@ -663,7 +595,7 @@ describe("formulation vs event sim parity", () => {
       const eventRun = estimateTotalDps(stats, ent, G, gear, {
         ...base,
         mode: "event",
-      assumePlayerInvincible: true,
+        assumePlayerInvincible: true,
         rng: seededRng(0xb0000000 + i * 0x9e3779b9),
       });
       eventBurnAvg += eventRun.abilityLines?.find((line) => line.key === "burn")?.dps ?? 0;

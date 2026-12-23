@@ -1,4 +1,8 @@
+import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import {
+  Accordion,
+  AccordionDetails,
+  AccordionSummary,
   Box,
   FormControl,
   InputLabel,
@@ -166,16 +170,6 @@ export function CombatSimOutgoingControls({
         onChange={(_, v) => setSplashTargetCount(v as number)}
         valueLabelDisplay="auto"
       />
-      <CombatSimSplashTargetOverrides
-        splashTargetCount={splashTargetCount}
-        enabled={perTargetSplashDefense}
-        onEnabledChange={setPerTargetSplashDefense}
-        rows={splashDefenseRows}
-        onRowChange={onSplashDefenseRowChange}
-        primaryArmor={primarySplashDefense.armor}
-        primaryResistance={primarySplashDefense.resistance}
-        primaryAvoidance={primarySplashDefense.avoidance}
-      />
       <Typography variant="caption" color="text.secondary" gutterBottom display="block">
         Mobbing combo stacks: {comboStacks}
         {splashTargetCount >= 3 ? " · pack > 3 ramps combo per hit (server target.targets)" : ""}
@@ -191,6 +185,27 @@ export function CombatSimOutgoingControls({
         onChange={(_, v) => setComboStacks(v as number)}
         valueLabelDisplay="auto"
       />
+      {splashTargetCount > 0 && (
+        <Accordion disableGutters elevation={0} sx={{ bgcolor: "transparent" }}>
+          <AccordionSummary expandIcon={<ExpandMoreIcon />} sx={{ minHeight: 34, px: 0 }}>
+            <Typography variant="caption" color="text.secondary">
+              Advanced splash target defenses
+            </Typography>
+          </AccordionSummary>
+          <AccordionDetails sx={{ px: 0, pt: 0.5 }}>
+            <CombatSimSplashTargetOverrides
+              splashTargetCount={splashTargetCount}
+              enabled={perTargetSplashDefense}
+              onEnabledChange={setPerTargetSplashDefense}
+              rows={splashDefenseRows}
+              onRowChange={onSplashDefenseRowChange}
+              primaryArmor={primarySplashDefense.armor}
+              primaryResistance={primarySplashDefense.resistance}
+              primaryAvoidance={primarySplashDefense.avoidance}
+            />
+          </AccordionDetails>
+        </Accordion>
+      )}
     </>
   );
 
@@ -205,33 +220,46 @@ export function CombatSimOutgoingControls({
         >
           <CombatSimSkinOrGlyph skin={rotationSkin} fallback="SK" size={iconSize} />
         </CombatSimIconToggle>
-        <CombatSimIconToggle
-          selected={konamiSkin}
-          onToggle={() => setKonamiSkin(!konamiSkin)}
-          label="Konami skin (range 120 · +0.25 frequency · auto-attack only, target lock)"
-          caption="Konami"
-        >
-          <CombatSimLetterGlyph text="KO" />
-        </CombatSimIconToggle>
       </Box>
-      {konamiSkin && (
-        <FormControl size="small" fullWidth>
-          <InputLabel id="combat-sim-konami-lock-label">Konami target lock</InputLabel>
-          <Select
-            labelId="combat-sim-konami-lock-label"
-            label="Konami target lock"
-            value={effectiveKonamiTargetLock ?? targetMonster}
-            onChange={(e) => setKonamiTargetLock(e.target.value as MonsterKey)}
-          >
-            {Object.keys(G.monsters).map((key) => (
-              <MenuItem key={key} value={key}>
-                {G.monsters[key as MonsterKey]?.name ?? key}
-                {key === targetMonster ? " (current target)" : ""}
-              </MenuItem>
-            ))}
-          </Select>
-        </FormControl>
-      )}
+      <Accordion disableGutters elevation={0} sx={{ bgcolor: "transparent" }}>
+        <AccordionSummary expandIcon={<ExpandMoreIcon />} sx={{ minHeight: 34, px: 0 }}>
+          <Typography variant="caption" color="text.secondary">
+            Advanced
+          </Typography>
+        </AccordionSummary>
+        <AccordionDetails sx={{ px: 0, pt: 0.5 }}>
+          <Stack spacing={0.75}>
+            <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75 }}>
+              <CombatSimIconToggle
+                selected={konamiSkin}
+                onToggle={() => setKonamiSkin(!konamiSkin)}
+                label="Konami skin (range 120 · +0.25 frequency · auto-attack only, target lock)"
+                caption="Konami"
+              >
+                <CombatSimLetterGlyph text="KO" />
+              </CombatSimIconToggle>
+            </Box>
+            {konamiSkin && (
+              <FormControl size="small" fullWidth>
+                <InputLabel id="combat-sim-konami-lock-label">Konami target lock</InputLabel>
+                <Select
+                  labelId="combat-sim-konami-lock-label"
+                  label="Konami target lock"
+                  value={effectiveKonamiTargetLock ?? targetMonster}
+                  onChange={(e) => setKonamiTargetLock(e.target.value as MonsterKey)}
+                >
+                  {Object.keys(G.monsters).map((key) => (
+                    <MenuItem key={key} value={key}>
+                      {G.monsters[key as MonsterKey]?.name ?? key}
+                      {key === targetMonster ? " (current target)" : ""}
+                    </MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+            )}
+          </Stack>
+        </AccordionDetails>
+      </Accordion>
       {dualWield && (
         <Typography variant="caption" color="text.secondary" display="block">
           Dual wield — offhand weapon attack at 70% (server item_attack merge)
@@ -319,14 +347,6 @@ export function CombatSimOutgoingControls({
           <CombatSimSkinOrGlyph skin={killBuffSkin} fallback="KB" size={iconSize} />
         </CombatSimIconToggle>
       )}
-      <CombatSimIconToggle
-        selected={assumeWithdrawal}
-        onToggle={() => setAssumeWithdrawal(!assumeWithdrawal)}
-        label="Assume elixir withdrawal debuff on stats"
-        caption="Withdraw"
-      >
-        <CombatSimSkinOrGlyph skin={withdrawalSkin} fallback="WD" size={iconSize} />
-      </CombatSimIconToggle>
       {showHardshell && (
         <CombatSimIconToggle
           selected={assumeHardshell}
@@ -390,14 +410,35 @@ export function CombatSimOutgoingControls({
           <CombatSimSkinOrGlyph skin={reflectionSkin} fallback="RF" size={iconSize} />
         </CombatSimIconToggle>
       )}
-      <CombatSimIconToggle
-        selected={assumePlayerInvincible}
-        onToggle={() => setAssumePlayerInvincible(!assumePlayerInvincible)}
-        label="Assume player invincible (attack ×0.45 · immune to hits)"
-        caption="Invincible"
-      >
-        <CombatSimSkinOrGlyph skin={invincibleSkin} fallback="IV" size={iconSize} />
-      </CombatSimIconToggle>
+      <Box sx={{ width: "100%" }}>
+        <Accordion disableGutters elevation={0} sx={{ bgcolor: "transparent" }}>
+          <AccordionSummary expandIcon={<ExpandMoreIcon />} sx={{ minHeight: 34, px: 0 }}>
+            <Typography variant="caption" color="text.secondary">
+              Advanced
+            </Typography>
+          </AccordionSummary>
+          <AccordionDetails sx={{ px: 0, pt: 0.5 }}>
+            <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75 }}>
+              <CombatSimIconToggle
+                selected={assumeWithdrawal}
+                onToggle={() => setAssumeWithdrawal(!assumeWithdrawal)}
+                label="Assume elixir withdrawal debuff on stats"
+                caption="Withdraw"
+              >
+                <CombatSimSkinOrGlyph skin={withdrawalSkin} fallback="WD" size={iconSize} />
+              </CombatSimIconToggle>
+              <CombatSimIconToggle
+                selected={assumePlayerInvincible}
+                onToggle={() => setAssumePlayerInvincible(!assumePlayerInvincible)}
+                label="Assume player invincible (attack ×0.45 · immune to hits)"
+                caption="Invincible"
+              >
+                <CombatSimSkinOrGlyph skin={invincibleSkin} fallback="IV" size={iconSize} />
+              </CombatSimIconToggle>
+            </Box>
+          </AccordionDetails>
+        </Accordion>
+      </Box>
     </Box>
   );
 

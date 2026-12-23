@@ -62,19 +62,19 @@ describe("monster aura abilities", () => {
 
   it("models warp_on_hit uptime on outgoing DPS vs harpy", () => {
     const harpy = monsterToCombatEntityFromG(G, G.monsters.harpy);
-    const warrior = { className: "warrior", ...G.classes.warrior };
-    const gear = { mainhand: matrixItemAtLevel("axe", 0) };
+    const w = { className: "warrior", ...G.classes.warrior };
+    const testGear = { mainhand: matrixItemAtLevel("axe", 0) };
     const stats = resolveCombatStatsFromLoadout({
-      characterClass: warrior,
+      characterClass: w,
       level: 80,
-      gear,
+      gear: testGear,
       G,
     });
     const skipped = collectSkippedMonsterAbilityEffects(G, G.monsters.harpy.abilities);
     expect(skipped.some((e) => e.key === "mability:warp_on_hit")).toBe(false);
 
-    const plain = estimateTotalDps(stats, harpy, G, gear, { classKey: "warrior" });
-    const vsHarpy = estimateTotalDps(stats, harpy, G, gear, {
+    const plain = estimateTotalDps(stats, harpy, G, testGear, { classKey: "warrior" });
+    const vsHarpy = estimateTotalDps(stats, harpy, G, testGear, {
       classKey: "warrior",
       monsterAbilities: G.monsters.harpy.abilities,
       targetMonsterKey: "harpy",
@@ -131,22 +131,26 @@ describe("monster aura abilities", () => {
     expect(G.monsters.tinyp.escapist).toBe(true);
     const tinyp = monsterToCombatEntityFromG(G, G.monsters.tinyp);
     const goo = monsterToCombatEntityFromG(G, G.monsters.goo);
-    const gear = { mainhand: matrixItemAtLevel("axe", 0) };
+    const testGear = { mainhand: matrixItemAtLevel("axe", 0) };
     const stats = resolveCombatStatsFromLoadout({
       characterClass: warrior,
       level: 80,
-      gear,
+      gear: testGear,
       G,
     });
     expect(
-      collectEscapistTargetEffects(G, { targetMonsterKey: "tinyp", classKey: "warrior", gear }),
+      collectEscapistTargetEffects(G, {
+        targetMonsterKey: "tinyp",
+        classKey: "warrior",
+        gear: testGear,
+      }),
     ).toHaveLength(0);
 
-    const vsGoo = estimateTotalDps(stats, goo, G, gear, {
+    const vsGoo = estimateTotalDps(stats, goo, G, testGear, {
       classKey: "warrior",
       targetMonsterKey: "goo",
     });
-    const vsTinyp = estimateTotalDps(stats, tinyp, G, gear, {
+    const vsTinyp = estimateTotalDps(stats, tinyp, G, testGear, {
       classKey: "warrior",
       targetMonsterKey: "tinyp",
     });
@@ -158,18 +162,18 @@ describe("monster aura abilities", () => {
 
   it("fieldgen dampening suppresses escapist chase downtime vs tinyp", () => {
     const tinyp = monsterToCombatEntityFromG(G, G.monsters.tinyp);
-    const gear = { mainhand: matrixItemAtLevel("axe", 0) };
+    const testGear = { mainhand: matrixItemAtLevel("axe", 0) };
     const stats = resolveCombatStatsFromLoadout({
       characterClass: warrior,
       level: 80,
-      gear,
+      gear: testGear,
       G,
     });
-    const withPort = estimateTotalDps(stats, tinyp, G, gear, {
+    const withPort = estimateTotalDps(stats, tinyp, G, testGear, {
       classKey: "warrior",
       targetMonsterKey: "tinyp",
     });
-    const dampened = estimateTotalDps(stats, tinyp, G, gear, {
+    const dampened = estimateTotalDps(stats, tinyp, G, testGear, {
       classKey: "warrior",
       targetMonsterKey: "tinyp",
       assumeFieldgenDampening: true,
@@ -181,8 +185,8 @@ describe("monster aura abilities", () => {
   });
 
   it("orboftemporal temporalsurge is flagged as spawn hasten, not gear DPS", () => {
-    const gear = { orb: matrixItemAtLevel("orboftemporal", 0) };
-    const unsim = collectUnsimulatedOnHitEffects(gear, G, "mage", "magical");
+    const testGear = { orb: matrixItemAtLevel("orboftemporal", 0) };
+    const unsim = collectUnsimulatedOnHitEffects(testGear, G, "mage", "magical");
     const row = unsim.find(
       (e) => e.key === "ability-temporalsurge" || e.key.includes("temporalsurge"),
     );

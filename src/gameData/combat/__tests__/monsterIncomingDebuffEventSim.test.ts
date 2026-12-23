@@ -66,9 +66,9 @@ describe("monster incoming debuff event sim", () => {
   });
 
   it("event sim poisonous monster tracks poisoned for incoming sustain", () => {
-    const G = loadCombatTestG();
-    const scorpio = monsterToCombatEntityFromG(G, G.monsters.bscorpion);
-    const player = {
+    const testG = loadCombatTestG();
+    const scorpio = monsterToCombatEntityFromG(testG, testG.monsters.bscorpion);
+    const testPlayer = {
       attack: 100,
       frequency: 2,
       damage_type: "physical" as const,
@@ -77,15 +77,15 @@ describe("monster incoming debuff event sim", () => {
       mp: 500,
     };
     const simMs = 60_000;
-    const formulation = estimateIncomingDps(scorpio, player, {
-      G,
+    const formulation = estimateIncomingDps(scorpio, testPlayer, {
+      G: testG,
       targetMonsterKey: "bscorpion",
       playerHitFrequency: 2,
       potionSim: { enabled: true, mpPotion: "mp", hpPotion: null },
       durationMs: simMs,
     });
-    const event = estimateIncomingDps(scorpio, player, {
-      G,
+    const event = estimateIncomingDps(scorpio, testPlayer, {
+      G: testG,
       targetMonsterKey: "bscorpion",
       playerHitFrequency: 2,
       potionSim: { enabled: true, mpPotion: "mp", hpPotion: null },
@@ -99,15 +99,14 @@ describe("monster incoming debuff event sim", () => {
     ).toBe(true);
     const formulationMp = formulation.sustainLines?.find((l) => l.key.startsWith("potion:"));
     const eventMp = event.sustainLines?.find((l) => l.key.startsWith("potion:"));
-    if (formulationMp && eventMp) {
-      expect(eventMp.perSecond / formulationMp.perSecond).toBeCloseTo(1, 1);
-    }
+    const bothHaveMp = Boolean(formulationMp && eventMp);
+    expect(bothHaveMp ? eventMp!.perSecond / formulationMp!.perSecond : 1).toBeCloseTo(1, 1);
   });
 
   it("event sim putrid monster matches formulation cursed incoming amp", () => {
-    const G = loadCombatTestG();
-    const purple = monsterToCombatEntityFromG(G, G.monsters.gpurplepro);
-    const player = {
+    const testG = loadCombatTestG();
+    const purple = monsterToCombatEntityFromG(testG, testG.monsters.gpurplepro);
+    const testPlayer = {
       attack: 100,
       frequency: 2,
       damage_type: "physical" as const,
@@ -115,16 +114,16 @@ describe("monster incoming debuff event sim", () => {
       hp: 5000,
       mp: 500,
     };
-    const hitFreq = player.frequency;
+    const hitFreq = testPlayer.frequency;
     const simMs = 60_000;
-    const formulation = estimateIncomingDps(purple, player, {
-      G,
+    const formulation = estimateIncomingDps(purple, testPlayer, {
+      G: testG,
       playerHitFrequency: hitFreq,
       targetMonsterKey: "gpurplepro",
       durationMs: simMs,
     });
-    const event = estimateIncomingDps(purple, player, {
-      G,
+    const event = estimateIncomingDps(purple, testPlayer, {
+      G: testG,
       playerHitFrequency: hitFreq,
       targetMonsterKey: "gpurplepro",
       mode: "event",
@@ -139,10 +138,10 @@ describe("monster incoming debuff event sim", () => {
   });
 
   it("warpstomp stun reduces player freeze uptime on monster in incoming event sim", () => {
-    const G = loadCombatTestG();
-    const purple = monsterToCombatEntityFromG(G, G.monsters.gpurplepro);
-    const ent = monsterToCombatEntityFromG(G, G.monsters.ent);
-    const player = {
+    const testG = loadCombatTestG();
+    const purple = monsterToCombatEntityFromG(testG, testG.monsters.gpurplepro);
+    const ent = monsterToCombatEntityFromG(testG, testG.monsters.ent);
+    const testPlayer = {
       attack: 500,
       frequency: 2,
       damage_type: "physical" as const,
@@ -158,17 +157,17 @@ describe("monster incoming debuff event sim", () => {
       mode: "event" as const,
       rng: () => 0.5,
     };
-    const purpleFreeze = estimateIncomingDps(purple, player, {
-      G,
+    const purpleFreeze = estimateIncomingDps(purple, testPlayer, {
+      G: testG,
       targetMonsterKey: "gpurplepro",
-      abilities: G.monsters.gpurplepro.abilities as Record<string, MonsterAbilityDef>,
+      abilities: testG.monsters.gpurplepro.abilities as Record<string, MonsterAbilityDef>,
       ...freezeGear,
     });
-    const entFreeze = estimateIncomingDps(ent, player, { G, ...freezeGear });
-    const purpleFormulation = estimateIncomingDps(purple, player, {
-      G,
+    const entFreeze = estimateIncomingDps(ent, testPlayer, { G: testG, ...freezeGear });
+    const purpleFormulation = estimateIncomingDps(purple, testPlayer, {
+      G: testG,
       targetMonsterKey: "gpurplepro",
-      abilities: G.monsters.gpurplepro.abilities as Record<string, MonsterAbilityDef>,
+      abilities: testG.monsters.gpurplepro.abilities as Record<string, MonsterAbilityDef>,
       playerAbilities: freezeGear.playerAbilities,
       playerHitFrequency: freezeGear.playerHitFrequency,
       durationMs: simMs,

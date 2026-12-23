@@ -19,7 +19,8 @@ export type LoadoutUrlState = {
 const GEAR_PARAM = "gear";
 const CLASS_PARAM = "class";
 const LEVEL_PARAM = "level";
-const TARGET_PARAM = "target";
+const MONSTER_PARAM = "monster";
+const LEGACY_TARGET_PARAM = "target";
 
 export function encodeLoadoutParam(state: LoadoutUrlState): string {
   const payload = JSON.stringify({
@@ -123,8 +124,10 @@ export function parseGearPlannerSearchParams(
   const simFromUrl = parseCombatSimParams(searchParams);
 
   if (fromGear) {
+    const monsterFromUrl = searchParams.get(MONSTER_PARAM) ?? searchParams.get(LEGACY_TARGET_PARAM);
     return {
       ...fromGear,
+      target: monsterFromUrl ?? fromGear.target,
       splashTargetCount: fromGear.splashTargetCount ?? simFromUrl.splashTargetCount,
       assumeChargeBuffs: fromGear.assumeChargeBuffs ?? simFromUrl.assumeChargeBuffs,
       useSkillRotation: fromGear.useSkillRotation ?? simFromUrl.useSkillRotation,
@@ -145,7 +148,7 @@ export function parseGearPlannerSearchParams(
 
   const classKey = searchParams.get(CLASS_PARAM);
   const levelRaw = searchParams.get(LEVEL_PARAM);
-  const target = searchParams.get(TARGET_PARAM);
+  const target = searchParams.get(MONSTER_PARAM) ?? searchParams.get(LEGACY_TARGET_PARAM);
   const hasSim =
     simFromUrl.splashTargetCount != null ||
     simFromUrl.assumeChargeBuffs != null ||
@@ -190,8 +193,9 @@ export function writeGearPlannerSearchParams(
     else next.delete(LEVEL_PARAM);
   }
 
-  if (state.target && state.target !== "ent") next.set(TARGET_PARAM, state.target);
-  else next.delete(TARGET_PARAM);
+  if (state.target && state.target !== "ent") next.set(MONSTER_PARAM, state.target);
+  else next.delete(MONSTER_PARAM);
+  next.delete(LEGACY_TARGET_PARAM);
 
   writeCombatSimParams(next, state);
 

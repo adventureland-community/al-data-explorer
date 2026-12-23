@@ -463,9 +463,10 @@ export function buildCombatTimelineRun(
     playerBurns: [],
     fixedDots: [],
     sugarrushUntil: 0,
-    selfBuffFreqUntil: {},
+    sugarrushStartedAt: 0,
+    selfBuffFreqUntil: {} as Record<string, number>,
     selfBuffFreqAps: {},
-    selfBuffOutputUntil: {},
+    selfBuffOutputUntil: {} as Record<string, number>,
     selfBuffOutputAdd: {},
     selfBuffMpCostUntil: {},
     selfBuffMpCostAdd: {},
@@ -776,24 +777,24 @@ export function buildCombatTimelineRun(
       skillBlockMultiplier: 1,
     };
 
-  const sugarrushRule = options?.gearSwapRules?.find(
-    (r) => r.trigger.kind === "condition_active" && r.trigger.condition === "sugarrush",
-  );
-  const sugarrushSwapProfile = sugarrushRule
-    ? (() => {
-        const swapAbilities = collectGearAbilities(sugarrushRule.gear, G, options?.classKey);
-        const swapBaseFreq = Math.max(0, sugarrushRule.source.frequency ?? 0);
-        return {
-          source: sugarrushRule.source,
-          attackBeforeMitigationBase: sugarrushRule.source.attack ?? 0,
-          mitigationMult: mitigationMultiplier(sugarrushRule.source, target),
-          abilities: swapAbilities,
-          attackFreq: swapBaseFreq,
-          label: sugarrushRule.label ?? "Weapon swap",
-          swapDelayMs: Math.max(0, sugarrushRule.swapDelayMs ?? 0),
-        };
-      })()
-    : undefined;
+  const conditionRule = options?.gearSwapRules?.find((r) => r.trigger.kind === "condition_active");
+  const sugarrushSwapProfile =
+    conditionRule && conditionRule.trigger.kind === "condition_active"
+      ? (() => {
+          const swapAbilities = collectGearAbilities(conditionRule.gear, G, options?.classKey);
+          const swapBaseFreq = Math.max(0, conditionRule.source.frequency ?? 0);
+          return {
+            condition: conditionRule.trigger.condition,
+            source: conditionRule.source,
+            attackBeforeMitigationBase: conditionRule.source.attack ?? 0,
+            mitigationMult: mitigationMultiplier(conditionRule.source, target),
+            abilities: swapAbilities,
+            attackFreq: swapBaseFreq,
+            label: conditionRule.label ?? "Weapon swap",
+            swapDelayMs: Math.max(0, conditionRule.swapDelayMs ?? 0),
+          };
+        })()
+      : undefined;
 
   const impactRule = options?.gearSwapRules?.find((r) => r.trigger.kind === "projectile_impact");
   const impactSwapProfile =
@@ -806,12 +807,20 @@ export function buildCombatTimelineRun(
         }
       : undefined;
 
-  const isSugarrushSwapActive = (time: number) =>
-    Boolean(
-      sugarrushSwapProfile &&
+  const isSugarrushSwapActive = (time: number) => {
+    if (!sugarrushSwapProfile) return false;
+    const cond = sugarrushSwapProfile.condition;
+    if (cond === "sugarrush") {
+      return (
         time < tickState.sugarrushUntil &&
-        time >= (tickState.sugarrushStartedAt ?? 0) + sugarrushSwapProfile.swapDelayMs,
+        time >= (tickState.sugarrushStartedAt ?? 0) + sugarrushSwapProfile.swapDelayMs
+      );
+    }
+    return (
+      time < (tickState.selfBuffFreqUntil[cond] ?? 0) ||
+      time < (tickState.selfBuffOutputUntil[cond] ?? 0)
     );
+  };
 
   const currentFreq = (time: number) => {
     let freq = isSugarrushSwapActive(time) ? sugarrushSwapProfile!.attackFreq : scalars.attackFreq;

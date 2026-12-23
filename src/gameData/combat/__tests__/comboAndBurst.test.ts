@@ -99,6 +99,7 @@ describe("combo in estimateTotalDps", () => {
       playerAttackMpCost: palStats.mp_cost,
       durationMs: 60_000,
       assumePlayerInvincible: true,
+      rng: () => 0.5,
     };
     const solo = estimateTotalDps(palStats, ent, G, palGear, { ...base, comboStacks: 1 });
     const mob = estimateTotalDps(palStats, ent, G, palGear, { ...base, comboStacks: 5 });
@@ -107,17 +108,16 @@ describe("combo in estimateTotalDps", () => {
     const purifySolo = solo.abilityLines?.find((l) => l.key === "skill:purify")?.dps ?? 0;
     const purifyMob = mob.abilityLines?.find((l) => l.key === "skill:purify")?.dps ?? 0;
     expect(smashMob).toBeGreaterThan(smashSolo * 1.1);
-    if (purifySolo > 0 && purifyMob > 0) {
-      expect(purifyMob).toBeCloseTo(purifySolo, 5);
-    }
+    const purifyBothPresent = purifySolo > 0 && purifyMob > 0;
+    expect(purifyBothPresent ? purifyMob : 0).toBeCloseTo(purifyBothPresent ? purifySolo : 0, 5);
   });
   it("formulation combo scales proccing skills via complete_attack not post-multiply", () => {
-    const warrior = { className: "warrior", ...data.classes.warrior };
-    const gear = { mainhand: matrixItemAtLevel("axe", 0) };
-    const stats = resolveCombatStatsFromLoadout({
-      characterClass: warrior,
+    const w = { className: "warrior", ...data.classes.warrior };
+    const testGear = { mainhand: matrixItemAtLevel("axe", 0) };
+    const testStats = resolveCombatStatsFromLoadout({
+      characterClass: w,
       level: 80,
-      gear,
+      gear: testGear,
       G,
     });
     const opts = {
@@ -125,16 +125,16 @@ describe("combo in estimateTotalDps", () => {
       useSkillRotation: true,
       playerLevel: 80,
       mainhandWtype: "axe",
-      playerMp: stats.mp,
-      playerAttackMpCost: stats.mp_cost,
+      playerMp: testStats.mp,
+      playerAttackMpCost: testStats.mp_cost,
     };
-    const solo = estimateTotalDps(stats, ent, G, gear, { ...opts, comboStacks: 1 });
-    const mob = estimateTotalDps(stats, ent, G, gear, { ...opts, comboStacks: 5 });
+    const solo = estimateTotalDps(testStats, ent, G, testGear, { ...opts, comboStacks: 1 });
+    const mob = estimateTotalDps(testStats, ent, G, testGear, { ...opts, comboStacks: 5 });
     const cleaveSolo = solo.abilityLines?.find((l) => l.key === "skill:cleave")?.dps ?? 0;
     const cleaveMob = mob.abilityLines?.find((l) => l.key === "skill:cleave")?.dps ?? 0;
     expect(cleaveSolo).toBeGreaterThan(0);
     expect(cleaveMob).toBeGreaterThan(cleaveSolo);
-    const linear = cleaveSolo * comboDamageMultiplier(5, stats.attack);
+    const linear = cleaveSolo * comboDamageMultiplier(5, testStats.attack);
     expect(cleaveMob).not.toBeCloseTo(linear, 5);
   });
 });

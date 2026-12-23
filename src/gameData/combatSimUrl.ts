@@ -191,7 +191,7 @@ export function writeCombatSimParams(next: URLSearchParams, options: CombatSimUr
   if (gold > 0) next.set("simGold", String(gold));
   else next.delete("simGold");
 
-  const potionSim = options.potionSim;
+  const { potionSim } = options;
   if (potionSim?.enabled) {
     next.set("simPots", "1");
     if (potionSim.mpPotion) next.set("simMpPot", potionSim.mpPotion);

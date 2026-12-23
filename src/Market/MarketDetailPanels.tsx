@@ -538,8 +538,8 @@ export function WantOffersPanel({
                   title: calc
                     ? calcSidesTitle(calc, youGet?.q, youGive?.q)
                     : rowCalcPending
-                      ? "Calculating…"
-                      : undefined,
+                    ? "Calculating…"
+                    : undefined,
                 })}
                 {diffCompare ? (
                   <DiffCell
