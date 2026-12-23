@@ -2,7 +2,8 @@ import { useEffect, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
 import { MonsterKey, SlotType, ItemInfo, ClassKey } from "typed-adventureland";
 
-import { COMBAT_SIM_DEFAULTS } from "../gameData/combatSimUrl";
+import { COMBAT_SIM_DEFAULTS, type GearSwapUrlEntry } from "../gameData/combatSimUrl";
+import type { GearSwapDraft } from "../Shared/CombatSimGearSwaps";
 import { type PotionSimConfig } from "../gameData/combat/potionsAndElixirs";
 import {
   LoadoutUrlState,
@@ -30,6 +31,7 @@ export function useGearPlannerUrlState(args: {
   comboStacks: number;
   potionSim: PotionSimConfig;
   mapKey?: string;
+  gearSwapDrafts: GearSwapDraft[];
   setGear: (gear: { [slot in SlotType]?: ItemInfo }) => void;
   setSelectedClass: (c: SelectedCharacterClass | undefined) => void;
   setLevel: (level: number) => void;
@@ -47,6 +49,7 @@ export function useGearPlannerUrlState(args: {
   setComboStacks: (count: number) => void;
   setPotionSim: (value: PotionSimConfig) => void;
   setMapKey: (key: string | undefined) => void;
+  setGearSwapDrafts: (next: GearSwapDraft[]) => void;
 }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const hydrated = useRef(false);
@@ -83,6 +86,22 @@ export function useGearPlannerUrlState(args: {
       if (parsed.comboStacks != null) args.setComboStacks(parsed.comboStacks);
       if (parsed.potionSim != null) args.setPotionSim(parsed.potionSim);
       if (parsed.mapKey != null) args.setMapKey(parsed.mapKey);
+      if (parsed.gearSwaps && parsed.gearSwaps.length > 0) {
+        args.setGearSwapDrafts(
+          parsed.gearSwaps.map((entry, idx) => ({
+            id: `swap-url-${idx}`,
+            triggerKind: entry.triggerKind,
+            impactScope: entry.impactScope,
+            castSkillKey: entry.castSkillKey || "",
+            conditionKey: entry.conditionKey,
+            targetMode: entry.targetMode,
+            weaponKey: entry.weaponKey,
+            weaponLevel: entry.weaponLevel,
+            savedLoadoutName: entry.savedLoadoutName,
+            swapDelayMs: entry.swapDelayMs,
+          })),
+        );
+      }
     }
     hydrated.current = true;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- hydrate once after G.classes loads
@@ -94,6 +113,20 @@ export function useGearPlannerUrlState(args: {
       skipNextSync.current = false;
       return;
     }
+
+    const gearSwaps: GearSwapUrlEntry[] = args.gearSwapDrafts
+      .filter((d) => Boolean(d.weaponKey) || Boolean(d.savedLoadoutName))
+      .map((d) => ({
+        triggerKind: d.triggerKind,
+        impactScope: d.impactScope,
+        castSkillKey: d.castSkillKey || "",
+        conditionKey: d.conditionKey,
+        targetMode: d.targetMode,
+        weaponKey: d.weaponKey,
+        weaponLevel: d.weaponLevel,
+        savedLoadoutName: d.savedLoadoutName,
+        swapDelayMs: d.swapDelayMs,
+      }));
 
     const state: LoadoutUrlState = {
       gear: args.gear,
@@ -113,6 +146,7 @@ export function useGearPlannerUrlState(args: {
       comboStacks: args.comboStacks,
       potionSim: args.potionSim,
       mapKey: args.mapKey,
+      gearSwaps: gearSwaps.length > 0 ? gearSwaps : undefined,
     };
     const next = writeGearPlannerSearchParams(searchParams, state);
     if (next.toString() !== searchParams.toString()) {
@@ -136,6 +170,7 @@ export function useGearPlannerUrlState(args: {
     args.comboStacks,
     args.potionSim,
     args.mapKey,
+    args.gearSwapDrafts,
     searchParams,
     setSearchParams,
   ]);

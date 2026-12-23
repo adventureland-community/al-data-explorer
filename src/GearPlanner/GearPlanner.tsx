@@ -141,6 +141,7 @@ export function GearPlanner() {
     comboStacks,
     potionSim,
     mapKey,
+    gearSwapDrafts,
     setGear,
     setSelectedClass,
     setLevel,
@@ -158,6 +159,7 @@ export function GearPlanner() {
     setComboStacks,
     setPotionSim,
     setMapKey,
+    setGearSwapDrafts,
   });
 
   // Compute shared Event Sim summary when on the overview tab so numbers always match

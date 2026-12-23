@@ -27,8 +27,9 @@ describe("computeMatrixItemSim", () => {
     });
     expect(withPort).not.toBeNull();
     expect(dampened).not.toBeNull();
+    expect(withPort!.breakdown.autoAttackDps).toBe(0);
     expect(withPort!.breakdown.totalDps).toBe(0);
-    expect(dampened!.breakdown.totalDps).toBeGreaterThan(0);
+    expect(dampened!.breakdown.autoAttackDps).toBeGreaterThan(0);
     expect(dampened!.breakdown.debuffLines?.some((l) => l.key === "dampened")).toBe(true);
   });
 

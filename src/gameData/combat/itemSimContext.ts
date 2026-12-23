@@ -204,7 +204,16 @@ export function computeMatrixItemSim(args: {
     G.monsters[args.targetMonsterKey as MonsterKey],
   );
   const monsterDef = G.monsters[args.targetMonsterKey as MonsterKey];
+  let rngState = 1;
+  const rng = () => {
+    rngState = (Math.imul(rngState, 1664525) + 1013904223) >>> 0;
+    return rngState / 0x100000000;
+  };
   const breakdown = estimateTotalDps(combatStats, targetEntity, G, gear, {
+    mode: "event",
+    durationMs: 20_000,
+    rng,
+    assumePlayerInvincible: true,
     classKey: className,
     splashTargetCount,
     useSkillRotation,

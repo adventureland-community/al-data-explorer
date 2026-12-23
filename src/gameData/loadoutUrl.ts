@@ -40,6 +40,7 @@ export function encodeLoadoutParam(state: LoadoutUrlState): string {
     targetStripConditionCount: state.targetStripConditionCount,
     playerGold: state.playerGold,
     potionSim: state.potionSim,
+    gearSwaps: state.gearSwaps,
   });
   return LZString.compressToEncodedURIComponent(payload);
 }
@@ -67,6 +68,7 @@ export function decodeLoadoutParam(raw: string | null): LoadoutUrlState | null {
       targetStripConditionCount?: number;
       playerGold?: number;
       potionSim?: import("./combat/potionsAndElixirs").PotionSimConfig;
+      gearSwaps?: import("./combatSimUrl").GearSwapUrlEntry[];
     };
     if (!parsed || typeof parsed !== "object") return null;
     return {
@@ -103,6 +105,7 @@ export function decodeLoadoutParam(raw: string | null): LoadoutUrlState | null {
           ? Math.round(parsed.playerGold)
           : undefined,
       potionSim: parsed.potionSim,
+      gearSwaps: Array.isArray(parsed.gearSwaps) ? parsed.gearSwaps : undefined,
     };
   } catch {
     return null;
@@ -143,6 +146,7 @@ export function parseGearPlannerSearchParams(
       playerGold: fromGear.playerGold ?? simFromUrl.playerGold,
       potionSim: fromGear.potionSim ?? simFromUrl.potionSim,
       mapKey: fromGear.mapKey ?? simFromUrl.mapKey,
+      gearSwaps: fromGear.gearSwaps ?? simFromUrl.gearSwaps,
     };
   }
 
@@ -162,7 +166,8 @@ export function parseGearPlannerSearchParams(
     simFromUrl.targetStripConditionCount != null ||
     simFromUrl.playerGold != null ||
     simFromUrl.potionSim != null ||
-    simFromUrl.mapKey != null;
+    simFromUrl.mapKey != null ||
+    simFromUrl.gearSwaps != null;
   if (!classKey && !levelRaw && !target && !hasSim) return null;
 
   return {

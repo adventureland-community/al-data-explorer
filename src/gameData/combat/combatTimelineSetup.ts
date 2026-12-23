@@ -89,6 +89,7 @@ import {
   outgoingDreturnHitFrequency,
 } from "./fearAndSneak";
 import { collectMergedTimedSkills } from "./mergedTimedSkills";
+import { mainhandWtypeFromGear } from "./resolveCombatStats";
 import { collectRotationProccingSkillLines } from "./rotationProccingHits";
 import { targetShowsFieldgenDampening } from "./projectileAttacks";
 import { mapProcMultipliers } from "./mapProcMultipliers";
@@ -315,6 +316,58 @@ export function buildCombatTimelineRun(
       })
     : [];
   const nextSkillAt: Record<string, number> = {};
+  const skillCastSwaps: Record<
+    string,
+    { source: CombatEntity; abilities: ReturnType<typeof collectGearAbilities>; label: string }
+  > = {};
+  if (skillRotationOn && options?.gearSwapRules) {
+    for (const rule of options.gearSwapRules) {
+      if (rule.trigger.kind !== "skill_cast") continue;
+      const skillKey = rule.trigger.skill;
+      const swapWtype = mainhandWtypeFromGear(rule.gear, G);
+      const swapSkillSource =
+        skillAttackMult !== 1
+          ? { ...rule.source, attack: rule.source.attack * skillAttackMult }
+          : rule.source;
+      const swappedSkills = collectMergedTimedSkills(G, swapSkillSource, target, rule.gear, {
+        classKey: rotationClassKey,
+        playerLevel: rotationOptions!.playerLevel,
+        mainhandWtype: swapWtype,
+        playerMp: rotationOptions!.playerMp,
+        playerAttackMpCost: skillCollectionAttackMpCost,
+        mpReduction: rotationOptions!.mpReduction,
+        splashTargetCount: rotationOptions!.splashTargetCount,
+        mpState,
+        manasteal: rule.source.manasteal,
+        autoHitDamage: scaledBaseHit,
+        autoFrequency: attackFreq,
+        targetHp: target.hp,
+        targetMp: target.mp,
+        simDurationMs: durationMs,
+        assumeConsumables: rotationOptions!.assumeConsumables,
+        inventory: rotationOptions!.inventory,
+        simOptions: options,
+        restoreMpAttr0: collectGearAbilities(rule.gear, G, rotationClassKey).restore_mp?.attr0,
+        humanoidSkillTarget: Boolean(target.humanoid),
+        throwItem: rotationOptions!.throwItem,
+        targetImmune: Boolean(target.immune),
+      });
+      const matched = swappedSkills.find((s) => s.key === skillKey);
+      if (matched) {
+        const existingIdx = timedSkills.findIndex((s) => s.key === matched.key);
+        if (existingIdx >= 0) {
+          timedSkills[existingIdx] = matched;
+        } else {
+          timedSkills.push(matched);
+        }
+        skillCastSwaps[matched.key] = {
+          source: swapSkillSource,
+          abilities: collectGearAbilities(rule.gear, G, options?.classKey),
+          label: rule.label ?? "Skill swap",
+        };
+      }
+    }
+  }
   for (const skill of timedSkills) {
     nextSkillAt[skill.key] = 0;
   }
@@ -912,6 +965,7 @@ export function buildCombatTimelineRun(
     currentFreq,
     sugarrushSwap: sugarrushSwapProfile,
     impactSwap: impactSwapProfile,
+    skillCastSwaps: Object.keys(skillCastSwaps).length > 0 ? skillCastSwaps : undefined,
     selfBuffOutputMultAt,
     selfBuffFearScaleAt,
     killBuffEvent,

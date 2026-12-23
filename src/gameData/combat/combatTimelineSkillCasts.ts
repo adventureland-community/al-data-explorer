@@ -247,8 +247,20 @@ export function processTimelineSkillCasts(
       const nextIndex = (expired ? 0 : tickState.rogueHitIndex) + 1;
       rogueStackBonus = Math.min(rogueStackMaxFromG(ctx.G), nextIndex);
     }
+    const castSwap = ctx.skillCastSwaps?.[skill.key];
+    const activeSkillSource = castSwap?.source ?? ctx.skillSource;
+    if (castSwap) {
+      applyTimelineAura(
+        tickState.timelineAuras,
+        "weapon_swap",
+        `Swap: ${castSwap.label}`,
+        "player",
+        t,
+        t + 300,
+      );
+    }
     let dmg = skill.rollDamage(
-      ctx.skillSource,
+      activeSkillSource,
       ctx.target,
       {
         kind: "event",
@@ -265,7 +277,7 @@ export function processTimelineSkillCasts(
       ctx.G,
       skill.key,
       ctx.attackBeforeMitigationBase * liveAttackMult,
-      ctx.skillSource.attack,
+      activeSkillSource.attack,
       { channelMp, splashTargetCount: ctx.splashTargetCount },
     );
     const hitOutcome = resolveMultiTargetSkillHits(
@@ -305,7 +317,7 @@ export function processTimelineSkillCasts(
           ctx.G,
           skill.key,
           skillCommenceAttack,
-          ctx.skillSource.attack,
+          activeSkillSource.attack,
         );
         const dreturnHit =
           dreturnSelfDamagePerHit(ctx.source, ctx.target, skillIAttack) * landedHits;
@@ -471,21 +483,25 @@ export function processTimelineSkillCasts(
           ctx.impactSwap.scope === "skills" ||
           skill.key === ctx.impactSwap.scope ||
           skill.key === `skill:${ctx.impactSwap.scope}`);
-      if (impactMatches && dmg > 0 && ctx.mitigationMult > 0) {
+      const castMit = castSwap
+        ? mitigationMultiplier(castSwap.source, ctx.target)
+        : ctx.mitigationMult;
+      if (impactMatches && dmg > 0 && castMit > 0) {
         const impactMit = mitigationMultiplier(
           {
-            ...ctx.source,
+            ...activeSkillSource,
             apiercing: ctx.impactSwap!.source.apiercing,
             rpiercing: ctx.impactSwap!.source.rpiercing,
           },
           ctx.target,
         );
-        dmg = (dmg * impactMit) / ctx.mitigationMult;
+        dmg = (dmg * impactMit) / castMit;
       }
+      const baseSkillAbilities = castSwap?.abilities ?? ctx.abilities;
       const impactAbilities =
         impactMatches && ctx.impactSwap!.abilities.sugarrush
-          ? { ...ctx.abilities, sugarrush: ctx.impactSwap!.abilities.sugarrush }
-          : ctx.abilities;
+          ? { ...baseSkillAbilities, sugarrush: ctx.impactSwap!.abilities.sugarrush }
+          : baseSkillAbilities;
       if (skill.procs) {
         const procOutcome = applyTimelineOnHitProcs({
           hitDamage: dmg,
@@ -494,7 +510,7 @@ export function processTimelineSkillCasts(
           burns: tickState.burns,
           burnAbility: ctx.burnAbility,
           G: ctx.G,
-          source: ctx.source,
+          source: activeSkillSource,
           abilities: impactAbilities,
           rng: ctx.rng,
           forcePoison: ctx.forcePoison,

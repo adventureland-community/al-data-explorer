@@ -26,9 +26,11 @@ import type { GearSwapTrigger } from "../gameData/combat/totalDpsTypes";
 
 export type GearSwapDraft = {
   id: string;
-  triggerKind: "projectile_impact" | "condition_active";
+  triggerKind: "projectile_impact" | "skill_cast" | "condition_active";
   /** For projectile_impact: "all" | "skills" | <skillKey> */
   impactScope: string;
+  /** For skill_cast: skill key (e.g. "cleave", "stomp") */
+  castSkillKey: string;
   /** For condition_active: condition key (e.g. "sugarrush") */
   conditionKey: string;
   targetMode: "weapon" | "saved_loadout";
@@ -61,6 +63,9 @@ function readSavedLoadouts(): SavedLoadoutEntry[] {
 export function triggerFromDraft(draft: GearSwapDraft): GearSwapTrigger {
   if (draft.triggerKind === "projectile_impact") {
     return { kind: "projectile_impact", scope: draft.impactScope || "all" };
+  }
+  if (draft.triggerKind === "skill_cast") {
+    return { kind: "skill_cast", skill: draft.castSkillKey || "cleave" };
   }
   return { kind: "condition_active", condition: draft.conditionKey || "sugarrush" };
 }
@@ -124,8 +129,11 @@ export function CombatSimGearSwaps({
         const classes = (def as { class?: string[] }).class;
         if (!classes || !classes.includes(cls)) return false;
         return Boolean(
-          (def as { damage_type?: string; procs?: boolean }).damage_type ||
-            (def as { procs?: boolean }).procs,
+          (def as { damage_type?: string }).damage_type ||
+            (def as { procs?: boolean }).procs ||
+            (def as { damage?: number }).damage ||
+            (def as { damage_multiplier?: number }).damage_multiplier ||
+            (def as { condition?: string }).condition,
         );
       })
       .map(([key, def]) => ({ key, name: def.name ?? key }))
@@ -139,6 +147,7 @@ export function CombatSimGearSwaps({
         id: `swap-${Date.now()}-${drafts.length}`,
         triggerKind: "projectile_impact",
         impactScope: "all",
+        castSkillKey: classSkillOptions[0]?.key ?? "cleave",
         conditionKey: "sugarrush",
         targetMode: "weapon",
         weaponKey: "",
@@ -167,8 +176,8 @@ export function CombatSimGearSwaps({
       <AccordionDetails sx={{ px: 0, pt: 0.5 }}>
         <Stack spacing={1}>
           <Typography variant="caption" color="text.secondary">
-            Model in-flight projectile swaps (impact-time pierce / Sugar Rush procs) or conditional
-            gear while a buff is active.
+            Model pre-cast skill swaps (e.g. Axe for Cleave), in-flight projectile swaps
+            (impact-time pierce / Sugar Rush procs), or conditional gear while a buff is active.
           </Typography>
           {drafts.map((draft) => (
             <Box
@@ -198,6 +207,7 @@ export function CombatSimGearSwaps({
                       <MenuItem value="projectile_impact">
                         On projectile impact (in-flight)
                       </MenuItem>
+                      <MenuItem value="skill_cast">On skill cast (pre-cast)</MenuItem>
                       <MenuItem value="condition_active">While condition is active</MenuItem>
                     </Select>
                   </FormControl>
@@ -217,6 +227,27 @@ export function CombatSimGearSwaps({
                       >
                         <MenuItem value="all">All hits (autos + skills)</MenuItem>
                         <MenuItem value="skills">All skill hits</MenuItem>
+                        {classSkillOptions.map((s) => (
+                          <MenuItem key={s.key} value={s.key}>
+                            {s.name}
+                          </MenuItem>
+                        ))}
+                      </Select>
+                    </FormControl>
+                  ) : draft.triggerKind === "skill_cast" ? (
+                    <FormControl
+                      size="small"
+                      sx={{ minWidth: 150, width: { xs: "100%", sm: "auto" } }}
+                    >
+                      <InputLabel id={`swap-skill-${draft.id}`}>Skill</InputLabel>
+                      <Select
+                        labelId={`swap-skill-${draft.id}`}
+                        label="Skill"
+                        value={draft.castSkillKey || ""}
+                        onChange={(e) =>
+                          updateRule(draft.id, { castSkillKey: e.target.value as string })
+                        }
+                      >
                         {classSkillOptions.map((s) => (
                           <MenuItem key={s.key} value={s.key}>
                             {s.name}

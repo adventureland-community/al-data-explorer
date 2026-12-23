@@ -275,6 +275,15 @@ export type TimelineTickContext = {
     abilities: GearAbilities;
     label: string;
   };
+  /** Precomputed pre-cast gear swaps keyed by G.skills key (e.g. "cleave", "stomp"). */
+  skillCastSwaps?: Record<
+    string,
+    {
+      source: CombatEntity;
+      abilities: GearAbilities;
+      label: string;
+    }
+  >;
   /** Armor/resistance multiplier only (complete_attack mitigation step). */
   mitigationMult: number;
   /** Player vs target FOR multiplier (complete_attack dmg_mult). */

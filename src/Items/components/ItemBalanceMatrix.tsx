@@ -518,14 +518,30 @@ export function ItemBalanceMatrix({
     ],
   );
 
+  const rowSimCache = useMemo(
+    () => ({ compute: computeRowSim, map: new Map<string, MatrixItemSimResult | null>() }),
+    [computeRowSim],
+  );
+
+  const getRowSim = useCallback(
+    (itemKey: ItemKey, level: number, gItem: typeof items[ItemKey]): MatrixItemSimResult | null => {
+      const cacheKey = `${itemKey}:${level}`;
+      if (rowSimCache.map.has(cacheKey)) return rowSimCache.map.get(cacheKey) ?? null;
+      const result = rowSimCache.compute(itemKey, level, gItem);
+      rowSimCache.map.set(cacheKey, result);
+      return result;
+    },
+    [rowSimCache],
+  );
+
   const baselineBreakdownByLevel = useMemo(() => {
     if (!baselineItemKey || !items[baselineItemKey]) return null;
     const gItem = items[baselineItemKey];
     return Array.from(
       { length: MATRIX_MAX_LEVEL + 1 },
-      (_, level) => computeRowSim(baselineItemKey, level, gItem)?.breakdown ?? null,
+      (_, level) => getRowSim(baselineItemKey, level, gItem)?.breakdown ?? null,
     );
-  }, [baselineItemKey, computeRowSim, items]);
+  }, [baselineItemKey, getRowSim, items]);
 
   if (!G) return null;
 
@@ -827,7 +843,7 @@ export function ItemBalanceMatrix({
                       >
                         {viewMode === "dps" ? (
                           (() => {
-                            const sim = computeRowSim(itemKey, level, gItem);
+                            const sim = getRowSim(itemKey, level, gItem);
                             return (
                               <LevelDpsCell
                                 breakdown={sim?.breakdown ?? null}

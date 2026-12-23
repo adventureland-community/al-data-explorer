@@ -1,5 +1,18 @@
+import LZString from "lz-string";
 import type { PotionSimConfig } from "./combat/potionsAndElixirs";
 import { SHORTCUT_MP_POTION_KEY } from "./combat/potionsAndElixirs";
+
+export type GearSwapUrlEntry = {
+  triggerKind: "projectile_impact" | "skill_cast" | "condition_active";
+  impactScope: string;
+  castSkillKey: string;
+  conditionKey: string;
+  targetMode: "weapon" | "saved_loadout";
+  weaponKey: string;
+  weaponLevel: number;
+  savedLoadoutName: string;
+  swapDelayMs: number;
+};
 
 export type CombatSimUrlOptions = {
   splashTargetCount?: number;
@@ -20,6 +33,8 @@ export type CombatSimUrlOptions = {
   potionSim?: PotionSimConfig;
   /** G.maps key for freeze/poison/burn proc multipliers */
   mapKey?: string;
+  /** Configured gear swap rules (serialized via LZString under `simSwaps`). */
+  gearSwaps?: GearSwapUrlEntry[];
 };
 
 export const COMBAT_SIM_DEFAULTS = {
@@ -97,6 +112,52 @@ function parsePotionSim(searchParams: URLSearchParams): PotionSimConfig | undefi
   };
 }
 
+function parseGearSwapsParam(raw: string | null): GearSwapUrlEntry[] | undefined {
+  if (!raw) return undefined;
+  try {
+    const json = LZString.decompressFromEncodedURIComponent(raw);
+    if (!json) return undefined;
+    const parsed = JSON.parse(json) as unknown;
+    if (!Array.isArray(parsed) || parsed.length === 0) return undefined;
+    const valid: GearSwapUrlEntry[] = [];
+    for (const item of parsed) {
+      if (!item || typeof item !== "object") continue;
+      const entry = item as Partial<GearSwapUrlEntry>;
+      const triggerKind =
+        entry.triggerKind === "skill_cast" || entry.triggerKind === "condition_active"
+          ? entry.triggerKind
+          : "projectile_impact";
+      const targetMode = entry.targetMode === "saved_loadout" ? "saved_loadout" : "weapon";
+      const weaponKey = typeof entry.weaponKey === "string" ? entry.weaponKey : "";
+      const savedLoadoutName =
+        typeof entry.savedLoadoutName === "string" ? entry.savedLoadoutName : "";
+      if (!weaponKey && !savedLoadoutName) continue;
+      const weaponLevel =
+        typeof entry.weaponLevel === "number" && Number.isFinite(entry.weaponLevel)
+          ? Math.max(0, Math.min(12, Math.floor(entry.weaponLevel)))
+          : 7;
+      const swapDelayMs =
+        typeof entry.swapDelayMs === "number" && Number.isFinite(entry.swapDelayMs)
+          ? Math.max(0, Math.min(2000, Math.floor(entry.swapDelayMs)))
+          : 100;
+      valid.push({
+        triggerKind,
+        impactScope: typeof entry.impactScope === "string" ? entry.impactScope : "all",
+        castSkillKey: typeof entry.castSkillKey === "string" ? entry.castSkillKey : "",
+        conditionKey: typeof entry.conditionKey === "string" ? entry.conditionKey : "sugarrush",
+        targetMode,
+        weaponKey,
+        weaponLevel,
+        savedLoadoutName,
+        swapDelayMs,
+      });
+    }
+    return valid.length > 0 ? valid : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Read combat sim toggles from URL search params. */
 export function parseCombatSimParams(searchParams: URLSearchParams): CombatSimUrlOptions {
   const splashTargetCount = parseSplash(searchParams.get("simSplash"));
@@ -129,6 +190,7 @@ export function parseCombatSimParams(searchParams: URLSearchParams): CombatSimUr
     potionSim?.enabled && potionSim.mpPotion === SHORTCUT_MP_POTION_KEY ? true : undefined;
   const mapRaw = searchParams.get("simMap");
   const mapKey = mapRaw && mapRaw.trim() ? mapRaw.trim() : undefined;
+  const gearSwaps = parseGearSwapsParam(searchParams.get("simSwaps"));
 
   return {
     splashTargetCount,
@@ -146,6 +208,7 @@ export function parseCombatSimParams(searchParams: URLSearchParams): CombatSimUr
     potionSim,
     assumeMshield,
     mapKey,
+    gearSwaps,
   };
 }
 
@@ -211,4 +274,13 @@ export function writeCombatSimParams(next: URLSearchParams, options: CombatSimUr
 
   if (options.mapKey) next.set("simMap", options.mapKey);
   else next.delete("simMap");
+
+  const configuredSwaps = (options.gearSwaps ?? []).filter(
+    (s) => Boolean(s.weaponKey) || Boolean(s.savedLoadoutName),
+  );
+  if (configuredSwaps.length > 0) {
+    next.set("simSwaps", LZString.compressToEncodedURIComponent(JSON.stringify(configuredSwaps)));
+  } else {
+    next.delete("simSwaps");
+  }
 }
