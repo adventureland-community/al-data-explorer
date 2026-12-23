@@ -1,6 +1,7 @@
 import { ItemInfo, SlotType, ClassKey } from "typed-adventureland";
 
 import { CustomGData } from "../../GDataContext";
+import { mitigationMultiplier } from "./damageMultiplier";
 import { collectSplashHitStats, totalSplashPerHit } from "./abilityProc";
 import {
   resolveSplashSecondaryTargets,
@@ -775,8 +776,32 @@ export function buildCombatTimelineRun(
       skillBlockMultiplier: 1,
     };
 
+  const sugarrushSwapProfile = options?.sugarrushWeaponSwap
+    ? (() => {
+        const swap = options.sugarrushWeaponSwap;
+        const swapAbilities = collectGearAbilities(swap.gear, G, options.classKey);
+        const swapBaseFreq = Math.max(0, swap.source.frequency ?? 0);
+        return {
+          source: swap.source,
+          attackBeforeMitigationBase: swap.source.attack ?? 0,
+          mitigationMult: mitigationMultiplier(swap.source, target),
+          abilities: swapAbilities,
+          attackFreq: swapBaseFreq,
+          label: swap.label ?? "Weapon swap",
+          swapDelayMs: Math.max(0, swap.swapDelayMs ?? 0),
+        };
+      })()
+    : undefined;
+
+  const isSugarrushSwapActive = (time: number) =>
+    Boolean(
+      sugarrushSwapProfile &&
+        time < tickState.sugarrushUntil &&
+        time >= (tickState.sugarrushStartedAt ?? 0) + sugarrushSwapProfile.swapDelayMs,
+    );
+
   const currentFreq = (time: number) => {
-    let freq = scalars.attackFreq;
+    let freq = isSugarrushSwapActive(time) ? sugarrushSwapProfile!.attackFreq : scalars.attackFreq;
     freq += chargeBuffEvent?.frequencyBonusAt(time) ?? 0;
     freq += selfBuffFrequencyBonusAt(tickState, time);
     freq *= playerOutgoingMultAt(time).frequencyMultiplier;
@@ -863,6 +888,7 @@ export function buildCombatTimelineRun(
     humanoidSkillTarget: Boolean(target.humanoid),
     attackMpCostAt,
     currentFreq,
+    sugarrushSwap: sugarrushSwapProfile,
     selfBuffOutputMultAt,
     selfBuffFearScaleAt,
     killBuffEvent,

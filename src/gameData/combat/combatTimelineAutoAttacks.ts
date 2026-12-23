@@ -55,6 +55,19 @@ export function processDueTimelineAutoAttacks(
       continue;
     }
 
+    const swap = ctx.sugarrushSwap;
+    const isSwapped = Boolean(
+      swap &&
+        attackT < tickState.sugarrushUntil &&
+        attackT >= (tickState.sugarrushStartedAt ?? 0) + swap.swapDelayMs,
+    );
+    const activeSource = isSwapped ? swap!.source : ctx.source;
+    const activeAttackBase = isSwapped
+      ? swap!.attackBeforeMitigationBase
+      : ctx.attackBeforeMitigationBase;
+    const activeMitigationMult = isSwapped ? swap!.mitigationMult : ctx.mitigationMult;
+    const activeAbilities = isSwapped ? swap!.abilities : ctx.abilities;
+
     const variance = 0.9 + ctx.rng() * 0.2;
     const comboMultThisHit = resolveHitComboMult(ctx, tickState, attackT, true);
     const postHitMult =
@@ -65,8 +78,8 @@ export function processDueTimelineAutoAttacks(
     // Reflection early-return uses pre-combo commence; live output/fear match calculate_player_stats.
     const outcome = rollOutgoingHitOutcome(
       ctx,
-      ctx.source.damage_type,
-      ctx.attackBeforeMitigationBase * postHitMult,
+      activeSource.damage_type,
+      activeAttackBase * postHitMult,
     );
     if (!outcome.landed) {
       tickState.reflectionSelfDamageTotal += outcome.reflectionSelfDamage;
@@ -123,13 +136,13 @@ export function processDueTimelineAutoAttacks(
     }
 
     const { hit: resolvedHit } = resolveAutoHitDamage({
-      attackBeforeMitigationBase: ctx.attackBeforeMitigationBase,
+      attackBeforeMitigationBase: activeAttackBase,
       comboMult: comboMultThisHit,
       variance,
-      mitigationMult: ctx.mitigationMult,
+      mitigationMult: activeMitigationMult,
       forMult: ctx.forMult,
       ampMult,
-      source: ctx.source,
+      source: activeSource,
       rng: ctx.rng,
       oneHp: ctx.oneHp,
       rogueStackBonus,
@@ -240,8 +253,8 @@ export function processDueTimelineAutoAttacks(
           burns: tickState.burns,
           burnAbility: ctx.burnAbility,
           G: ctx.G,
-          source: ctx.source,
-          abilities: ctx.abilities,
+          source: activeSource,
+          abilities: activeAbilities,
           rng: ctx.rng,
           forcePoison: ctx.forcePoison,
           mapKey: ctx.options?.mapKey,
@@ -254,6 +267,9 @@ export function processDueTimelineAutoAttacks(
         tickState.burns = procOutcome.burns;
         tickState.abilityDamage += procOutcome.extraAbilityDamage;
         if (procOutcome.sugarrushUntil > tickState.sugarrushUntil) {
+          if (attackT >= tickState.sugarrushUntil) {
+            tickState.sugarrushStartedAt = attackT;
+          }
           const label = ctx.G.conditions?.sugarrush?.name ?? "Sugar Rush";
           applyTimelineAura(
             tickState.timelineAuras,
@@ -263,6 +279,16 @@ export function processDueTimelineAutoAttacks(
             attackT,
             procOutcome.sugarrushUntil,
           );
+          if (swap) {
+            applyTimelineAura(
+              tickState.timelineAuras,
+              "weapon_swap",
+              `Swap: ${swap.label}`,
+              "player",
+              attackT + swap.swapDelayMs,
+              procOutcome.sugarrushUntil,
+            );
+          }
         }
         tickState.sugarrushUntil = procOutcome.sugarrushUntil;
         ctx.playerOutgoingEvent?.onProcHit(attackT, true);

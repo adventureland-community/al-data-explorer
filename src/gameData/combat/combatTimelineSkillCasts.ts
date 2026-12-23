@@ -486,6 +486,9 @@ export function processTimelineSkillCasts(
         tickState.burns = procOutcome.burns;
         tickState.abilityDamage += procOutcome.extraAbilityDamage;
         if (procOutcome.sugarrushUntil > tickState.sugarrushUntil) {
+          if (t >= tickState.sugarrushUntil) {
+            tickState.sugarrushStartedAt = t;
+          }
           const label = ctx.G.conditions?.sugarrush?.name ?? "Sugar Rush";
           applyTimelineAura(
             tickState.timelineAuras,
@@ -495,6 +498,16 @@ export function processTimelineSkillCasts(
             t,
             procOutcome.sugarrushUntil,
           );
+          if (ctx.sugarrushSwap) {
+            applyTimelineAura(
+              tickState.timelineAuras,
+              "weapon_swap",
+              `Swap: ${ctx.sugarrushSwap.label}`,
+              "player",
+              t + ctx.sugarrushSwap.swapDelayMs,
+              procOutcome.sugarrushUntil,
+            );
+          }
         }
         tickState.sugarrushUntil = procOutcome.sugarrushUntil;
       }

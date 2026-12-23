@@ -53,6 +53,7 @@ export type TimelineTickState = {
   playerBurns: ActiveBurn[];
   fixedDots: ActiveFixedDot[];
   sugarrushUntil: number;
+  sugarrushStartedAt?: number;
   /**
    * Class self-buff frequency overlays (warcry, energize, phaseout, …).
    * Event sim applies G.conditions.frequency via apply_stats ÷100 while the aura is up.
@@ -256,6 +257,16 @@ export type TimelineTickContext = {
   mpState?: { current: number; max: number };
   oneHp: boolean;
   hitMult: number;
+  /** Precomputed swap profile active while Sugar Rush is up (when configured). */
+  sugarrushSwap?: {
+    source: CombatEntity;
+    attackBeforeMitigationBase: number;
+    mitigationMult: number;
+    abilities: GearAbilities;
+    attackFreq: number;
+    label: string;
+    swapDelayMs: number;
+  };
   /** Armor/resistance multiplier only (complete_attack mitigation step). */
   mitigationMult: number;
   /** Player vs target FOR multiplier (complete_attack dmg_mult). */
